@@ -4,6 +4,10 @@ A full-stack application on [Laravel for Rust](https://laravel.com/rust/docs): t
 React with Inertia, TypeScript, Tailwind and shadcn. It brings accounts, roles, administration and an MCP server for
 AI agents.
 
+**Early release.** This starter kit and its packages are young and may still change before 1.0. The kit is
+cut from an application that is already in real use. Report vulnerabilities privately as described in
+[SECURITY.md](SECURITY.md).
+
 ## What's in it
 
 Each feature names what delivers it: the app itself, the framework, or a package from crates.io.
@@ -290,8 +294,7 @@ proxy in front of the app, sign-in limits, caching and security headers.
 
 ## Security vulnerabilities
 
-Please report security vulnerabilities privately through the repository's security advisories rather than in a
-public issue.
+Please report security vulnerabilities privately, not in a public issue: [SECURITY.md](SECURITY.md) describes how.
 
 ## License
 
