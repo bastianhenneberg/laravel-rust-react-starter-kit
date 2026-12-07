@@ -101,7 +101,9 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 - [Rust](https://rustup.rs) (stable, 1.99 or newer)
 - [Node.js](https://nodejs.org) 22.18+, 24.11+ or 26+, with npm
-- [PostgreSQL](https://www.postgresql.org) 18; `.env` connects as `postgres` to `127.0.0.1` by default
+- [PostgreSQL](https://www.postgresql.org) 18; `.env` connects as `postgres` to `127.0.0.1` without a password, see
+  [The database](#the-database)
+- A C toolchain, which Rust links with: `build-essential` on Debian and Ubuntu, the Xcode Command Line Tools on macOS
 - git
 
 ## Quick start
@@ -120,6 +122,41 @@ the first super admin from `SETUP_ADMIN_EMAIL` and `SETUP_ADMIN_NAME`.
 
 The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; it can't start from this repository
 (`--using` is for PHP applications only), so clone it as above.
+
+### The database
+
+`DATABASE_URL` in `.env` names the database, `postgres://postgres@127.0.0.1/laravel` by default; `scripts/setup.sh`
+creates it if it is missing. A PostgreSQL installed from your system's packages asks for a password over TCP: put it
+into the URL (`postgres://postgres:secret@127.0.0.1/laravel`), or a user of your own and theirs. For development
+only, a PostgreSQL in Docker that lets every local connection in without one:
+
+```sh
+docker run -d --name postgres -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+```
+
+### Mail in development
+
+`.env` starts with `MAIL_MAILER=log`: mails go to the log, none is sent. Signing in works without mail, since
+`scripts/setup.sh` shows the first super admin's link itself. Whatever needs a mail to arrive refuses while mail
+doesn't work, and says so: creating a user (who chooses their first password by a link in a mail), a forgotten
+password, registration and confirming a new email address. Super admin → Email shows the state.
+
+For development, [Mailpit](https://mailpit.axllent.org) catches every mail and shows it at `http://localhost:8025`:
+
+```sh
+docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+```
+
+Then in `.env`:
+
+```sh
+MAIL_MAILER=smtp
+MAIL_HOST=127.0.0.1
+MAIL_PORT=1025
+```
+
+Restart `npm run dev` and send the test email under Super admin → Email. Once it has arrived in Mailpit, the page
+says the mail works, and the steps above take mail.
 
 ## Development
 

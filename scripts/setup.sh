@@ -7,8 +7,9 @@
 #                                          # it there is none yet), SETUP_ADMIN_NAME their name, by default the
 #                                          # part of the address before the @
 #
-# Needs Rust (rustup), Node.js 22.18+, 24.11+ or 26+ with npm, and the database DATABASE_URL in .env points at (PostgreSQL on
-# 127.0.0.1 by default). It only calls the app's own commands, through cargo, so it works before any CLI is installed.
+# Needs Rust (rustup), a C toolchain (cc), Node.js 22.18+, 24.11+ or 26+ with npm, and the database DATABASE_URL in
+# .env points at (PostgreSQL on 127.0.0.1 by default). It only calls the app's own commands, through cargo, so it
+# works before any CLI is installed.
 set -euo pipefail
 
 interactive=1
@@ -29,6 +30,12 @@ for tool in cargo node npm; do
         exit 1
     }
 done
+# Rust links through the system's C toolchain; without one the build stops minutes in, at the first link.
+command -v cc >/dev/null || {
+    echo "cc, the C toolchain Rust links with, is missing: build-essential on Debian and Ubuntu, the Xcode Command" >&2
+    echo "Line Tools on macOS (xcode-select --install). See \"Requirements\" in README.md." >&2
+    exit 1
+}
 
 app() { cargo run --quiet -- "$@"; }
 
