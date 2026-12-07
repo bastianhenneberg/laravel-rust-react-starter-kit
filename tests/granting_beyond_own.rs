@@ -1,0 +1,526 @@
+mod common;
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use app::features::MailStatus;
+use app::http::handlers::{service_accounts, users};
+use app::mcp::Area;
+use app::models::User;
+use app::models::{ServiceAccount, StoredLocale};
+use app::permissions::{MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, names};
+use app::testing::{mcp_call, mcp_token};
+use laravel::model::{create, update};
+use laravel::testing::prelude::*;
+use laravel::{db, mail};
+use laravel_rust_api_tokens::ApiToken;
+use laravel_rust_permissions::{HasPermissions, Role};
+
+const REFUSED: &str = "Du kannst nur vergeben, was du selbst hast.";
+const BROWSER_ONLY: &str = "Das geht nur im Browser.";
+const HELD_BY_PEOPLE: &str = "Diese Rolle haben Personen. Ändern oder löschen lässt sie sich nur im Browser.";
+const HOLDS_BEYOND: &str =
+    "Dieses Konto hat Rechte, die du nicht hast. Ändern kann es nur, wer mindestens dieselben Rechte hat.";
+
+async fn holds(user: &User, name: &str) -> laravel::Result<bool> {
+    let fresh = User::find_or_fail(user.id).await?;
+    Ok(names(&fresh.permissions().await?).contains(&name))
+}
+
+// Rita manages roles and uses MCP, but may not manage users.
+async fn rita() -> laravel::Result<User> {
+    let rita = create!(User::factory() { name: "Rita", locale: StoredLocale::stored("de") }).await?;
+    rita.give_permission(&USE_MCP).await?;
+    rita.give_permission(&MANAGE_ROLES).await?;
+    Ok(rita)
+}
+
+// Uwe manages users and uses MCP, but may not manage roles.
+async fn uwe() -> laravel::Result<User> {
+    let uwe = create!(User::factory() { name: "Uwe", locale: StoredLocale::stored("de") }).await?;
+    uwe.give_permission(&USE_MCP).await?;
+    uwe.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&uwe).await?;
+    Ok(uwe)
+}
+
+#[laravel::test]
+async fn mcp_role_created_empty_then_filled_is_refused(app: Application) -> laravel::Result<()> {
+    let rita = rita().await?;
+    let token = mcp_token(&rita, &[Area::Roles], false).await?;
+
+    let made = mcp_call(
+        &app,
+        &token,
+        "roles_create",
+        json!({ "name": "Leer", "permissions": [] }),
+    )
+    .await;
+    assert_eq!(made["isError"], json!(false), "{made}");
+    let leer = Role::query().filter(Role::name.eq("Leer")).first_or_fail().await?;
+    rita.assign_role(&leer).await?;
+
+    // A person holds it now, so it changes only in the browser, where Rita grants only what she holds...
+    let filled = mcp_call(
+        &app,
+        &token,
+        "roles_update",
+        json!({ "role": leer.id, "name": "Leer", "permissions": [MANAGE_USERS.name()] }),
+    )
+    .await;
+    assert_eq!(
+        filled["structuredContent"]["errors"],
+        json!({ "role": [HELD_BY_PEOPLE] }),
+        "{filled}"
+    );
+    assert!(!holds(&rita, MANAGE_USERS.name()).await?);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn foreign_role_rita_holds_swap_in_one_step_is_refused(app: Application) -> laravel::Result<()> {
+    let rita = rita().await?;
+    let team = create!(Role { name: "Team" }).await?;
+    team.sync_permissions(&[USE_MCP, MANAGE_ROLES]).await?;
+    rita.assign_role(&team).await?;
+    let token = mcp_token(&rita, &[Area::Roles], false).await?;
+
+    // take mcp.use away, add administration.users, rename, all at once
+    let swapped = mcp_call(
+        &app,
+        &token,
+        "roles_update",
+        json!({ "role": team.id, "name": "Team neu", "permissions": [MANAGE_ROLES.name(), MANAGE_USERS.name()] }),
+    )
+    .await;
+    assert_eq!(
+        swapped["structuredContent"]["errors"],
+        json!({ "role": [HELD_BY_PEOPLE] }),
+        "{swapped}"
+    );
+    let team = Role::find_or_fail(team.id).await?;
+    assert_eq!(team.name, "Team");
+    assert_eq!(names(&team.permissions().await?), ["administration.roles", "mcp.use"]);
+
+    // the same on the page
+    app.put(format!("/administration/roles/{}", team.id))
+        .acting_as(&rita)
+        .form([
+            ("name", "Team neu"),
+            ("permissions[]", MANAGE_ROLES.name()),
+            ("permissions[]", MANAGE_USERS.name()),
+            ("current_password", "password"),
+        ])
+        .await
+        .assert_invalid_messages(&[("permissions", REFUSED)]);
+    assert!(!holds(&rita, MANAGE_USERS.name()).await?);
+
+    // page: create empty then fill
+    app.post("/administration/roles")
+        .acting_as(&rita)
+        .json(json!({ "name": "Leer", "permissions": [] }))
+        .header("x-inertia", "true")
+        .header("accept", "text/html, application/xhtml+xml")
+        .await
+        .assert_redirect();
+    let leer = Role::query().filter(Role::name.eq("Leer")).first_or_fail().await?;
+    app.put(format!("/administration/roles/{}", leer.id))
+        .acting_as(&rita)
+        .form([("name", "Leer"), ("permissions[]", MANAGE_USERS.name())])
+        .await
+        .assert_invalid_messages(&[("permissions", REFUSED)]);
+    assert_eq!(names(&leer.permissions().await?), Vec::<String>::new());
+    Ok(())
+}
+
+#[laravel::test]
+async fn uwe_swaps_his_role_for_a_bigger_one_in_one_step(app: Application) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    let small = create!(Role { name: "Klein" }).await?;
+    small.sync_permissions(&[USE_MCP, MANAGE_USERS]).await?;
+    let big = create!(Role { name: "Groß" }).await?;
+    big.sync_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?;
+    uwe.assign_role(&small).await?;
+    let token = mcp_token(&uwe, &[Area::Users], false).await?;
+
+    // A token gives people no access at all...
+    let swapped = mcp_call(
+        &app,
+        &token,
+        "users_update",
+        json!({ "user": uwe.id, "name": "Uwe", "is_active": true, "roles": [big.id],
+                "permissions": [USE_MCP.name(), MANAGE_USERS.name()] }),
+    )
+    .await;
+    assert_eq!(
+        swapped["structuredContent"]["errors"],
+        json!({ "roles": [BROWSER_ONLY], "permissions": [BROWSER_ONLY] }),
+        "{swapped}"
+    );
+    assert!(!holds(&uwe, MANAGE_ROLES.name()).await?);
+
+    // ...and the page, with his password, only what he holds himself, to himself...
+    app.put(format!("/administration/users/{}", uwe.id))
+        .with_cookies_from(&common::with_sudo(&app, &uwe, "password").await)
+        .acting_as(&uwe)
+        .form([
+            ("name", "Uwe"),
+            ("email", uwe.email.as_str()),
+            ("is_active", "1"),
+            ("roles[]", &small.id.to_string()),
+            ("permissions[]", MANAGE_ROLES.name()),
+        ])
+        .await
+        .assert_invalid_messages(&[("permissions", REFUSED)]);
+    assert!(!holds(&uwe, MANAGE_ROLES.name()).await?);
+
+    // ...and to others.
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    app.put(format!("/administration/users/{}", bob.id))
+        .with_cookies_from(&common::with_sudo(&app, &uwe, "password").await)
+        .acting_as(&uwe)
+        .form([
+            ("name", "Bob"),
+            ("email", "bob@example.com"),
+            ("is_active", "1"),
+            ("roles[]", &big.id.to_string()),
+        ])
+        .await
+        .assert_invalid_messages(&[("roles", REFUSED)]);
+    assert!(bob.roles().await?.is_empty());
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_super_admin_token_without_the_area_grants_nothing_it_does_not_hold(app: Application) -> laravel::Result<()> {
+    let sam =
+        create!(User::factory() { name: "Sam", is_super_admin: true, locale: StoredLocale::stored("de") }).await?;
+    app::testing::with_second_factor(&sam).await?;
+    sam.give_permission(&USE_MCP).await?;
+    sam.give_permission(&MANAGE_ROLES).await?;
+    let token = mcp_token(&sam, &[Area::Roles], false).await?;
+
+    let made = mcp_call(
+        &app,
+        &token,
+        "roles_create",
+        json!({ "name": "Alles", "permissions": [MANAGE_USERS.name()] }),
+    )
+    .await;
+    assert_eq!(
+        made["structuredContent"]["errors"],
+        json!({ "permissions": [REFUSED] }),
+        "{made}"
+    );
+
+    let full = mcp_token(&sam, &[Area::Roles, Area::SuperAdmin], false).await?;
+    let made = mcp_call(
+        &app,
+        &full,
+        "roles_create",
+        json!({ "name": "Alles", "permissions": [MANAGE_USERS.name()] }),
+    )
+    .await;
+    assert_eq!(made["isError"], json!(false), "{made}");
+    Ok(())
+}
+
+#[laravel::test]
+async fn nobody_changes_an_account_holding_more(app: Application) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    let big = create!(Role { name: "Groß" }).await?;
+    big.sync_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?;
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    bob.assign_role(&big).await?;
+    let token = mcp_token(&uwe, &[Area::Users], false).await?;
+
+    for (tool, arguments) in [
+        (
+            "users_update",
+            json!({ "user": bob.id, "name": "Robert", "is_active": false, "roles": [] }),
+        ),
+        ("users_avatar_remove", json!({ "user": bob.id })),
+    ] {
+        let refused = mcp_call(&app, &token, tool, arguments).await;
+        assert_eq!(
+            refused["structuredContent"]["errors"],
+            json!({ "user": [HOLDS_BEYOND] }),
+            "{tool}: {refused}"
+        );
+    }
+    let seen = mcp_call(&app, &token, "users_get", json!({ "user": bob.id })).await;
+    assert_eq!(seen["structuredContent"]["name"], json!("Bob"), "{seen}");
+
+    // The page shows the account, locked with the reason, and refuses every change...
+    app.get(route!(users::edit, &bob)?)
+        .acting_as(&uwe)
+        .await
+        .assert_inertia()
+        .equals("user.locked", true)
+        .equals("user.lacking", json!(["Rollen verwalten"]))
+        .equals("user.destroy", json!(null));
+    app.put(route!(users::update, &bob)?)
+        .acting_as(&uwe)
+        .form([("name", "Robert"), ("email", "bob@example.com")])
+        .await
+        .assert_forbidden();
+    app.delete(route!(users::avatar::destroy, &bob)?)
+        .acting_as(&uwe)
+        .await
+        .assert_forbidden();
+    // Even after confirming who they are...
+    let confirmed = common::with_sudo(&app, &uwe, "password").await;
+    app.delete(format!("/administration/users/{}/two-factor", bob.id))
+        .with_cookies_from(&confirmed)
+        .acting_as(&uwe)
+        .await
+        .assert_forbidden();
+    app.post(route!(users::password_link::store, &bob)?)
+        .with_cookies_from(&confirmed)
+        .acting_as(&uwe)
+        .await
+        .assert_forbidden();
+    mcp_token(&bob, &[Area::Users], false).await?;
+    let bobs = ApiToken::query()
+        .filter(ApiToken::holder_id.eq(bob.id))
+        .first_or_fail()
+        .await?;
+    app.delete(route!(users::mcp_tokens::destroy, &bob, &bobs)?)
+        .acting_as(&uwe)
+        .await
+        .assert_forbidden();
+    assert!(ApiToken::query().find(bobs.id).await?.is_some());
+
+    // A request built by hand hears the reason, in Uwe's language...
+    for (locale, reason) in [
+        ("de", HOLDS_BEYOND),
+        (
+            "en",
+            "This account holds permissions you don't. Only someone holding at least the same may change it.",
+        ),
+    ] {
+        update!(User::query().filter(User::id.eq(uwe.id)) { locale: StoredLocale::stored(locale) }).await?;
+        app.put(route!(users::update, &bob)?)
+            .acting_as(&User::find_or_fail(uwe.id).await?)
+            .json(json!({ "name": "Robert", "email": "bob@example.com" }))
+            .await
+            .assert_forbidden()
+            .assert_json(json!({ "message": reason }));
+    }
+
+    let bob = User::find_or_fail(bob.id).await?;
+    assert_eq!((bob.name.as_str(), bob.is_active), ("Bob", true));
+    assert_eq!(bob.roles().await?.len(), 1);
+
+    // ...until Uwe holds as much himself.
+    uwe.give_permission(&MANAGE_ROLES).await?;
+    app.get(route!(users::edit, &bob)?)
+        .acting_as(&uwe)
+        .await
+        .assert_inertia()
+        .equals("user.locked", false)
+        .equals("user.lacking", json!([]));
+    Ok(())
+}
+
+#[laravel::test]
+async fn keeping_what_someone_has_needs_nothing_of_the_editor(app: Application) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    // Uwe holds what the role grants, not the role itself...
+    let team = create!(Role { name: "Team" }).await?;
+    team.sync_permissions(&[USE_MCP]).await?;
+    let carl = create!(User::factory() { name: "Carl", email: "carl@example.com" }).await?;
+    carl.assign_role(&team).await?;
+    carl.give_permission(&USE_MCP).await?;
+    let token = mcp_token(&uwe, &[Area::Users], false).await?;
+
+    let renamed = mcp_call(
+        &app,
+        &token,
+        "users_update",
+        json!({ "user": carl.id, "name": "Carlo", "is_active": true }),
+    )
+    .await;
+    assert_eq!(renamed["isError"], json!(false), "{renamed}");
+
+    app.put(route!(users::update, &carl)?)
+        .with_cookies_from(&common::with_sudo(&app, &uwe, "password").await)
+        .acting_as(&uwe)
+        .json(json!({ "name": "Carl", "email": "carl@example.com", "roles": [], "permissions": [USE_MCP.name()] }))
+        .await
+        .assert_redirect();
+    let carl = User::find_or_fail(carl.id).await?;
+    assert_eq!(carl.name, "Carl");
+    assert!(carl.roles().await?.is_empty());
+    assert_eq!(names(&carl.direct_permissions().await?), [USE_MCP.name()]);
+    Ok(())
+}
+
+// Who gives a role checks what it grants under a shared lock on its row, in the transaction that gives it: a token
+// changing the role meanwhile waits for that lock (its own on the same row), and one that came first is read once it
+// commits. Checked only before the transaction, a role a token fills in between would be given unchecked...
+#[laravel::test(app = app::testing::working)]
+async fn giving_a_role_locks_it_before_checking_what_it_grants(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let _mail = mail::fake();
+    let uwe = uwe().await?;
+    uwe.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
+    let team = create!(Role { name: "Team" }).await?;
+    team.sync_permissions(&[USE_MCP]).await?;
+    let carl = create!(User::factory() { name: "Carl", email: "carl@example.com" }).await?;
+    let robot = create!(ServiceAccount::factory() { name: "Robot" }).await?;
+    let statements = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&statements);
+    db::listen(move |query| {
+        recorded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(query.sql.to_lowercase());
+    });
+    let role = team.id.to_string();
+
+    let browser = common::with_sudo(&app, &uwe, "password").await;
+    for (path, request, giving) in [
+        (
+            "users.store",
+            app.post(route!(users::store)?).form([
+                ("name", "Ada"),
+                ("email", "ada@example.com"),
+                ("roles[]", role.as_str()),
+            ]),
+            r#"insert into "user_roles""#,
+        ),
+        (
+            "users.update",
+            app.put(route!(users::update, &carl)?).form([
+                ("name", "Carl"),
+                ("email", "carl@example.com"),
+                ("roles[]", role.as_str()),
+            ]),
+            r#"insert into "user_roles""#,
+        ),
+        (
+            "service_accounts.store",
+            app.post(route!(service_accounts::store)?).form([
+                ("name", "Import"),
+                ("is_active", "1"),
+                ("roles[]", role.as_str()),
+            ]),
+            r#"insert into "service_account_roles""#,
+        ),
+        (
+            "service_accounts.update",
+            app.put(route!(service_accounts::update, &robot)?)
+                .form([("name", "Robot"), ("roles[]", role.as_str())]),
+            r#"insert into "service_account_roles""#,
+        ),
+    ] {
+        statements.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        request
+            .with_cookies_from(&browser)
+            .acting_as(&uwe)
+            .await
+            .assert_redirect();
+
+        let statements = std::mem::take(&mut *statements.lock().unwrap_or_else(PoisonError::into_inner));
+        assert_locked_before_checked_and_given(path, &statements, giving);
+    }
+    assert!(
+        User::find_or_fail(carl.id)
+            .await?
+            .roles()
+            .await?
+            .iter()
+            .any(|held| held.id == team.id)
+    );
+    assert!(robot.roles().await?.iter().any(|held| held.id == team.id));
+
+    Ok(())
+}
+
+/// In `statements`, the transaction locks the role, then reads what it grants, then gives it, with no commit between.
+/// The checks before the transaction only spare a refusal the password; the ones that count lock the role inside it
+/// and read it again after the lock...
+fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giving: &str) {
+    let after = |from: usize, found: &dyn Fn(&str) -> bool| {
+        statements[from..]
+            .iter()
+            .position(|statement| found(statement))
+            .map(|at| from + at)
+    };
+    let begin = after(0, &|statement| statement == "begin");
+    let lock = begin.and_then(|begin| {
+        after(begin, &|statement| {
+            statement == r#"select "id" from "roles" where "id" in ($1) for share"#
+        })
+    });
+    let checked = lock.and_then(|lock| {
+        after(lock, &|statement| {
+            statement.starts_with(r#"select "role_permissions"."permission" from "role_permissions""#)
+        })
+    });
+    let given = after(0, &|statement| statement.starts_with(giving));
+    match (begin, lock, checked, given) {
+        (Some(begin), Some(lock), Some(checked), Some(given)) => {
+            assert!(
+                begin < lock && lock < checked && checked < given,
+                "{path}: {statements:#?}"
+            );
+            assert!(
+                !statements[begin..given].iter().any(|statement| statement == "commit"),
+                "{path}: {statements:#?}"
+            );
+        }
+        _ => panic!("{path}: no lock before checking what the role grants: {statements:#?}"),
+    }
+}
+
+// Access beyond one's own is refused before the confirmation is asked for: even unconfirmed, the answer is about the
+// access...
+#[laravel::test]
+async fn access_beyond_ones_own_is_refused_before_the_confirmation(app: Application) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    uwe.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
+    let big = create!(Role { name: "Groß" }).await?;
+    big.sync_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?;
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    let account = create!(ServiceAccount::factory() { name: "Import" }).await?;
+    let big_id = big.id.to_string();
+
+    app.post(route!(users::store)?)
+        .acting_as(&uwe)
+        .form([
+            ("name", "Neu"),
+            ("email", "neu@example.com"),
+            ("roles[]", big_id.as_str()),
+        ])
+        .await
+        .assert_invalid_messages(&[("roles", REFUSED)])
+        .assert_invalid(&["roles"]);
+    app.put(route!(users::update, &bob)?)
+        .acting_as(&uwe)
+        .form([
+            ("name", "Bob"),
+            ("email", "bob@example.com"),
+            ("roles[]", big_id.as_str()),
+        ])
+        .await
+        .assert_invalid_messages(&[("roles", REFUSED)]);
+    app.post(route!(service_accounts::store)?)
+        .acting_as(&uwe)
+        .form([("name", "Export"), ("roles[]", big_id.as_str())])
+        .await
+        .assert_invalid_messages(&[("roles", REFUSED)]);
+    app.put(route!(service_accounts::update, &account)?)
+        .acting_as(&uwe)
+        .form([("name", "Import"), ("roles[]", big_id.as_str())])
+        .await
+        .assert_invalid_messages(&[("roles", REFUSED)]);
+
+    app.assert_database_missing("users", json!({ "email": "neu@example.com" }))
+        .await;
+    assert!(bob.roles().await?.is_empty());
+    assert!(account.roles().await?.is_empty());
+
+    Ok(())
+}

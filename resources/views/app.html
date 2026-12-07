@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+{% set appearance = page.props.auth.user.appearance if page.props.auth.user else "system" -%}
+<html lang="{{ page.props.locale }}" dir="{{ page.props.dir }}" data-theme="{{ page.props.theme }}"{% if appearance == "dark" %} class="dark"{% endif %}>
+    <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta property="csp-nonce" nonce="{{ csp_nonce() }}">
+        {% if appearance == "system" -%}
+        <script nonce="{{ csp_nonce() }}">
+            if (matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.classList.add('dark');
+        </script>
+        {% endif -%}
+        <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+
+        {{ vite_react_refresh() }}
+        {{ vite("resources/js/app.tsx", "resources/js/pages/" ~ page.component ~ ".tsx") }}
+        {{ inertia_head }}
+    </head>
+    <body class="antialiased">
+        {{ inertia }}
+    </body>
+</html>

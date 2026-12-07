@@ -1,0 +1,7 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <h1>{{ t("mail.address_moved.heading") }}</h1>
+    <p>{{ t("mail.address_moved.body", app=app_name, by=by, email=masked, at=at) }}</p>
+    <p>{{ t("mail.address_moved.not_expected", by=by) }}</p>
+{% endblock %}

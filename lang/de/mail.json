@@ -1,0 +1,69 @@
+{
+    "footer": "© :app. Alle Rechte vorbehalten.",
+    "test": {
+        "subject": "Testmail: der Mailversand funktioniert",
+        "heading": "Der Mailversand funktioniert",
+        "body": "Diese Mail kommt von :app. Du hast sie auf der Seite „Anmeldung“ angefordert, um den Mailversand zu prüfen."
+    },
+    "password_reset": {
+        "fallback": "Geht der Knopf nicht, kopiere diese Adresse in deinen Browser:"
+    },
+    "already_registered": {
+        "reset": "Neues Passwort festlegen"
+    },
+    "set_password": {
+        "subject": "Dein Konto ist freigeschaltet",
+        "heading": "Lege dein Passwort fest",
+        "body": "Ein Administrator hat dein Konto bei :app freigeschaltet. Lege mit dem Knopf dein Passwort fest; damit ist auch deine Adresse bestätigt.",
+        "button": "Passwort festlegen",
+        "expires": "Der Link gilt :minutes Minuten.",
+        "again_forgot": "Danach bekommst du über „Passwort vergessen?“ oder bei einem Administrator einen neuen.",
+        "again_admin": "Danach kann dir ein Administrator einen neuen schicken."
+    },
+    "email_change": {
+        "confirm": {
+            "subject": "Bestätige deine neue Adresse",
+            "heading": "Bestätige deine neue Adresse",
+            "body": "Du möchtest dich bei :app künftig mit dieser Adresse anmelden. Mit dem Knopf bestätigst du sie; dabei musst du angemeldet sein.",
+            "button": "Neue Adresse bestätigen",
+            "expires": "Der Link gilt :minutes Minuten. Warst du das nicht, ignoriere diese Mail; ohne Bestätigung ändert sich nichts."
+        },
+        "notice": {
+            "subject": "Deine Adresse soll geändert werden",
+            "heading": "Deine Adresse soll geändert werden",
+            "body": "Für dein Konto bei :app wurde die neue Adresse :email angegeben. Sie gilt erst, wenn der Link in der Mail an sie bestätigt ist; bis dahin bleibt diese Adresse deine Anmeldung.",
+            "not_you": "Warst du das nicht, melde dich an, verwirf die Änderung im Profil und ändere dein Passwort: Dann kennt jemand anderes es.",
+            "button": "Zum Profil",
+            "forgot": "Passwort nicht mehr zur Hand?"
+        },
+        "taken": {
+            "subject": "Diese Adresse hat schon ein Konto",
+            "heading": "Diese Adresse hat schon ein Konto",
+            "body": "Jemand wollte die Anmeldung eines Kontos bei :app auf diese Adresse umziehen. Es gibt aber schon ein Konto mit ihr, deshalb ändert sich nichts.",
+            "button": "Anmelden",
+            "not_you": "Warst du das nicht, kannst du diese Mail ignorieren."
+        }
+    },
+    "setting_opened": {
+        "subject": "Eine Anmelde-Einstellung wurde gelockert",
+        "heading": "Eine Anmelde-Einstellung wurde gelockert",
+        "body": ":name hat bei :app eine Einstellung der Anmeldung geöffnet:",
+        "not_wanted": "Du bekommst diese Mail als Super-Admin. War das nicht abgesprochen, prüfe die Einstellungen und das Protokoll.",
+        "button": "Anmelde-Einstellungen öffnen",
+        "second_factor_no_longer_required": "Ein zweiter Faktor ist nicht mehr für alle Pflicht.",
+        "second_factor_off": "Die Zwei-Faktor-Anmeldung ist abgeschaltet: Niemand kann mehr einen zweiten Faktor einrichten.",
+        "managers_no_longer_need_second_factor": "Super-Admins und Benutzerverwalter brauchen keinen zweiten Faktor mehr.",
+        "magic_link_for_everyone": "Anmelde-Links melden jetzt auch Konten ohne zweiten Faktor an.",
+        "magic_link_longer_than_recommended": "Anmelde-Links gelten jetzt länger als die empfohlenen 10 Minuten.",
+        "registration_opened": "Jeder kann sich jetzt selbst registrieren.",
+        "new_device_mail_off": "Die Mail bei einer Anmeldung auf einem neuen Gerät ist aus.",
+        "password_reset_on": "Ein vergessenes Passwort lässt sich wieder per Mail zurücksetzen.",
+        "something": "Eine Einstellung schützt jetzt weniger."
+    },
+    "address_moved": {
+        "subject": "Dein Konto meldet sich jetzt mit einer anderen Adresse an",
+        "heading": "Deine Anmeldeadresse wurde geändert",
+        "body": ":by hat die Anmeldeadresse deines Kontos bei :app am :at auf :email geändert. Diese Adresse meldet dich nicht mehr an, und Links wie zum Zurücksetzen des Passworts gehen künftig an die neue.",
+        "not_expected": "Hast du das nicht erwartet, melde dich sofort bei :by oder deiner Verwaltung: Dann kann jemand anderes jetzt dein Passwort zurücksetzen."
+    }
+}

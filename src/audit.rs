@@ -1,0 +1,249 @@
+//! The audit log here: what it watches, who may read it, and who acts through MCP.
+//!
+//! Whoever holds `audit.view` reads it, super admins always, and sees everything in it, the super admins' own
+//! changes included.
+
+use std::sync::Arc;
+
+use laravel_rust_audit::mcp::AuditHolder;
+use laravel_rust_audit::{Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, Subject, audit};
+use laravel_rust_localization::{Translator, trans};
+use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
+use laravel_rust_permissions::{HasPermissions, PermissionGroup};
+use serde::Serialize;
+
+use crate::features::Theme;
+use crate::mcp::{Actor, Area};
+use crate::models::{Note, ServiceAccount, User};
+use crate::modules::Module;
+use crate::permissions::{self, VIEW_AUDIT};
+
+mod packages;
+
+/// A module was switched on or off for the whole installation.
+pub const MODULE_SWITCHED: Action = Action::new("modules.switched");
+/// The installation's colour scheme was changed.
+pub const THEME_CHOSEN: Action = Action::new("theme.chosen");
+/// The developer tools were shown or hidden for the super admins.
+pub const DEVTOOLS_SWITCHED: Action = Action::new("devtools.switched");
+/// The monitor's recording was switched on or off for every server.
+pub const MONITORING_SWITCHED: Action = Action::new("monitoring.switched");
+/// MCP as a whole or one of its areas was switched.
+pub const MCP_SWITCHED: Action = Action::new("mcp_access.switched");
+/// An account was issued a token for MCP clients.
+pub const TOKEN_ISSUED: Action = Action::new("mcp_tokens.issued");
+/// Tokens of an account were revoked.
+pub const TOKENS_REVOKED: Action = Action::new("mcp_tokens.revoked");
+/// An agent was connected to an account in the browser, or a service account's client got its first token.
+pub const AGENT_CONNECTED: Action = Action::new("mcp_agents.connected");
+/// An agent lost the access an account gave it.
+pub const AGENT_DISCONNECTED: Action = Action::new("mcp_agents.disconnected");
+/// A service account got a client that gets tokens with its secret.
+pub const CLIENT_CREATED: Action = Action::new("oauth_clients.created");
+/// A service account's client got a new secret.
+pub const CLIENT_SECRET_ROTATED: Action = Action::new("oauth_clients.secret_rotated");
+/// A service account's client was deleted.
+pub const CLIENT_DELETED: Action = Action::new("oauth_clients.deleted");
+/// The installation's sign-in settings were changed.
+pub const SIGN_IN_SETTINGS_CHANGED: Action = Action::new("sign_in.settings_changed");
+/// A manager or the console reset the second factor of an account whose owner lost it.
+pub const SECOND_FACTOR_RESET: Action = Action::new("sign_in.second_factor_reset");
+/// The console ended the sessions of an account, or of every account.
+pub const SESSIONS_ENDED: Action = Action::new("sign_in.sessions_ended");
+/// A manager mailed an account the link to its first password.
+pub const FIRST_PASSWORD_LINK_SENT: Action = Action::new("sign_in.first_password_link_sent");
+/// The console showed the link to an account's first password.
+pub const FIRST_PASSWORD_LINK_SHOWN: Action = Action::new("sign_in.first_password_link_shown");
+
+/// The actions the application writes itself, next to the package's own.
+pub const ACTIONS: &[Action] = &[
+    MODULE_SWITCHED,
+    THEME_CHOSEN,
+    DEVTOOLS_SWITCHED,
+    MONITORING_SWITCHED,
+    MCP_SWITCHED,
+    TOKEN_ISSUED,
+    TOKENS_REVOKED,
+    AGENT_CONNECTED,
+    AGENT_DISCONNECTED,
+    CLIENT_CREATED,
+    CLIENT_SECRET_ROTATED,
+    CLIENT_DELETED,
+    SIGN_IN_SETTINGS_CHANGED,
+    SECOND_FACTOR_RESET,
+    SESSIONS_ENDED,
+    FIRST_PASSWORD_LINK_SENT,
+    FIRST_PASSWORD_LINK_SHOWN,
+];
+
+pub fn provider() -> AuditServiceProvider<User> {
+    AuditServiceProvider::<User>::new()
+        .audit::<User>()
+        .audit::<ServiceAccount>()
+        .audit::<Note>()
+        .actions(ACTIONS)
+}
+
+// Columns that change on every sign-in, such as the remembered device or the language the browser asked for, stay out:
+// they would bury the changes someone made. The second factor lives in the authentication package's own table.
+impl Auditable for User {
+    fn audit_label(&self) -> String {
+        self.name.clone()
+    }
+
+    fn audited() -> Audited<Self> {
+        Audited::columns()
+            .column(User::name)
+            .column(User::email)
+            .column(User::email_verified_at)
+            .column(User::pending_email)
+            .column(User::is_active)
+            .column(User::is_super_admin)
+            .column(User::locale)
+            .column(User::appearance)
+            .column(User::avatar)
+            .masked(User::password)
+    }
+}
+
+impl Auditable for Note {
+    fn audit_label(&self) -> String {
+        self.title.clone()
+    }
+
+    fn audited() -> Audited<Self> {
+        Audited::columns()
+            .column(Note::title)
+            .column(Note::body)
+            .column(Note::created_by)
+    }
+}
+
+impl Auditable for ServiceAccount {
+    fn audit_label(&self) -> String {
+        self.name.clone()
+    }
+
+    fn audited() -> Audited<Self> {
+        Audited::columns()
+            .column(ServiceAccount::name)
+            .column(ServiceAccount::description)
+            .column(ServiceAccount::is_active)
+            .column(ServiceAccount::may_act_as_super_admin)
+            .column(ServiceAccount::created_by)
+    }
+}
+
+impl AuditViewer for User {
+    async fn may_read_audit(&self) -> laravel::Result<bool> {
+        Ok(self.is_active && self.has_permission(&VIEW_AUDIT).await?)
+    }
+
+    fn translate(&self, term: AuditTerm<'_>) -> String {
+        translate(term)
+    }
+}
+
+/// A service account reads nothing: the log names people, and only a person holds `audit.view` here.
+impl AuditHolder for Actor {
+    type Viewer = User;
+
+    fn audit_viewer(&self) -> Option<&User> {
+        match self {
+            Actor::User(user) => Some(user),
+            Actor::Service(_) => None,
+        }
+    }
+
+    fn describe(&self, term: AuditTerm<'_>) -> String {
+        translate(term)
+    }
+}
+
+fn translate(term: AuditTerm<'_>) -> String {
+    if let AuditTerm::Value { field, value, .. } = term
+        && let Some(key) = value_key(field, value)
+    {
+        return trans(&key);
+    }
+    let key = term.key();
+    match trans(&key) {
+        missing if missing == key => term.english(),
+        translated => translated,
+    }
+}
+
+/// The key of the words for a value an entry stores by its name: a permission, an area of MCP or the state of one,
+/// or a theme. Stored as names, they read in each reader's language, and as the words are today.
+fn value_key(field: &str, value: &str) -> Option<String> {
+    match field {
+        "theme" => {
+            // The blue theme was stored as "blau" before it got its English name; the log keeps what it wrote then.
+            let name = if value == "blau" { "blue" } else { value };
+            serde_json::from_value::<Theme>(serde_json::Value::from(name))
+                .ok()
+                .map(|theme| theme.label().to_owned())
+        }
+        "permissions" | "direct_permissions" => permissions::declared()
+            .groups()
+            .iter()
+            .flat_map(PermissionGroup::permissions)
+            .find(|permission| permission.name() == value)
+            .map(|permission| permission.label().to_owned()),
+        "mcp_access_areas" | "mcp_agent_areas" => Area::ALL
+            .iter()
+            .find(|area| area.name() == value)
+            .map(|area| area.ability().label().to_owned()),
+        area if area.starts_with("area_") => serde_json::from_value::<AreaState>(serde_json::Value::from(value))
+            .ok()
+            .map(|state| area_state_label(state).to_owned()),
+        _ => None,
+    }
+}
+
+fn area_state_label(state: AreaState) -> &'static str {
+    match state {
+        AreaState::On => "app.mcp.area_states.on",
+        AreaState::ReadOnly => "app.mcp.area_states.read_only",
+        AreaState::Off => "app.mcp.area_states.off",
+    }
+}
+
+/// Writes that `module` was switched on or off, named in the installation's language.
+pub async fn module_switched(module: &Module, enabled: bool) -> laravel::Result<()> {
+    let title = in_installation_language(module.title).await?;
+    audit(MODULE_SWITCHED)
+        .on(Subject::named("module", module.name).labelled(title))
+        .changed("enabled", !enabled, enabled)
+        .await
+}
+
+/// Writes that the setting stored as `feature` went from `was` to `now`, under `field`, named by its `title` in the
+/// installation's language.
+pub async fn setting_changed(
+    action: Action,
+    feature: &str,
+    title: &str,
+    field: &str,
+    was: impl Serialize,
+    now: impl Serialize,
+) -> laravel::Result<()> {
+    audit(action)
+        .on(Subject::named("feature", feature).labelled(in_installation_language(title).await?))
+        .changed(field, was, now)
+        .await
+}
+
+/// `key` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
+/// language the one who changed it spoke. The translator comes from the container, as a command, a job or the schedule
+/// has no request's language scope to take it from.
+async fn in_installation_language(key: &str) -> laravel::Result<String> {
+    let translator = laravel::resolve::<Translator>().await?;
+
+    Ok(translator.translate(translator.default_locale(), key, ()))
+}
+
+/// The log's tools for MCP clients, in their own area.
+pub fn tools() -> Vec<Arc<dyn Tool<Actor>>> {
+    laravel_rust_audit::mcp::tools::<Actor>(Area::Audit)
+}

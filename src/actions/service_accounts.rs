@@ -1,0 +1,352 @@
+//! Service accounts: set up, changed and deleted the same way by their pages and their MCP tools.
+
+use laravel::db;
+use laravel::model::{create, update};
+use laravel::pagination::Paginator;
+use laravel::prelude::*;
+use laravel::validation::{Sometimes, invalid};
+use laravel_rust_api_tokens::HasApiTokens;
+use laravel_rust_localization::trans;
+use laravel_rust_mcp_access::record_from_browser;
+use laravel_rust_oauth::Client;
+use laravel_rust_permissions::{HasPermissions, ensure_may_grant, ensure_may_grant_to, is_same_holder};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::actions::through::Through;
+use crate::actions::users::{changes_access, chosen_permissions, chosen_roles};
+use crate::http::listing::Direction;
+use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
+use crate::support::printable::Printable;
+
+/// Service accounts on one page of the list.
+pub const PER_PAGE: u64 = 25;
+
+/// A new service account with what it may do.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewServiceAccount {
+    #[validate(required, max_length(255), Printable)]
+    pub name: String,
+    #[validate(max_length(1000))]
+    pub description: Option<String>,
+    /// Left out, the new account works right away, as the form's switch starts on.
+    pub is_active: Sometimes<bool>,
+    /// Only a super admin may set it.
+    #[serde(default)]
+    pub may_act_as_super_admin: bool,
+    #[validate(bail, distinct, max_items(50))]
+    pub roles: Option<Vec<i64>>,
+    #[validate(distinct)]
+    pub permissions: Option<Vec<String>>,
+}
+
+/// What changes about a service account.
+#[laravel::input]
+#[validate(authorize(ServiceAccountPolicy::update, route("service_account")))]
+pub struct ChangedServiceAccount {
+    #[validate(required, max_length(255), Printable)]
+    pub name: String,
+    /// Left out, it stays as it is; sent empty, it goes.
+    #[validate(max_length(1000))]
+    pub description: Sometimes<Option<String>>,
+    /// Left out, the account stays switched on or off as it is.
+    pub is_active: Sometimes<bool>,
+    /// Left out, it stays as it is; only a super admin may change it.
+    pub may_act_as_super_admin: Sometimes<bool>,
+    /// Left out, the roles stay as they are; sent empty or as `null`, none are left.
+    #[validate(bail, distinct, max_items(50))]
+    pub roles: Sometimes<Option<Vec<i64>>>,
+    /// Left out, the direct permissions stay as they are; sent empty or as `null`, none are left.
+    #[validate(distinct)]
+    pub permissions: Sometimes<Option<Vec<String>>>,
+}
+
+/// How a service account stands, as the list filters by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceAccountStatus {
+    Active,
+    Inactive,
+}
+
+impl ServiceAccountStatus {
+    pub const ALL: [ServiceAccountStatus; 2] = [ServiceAccountStatus::Active, ServiceAccountStatus::Inactive];
+}
+
+/// What the list sorts by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum ServiceAccountSort {
+    #[default]
+    Name,
+    Created,
+}
+
+#[laravel::query]
+#[derive(Default)]
+pub struct ServiceAccountFilter {
+    #[validate(max_length(255))]
+    pub search: Option<String>,
+    pub status: Option<ServiceAccountStatus>,
+    pub sort: Option<ServiceAccountSort>,
+    pub direction: Option<Direction>,
+    #[validate(min_value(1))]
+    pub page: Option<u64>,
+}
+
+impl ServiceAccountFilter {
+    /// The sorting asked for, by default by name.
+    pub fn sorting(&self) -> (ServiceAccountSort, Direction) {
+        let sort = self.sort.unwrap_or_default();
+        let natural = match sort {
+            ServiceAccountSort::Name => Direction::Asc,
+            ServiceAccountSort::Created => Direction::Desc,
+        };
+
+        (sort, self.direction.unwrap_or(natural))
+    }
+}
+
+/// One page of the service accounts `me` may [see](ServiceAccountPolicy::viewing), narrowed and sorted as `filter`
+/// says.
+pub async fn page(
+    me: &impl HasPermissions,
+    filter: &ServiceAccountFilter,
+) -> laravel::Result<Paginator<ServiceAccount>> {
+    let mut query = ServiceAccount::query();
+    if !me.is_super_admin() {
+        query = query.filter(ServiceAccount::may_act_as_super_admin.eq(false));
+    }
+    if let Some(term) = filter.search.as_deref().map(str::trim).filter(|term| !term.is_empty()) {
+        query = query.filter(ServiceAccount::name.contains(term) | ServiceAccount::description.contains(term));
+    }
+    if let Some(status) = filter.status {
+        query = query.filter(ServiceAccount::is_active.eq(status == ServiceAccountStatus::Active));
+    }
+
+    let (sort, direction) = filter.sorting();
+    query = match sort {
+        ServiceAccountSort::Name => query.order_by(direction.order(ServiceAccount::name)),
+        ServiceAccountSort::Created => query.order_by(direction.order(ServiceAccount::created_at)),
+    };
+
+    query
+        .order_by(direction.order(ServiceAccount::id))
+        .paginate(PER_PAGE)
+        .page(filter.page)
+        .await
+}
+
+/// Sets up the account for `me`, who may hand out only what they hold, all or nothing, and only a super admin lets
+/// it act as one. `created_by` is the user who set it up, if a user did.
+pub async fn create(
+    me: &impl HasPermissions,
+    through: Through<'_>,
+    created_by: Option<i64>,
+    input: NewServiceAccount,
+) -> laravel::Result<ServiceAccount> {
+    ensure_name_free(&input.name, None).await?;
+    if input.may_act_as_super_admin && !me.is_super_admin() {
+        invalid!(may_act_as_super_admin => trans("validation.super_admin_only"));
+    }
+    let roles = chosen_roles(input.roles).await?;
+    let permissions = chosen_permissions(input.permissions).await?;
+    // Refused before the password, so access beyond one's own costs no bcrypt, and checked once more under the lock...
+    ensure_may_grant(me, &roles, &permissions).await?;
+    if input.may_act_as_super_admin || !roles.is_empty() || !permissions.is_empty() {
+        through.confirm_access_change()?;
+    }
+
+    db::transaction(async |_| {
+        ensure_may_grant(me, &roles, &permissions).await?;
+
+        let account = create!(ServiceAccount {
+            name: input.name,
+            description: input.description.filter(|text| !text.trim().is_empty()),
+            is_active: input.is_active.present().copied().unwrap_or(true),
+            may_act_as_super_admin: input.may_act_as_super_admin,
+            created_by,
+        })
+        .await?;
+
+        account.sync_roles(&roles).await?;
+        account.sync_permissions(&permissions).await?;
+
+        Ok(account)
+    })
+    .await
+    .or_else(name_taken_meanwhile)
+}
+
+/// Saves `changes` to `account` for `me`, who may [change](ServiceAccountPolicy::changing) it.
+pub async fn update(
+    me: &impl HasPermissions,
+    through: Through<'_>,
+    account: &mut ServiceAccount,
+    changes: ChangedServiceAccount,
+) -> laravel::Result<()> {
+    let is_active = changes.is_active.present().copied().unwrap_or(account.is_active);
+    // Switched off by its own token, nothing could switch it on but a person...
+    if is_same_holder(me, account) && !is_active {
+        invalid!(is_active => trans("validation.deactivate_self"));
+    }
+    ensure_name_free(&changes.name, Some(account.id)).await?;
+    let may_act_as_super_admin = changes
+        .may_act_as_super_admin
+        .present()
+        .copied()
+        .unwrap_or(account.may_act_as_super_admin);
+    if may_act_as_super_admin != account.may_act_as_super_admin && !me.is_super_admin() {
+        invalid!(may_act_as_super_admin => trans("validation.super_admin_only"));
+    }
+    let roles = match changes.roles {
+        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
+        Sometimes::Missing => None,
+    };
+    let permissions = match changes.permissions {
+        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
+        Sometimes::Missing => None,
+    };
+    let description = match changes.description {
+        Sometimes::Present(description) => description.filter(|text| !text.trim().is_empty()),
+        Sometimes::Missing => account.description.clone(),
+    };
+    let roles_given = roles.as_deref().unwrap_or_default();
+    let permissions_given = permissions.as_deref().unwrap_or_default();
+    // As in `create`: refused before the password, and checked once more under the lock...
+    ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
+    if may_act_as_super_admin != account.may_act_as_super_admin
+        || changes_access(account, roles.as_deref(), permissions.as_deref()).await?
+    {
+        through.confirm_access_change()?;
+    }
+
+    db::transaction(async |_| {
+        ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
+
+        update!(account {
+            name: changes.name,
+            description,
+            is_active,
+            may_act_as_super_admin,
+        })
+        .await?;
+
+        if let Some(roles) = &roles {
+            account.sync_roles(roles).await?;
+        }
+        if let Some(permissions) = &permissions {
+            account.sync_permissions(permissions).await?;
+        }
+
+        Ok(())
+    })
+    .await
+    .or_else(name_taken_meanwhile)
+}
+
+/// Deletes the account with its tokens and the OAuth clients acting for it, which no foreign key takes along; its
+/// roles and permissions go with it, and the log keeps its name.
+pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
+    Box::pin(db::transaction(async |_| {
+        account.forget_token_holder().await?;
+        account.delete().await?;
+
+        Ok(())
+    }))
+    .await
+}
+
+/// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool
+/// that does the same, so a log filtered by that tool finds both ways. Changes only the browser makes have names of
+/// their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Created,
+    Updated,
+    Deleted,
+    TokenCreated,
+    TokenDeleted,
+    ClientCreated,
+    ClientDeleted,
+    ClientSecretRotated,
+}
+
+impl Change {
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Created => "service_accounts_create",
+            Self::Updated => "service_accounts_update",
+            Self::Deleted => "service_accounts_delete",
+            Self::TokenCreated => "service_account_tokens_create",
+            Self::TokenDeleted => "service_account_tokens_delete",
+            Self::ClientCreated => "service_account_clients_create",
+            Self::ClientDeleted => "service_account_clients_delete",
+            Self::ClientSecretRotated => "service_account_clients_rotate_secret",
+        }
+    }
+}
+
+/// Notes in the account's MCP log that `admin` made `change` in the browser. Call it in the transaction that makes the
+/// change, so the log never names one that didn't happen.
+pub async fn record(
+    admin: &User,
+    account: &ServiceAccount,
+    change: Change,
+    arguments: serde_json::Value,
+) -> laravel::Result<()> {
+    record_from_browser(admin, account, change.name(), arguments).await
+}
+
+/// Deletes `client` of `account`: it gets no more tokens, and its token stops working. Someone else's client answers as
+/// one that doesn't exist.
+pub async fn remove_client(account: &ServiceAccount, client: Client) -> laravel::Result<()> {
+    laravel::abort_unless(client.is_acting_for(account), 404)?;
+
+    client.remove().await
+}
+
+async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()> {
+    let mut others = ServiceAccount::query().filter(ServiceAccount::name.eq(name));
+    if let Some(id) = except {
+        others = others.filter(ServiceAccount::id.ne(id));
+    }
+
+    if others.exists().await? {
+        invalid!(name => trans("validation.service_account_name_taken"));
+    }
+
+    Ok(())
+}
+
+/// Two saves at once both find the name free; the unique index refuses the later one, which so gets the same answer
+/// as when it had come second.
+fn name_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
+    if db::is_unique_violation(&error) {
+        invalid!(name => trans("validation.service_account_name_taken"));
+    }
+
+    Err(error)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A new status stops this match from compiling until it is listed in `ALL` too...
+    #[test]
+    fn every_status_is_offered() {
+        let offered = |status| match status {
+            ServiceAccountStatus::Active | ServiceAccountStatus::Inactive => {
+                ServiceAccountStatus::ALL.contains(&status)
+            }
+        };
+
+        assert!(
+            [ServiceAccountStatus::Active, ServiceAccountStatus::Inactive]
+                .into_iter()
+                .all(offered)
+        );
+    }
+}

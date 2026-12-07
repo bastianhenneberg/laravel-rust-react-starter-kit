@@ -1,0 +1,48 @@
+use laravel_rust_permissions::{Catalog, Permission, PermissionGroup, permission};
+
+use crate::modules;
+
+pub const MANAGE_ROLES: Permission = permission!("administration.roles");
+pub const MANAGE_USERS: Permission = permission!("administration.users");
+pub const MANAGE_SERVICE_ACCOUNTS: Permission = permission!("administration.service_accounts");
+pub const USE_MCP: Permission = permission!("mcp.use");
+pub const MANAGE_MCP: Permission = permission!("mcp.manage");
+pub const VIEW_AUDIT: Permission = permission!("audit.view");
+pub const MANAGE_NOTES: Permission = permission!("notes.manage");
+
+/// The names of `permissions`, as MCP answers list them.
+pub fn names<'a>(permissions: impl IntoIterator<Item = &'a Permission>) -> Vec<&'static str> {
+    permissions.into_iter().map(Permission::name).collect()
+}
+
+/// The permissions of the app itself, which hold whatever modules are on.
+const APP: [PermissionGroup; 3] = [
+    PermissionGroup::new(
+        "permissions.groups.administration",
+        &[MANAGE_USERS, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS],
+    ),
+    PermissionGroup::new("permissions.groups.mcp", &[USE_MCP, MANAGE_MCP]),
+    PermissionGroup::new("permissions.groups.audit", &[VIEW_AUDIT]),
+];
+
+pub const NOTES: PermissionGroup = PermissionGroup::new("permissions.groups.notes", &[MANAGE_NOTES]);
+
+/// Every permission the code declares, whether its module is on or not: no two may share a name, and the audit log
+/// names those of earlier entries.
+pub fn declared() -> Catalog {
+    Catalog::new(
+        APP.into_iter()
+            .chain(modules::ALL.iter().filter_map(|module| module.permission_group)),
+    )
+}
+
+/// What the forms offer and the administrator role grants: the app's permissions and those of the modules that are
+/// on. A switched-off module's permission stays stored, granting nothing until the module is back.
+pub async fn catalog() -> laravel::Result<Catalog> {
+    let modules = modules::enabled().await?;
+
+    Ok(Catalog::new(
+        APP.into_iter()
+            .chain(modules.iter().filter_map(|module| module.permission_group)),
+    ))
+}

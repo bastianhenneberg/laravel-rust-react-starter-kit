@@ -1,0 +1,109 @@
+pub mod appearance;
+pub mod avatar;
+pub mod email_confirmation;
+pub mod locale;
+pub mod mcp_tokens;
+pub mod pending_email;
+
+use laravel::auth::Auth;
+use laravel::inertia;
+use laravel::prelude::*;
+use laravel::session::Session;
+use laravel_rust_authentication::security::{self, Confirmation};
+use laravel_rust_authentication::{Sudo, sessions};
+use laravel_rust_wayfinder::Page;
+use serde::Serialize;
+use ts_rs::TS;
+
+use crate::actions::email_change::{self, Requested};
+use crate::actions::profile::ChangedProfile;
+use crate::actions::through::{Browser, Through};
+use crate::actions::users::{self, DeletedAccount};
+use crate::http::toast::Toast;
+use crate::models::{Appearance, User};
+
+/// The signed-in user's own settings.
+#[derive(Page)]
+#[page("profile/Edit")]
+struct Edit {
+    profile: Profile,
+    /// The page of the password, the second factor and the devices.
+    security: String,
+    /// What changing the address asks for first.
+    confirmation: Confirmation,
+    /// Only for those who may use MCP.
+    mcp: Option<mcp_tokens::OwnTokens>,
+    /// The page of the agents connected in the browser, for those who may use MCP.
+    agents: Option<String>,
+}
+
+/// What the signed-in user may change about themselves.
+#[derive(Serialize, TS)]
+struct Profile {
+    name: String,
+    email: String,
+    /// The address waiting to be confirmed, while one is.
+    pending_email: Option<String>,
+    #[ts(as = "Option<String>")]
+    locale: Option<crate::models::StoredLocale>,
+    appearance: Appearance,
+    avatar: Option<String>,
+}
+
+pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<inertia::Page> {
+    let confirmation = Confirmation::of(&user, &session).await?;
+    let mcp = mcp_tokens::section(&user).await?;
+    let agents = mcp
+        .is_some()
+        .then(|| laravel::url::route(laravel_rust_oauth::connections::index, ()))
+        .transpose()?;
+
+    Ok(Edit {
+        profile: Profile {
+            avatar: user.avatar.as_deref().map(crate::avatar::url).transpose()?,
+            name: user.name,
+            email: user.email,
+            pending_email: user.pending_email,
+            locale: user.locale,
+            appearance: user.appearance,
+        },
+        security: laravel::url::route(security::show::<User>, ())?,
+        confirmation,
+        mcp,
+        agents,
+    }
+    .render())
+}
+
+/// Deletes the account of whoever is signed in and signs them out: the browser forgets the pages of the account.
+pub async fn destroy(
+    session: Browser,
+    auth: Auth<User>,
+    Valid(input): Valid<DeletedAccount>,
+) -> laravel::Result<Redirect> {
+    users::delete_own(Through::browser(&session), input).await?;
+    auth.logout().await?;
+    laravel::inertia::clear_history()?;
+
+    Toast::success("app.profile.deleted").flash()?;
+
+    Ok(Redirect::to(laravel::url::route(sessions::create, ())?))
+}
+
+pub async fn update(
+    Authenticated(mut user): Authenticated<User>,
+    session: Session,
+    Valid(input): Valid<ChangedProfile>,
+) -> laravel::Result<Redirect> {
+    let me = user.clone();
+    let sudo = Sudo::current(&session, &me);
+    let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref()).await?;
+
+    Toast::success(match requested {
+        Requested::Pending => "app.email_change.pending",
+        Requested::Unchanged | Requested::Changed => "app.profile.saved",
+    })
+    .flash()?;
+
+    Ok(Redirect::back())
+}

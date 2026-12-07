@@ -1,0 +1,230 @@
+use std::time::Duration;
+
+use laravel::db;
+use laravel::mail::{self, Address};
+use laravel::model::update;
+use laravel::prelude::*;
+use laravel::rate_limit::Limit;
+use laravel::url;
+use laravel::validation::invalid;
+use laravel_rust_localization::{in_locale_of, trans, trans_with};
+
+use laravel_rust_authentication::{Methods, Sudo, sessions};
+
+use crate::features::MailStatus;
+use crate::http::handlers::profile;
+use crate::http::handlers::profile::email_confirmation;
+use crate::mail::{ConfirmNewEmail, EmailChangeRequested, EmailTaken, LINK_MINUTES};
+use crate::models::User;
+use crate::support::throttle;
+
+/// At most one email a minute about an account's new address, so nobody floods a mailbox with them.
+const MAILS_PER_ACCOUNT: Limit = Limit::per_minute(1);
+
+/// What asking for a new address did.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Requested {
+    /// The address is the one in use.
+    Unchanged,
+    /// Without email verification in effect, the address changed right away.
+    Changed,
+    /// The address waits for its link; until then the old one counts.
+    Pending,
+}
+
+/// Saves `name` and moves `user` to `email`, once they confirmed who they are in this browser (`sudo`), so a session
+/// someone else holds isn't enough. With email verification in effect, the address only waits until a link sent there
+/// confirms it, and the old address hears about it. Whether another account has the address never shows before the
+/// confirmation, and while waiting not at all: that address gets a note instead of a link.
+pub async fn request(
+    user: &mut User,
+    name: &str,
+    email: &str,
+    sudo: Option<&Sudo<'_, User>>,
+) -> laravel::Result<Requested> {
+    if email == user.email {
+        update!(user { name: name }).await?;
+        return Ok(Requested::Unchanged);
+    }
+    if sudo.is_none() {
+        invalid!(email => trans("validation.authentication_confirm_first"));
+    }
+
+    // A link that can't go out would leave the address waiting for ever...
+    if !Methods::in_effect().await?.email_verification() || !MailStatus::current().await?.is_working() {
+        change_now(user, name, email).await?;
+        return Ok(Requested::Changed);
+    }
+
+    if let Some(wait) = mail_throttled(user).await? {
+        invalid!(email => wait);
+    }
+    update!(user {
+        name: name,
+        pending_email: Some(email),
+    })
+    .await?;
+    send_link(user, email).await?;
+    in_locale_of(
+        user,
+        mail::to(&*user).queue(EmailChangeRequested {
+            masked: masked(email),
+            profile: route!(profile::edit)?,
+            reset: forgot_password_page().await?,
+        }),
+    )
+    .await?;
+
+    Ok(Requested::Pending)
+}
+
+/// Sends the waiting address a new link, when the last one expired or got lost.
+pub async fn resend(user: &User) -> laravel::Result<()> {
+    let Some(email) = user.pending_email.as_deref() else {
+        invalid!(pending_email => trans("app.email_change.nothing_pending"));
+    };
+    // Under the buttons that resend, where the profile shows it...
+    if let Some(wait) = mail_throttled(user).await? {
+        invalid!(pending_email => wait);
+    }
+
+    send_link(user, email).await
+}
+
+/// Drops the waiting address, which kills every link sent to it.
+pub async fn discard(user: &mut User) -> laravel::Result<()> {
+    update!(user {
+        pending_email: None::<String>
+    })
+    .await?;
+
+    Ok(())
+}
+
+/// Whether a link for `email` may still confirm it for `user`: only the newest address asked for counts.
+#[must_use]
+pub fn is_link_valid(user: &User, email: &str) -> bool {
+    user.pending_email.as_deref() == Some(email)
+}
+
+/// Makes the waiting `email` the account's address, verified, if it is still the one waiting and no other account
+/// took it meanwhile. Reset links sent to the old address die with it, as the framework ties them to the address.
+pub async fn confirm(user: &User, email: &str) -> laravel::Result<()> {
+    if !is_link_valid(user, email) {
+        invalid!(email => trans("app.email_change.link_invalid"));
+    }
+
+    // Decided in one statement, so a link for an older address, a second click or an account taking the address
+    // in between all change nothing; two accounts confirming at once leave it to the unique index...
+    let now = laravel::now();
+    db::transaction(async |_| {
+        let moved = db::query!(
+            "UPDATE users SET email = pending_email, pending_email = NULL, email_verified_at = {now}, updated_at = {now}
+                WHERE id = {user.id} AND pending_email = {email}
+                AND NOT EXISTS (SELECT 1 FROM users AS other WHERE other.email = {email})
+                RETURNING *"
+        )
+        .select_as::<User>()
+        .await;
+
+        let moved = match moved {
+            Ok(mut moved) => moved.pop(),
+            Err(error) if db::is_unique_violation(&error) => invalid!(email => trans("app.email_change.taken")),
+            Err(error) => return Err(error),
+        };
+        let Some(moved) = moved else {
+            if is_link_valid(&User::find_or_fail(user.id).await?, email) {
+                invalid!(email => trans("app.email_change.taken"));
+            }
+            invalid!(email => trans("app.email_change.link_invalid"));
+        };
+
+        laravel_rust_audit::audit_updated(user, &moved).await
+    })
+    .await
+}
+
+async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result<()> {
+    if User::query().filter(User::email.eq(email)).exists().await? {
+        invalid!(email => trans("app.email_change.taken"));
+    }
+
+    let changed = update!(user {
+        name: name,
+        email: email,
+        pending_email: None::<String>,
+    })
+    .await;
+
+    match changed {
+        Err(error) if db::is_unique_violation(&error) => invalid!(email => trans("app.email_change.taken")),
+        changed => changed,
+    }
+}
+
+/// The page to ask for a reset link, while resetting is possible.
+async fn forgot_password_page() -> laravel::Result<Option<String>> {
+    if !Methods::in_effect().await?.password_reset() {
+        return Ok(None);
+    }
+
+    laravel::url::route(laravel_rust_authentication::passwords::create, ()).map(Some)
+}
+
+/// Counts an email about the account's new address, or says how long to wait for the next one.
+async fn mail_throttled(user: &User) -> laravel::Result<Option<String>> {
+    let key = format!("email-change-mail:{}", user.id);
+
+    Ok(throttle::attempt(&key, MAILS_PER_ACCOUNT)
+        .await?
+        .map(|seconds| trans_with("app.email_change.mail_throttled", [("seconds", seconds)])))
+}
+
+// The address of another account gets a note rather than a link, in its owner's language, so asking never tells
+// whether it is taken...
+async fn send_link(user: &User, email: &str) -> laravel::Result<()> {
+    if let Some(owner) = User::query().filter(User::email.eq(email)).first().await? {
+        return in_locale_of(
+            &owner,
+            mail::to(&owner).queue(EmailTaken {
+                login: laravel::url::route(sessions::create, ())?,
+            }),
+        )
+        .await;
+    }
+
+    let url = url::temporary_signed_route(
+        email_confirmation::edit,
+        Duration::from_mins(LINK_MINUTES),
+        [("user", user.id.to_string()), ("email", email.to_owned())],
+    )?;
+
+    in_locale_of(
+        user,
+        mail::to(Address::new(email).with_name(&user.name)).queue(ConfirmNewEmail {
+            url,
+            minutes: LINK_MINUTES,
+        }),
+    )
+    .await
+}
+
+/// `anna@example.com` as `a…@example.com`: enough to recognise one's own address, too little to learn a new one.
+/// `email` with only the first letter and the domain shown, for a mail to another address.
+pub(crate) fn masked(email: &str) -> String {
+    let (local, domain) = email.split_once('@').unwrap_or((email, ""));
+    let first: String = local.chars().take(1).collect();
+
+    format!("{first}…@{domain}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::masked;
+
+    #[test]
+    fn masking_keeps_the_first_letter_and_the_domain() {
+        assert_eq!(masked("anna@example.com"), "a…@example.com");
+        assert_eq!(masked("ä@example.org"), "ä…@example.org");
+    }
+}

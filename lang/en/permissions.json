@@ -1,0 +1,23 @@
+{
+    "groups": {
+        "administration": "Administration",
+        "mcp": "MCP",
+        "audit": "Audit log",
+        "notes": "Notes"
+    },
+    "administration": {
+        "roles": "Manage roles",
+        "users": "Manage users",
+        "service_accounts": "Manage service accounts"
+    },
+    "mcp": {
+        "use": "Use MCP",
+        "manage": "Manage MCP"
+    },
+    "audit": {
+        "view": "Read the audit log"
+    },
+    "notes": {
+        "manage": "Keep notes"
+    }
+}

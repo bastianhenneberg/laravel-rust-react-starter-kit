@@ -1,0 +1,65 @@
+{
+    "name": "laravel-rust-react-starter-kit",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "concurrently --kill-others --names server,queue,vite --prefix-colors blue,green,magenta \"npm run dev:server\" \"npm run dev:queue\" \"npm run dev:vite\"",
+        "dev:server": "nodemon --watch src --watch database/migrations --watch database/schema --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,sql,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- wayfinder:generate && cargo run\"",
+        "dev:queue": "nodemon --watch src --watch database/migrations --watch database/schema --watch Cargo.toml --watch Cargo.lock --watch .env --ext rs,sql,toml,lock,env --delay 300ms --signal SIGTERM --exec \"cargo run --quiet -- queue:work\"",
+        "dev:vite": "vp -C . dev",
+        "build": "vp -C . build",
+        "build:ssr": "vp -C . build && vp -C . build --ssr",
+        "ssr": "node bootstrap/ssr/app.js",
+        "test": "vp test",
+        "types:check": "tsc --noEmit",
+        "check": "vp check",
+        "check:fix": "vp check --fix",
+        "knip": "knip"
+    },
+    "dependencies": {
+        "@fontsource-variable/figtree": "^5.3.0",
+        "@fontsource-variable/instrument-sans": "^5.3.0",
+        "@fontsource-variable/lora": "^5.3.0",
+        "@fontsource-variable/nunito-sans": "^5.3.0",
+        "@inertiajs/react": "^3.8.0",
+        "@inertiajs/vite": "^3.8.0",
+        "@tailwindcss/vite": "^4.3.3",
+        "@tanstack/react-table": "^9.3.1",
+        "@types/react": "^19.3.0",
+        "@types/react-dom": "^19.3.0",
+        "@vitejs/plugin-react": "^6.1.1",
+        "class-variance-authority": "^0.7.1",
+        "cn": "^0.5.2",
+        "get-nonce": "^1.0.1",
+        "input-otp": "^1.5.0",
+        "lucide-react": "^1.86.0",
+        "radix-ui": "^1.8.1",
+        "react": "^19.3.0",
+        "react-day-picker": "^10.0.2",
+        "react-dom": "^19.3.0",
+        "react-easy-crop": "^6.2.5",
+        "sonner": "^2.0.8",
+        "tailwindcss": "^4.3.3",
+        "tw-animate-css": "^1.4.0",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "devDependencies": {
+        "@testing-library/dom": "^10.4.2",
+        "@testing-library/react": "^16.3.3",
+        "@testing-library/user-event": "^14.6.14",
+        "@types/node": "^22.13.5",
+        "concurrently": "^10.0.6",
+        "happy-dom": "^21.0.4",
+        "knip": "6.50.0",
+        "laravel-vite-plugin": "^3.2.0",
+        "nodemon": "3.1.11",
+        "typescript": "^7.0.2",
+        "vite-plus": "1.8.0"
+    },
+    "overrides": {
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001"
+    },
+    "engines": {
+        "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
+    }
+}

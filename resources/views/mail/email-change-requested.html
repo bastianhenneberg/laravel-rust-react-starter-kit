@@ -1,0 +1,14 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ t("mail.email_change.notice.heading") }}</h1>
+    <p>{{ t("mail.email_change.notice.body", app=app_name, email=masked) }}</p>
+    <p>{{ t("mail.email_change.notice.not_you") }}</p>
+
+    {{ mail.button(t("mail.email_change.notice.button"), profile) }}
+
+    {% if reset %}
+        <p>{{ t("mail.email_change.notice.forgot") }} <a href="{{ reset }}">{{ t("mail.already_registered.reset") }}</a></p>
+    {% endif %}
+{% endblock %}

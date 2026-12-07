@@ -1,0 +1,25 @@
+{
+    "mail": {
+        "new_issue": "New error in :origin",
+        "issue_back": "Error back in :origin",
+        "more_issues": {
+            "one": ":count more new error",
+            "other": ":count more new errors"
+        },
+        "explained": "More new errors came up in the last hour than the monitor mails about one by one.",
+        "error": "Error",
+        "place": "Where",
+        "code": "In the code",
+        "open": "Open in the monitor"
+    },
+    "mcp": {
+        "overview": "The monitor at a glance over the last hour, day or week: open and new errors, requests, the share that failed, the 95th percentile of the response time and the slowest pages.",
+        "issues": "The error groups, one for each place in the code that fails, those that failed last first, 25 to a page: open ones unless asked otherwise, narrowed down by where they fail.",
+        "issue": "One error group with how often it failed in each hour of the last seven days.",
+        "resolve": "Marks an error group resolved. If it fails again, it is open again and announced again by mail.",
+        "reopen": "Opens a resolved error group again.",
+        "routes": "The pages with their response times over the last hour, day or week: count, failures, median, 95th and 99th percentile and longest, within 4.5 % of the exact value.",
+        "queries": "The database queries that took longer than their threshold, by their shape with every value as `?`, the longest altogether first.",
+        "jobs": "The queued jobs with their run times over the last hour, day or week, and the open error groups of jobs that failed for good."
+    }
+}

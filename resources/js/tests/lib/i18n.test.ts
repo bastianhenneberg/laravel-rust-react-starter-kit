@@ -1,0 +1,42 @@
+import { choose } from '@/lib/choose';
+import { fill, isMessage, lookUp } from '@/lib/i18n';
+import { describe, expect, it } from 'vite-plus/test';
+
+const translations = {
+    app: {
+        codes: { one: ':count code for :name', other: ':count codes for :name' },
+        fallback: { '@locale': 'en', one: ':count file', other: ':count files' },
+        none: { '=0': 'No codes', one: ':count code', other: ':count codes' },
+        nested: { group: { text: 'A text' } },
+    },
+};
+
+/** As the data table reads its plural messages: the form for `count`, its placeholders filled. */
+function plural(key: string, locale: string, count: number, replace: Record<string, string> = {}) {
+    const found = lookUp(translations, key);
+
+    return isMessage(found) ? fill(choose(found, count, locale), { count, ...replace }) : key;
+}
+
+describe('plural messages', () => {
+    it('chooses the form by the number and fills :count and the rest', () => {
+        expect(plural('app.codes', 'en', 1, { name: 'Ada' })).toBe('1 code for Ada');
+        expect(plural('app.codes', 'de', 2, { name: 'Ada' })).toBe('2 codes for Ada');
+    });
+
+    it('takes an exact number before the form', () => {
+        expect(plural('app.none', 'en', 0)).toBe('No codes');
+        expect(plural('app.none', 'en', 1)).toBe('1 code');
+    });
+
+    it('chooses a message from a fallback by the rules of its own language', () => {
+        // French counts 0 as one, English as other...
+        expect(plural('app.fallback', 'fr', 0)).toBe('0 files');
+        expect(plural('app.codes', 'fr', 0, { name: 'Ada' })).toBe('0 code for Ada');
+    });
+
+    it('takes no group of groups for a message', () => {
+        expect(isMessage(lookUp(translations, 'app.nested'))).toBe(false);
+        expect(plural('app.missing', 'en', 3)).toBe('app.missing');
+    });
+});

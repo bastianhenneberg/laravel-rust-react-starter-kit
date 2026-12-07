@@ -1,0 +1,6 @@
+{% extends "laravel::mail.message" %}
+
+{% block content %}
+    <h1>{{ t("mail.test.heading") }}</h1>
+    <p>{{ t("mail.test.body", app=app_name) }}</p>
+{% endblock %}

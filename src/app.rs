@@ -1,0 +1,165 @@
+use laravel::cookie::EncryptCookies;
+use laravel::foundation::ApplicationBuilder;
+use laravel::prelude::*;
+use laravel::validation::InvalidInput;
+use laravel::{Application, inertia, model};
+use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
+use laravel_rust_devtools::DevtoolsServiceProvider;
+use laravel_rust_localization::{LocalizationExt, Scope, ValidationTranslator};
+use laravel_rust_monitor::MonitorServiceProvider;
+use laravel_rust_oauth::OAuthServiceProvider;
+use laravel_rust_permissions::{PermissionsServiceProvider, roles};
+use laravel_rust_wayfinder::WayfinderServiceProvider;
+
+use laravel_rust_authentication::AuthenticationServiceProvider;
+
+use crate::actions::current_password::RolePasswords;
+use crate::config::proxies::Proxies;
+use crate::features::{Devtools, MailStatus};
+use crate::http::handlers::home;
+use crate::http::middleware::{HandleInertiaRequests, LoadFeaturesFirst, user_locale};
+use crate::http::security_headers;
+use crate::http::toast::Toast;
+use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
+use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS};
+use crate::routes;
+use crate::support::printable::CONTROL_CHARACTERS;
+use crate::support::smtp::{self, SmtpTransport};
+use crate::{mcp, modules, permissions};
+
+laravel::db::migrations!(fn migrations = "database/migrations");
+
+/// What every API token of this app starts with, so that secret scanners tell them apart from other apps' tokens.
+/// Changing it ends no token: each keeps the prefix it was issued with.
+pub const TOKEN_PREFIX: &str = "app";
+
+/// Every message translated under `validation.<name>`: the app's own and those the packages name themselves.
+pub fn validation_templates() -> impl Iterator<Item = (&'static str, &'static str)> {
+    [("control_characters", CONTROL_CHARACTERS)]
+        .into_iter()
+        .chain(laravel_rust_permissions::MESSAGES.iter().copied())
+        .chain(laravel_rust_mcp_access::MESSAGES.iter().copied())
+        .chain(laravel_rust_api_tokens::MESSAGES.iter().copied())
+        .chain(laravel_rust_authentication::MESSAGES.iter().copied())
+}
+
+/// `errors` in the language of the current scope, where no request's middleware translates them: an MCP call or a
+/// console command.
+pub(crate) fn translate_errors(errors: InvalidInput) -> InvalidInput {
+    let Some(scope) = Scope::current() else {
+        return errors;
+    };
+
+    ValidationTranslator::with_templates(scope.translator().clone(), validation_templates())
+        .translate(&errors, scope.locale())
+        .unwrap_or(errors)
+}
+
+pub fn configure() -> ApplicationBuilder {
+    Application::configure()
+        .with_migrations(migrations())
+        .with_schema(laravel::db::schema!("database/schema"))
+        .with_auth(|auth, _| {
+            auth.session::<model::Users<User>>();
+            // The package's login page is where a guest is sent...
+            auth.discover("laravel_rust_authentication");
+        })
+        // The default language is APP_LOCALE, so each customer's instance can choose its own...
+        .with_localization_config(|localization| {
+            for (name, english) in validation_templates() {
+                localization.add_validation_template(name, english);
+            }
+        })
+        .with_errors(|errors, _| {
+            // Only where the browser doesn't vouch for its own origin (plain HTTP, older browsers) does a
+            // form whose session expired fail the CSRF check; elsewhere the login page tells them...
+            errors.respond(|response, _error, request| {
+                if response.status() == 419 && request.header("X-Inertia").is_some() {
+                    return Toast::info("app.page_expired")
+                        .with(Redirect::back().status(303))
+                        .into_response();
+                }
+                // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end...
+                if response.status() == 404
+                    && request.header("X-Inertia").is_some()
+                    && (request.route_is(roles::edit)
+                        || request.route_is(roles::update)
+                        || request.route_is(roles::destroy))
+                    && let Ok(list) = route!(roles::index)
+                {
+                    return Toast::error("app.roles.gone")
+                        .with(Redirect::to(list).status(303))
+                        .into_response();
+                }
+
+                response
+            });
+        })
+        .with_services(|app| {
+            app.mail().extend(smtp::DRIVER, async |_app, mailer| {
+                SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
+            });
+            // Replaces the permissions package's catalog of everything declared with the one of the modules that are
+            // on, built for each request...
+            app.bind(async |_app| permissions::catalog().await);
+        })
+        .with_providers(|providers| {
+            providers.add(LoadFeaturesFirst);
+            let authentication = AuthenticationServiceProvider::<User>::new()
+                .home(home::show)
+                .two_factor_setup(laravel_rust_authentication::security::show::<User>)
+                .mail_works(|| async { Ok(MailStatus::current().await?.is_working()) });
+            // No test asks Have I Been Pwned over the network; the sign-in still takes the way through it...
+            #[cfg(feature = "testing")]
+            let authentication = authentication.fake_breach_service();
+            providers.add(authentication);
+            providers.add(
+                PermissionsServiceProvider::new::<User>(permissions::declared())
+                    .keep_for_self([MANAGE_USERS, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_MCP])
+                    .confirm_passwords_with(RolePasswords)
+                    .other_holders([SERVICE_ACCOUNT_TABLES]),
+            );
+            providers.add(
+                ApiTokensServiceProvider::new::<User>()
+                    .prefix(TOKEN_PREFIX)
+                    .abilities(Abilities::new(laravel_rust_mcp_access::abilities::<mcp::Area>())),
+            );
+            providers.add(
+                OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
+                    .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
+                    .service_accounts::<ServiceAccount>(),
+            );
+            providers.add(mcp::McpProvider);
+            providers.add(MonitorServiceProvider::<User>::new());
+            providers.add(crate::audit::provider());
+            modules::register(providers);
+            providers.add(DevtoolsServiceProvider::new().with_admitting_gate(Devtools));
+            providers.add(WayfinderServiceProvider::new());
+            providers.add(security_headers::provider());
+        })
+        .with_routing(|routing, _| {
+            routing
+                .web(routes::web::routes)
+                .api(|route| {
+                    laravel_rust_mcp_access::routes::<mcp::Actor>(route);
+                    laravel_rust_oauth::client_routes(route);
+                })
+                .api_prefix("")
+                .health("/up");
+        })
+        .with_middleware(|middleware, config| {
+            middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
+            // The sidebar writes this cookie itself in the browser...
+            middleware.replace(EncryptCookies::except(["sidebar_state"]));
+
+            middleware.web(|web| {
+                // Before Inertia, so the shared props already speak the user's language...
+                web.append(user_locale)
+                    .append(inertia::middleware(HandleInertiaRequests));
+            });
+        })
+}
+
+pub fn create() -> Application {
+    configure().create()
+}

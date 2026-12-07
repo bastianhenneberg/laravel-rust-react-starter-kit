@@ -1,0 +1,13 @@
+{
+    "not_found": "Not found.",
+    "forbidden": "You may not do that.",
+    "too_many_attempts": "Too many attempts. Try again in a moment.",
+    "try_again_in": {
+        "one": "Too many attempts. Try again in :count second.",
+        "other": "Too many attempts. Try again in :count seconds."
+    },
+    "failed": "Something went wrong.",
+    "tokens": {
+        "write": "Change things through MCP"
+    }
+}

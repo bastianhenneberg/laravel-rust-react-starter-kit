@@ -1,0 +1,5 @@
+<!-- A neutral mark for the starter kit. Replace logo.svg, logo-dark.svg and favicon.svg with your app's own. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect x="12" y="12" width="54" height="54" rx="13" fill="none" stroke="#1e293b" stroke-width="10"/>
+  <rect x="38" y="38" width="50" height="50" rx="11" fill="#64748b"/>
+</svg>

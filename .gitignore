@@ -1,0 +1,23 @@
+# Rust
+/target
+
+# Node and Vite
+/node_modules
+/.vite
+
+# Vite build output and dev server hot file
+/public/build
+/public/hot
+
+# Vite SSR bundle
+/bootstrap/ssr
+
+# Traces of the developer tools, written by every process of the app in development
+/storage/devtools
+
+# Local environment
+.env
+/.cargo/config.local.toml
+
+# Releases built by deploy/build-release.sh
+/dist

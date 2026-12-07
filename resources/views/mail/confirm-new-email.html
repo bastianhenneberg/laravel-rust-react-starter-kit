@@ -1,0 +1,15 @@
+{% extends "laravel::mail.message" %}
+{% import "laravel::mail.components" as mail %}
+
+{% block content %}
+    <h1>{{ t("mail.email_change.confirm.heading") }}</h1>
+    <p>{{ t("mail.email_change.confirm.body", app=app_name) }}</p>
+
+    {{ mail.button(t("mail.email_change.confirm.button"), url) }}
+
+    <p>{{ t("mail.email_change.confirm.expires", minutes=minutes) }}</p>
+{% endblock %}
+
+{% block subcopy %}
+    {% call mail.subcopy() %}{{ t("mail.password_reset.fallback") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+{% endblock %}

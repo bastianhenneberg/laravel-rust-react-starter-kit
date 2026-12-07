@@ -1,0 +1,97 @@
+[package]
+name = "laravel-rust-react-starter-kit"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+license = "MIT OR Apache-2.0"
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+# The helpers of the app's tests, kept out of the binary that runs in production.
+[features]
+testing = ["dep:totp-rs", "laravel-rust-authentication/testing"]
+
+[workspace]
+
+# Shared by the app and every package; the CI turns every warning into an error.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+redundant_clone = "warn"
+needless_collect = "warn"
+# No leftovers: debug output, unfinished code, and silenced lints must say why.
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+allow_attributes = "warn"
+allow_attributes_without_reason = "warn"
+# Packages opt back in from their lib.rs: their public API is documented, the app's isn't...
+missing_errors_doc = "allow"
+must_use_candidate = "allow"
+
+[lints]
+workspace = true
+
+# laravel::db::migrations! loads the migrations, no `mod` line does.
+[package.metadata.cargo-shear]
+ignored-paths = ["database/migrations/*.rs"]
+
+[dependencies]
+# Codes of an authenticator app for the tests' accounts with a second factor, only with `testing`: the crate the
+# authentication package checks them with (MIT, maintained).
+totp-rs = { version = "6", default-features = false, features = ["std"], optional = true }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+# Reads TRUSTED_PROXIES with the parser the framework itself uses (MIT/Apache-2.0, already in the tree through it).
+ipnet = "2.12"
+laravel-rust-localization = "0.2.0"
+laravel-rust-api-tokens = "0.3.1"
+# Sign-in, second factor, sudo, devices and their pages, our own crate (MIT).
+laravel-rust-authentication = { version = "0.5.3", features = ["ui", "mcp-access"] }
+laravel-rust-mcp-access = { version = "0.3.0", features = ["ui", "typescript"] }
+laravel-rust-oauth = { version = "0.1.2", features = ["ui"] }
+# Production errors, slow pages and queries, failed jobs and a mail on a new error, our own crate (MIT).
+laravel-rust-monitor = { version = "0.2.1", features = ["ui", "typescript", "mcp"] }
+# Who changed what on which record and when, with its pages and MCP tools, our own crate (MIT).
+laravel-rust-audit = { version = "0.2.0", features = ["ui", "mcp"] }
+laravel-rust-permissions = { version = "0.3.3", features = ["ui", "typescript"] }
+# Browser security headers with a nonce-based Content Security Policy, our own crate (MIT).
+laravel-rust-security-headers = "0.1.0"
+laravel-rust = { version = "0.2", features = ["database-postgres", "redis", "sqs"] }
+# Developer toolbar, our own crate (MIT): a release build contains none of it.
+laravel-rust-devtools = "0.4.0"
+# Typed TypeScript route functions and page props; the framework has no generator of its own.
+laravel-rust-wayfinder = "0.2.0"
+lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "rt", "time"] }
+tracing = "0.1"
+# Writes the TypeScript of the types the pages' props use, through laravel-rust-wayfinder's
+# `#[derive(Page)]` (MIT, the most used Rust-to-TypeScript crate; its `TS` is part of wayfinder's API).
+ts-rs = "12"
+unicode-general-category = "1.1"
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[dev-dependencies]
+# The app's own test helpers, for its integration tests.
+app = { package = "laravel-rust-react-starter-kit", path = ".", features = ["testing"] }
+tokio = { version = "1", features = ["net", "io-util", "macros", "rt", "time"] }
+# Codes of an authenticator app, to sign in with a second factor set up before the authentication package: the crate
+# the package checks them with (MIT, maintained), so the test computes them as an app does.
+totp-rs = { version = "6", default-features = false, features = ["std"] }

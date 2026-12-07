@@ -1,0 +1,69 @@
+{
+    "footer": "© :app. All rights reserved.",
+    "test": {
+        "subject": "Test email: email delivery works",
+        "heading": "Email delivery works",
+        "body": "This email comes from :app. You requested it on the “Sign-in” page to check email delivery."
+    },
+    "password_reset": {
+        "fallback": "If the button doesn't work, paste this address into your browser:"
+    },
+    "already_registered": {
+        "reset": "Choose a new one"
+    },
+    "set_password": {
+        "subject": "Your account is active",
+        "heading": "Choose your password",
+        "body": "An administrator activated your account at :app. Use the button to choose your password; that also verifies your address.",
+        "button": "Choose password",
+        "expires": "The link works for :minutes minutes.",
+        "again_forgot": "After that, get a new one through “Forgot your password?” or from an administrator.",
+        "again_admin": "After that, an administrator can send you a new one."
+    },
+    "email_change": {
+        "confirm": {
+            "subject": "Confirm your new address",
+            "heading": "Confirm your new address",
+            "body": "You want to sign in to :app with this address from now on. The button confirms it; you need to be signed in.",
+            "button": "Confirm new address",
+            "expires": "The link works for :minutes minutes. If this wasn't you, ignore this email; nothing changes without confirmation."
+        },
+        "notice": {
+            "subject": "Your address is about to change",
+            "heading": "Your address is about to change",
+            "body": "The new address :email was entered for your :app account. It only counts once the link in the email sent to it is confirmed; until then this address remains your sign-in.",
+            "not_you": "If this wasn't you, sign in, discard the change in your profile and change your password: someone else knows it.",
+            "button": "Go to profile",
+            "forgot": "Don't have your password at hand?"
+        },
+        "taken": {
+            "subject": "This address already has an account",
+            "heading": "This address already has an account",
+            "body": "Someone wanted to move the sign-in of a :app account to this address. An account with it already exists, so nothing changes.",
+            "button": "Sign in",
+            "not_you": "If this wasn't you, you can ignore this email."
+        }
+    },
+    "setting_opened": {
+        "subject": "A sign-in setting was loosened",
+        "heading": "A sign-in setting was loosened",
+        "body": ":name opened a sign-in setting at :app:",
+        "not_wanted": "You get this email as a super admin. If this wasn't agreed, check the settings and the log.",
+        "button": "Open sign-in settings",
+        "second_factor_no_longer_required": "A second factor is no longer required of everyone.",
+        "second_factor_off": "Two-factor sign-in is switched off: nobody can set up a second factor any more.",
+        "managers_no_longer_need_second_factor": "Super admins and user managers no longer need a second factor.",
+        "magic_link_for_everyone": "Sign-in links now sign in accounts without a second factor, too.",
+        "magic_link_longer_than_recommended": "Sign-in links now work longer than the recommended 10 minutes.",
+        "registration_opened": "Anyone may now register themselves.",
+        "new_device_mail_off": "The email about a sign-in on a new device is off.",
+        "password_reset_on": "A forgotten password can be reset by mail again.",
+        "something": "A setting protects less now."
+    },
+    "address_moved": {
+        "subject": "Your account now signs in with another address",
+        "heading": "Your sign-in address was changed",
+        "body": ":by changed the sign-in address of your :app account to :email on :at. This address no longer signs you in, and links such as to reset the password go to the new one from now on.",
+        "not_expected": "If you didn't expect this, contact :by or your administrators right away: someone else may now be able to reset your password."
+    }
+}

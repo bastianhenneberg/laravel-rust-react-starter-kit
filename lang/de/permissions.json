@@ -1,0 +1,23 @@
+{
+    "groups": {
+        "administration": "Administration",
+        "mcp": "MCP",
+        "audit": "Änderungsprotokoll",
+        "notes": "Notizen"
+    },
+    "administration": {
+        "roles": "Rollen verwalten",
+        "users": "Benutzer verwalten",
+        "service_accounts": "Dienstkonten verwalten"
+    },
+    "mcp": {
+        "use": "MCP nutzen",
+        "manage": "MCP verwalten"
+    },
+    "audit": {
+        "view": "Änderungsprotokoll lesen"
+    },
+    "notes": {
+        "manage": "Notizen führen"
+    }
+}

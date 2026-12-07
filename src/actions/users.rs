@@ -1,0 +1,571 @@
+use std::collections::BTreeSet;
+
+use laravel::auth::Passwords;
+use laravel::console::Console;
+use laravel::db;
+use laravel::mail;
+use laravel::model::{create, update};
+use laravel::pagination::Paginator;
+use laravel::prelude::*;
+use laravel::validation::{InvalidInput, Sometimes, Validate, invalid};
+use laravel_rust_authentication::passwords::FirstPasswordLink;
+use laravel_rust_authentication::security_log;
+use laravel_rust_localization::{in_locale_of, locale, trans, trans_with};
+use laravel_rust_permissions::{
+    Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
+    is_same_holder,
+};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::actions::through::Through;
+use crate::actions::{email_change, registration, super_admin};
+use crate::avatar;
+use crate::features::MailStatus;
+use crate::http::listing::Direction;
+use crate::mail::AddressMoved;
+use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
+use crate::support::printable::Printable;
+
+/// A new account an administrator sets up. Its owner chooses the password through a link: no administrator knows it.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct NewUser {
+    #[validate(required, max_length(255), Printable)]
+    pub name: String,
+    #[validate(required, email, max_length(255), Printable)]
+    pub email: String,
+    #[validate(bail, distinct, max_items(50))]
+    pub roles: Option<Vec<i64>>,
+    #[validate(distinct)]
+    pub permissions: Option<Vec<String>>,
+}
+
+/// The first super admin of an installation, created at the console: as with [`NewUser`], they choose their password
+/// through a link.
+#[derive(Debug, Validate)]
+pub struct FirstSuperAdmin {
+    #[validate(required, max_length(255), Printable)]
+    pub name: String,
+    #[validate(required, email, max_length(255), Printable)]
+    pub email: String,
+}
+
+/// What an administrator changes about an account.
+#[laravel::input]
+#[validate(authorize(UserPolicy::update, route("user")))]
+pub struct ChangedUser {
+    #[validate(required, max_length(255), Printable)]
+    pub name: String,
+    #[validate(required, email, max_length(255), Printable)]
+    pub email: String,
+    /// Left out, the account stays switched on or off as it is.
+    pub is_active: Sometimes<bool>,
+    /// Left out, the roles stay as they are; sent empty or as `null`, none are left.
+    #[validate(bail, distinct, max_items(50))]
+    pub roles: Sometimes<Option<Vec<i64>>>,
+    /// Left out, the direct permissions stay as they are; sent empty or as `null`, none are left.
+    #[validate(distinct)]
+    pub permissions: Sometimes<Option<Vec<String>>>,
+}
+
+/// Users on one page of the list.
+pub const PER_PAGE: u64 = 25;
+
+/// What the user list sorts by.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum UserSort {
+    #[default]
+    Name,
+    Email,
+}
+
+/// Whether an account may sign in, as the list filters by it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum UserStatus {
+    Active,
+    Inactive,
+}
+
+impl UserStatus {
+    pub const ALL: [UserStatus; 2] = [UserStatus::Active, UserStatus::Inactive];
+}
+
+/// How the user list is narrowed and sorted, as the URL says.
+#[laravel::query]
+#[derive(Default)]
+pub struct UserFilter {
+    /// Part of a name or an address, in any case.
+    #[validate(max_length(255))]
+    pub search: Option<String>,
+    pub status: Option<UserStatus>,
+    pub role: Option<i64>,
+    pub sort: Option<UserSort>,
+    pub direction: Option<Direction>,
+    #[validate(min_value(1))]
+    pub page: Option<u64>,
+}
+
+impl UserFilter {
+    pub fn sorting(&self) -> (UserSort, Direction) {
+        (self.sort.unwrap_or_default(), self.direction.unwrap_or_default())
+    }
+}
+
+/// One page of the accounts `me` sees, narrowed and sorted as `filter` says; only a [super admin who is a
+/// person](sees_super_admins) sees the super admins.
+pub async fn page(me: &impl HasPermissions, filter: &UserFilter) -> laravel::Result<Paginator<User>> {
+    let mut query = User::query();
+    if !sees_super_admins(me) {
+        query = query.filter(User::is_super_admin.eq(false));
+    }
+    if let Some(term) = filter.search.as_deref().map(str::trim).filter(|term| !term.is_empty()) {
+        query = query.filter(User::name.contains(term) | User::email.contains(term));
+    }
+    if let Some(status) = filter.status {
+        query = query.filter(User::is_active.eq(status == UserStatus::Active));
+    }
+    if let Some(role) = filter.role {
+        let tables = HolderTables::USERS;
+        let holders = db::table(tables.roles)
+            .select([tables.key])
+            .filter(db::col("role_id").eq(role));
+        query = query.filter(User::id.is_in(holders));
+    }
+
+    let (sort, direction) = filter.sorting();
+    query = match sort {
+        UserSort::Name => query.order_by(direction.order(User::name)),
+        UserSort::Email => query.order_by(direction.order(User::email)),
+    };
+
+    query
+        .order_by(direction.order(User::id))
+        .paginate(PER_PAGE)
+        .page(filter.page)
+        .await
+}
+
+/// Creates the account with its access for `me`, who may hand out only what they hold, all or nothing. It starts
+/// switched on without a password anyone knows; the link to choose one confirms its address. Through a token it starts
+/// without access.
+pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUser) -> laravel::Result<User> {
+    if through.is_token() {
+        ensure_left_out_for_tokens([
+            ("roles", input.roles.is_some()),
+            ("permissions", input.permissions.is_some()),
+        ])?;
+    }
+    let email = input.email.to_lowercase();
+    ensure_email_free(&email, None).await?;
+    let roles = chosen_roles(input.roles).await?;
+    let permissions = chosen_permissions(input.permissions).await?;
+    // Once before saving, and once more under the lock...
+    ensure_may_grant(me, &roles, &permissions).await?;
+    // The link to the first password goes out only after the administrator confirmed who they are, and only if it
+    // arrives...
+    through.confirm_access_change()?;
+    ensure_mail_works("email", "validation.creation_needs_mail").await?;
+
+    let user = db::transaction(async |_| {
+        ensure_may_grant(me, &roles, &permissions).await?;
+
+        let user = create!(User {
+            name: input.name,
+            email,
+            email_verified_at: None::<laravel::time::Timestamp>,
+            is_active: true,
+            // Until its owner chooses, the account speaks its creator's language...
+            mail_locale: StoredLocale::offered(&locale().tag()),
+            password: registration::unusable_password(),
+        })
+        .await?;
+
+        user.sync_roles(&roles).await?;
+        user.sync_permissions(&permissions).await?;
+
+        Ok(user)
+    })
+    .await
+    .or_else(email_taken_meanwhile)?;
+
+    Ok(user)
+}
+
+/// Creates the installation's first super admin, switched on and waiting for their first password, while no active
+/// super admin exists. It takes the command's [`Console`], so only a console command reaches it: whoever runs it holds
+/// the server, as no request and no token does. With an active super admin, every further account comes from the
+/// browser, with sudo and their rights checked; the console then only lends the right with `super-admin`.
+pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperAdmin) -> laravel::Result<User> {
+    input.validate().await?;
+    let email = input.email.to_lowercase();
+    ensure_no_super_admin().await?;
+    ensure_email_free(&email, None).await?;
+
+    create!(User {
+        name: input.name,
+        email,
+        email_verified_at: None::<laravel::time::Timestamp>,
+        is_active: true,
+        is_super_admin: true,
+        mail_locale: StoredLocale::offered(&locale().tag()),
+        password: registration::unusable_password(),
+    })
+    .await
+    .or_else(email_taken_meanwhile)
+}
+
+/// Refuses while the installation has an active super admin. While every one of them still awaits their first password
+/// nobody can sign in to the browser, so the refusal names the command that makes them a new link.
+pub async fn ensure_no_super_admin() -> laravel::Result<()> {
+    let active = super_admin::active().await?;
+    if let Some(waiting) = active.first()
+        && active
+            .iter()
+            .all(|admin| admin.account_state() == AccountState::AwaitingPassword)
+    {
+        invalid!(super_admin => trans_with("validation.super_admin_awaits_password", [("email", waiting.email.as_str())]));
+    }
+    if !active.is_empty() {
+        invalid!(super_admin => trans("validation.super_admin_exists"));
+    }
+
+    Ok(())
+}
+
+/// What saving did beyond the changes themselves.
+#[derive(Debug, PartialEq, Eq)]
+#[must_use = "a moved account's old address learns of it only through `announce_move`"]
+pub struct Saved {
+    /// A sign-up nobody confirmed was switched on: its password is gone, and its address got a link to choose one.
+    pub handed_over: bool,
+    /// The address the account had before, when it moved to another, for [`announce_move`].
+    pub moved_from: Option<String>,
+}
+
+/// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them. Switching on a sign-up nobody
+/// confirmed hands it to whoever reads its mailbox, as the sign-up's password may be a stranger's. Nobody sets
+/// someone else's password: its owner chooses a new one through a reset link. A token changes neither address nor
+/// access, switches nobody back on, as that gives their access back, and doesn't switch
+/// a super admin on or off: only a person in the browser does.
+pub async fn update(
+    me: &impl HasPermissions,
+    through: Through<'_>,
+    user: &mut User,
+    changes: ChangedUser,
+) -> laravel::Result<Saved> {
+    let email = changes.email.to_lowercase();
+    let is_active = changes.is_active.present().copied().unwrap_or(user.is_active);
+    if through.is_token() {
+        ensure_left_out_for_tokens([
+            ("email", email != user.email),
+            ("roles", !changes.roles.is_missing()),
+            ("permissions", !changes.permissions.is_missing()),
+        ])?;
+        if user.is_super_admin && is_active != user.is_active {
+            invalid!(is_active => trans("validation.super_admin_switch_browser_only"));
+        }
+        if is_active && !user.is_active {
+            invalid!(is_active => trans("validation.reactivation_browser_only"));
+        }
+    }
+    // Locking yourself out needs a second administrator to undo...
+    if is_same_holder(me, user) && !is_active {
+        invalid!(is_active => trans("validation.deactivate_self"));
+    }
+
+    // The address leads to the password through a reset link: moving it is a change of access...
+    let moved_from = (email != user.email).then(|| user.email.clone());
+    if moved_from.is_some() {
+        through.confirm_access_change()?;
+    }
+    let handing_over = is_active && user.account_state() == AccountState::UnconfirmedSignUp;
+    if handing_over {
+        ensure_mail_works("is_active", "validation.activation_needs_mail").await?;
+        through.confirm_access_change()?;
+    }
+    ensure_email_free(&email, Some(user.id)).await?;
+    let roles = match changes.roles {
+        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
+        Sometimes::Missing => None,
+    };
+    let permissions = match changes.permissions {
+        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
+        Sometimes::Missing => None,
+    };
+    let roles_given = roles.as_deref().unwrap_or_default();
+    let permissions_given = permissions.as_deref().unwrap_or_default();
+    // As in `create`: refused before saving, and checked once more under the lock...
+    ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
+    if changes_access(user, roles.as_deref(), permissions.as_deref()).await? {
+        through.confirm_access_change()?;
+    }
+    let kept = laravel::resolve::<KeptForSelf>().await?;
+
+    db::transaction(async |_| {
+        ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
+
+        let held = if is_same_holder(me, user) {
+            kept.held_by(me).await?
+        } else {
+            Vec::new()
+        };
+
+        if !is_active && super_admin::is_last_active(user).await? {
+            invalid!(is_active => trans("validation.last_super_admin"));
+        }
+
+        if handing_over {
+            registration::discard_password(user).await?;
+        }
+
+        // An address the administrator sets counts right away, and no link for an older wish may replace it...
+        let pending_email = if email == user.email {
+            user.pending_email.clone()
+        } else {
+            None
+        };
+        update!(user {
+            name: changes.name,
+            email: email.clone(),
+            pending_email,
+            is_active,
+        })
+        .await?;
+
+        if let Some(roles) = &roles {
+            user.sync_roles(roles).await?;
+        }
+        if let Some(permissions) = &permissions {
+            user.sync_permissions(permissions).await?;
+        }
+
+        kept.ensure_still_held_by(me, &held).await
+    })
+    .await
+    .or_else(email_taken_meanwhile)?;
+
+    Ok(Saved {
+        handed_over: handing_over,
+        moved_from,
+    })
+}
+
+/// Tells the old address `from` that `user` signs in with another one now, and who moved it, and logs the move in the
+/// account's security log under whoever confirmed it in the browser: whoever took over a session of a manager can't
+/// move an account to their own mailbox, reset its password and sign in unseen (OWASP ASVS 6.3.7).
+pub async fn announce_move(through: Through<'_>, user: &User, from: &str, request: &Request) -> laravel::Result<()> {
+    let Some(sudo) = through.sudo() else {
+        invalid!(confirmation => trans("validation.authentication_confirm_first"));
+    };
+    security_log::address_changed(user, &sudo, request).await?;
+    let by = sudo.user().name.clone();
+
+    in_locale_of(
+        user,
+        mail::to(from).queue(AddressMoved {
+            masked: email_change::masked(&user.email),
+            by,
+            at: laravel::now().strftime("%Y-%m-%d %H:%M %Z").to_string(),
+        }),
+    )
+    .await
+}
+
+/// Sends `user`, switched on and still waiting for its first password, a link to choose it: when the account was just
+/// created or handed over, or the last link expired. Only an administrator who may look after the account and
+/// confirmed who they are sends one, with sudo in the browser or with their own token that may write among the users;
+/// one link of either kind goes out per account in 15 minutes.
+pub async fn send_password_link(
+    through: Through<'_>,
+    passwords: &Passwords<User>,
+    user: &User,
+    request: &Request,
+) -> laravel::Result<FirstPasswordLink> {
+    if user.account_state() != AccountState::AwaitingPassword {
+        invalid!(password_link => trans("validation.password_link_not_waiting"));
+    }
+    if !MailStatus::current().await?.is_working() {
+        invalid!(password_link => trans("validation.activation_needs_mail"));
+    }
+    let proof = through.manage_proof(user).await?;
+
+    registration::send_password_link(&proof, passwords, request).await
+}
+
+/// Deletes the account of someone else for `me`, who may [change](UserPolicy::update) it. Its tokens, the OAuth
+/// clients and grants built on them, its sessions, roles and permissions go with it; the logs keep its name. A token
+/// doesn't delete a super admin, as it doesn't switch one off, nor the account it acts for: a stolen token must not
+/// end the account that could see what it did. Your own account you delete in your profile.
+pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) -> laravel::Result<()> {
+    if is_same_holder(me, &user) {
+        if through.is_token() {
+            invalid!(user => trans("validation.delete_own_account_by_token"));
+        }
+        invalid!(user => trans("validation.delete_self_in_profile"));
+    }
+    if through.is_token() && user.is_super_admin {
+        invalid!(user => trans("validation.super_admin_delete_browser_only"));
+    }
+    through.confirm_access_change()?;
+
+    erase(user).await
+}
+
+/// The address of their own account, which its owner types to delete it, so a slip of the hand deletes nothing.
+#[laravel::input]
+#[validate(authenticated)]
+pub struct DeletedAccount {
+    #[validate(required, max_length(255))]
+    pub email: String,
+}
+
+/// Deletes the account of the person in the browser, who confirmed who they are and typed its address: as
+/// [`delete`], their own and nobody else's.
+pub async fn delete_own(through: Through<'_>, confirmed: DeletedAccount) -> laravel::Result<()> {
+    let Some(me) = through.person() else {
+        return Err(laravel::abort(403));
+    };
+    through.confirm_access_change()?;
+    // Addresses are stored in Unicode lower case, and the dialog compares the same way: `ÄNNE@…` is Änne's.
+    if confirmed.email.trim().to_lowercase() != me.email.to_lowercase() {
+        invalid!(email => trans("validation.delete_own_account_address"));
+    }
+
+    erase(me.clone()).await
+}
+
+/// Deletes the account at the console, which whoever holds the server runs: no rights to check, only the last active
+/// super admin stays.
+pub async fn delete_at_console(_console: &mut Console, user: User) -> laravel::Result<()> {
+    erase(user).await
+}
+
+/// One transaction: nothing kept for the account outlives it (its tokens and OAuth clients go in the model's
+/// `deleting` hook), and the picture's file goes once it is committed.
+async fn erase(user: User) -> laravel::Result<()> {
+    let picture = user.avatar.clone();
+
+    Box::pin(db::transaction(async |_| {
+        if super_admin::is_last_active(&user).await? {
+            invalid!(user => trans("validation.last_super_admin"));
+        }
+        laravel_rust_authentication::revoke_everything(&user).await?;
+        if let Some(name) = picture {
+            avatar::DeleteAvatar { name }.dispatch().await?;
+        }
+        user.delete().await?;
+
+        Ok(())
+    }))
+    .await
+}
+
+/// Two saves at once both find the address free; the unique index refuses the later one, which so gets the same
+/// answer as when it had come second.
+fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
+    if db::is_unique_violation(&error) {
+        invalid!(email => trans("validation.email_taken"));
+    }
+
+    Err(error)
+}
+
+// Checked against every account, the super admins hidden from `me` included: an address belongs to one account only.
+// So whoever manages users can tell that some account uses an address they guessed. Accepted,
+// as the answer names nothing about that account and it stays out of their reach...
+async fn ensure_email_free(email: &str, except: Option<i64>) -> laravel::Result<()> {
+    let mut others = User::query().filter(User::email.eq(email));
+    if let Some(id) = except {
+        others = others.filter(User::id.ne(id));
+    }
+
+    if others.exists().await? {
+        invalid!(email => trans("validation.email_taken"));
+    }
+
+    Ok(())
+}
+
+pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<Role>> {
+    let ids = ids.unwrap_or_default();
+    let roles = Role::query().filter(Role::id.is_in(ids.clone())).get().await?;
+
+    // Under the list rather than roles.0, where the form shows it...
+    if roles.len() != ids.len() {
+        invalid!(roles => trans("validation.permissions_unknown_role"));
+    }
+
+    Ok(roles)
+}
+
+/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
+pub(crate) async fn changes_access(
+    holder: &impl HasPermissions,
+    roles: Option<&[Role]>,
+    permissions: Option<&[Permission]>,
+) -> laravel::Result<bool> {
+    if let Some(roles) = roles {
+        let mut chosen: Vec<i64> = roles.iter().map(|role| role.id).collect();
+        let mut held: Vec<i64> = holder.roles().await?.iter().map(|role| role.id).collect();
+        chosen.sort_unstable();
+        held.sort_unstable();
+        if chosen != held {
+            return Ok(true);
+        }
+    }
+    if let Some(permissions) = permissions {
+        let chosen: BTreeSet<Permission> = permissions.iter().copied().collect();
+        return Ok(chosen != holder.direct_permissions().await?);
+    }
+
+    Ok(false)
+}
+
+pub(crate) async fn chosen_permissions(names: Option<Vec<String>>) -> laravel::Result<Vec<Permission>> {
+    laravel::resolve::<Catalog>()
+        .await?
+        .permissions(&names.unwrap_or_default())
+}
+
+/// Refuses each field a token sent that only the browser sets, all at once, rather than quietly leaving it as it is.
+fn ensure_left_out_for_tokens<const N: usize>(fields: [(&str, bool); N]) -> laravel::Result<()> {
+    let refused = fields
+        .into_iter()
+        .filter(|(_, sent)| *sent)
+        .fold(InvalidInput::new(), |refused, (field, _)| {
+            refused.with(field, trans("validation.browser_only"))
+        });
+
+    if refused.errors().is_empty() {
+        Ok(())
+    } else {
+        Err(refused.into())
+    }
+}
+
+// The owner chooses the password through the mailbox, so the link has to get there...
+async fn ensure_mail_works(field: &str, message: &str) -> laravel::Result<()> {
+    if MailStatus::current().await?.is_working() {
+        return Ok(());
+    }
+
+    Err(InvalidInput::new().with(field, trans(message)).into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A new status stops this match from compiling until it is listed in `ALL` too...
+    #[test]
+    fn every_status_is_offered() {
+        let offered = |status| match status {
+            UserStatus::Active | UserStatus::Inactive => UserStatus::ALL.contains(&status),
+        };
+
+        assert!([UserStatus::Active, UserStatus::Inactive].into_iter().all(offered));
+    }
+}

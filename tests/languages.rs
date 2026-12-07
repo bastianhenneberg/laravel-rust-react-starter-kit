@@ -1,0 +1,250 @@
+use app::http::handlers::users;
+use app::models::{StoredLocale, User};
+use app::permissions::MANAGE_USERS;
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel_rust_authentication::sessions;
+use laravel_rust_permissions::HasPermissions;
+
+/// An installation that names no language, as a fresh one from `.env.example` without the line.
+fn without_a_language() -> Application {
+    app::testing::configure().with_envs([("APP_LOCALE", "")]).create()
+}
+
+#[laravel::test(app = without_a_language)]
+async fn an_installation_without_a_language_speaks_english(app: Application) -> laravel::Result<()> {
+    app.get(route!(sessions::create)?)
+        .await
+        .assert_inertia()
+        .equals("locale", "en")
+        .equals("translations.auth.login.email", "Email address");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn pages_speak_english_unless_the_browser_asks_for_german(app: Application) -> laravel::Result<()> {
+    app.get(route!(sessions::create)?)
+        .await
+        .assert_inertia()
+        .equals("locale", "en")
+        .equals("translations.auth.login.email", "Email address");
+
+    app.get(route!(sessions::create)?)
+        .header("accept-language", "de-DE,de;q=0.9")
+        .await
+        .assert_inertia()
+        .equals("locale", "de")
+        .equals("translations.auth.login.email", "E-Mail-Adresse");
+
+    app.get(route!(sessions::create)?)
+        .header("accept-language", "fr")
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn a_german_installation_speaks_german_unless_the_browser_asks_for_english(
+    app: Application,
+) -> laravel::Result<()> {
+    app.get(route!(sessions::create)?)
+        .await
+        .assert_inertia()
+        .equals("locale", "de")
+        .equals("translations.auth.login.email", "E-Mail-Adresse");
+
+    app.get(route!(sessions::create)?)
+        .header("accept-language", "en-GB,en;q=0.9")
+        .await
+        .assert_inertia()
+        .equals("locale", "en");
+
+    app.get(route!(sessions::create)?)
+        .header("accept-language", "fr")
+        .await
+        .assert_inertia()
+        .equals("locale", "de");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_menu_and_validation_messages_follow_the_language(app: Application) -> laravel::Result<()> {
+    let user = app::testing::note_keeper().await?;
+    let notes = app::modules::ALL
+        .iter()
+        .position(|module| **module == app::modules::notes::MODULE)
+        .unwrap_or_default();
+
+    app.get(route!(app::modules::notes::handlers::notes::index)?)
+        .acting_as(&user)
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .equals("navigation.0.title", "Notes")
+        .equals("administration", json!(null))
+        .equals(&format!("modules.{notes}.title"), "Notes");
+
+    app.post(route!(sessions::store::<User>)?)
+        .header("accept-language", "en")
+        .form([("email", ""), ("password", "secret")])
+        .await
+        .assert_invalid_messages(&[("email", "The email address field is required.")]);
+
+    app.post(route!(sessions::store::<User>)?)
+        .header("accept-language", "de")
+        .form([("email", "ada@example.com"), ("password", "wrong")])
+        .await
+        .assert_invalid_messages(&[("email", "Diese Zugangsdaten passen zu keinem Konto.")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn error_pages_bring_their_text_in_the_visitors_language(app: Application) -> laravel::Result<()> {
+    app.get("/does-not-exist")
+        .header("accept-language", "de")
+        .await
+        .assert_status(404)
+        .assert_inertia()
+        .component("Error")
+        .equals("error.status", 404)
+        .equals("translations.app.errors.404", "Diese Seite gibt es nicht.");
+
+    app.get("/does-not-exist")
+        .header("accept-language", "en")
+        .await
+        .assert_inertia()
+        .equals("translations.app.errors.404", "This page doesn't exist.");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_form_posted_to_an_unknown_address_finds_no_page_instead_of_an_expired_one(
+    app: Application,
+) -> laravel::Result<()> {
+    app.post("/does-not-exist")
+        .header("sec-fetch-site", "cross-site")
+        .form([("name", "Anna")])
+        .await
+        .assert_status(404)
+        .assert_inertia()
+        .equals("error.status", 404);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> laravel::Result<()> {
+    // Whether every key the code names has both texts, `resources/js/tests/translations.test.ts` checks; here one
+    // toast from each part of the app shows that the page gets its texts...
+    let toasts = [
+        "app.profile.saved",
+        "app.users.created",
+        "app.super_admin.theme.saved",
+        "app.page_expired",
+        "auth.settings.saved",
+        "auth.test_mail.sent",
+    ];
+
+    for language in ["de", "en"] {
+        let response = app
+            .get(route!(sessions::create)?)
+            .header("accept-language", language)
+            .await;
+        let page = response.assert_inertia();
+        page.equals("locale", language).has("translations.app.notifications");
+
+        for key in toasts {
+            page.has(&format!("translations.{key}"));
+        }
+    }
+
+    Ok(())
+}
+
+#[test]
+fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
+    for language in ["de", "en"] {
+        let path = format!("{}/lang/{language}/monitor.json", env!("CARGO_MANIFEST_DIR"));
+        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let mut keys = Vec::new();
+        for (group, entries) in texts.as_object().unwrap() {
+            for name in entries.as_object().unwrap().keys() {
+                keys.push(format!("monitor.{group}.{name}"));
+            }
+        }
+        keys.sort();
+        let mut wanted: Vec<String> = laravel_rust_monitor::MonitorText::KEYS
+            .iter()
+            .map(|key| (*key).to_owned())
+            .collect();
+        wanted.sort();
+
+        assert_eq!(keys, wanted, "lang/{language}/monitor.json");
+    }
+}
+
+#[test]
+fn every_error_of_the_packages_speaks_german_and_english() {
+    for language in ["de", "en"] {
+        let path = format!("{}/lang/{language}/validation.json", env!("CARGO_MANIFEST_DIR"));
+        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+
+        for (name, _) in laravel_rust_permissions::MESSAGES
+            .iter()
+            .chain(laravel_rust_mcp_access::MESSAGES)
+            .chain(laravel_rust_api_tokens::MESSAGES)
+            .chain(laravel_rust_authentication::MESSAGES)
+            .chain(laravel_rust_oauth::MESSAGES)
+        {
+            assert!(texts[name].is_string(), "validation.{name} is missing in {language}");
+        }
+    }
+}
+
+// A JSON client reads the answers of the authentication package in its language too, not only the validation messages.
+#[laravel::test]
+async fn refusals_for_json_clients_come_in_the_users_language(app: Application) -> laravel::Result<()> {
+    for (locale, confirm_first, set_up_first) in [
+        (
+            "de",
+            "Bestätige zuerst dein Passwort.",
+            "Richte zuerst die Zwei-Faktor-Anmeldung ein.",
+        ),
+        ("en", "Confirm your password first.", "Set up two-factor sign-in first."),
+    ] {
+        let owner = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
+        let without_sudo = app
+            .put("/profile/password")
+            .acting_as(&owner)
+            .json(json!({ "password": "a new long password", "password_confirmation": "a new long password" }))
+            .await;
+        without_sudo.assert_status(423);
+        assert_eq!(without_sudo.json()["message"], confirm_first, "{locale}");
+
+        let manager = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
+        manager.give_permission(&MANAGE_USERS).await?;
+        let without_second_factor = app.get(route!(users::index)?).acting_as(&manager).json(json!({})).await;
+        without_second_factor.assert_status(403);
+        assert_eq!(without_second_factor.json()["message"], set_up_first, "{locale}");
+    }
+
+    // An account that never chose hears the installation's language, whatever its browser asks for...
+    let silent = create!(User::factory() { locale: None::<StoredLocale> }).await?;
+    silent.give_permission(&MANAGE_USERS).await?;
+    let refused = app
+        .get(route!(users::index)?)
+        .acting_as(&silent)
+        .header("accept-language", "de")
+        .json(json!({}))
+        .await;
+    refused.assert_status(403);
+    assert_eq!(refused.json()["message"], "Set up two-factor sign-in first.");
+
+    Ok(())
+}

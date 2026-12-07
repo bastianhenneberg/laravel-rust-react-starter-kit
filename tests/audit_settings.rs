@@ -1,0 +1,176 @@
+//! The installation's settings in the audit log: whoever changes the theme, the developer tools or the monitor's
+//! recording, in the browser or through MCP, leaves one entry per real change; whoever may not leaves none.
+
+use app::audit::{DEVTOOLS_SWITCHED, MONITORING_SWITCHED, THEME_CHOSEN};
+use app::http::handlers::super_admin::{devtools, monitoring, theme};
+use app::mcp::Area;
+use app::models::{StoredLocale, User};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
+use app::testing::{audit_trail, mcp_call, mcp_token, with_second_factor};
+use laravel::model::create;
+use laravel::testing::prelude::*;
+use laravel_rust_audit::{Actor, AuditTerm, AuditViewer};
+use laravel_rust_permissions::HasPermissions;
+use serde_json::Value;
+
+/// One setting: where the browser changes it, the MCP tool that does too, and how its entry reads.
+struct Setting {
+    route: String,
+    field: &'static str,
+    /// What the browser sends, then MCP: each a real change from the value before.
+    browser: Value,
+    mcp: (&'static str, Value),
+    feature: &'static str,
+    action: &'static str,
+    label: &'static str,
+    /// The value before the browser's change, after it and after the MCP tool's.
+    values: [Value; 3],
+}
+
+fn settings() -> laravel::Result<[Setting; 3]> {
+    Ok([
+        Setting {
+            route: route!(theme::update)?,
+            field: "theme",
+            browser: json!({ "theme": "warm" }),
+            mcp: ("theme_set", json!({ "theme": "blue" })),
+            feature: "theme",
+            action: THEME_CHOSEN.name(),
+            label: "Theme",
+            values: [json!("standard"), json!("warm"), json!("blue")],
+        },
+        Setting {
+            route: route!(devtools::update)?,
+            field: "active",
+            browser: json!({ "shown": true }),
+            mcp: ("devtools_switch", json!({ "shown": false })),
+            feature: "devtools",
+            action: DEVTOOLS_SWITCHED.name(),
+            label: "Entwickler-Werkzeuge",
+            values: [json!(false), json!(true), json!(false)],
+        },
+        Setting {
+            route: route!(monitoring::update)?,
+            field: "active",
+            browser: json!({ "recording": true }),
+            mcp: ("monitoring_switch", json!({ "recording": false })),
+            feature: "monitor",
+            action: MONITORING_SWITCHED.name(),
+            label: "Monitor",
+            values: [json!(false), json!(true), json!(false)],
+        },
+    ])
+}
+
+/// A super admin who speaks English, in an installation that speaks German: the entries name the settings in German.
+async fn super_admin() -> laravel::Result<User> {
+    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
+    with_second_factor(&sam).await?;
+    sam.give_permission(&USE_MCP).await?;
+
+    Ok(sam)
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn whoever_may_not_change_a_setting_leaves_no_entry(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    admin.give_permission(&MANAGE_USERS).await?;
+    admin.give_permission(&MANAGE_ROLES).await?;
+    with_second_factor(&admin).await?;
+    let sam = super_admin().await?;
+
+    for setting in settings()? {
+        app.put(&setting.route)
+            .json(setting.browser.clone())
+            .await
+            .assert_not_found();
+        app.put(&setting.route)
+            .acting_as(&admin)
+            .json(setting.browser.clone())
+            .await
+            .assert_not_found();
+        app.put(&setting.route)
+            .acting_as(&sam)
+            .json(json!({}))
+            .await
+            .assert_status(422);
+
+        assert_eq!(
+            audit_trail(&sam, "feature", setting.feature).await?,
+            [],
+            "{}",
+            setting.feature
+        );
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working_in_german)]
+async fn each_real_change_of_a_setting_is_written_down_once(app: Application) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
+
+    for setting in settings()? {
+        for _ in 0..2 {
+            app.put(&setting.route)
+                .acting_as(&sam)
+                .header("x-request-id", "req-setting-1")
+                .json(setting.browser.clone())
+                .await
+                .assert_redirect();
+        }
+        for _ in 0..2 {
+            let answer = mcp_call(&app, &token, setting.mcp.0, setting.mcp.1.clone()).await;
+            assert_ne!(answer["isError"], json!(true), "{answer}");
+        }
+
+        let entries = audit_trail(&sam, "feature", setting.feature).await?;
+        assert_eq!(entries.len(), 2, "{}: {entries:?}", setting.feature);
+        let [by_token, in_browser] = [&entries[0], &entries[1]];
+        let [before, browser, mcp] = &setting.values;
+
+        assert_eq!(in_browser.action, setting.action);
+        assert_eq!(in_browser.subject.label, setting.label);
+        assert_eq!(in_browser.request_id.as_deref(), Some("req-setting-1"));
+        assert!(
+            matches!(&in_browser.actor, Actor::Account { id, .. } if *id == sam.id),
+            "{:?}",
+            in_browser.actor
+        );
+        assert_eq!(in_browser.changes.len(), 1);
+        assert_eq!(in_browser.changes[0].field, setting.field);
+        assert_eq!(in_browser.changes[0].old.as_ref(), Some(before));
+        assert_eq!(in_browser.changes[0].new.as_ref(), Some(browser));
+
+        assert_eq!(by_token.action, setting.action);
+        assert!(
+            matches!(&by_token.actor, Actor::Token { id, .. } if *id == sam.id),
+            "{:?}",
+            by_token.actor
+        );
+        assert_eq!(by_token.changes[0].old.as_ref(), Some(browser));
+        assert_eq!(by_token.changes[0].new.as_ref(), Some(mcp));
+    }
+
+    Ok(())
+}
+
+// The blue theme was stored as "blau" before it got its English name, and the log keeps what it wrote then: such an
+// entry still reads as the blue theme, not as the raw word.
+#[laravel::test]
+async fn an_entry_from_before_the_rename_reads_as_the_blue_theme(_app: Application) -> laravel::Result<()> {
+    let reader = User::factory().create().await?;
+    let read = |value| {
+        reader.translate(AuditTerm::Value {
+            kind: "feature",
+            field: "theme",
+            value,
+        })
+    };
+
+    assert_eq!(read("blau"), read("blue"));
+    assert_ne!(read("blue"), "blue");
+
+    Ok(())
+}

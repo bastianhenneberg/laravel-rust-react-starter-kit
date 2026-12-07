@@ -1,0 +1,309 @@
+name: CI
+
+on:
+    push:
+        branches: [main, master, 0.x]
+    pull_request:
+    # rust-version.yml starts it on the branch it proposes.
+    workflow_dispatch:
+
+# Every action is pinned to a commit, so a moved or hijacked tag can't change what runs here; Dependabot raises
+# the pins and the version in their comments.
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    rust:
+        name: Rust
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            # Override .cargo/config.toml's shared local build-dir for rust-cache...
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            # Every test file links the whole app into a binary of its own, and their line tables alone filled
+            # the runner's disk. A failing test still names its file and line, which come from the panic, not
+            # from debug info.
+            CARGO_PROFILE_DEV_DEBUG: 0
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # The test binaries and the restored cache don't fit next to what the runner image brings; these
+            # toolchains are never used here.
+            - name: Free disk space
+              run: |
+                  df -h /
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  df -h /
+
+            # The Rust in .github/rust-version, held still so a new clippy can't turn main red overnight; raising
+            # it is a commit of its own after the full run. scripts/rust-like-ci.sh runs this job's steps locally
+            # with the same version.
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+                  components: rustfmt, clippy
+
+            - name: Check formatting
+              run: cargo fmt --all --check
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  cache-on-failure: true
+
+            - name: Lint
+              run: cargo clippy --workspace --all-targets -- -D warnings
+
+            - name: Test
+              run: |
+                  df -h /
+                  cargo test --workspace
+                  df -h /
+                  du -sh target
+
+            # The route functions and page props in resources/js are checked in, so the Frontend job type-checks and
+            # builds them without Rust; here they must match the routes and the pages' Rust types. The sign-in package
+            # starts outside local and testing only with a cache all processes share, which CI has no need of.
+            - name: Route functions and page props match the Rust code
+              run: cargo run --quiet -- wayfinder:generate --check
+              env:
+                  APP_ENV: testing
+
+    # The newest stable, which .github/rust-version will be raised to: a new clippy lint or a changed test shows
+    # up here as a warning before it matters, without turning main red.
+    rust-stable:
+        name: Rust (stable)
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            # Every test file links the whole app into a binary of its own, and their line tables alone filled
+            # the runner's disk. A failing test still names its file and line, which come from the panic, not
+            # from debug info.
+            CARGO_PROFILE_DEV_DEBUG: 0
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # As in the Rust job.
+            - name: Free disk space
+              run: |
+                  df -h /
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  df -h /
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: stable
+                  components: clippy
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+            - name: Lint
+              id: lint
+              continue-on-error: true
+              run: cargo clippy --workspace --all-targets -- -D warnings
+
+            - name: Test
+              id: test
+              continue-on-error: true
+              run: cargo test --workspace
+
+            - name: Warn
+              if: steps.lint.outcome == 'failure' || steps.test.outcome == 'failure'
+              env:
+                  LINT: ${{ steps.lint.outcome }}
+                  TEST: ${{ steps.test.outcome }}
+              run: |
+                  echo "::warning title=Rust (stable)::$(rustc --version): lint $LINT, test $TEST. Raising .github/rust-version needs a fix first."
+
+    # What README.md promises someone who has just cloned: scripts/setup.sh turns a checkout into a running app with
+    # its first super admin, against the database .env.example names, unchanged.
+    setup:
+        name: Setup from a fresh clone
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    # As on a developer's machine: .env.example connects as postgres without a password.
+                    POSTGRES_HOST_AUTH_METHOD: trust
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+            # `shell: bash` adds pipefail, so a failing setup.sh fails the step behind `tee`. The first run stops before the
+            # account, as a run that broke off there would: the next one still makes it.
+            - name: Setup without an address makes no account
+              shell: bash
+              run: |
+                  scripts/setup.sh --no-interaction 2>&1 | tee setup-1.log
+                  if grep -q '/reset-password#token=' setup-1.log; then exit 1; fi
+
+            - name: Setup again makes the first super admin
+              shell: bash
+              env:
+                  SETUP_ADMIN_EMAIL: admin@example.com
+                  SETUP_ADMIN_NAME: First Admin
+              run: |
+                  scripts/setup.sh --no-interaction 2>&1 | tee setup-2.log
+                  grep -q '/reset-password#token=.*&first=1' setup-2.log
+                  grep -q 'open the link above' setup-2.log
+
+            - name: Setup once more changes nothing
+              shell: bash
+              env:
+                  SETUP_ADMIN_EMAIL: someone-else@example.com
+              run: |
+                  cp .env .env.before
+                  scripts/setup.sh --no-interaction 2>&1 | tee setup-3.log
+                  cmp .env .env.before
+                  # Nobody chose the first password yet, so it names the command for a new link instead.
+                  grep -q 'admin@example.com still awaits their first password' setup-3.log
+                  if grep -q -e '/reset-password#token=' -e 'open the link above' setup-3.log; then exit 1; fi
+
+            # Started as README.md says, with the asset server; laravel-vite-plugin refuses to serve in CI unless told.
+            - name: npm run dev answers
+              env:
+                  LARAVEL_BYPASS_ENV_CHECK: 1
+              run: |
+                  npm run dev > dev.log 2>&1 &
+                  for _ in $(seq 120); do
+                      curl -fs -o /dev/null http://127.0.0.1:8000/up && curl -fs -o /dev/null http://localhost:5173/@vite/client && break
+                      sleep 1
+                  done
+                  cat dev.log
+                  curl -fsS -o /dev/null -w '/up %{http_code}\n' http://127.0.0.1:8000/up
+                  curl -fsS -o /dev/null -w '/login %{http_code}\n' http://127.0.0.1:8000/login
+                  curl -fsS -o /dev/null -w 'vite %{http_code}\n' http://localhost:5173/@vite/client
+
+    frontend:
+        name: Frontend
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+
+            - name: Install dependencies
+              run: npm ci
+
+            - name: Typecheck
+              run: npm run types:check
+
+            - name: Lint and format
+              run: npm run check
+
+            - name: Test
+              run: npm test
+
+            # Unused files, exports and npm packages, configured in knip.jsonc.
+            - name: Unused code
+              run: npm run knip
+
+            - name: Build assets
+              run: npm run build
+
+    # What no linter checks: crates nothing uses, .rs files no `mod` line reaches, and the rules of
+    # scripts/check-clean.sh. clippy and oxlint refuse debug output and lints silenced without a reason.
+    cleanliness:
+        name: Cleanliness
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+
+            - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+              with:
+                  tool: cargo-shear@1.14.1
+
+            - name: Unused crates and files
+              run: cargo shear --deny-warnings --locked
+
+            - name: Leftovers
+              run: scripts/check-clean.sh
+
+    dependencies:
+        name: Dependencies
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # Known vulnerabilities, licenses and crate sources, as configured in deny.toml...
+            - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+              with:
+                  # The image brings Rust 1.85, whose cargo can't read .cargo/config.toml's include.
+                  rust-version: '1.99'
+
+            # Known vulnerabilities in the npm packages, those of the build tools included: they run on every machine
+            # that builds the assets. No `npm ci` needed, the lockfile says it all.
+            - name: npm audit
+              run: npm audit --audit-level=moderate

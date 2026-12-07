@@ -1,0 +1,367 @@
+use std::collections::HashMap;
+
+use laravel::auth::{Access, Authenticatable, RememberToken, policy};
+use laravel::hash::PasswordHash;
+use laravel::mail::Address;
+use laravel::model::{Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::prelude::{Enum, Newtype};
+use laravel::time::Timestamp;
+use laravel_rust_api_tokens::HasApiTokens;
+use laravel_rust_authentication::{AuthenticationUser, EmailAddress, Locale as AuthenticationLocale, SignUp};
+use laravel_rust_localization::{Locale, PrefersLocale, Scope, trans};
+use laravel_rust_permissions::{HasPermissions, HolderTables, may_change};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::modules::Module;
+use crate::permissions::MANAGE_USERS;
+
+/// An account. Deleted as a model, it takes its API tokens and the OAuth clients acting for it along, in its
+/// `deleting` hook; deleted by query, which runs no hook, the code doing it deletes them itself, as a test checks.
+#[model(hooks)]
+#[derive(Authenticatable)]
+pub struct User {
+    pub id: i64,
+    pub name: String,
+    pub email: String,
+    pub email_verified_at: Option<Timestamp>,
+    /// A new address the user asked for, which counts only once a link sent there confirms it.
+    #[serde(skip)]
+    pub pending_email: Option<String>,
+    #[default]
+    pub is_active: bool,
+    #[default]
+    #[serde(skip)]
+    pub is_super_admin: bool,
+    pub locale: Option<StoredLocale>,
+    /// The language the browser asked for at sign-up or the last sign-in, if the app offers it: what mail speaks
+    /// while the user chose none.
+    #[serde(skip)]
+    pub mail_locale: Option<StoredLocale>,
+    #[default]
+    pub appearance: Appearance,
+    #[serde(skip)]
+    pub last_module: Option<String>,
+    #[serde(serialize_with = "crate::avatar::serialize_url")]
+    pub avatar: Option<String>,
+    #[serde(skip)]
+    pub password: PasswordHash,
+    #[serde(skip)]
+    pub remember_token: Option<RememberToken>,
+    pub created_at: Timestamp,
+    pub updated_at: Timestamp,
+}
+
+/// A language as an account keeps it: written only from one the app offers. An installation may offer fewer later,
+/// so reading it asks again.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Newtype)]
+#[serde(transparent)]
+pub struct StoredLocale(String);
+
+impl StoredLocale {
+    /// `tag`, when the app offers that language: one of the folders under `lang/`, or what the settings narrow them
+    /// to.
+    pub fn offered(tag: &str) -> Option<Self> {
+        let locale = Locale::parse(tag).ok()?;
+        let supported = Scope::current()?.supported()?.contains(&locale);
+
+        supported.then(|| Self(locale.tag()))
+    }
+
+    /// The language, while the installation offers it.
+    pub fn offered_in(&self, supported: &[Locale]) -> Option<Locale> {
+        self.locale().filter(|locale| supported.contains(locale))
+    }
+
+    fn locale(&self) -> Option<Locale> {
+        Locale::parse(&self.0).ok()
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// `tag` as the column would hold it, offered or not: for tests, which also store what an installation no longer
+    /// offers.
+    #[cfg(feature = "testing")]
+    pub fn stored(tag: &str) -> Self {
+        Self(tag.to_owned())
+    }
+}
+
+/// Mail to the user speaks the language they chose, or else the one their browser last asked for: the first of them
+/// the installation still offers. Outside a request nothing says what it offers, so the first one counts.
+impl PrefersLocale for User {
+    fn preferred_locale(&self) -> Option<Locale> {
+        let scope = Scope::current();
+        let offered = scope.as_ref().and_then(Scope::supported);
+
+        [&self.locale, &self.mail_locale]
+            .into_iter()
+            .flatten()
+            .find_map(|stored| match offered {
+                Some(supported) => stored.offered_in(supported),
+                None => stored.locale(),
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
+#[serde(rename_all = "snake_case")]
+pub enum Appearance {
+    Light,
+    Dark,
+    System,
+}
+
+impl Appearance {
+    /// Every appearance, as the MCP tool offers them.
+    pub const ALL: [Self; 3] = [Self::Light, Self::Dark, Self::System];
+}
+
+/// Where an account stands between signing up and being used, from whether its address is confirmed and whether it
+/// is switched on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AccountState {
+    /// A sign-up that nobody confirmed and no administrator switched on. Switching it on hands it over: whoever
+    /// signed up last chose its password, and that may not be who reads the mailbox.
+    UnconfirmedSignUp,
+    /// Switched on by an administrator, waiting for its first password, chosen through the link.
+    AwaitingPassword,
+    /// Confirmed, and switched off by an administrator.
+    SwitchedOff,
+    Active,
+}
+
+impl User {
+    pub fn account_state(&self) -> AccountState {
+        match (self.email_verified_at.is_some(), self.is_active) {
+            (false, false) => AccountState::UnconfirmedSignUp,
+            (false, true) => AccountState::AwaitingPassword,
+            (true, false) => AccountState::SwitchedOff,
+            (true, true) => AccountState::Active,
+        }
+    }
+
+    /// The language the user chose in their profile, when the installation offers it.
+    pub fn chosen_locale(&self, supported: &[Locale]) -> Option<Locale> {
+        self.locale.as_ref().and_then(|locale| locale.offered_in(supported))
+    }
+
+    /// The module the user worked in last, unless no module carries that name any more.
+    pub fn last_used_module(&self) -> Option<&'static Module> {
+        self.last_module.as_deref().and_then(Module::named)
+    }
+}
+
+// Before the row goes, while the tokens still find their holder by name for the log.
+impl Hooks for User {
+    async fn deleting(&self) -> laravel::Result<()> {
+        Box::pin(self.forget_token_holder()).await?;
+
+        Ok(())
+    }
+}
+
+impl From<&User> for Address {
+    fn from(user: &User) -> Self {
+        Address::new(&user.email).with_name(&user.name)
+    }
+}
+
+/// What the authentication package asks of an account. Service accounts are no users, so none of them signs in here.
+impl AuthenticationUser for User {
+    fn email(&self) -> &str {
+        &self.email
+    }
+
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    /// A deactivated account, and a sign-up nobody confirmed, which an administrator never switched on.
+    fn may_sign_in(&self) -> bool {
+        self.is_active
+    }
+
+    fn awaits_first_password(&self) -> bool {
+        self.account_state() == AccountState::AwaitingPassword
+    }
+
+    async fn manages_accounts(&self) -> laravel::Result<bool> {
+        Ok(self.is_super_admin || self.has_permission(&MANAGE_USERS).await?)
+    }
+
+    /// With the right to manage users, and only an account the policy lets `self` change: a manager of users never
+    /// weakens a super admin or someone who holds more than they do.
+    async fn may_manage(&self, other: &Self) -> laravel::Result<bool> {
+        Ok(self.manages_accounts().await? && UserPolicy::changing(self, other).await?.allowed())
+    }
+
+    /// An account that never said speaks the installation's language, as `in_locale_of` gives it.
+    fn mail_locale(&self) -> AuthenticationLocale {
+        let locale = self.preferred_locale().unwrap_or_else(|| {
+            Scope::current().map_or_else(laravel_rust_localization::locale, |scope| {
+                scope.translator().default_locale().clone()
+            })
+        });
+
+        if locale.tag().starts_with("de") {
+            AuthenticationLocale::German
+        } else {
+            AuthenticationLocale::English
+        }
+    }
+
+    async fn find_by_email(email: &EmailAddress) -> laravel::Result<Option<Self>> {
+        User::query().filter(User::email.eq(email.as_str())).first().await
+    }
+
+    async fn find_by_id(id: i64) -> laravel::Result<Option<Self>> {
+        User::find(id).await
+    }
+
+    fn hidden_accounts(&self) -> Option<laravel::db::Builder> {
+        hidden_from(self)
+    }
+
+    /// Only asked for the accounts the reader may see: the package leaves out the hidden ones first.
+    async fn emails_of(ids: &[i64]) -> laravel::Result<HashMap<i64, String>> {
+        let users = User::query().filter(User::id.is_in(ids.to_vec())).get().await?;
+
+        Ok(users.into_iter().map(|user| (user.id, user.email)).collect())
+    }
+
+    /// A confirmed sign-up: switched on, its address proven, in the language its browser asked for.
+    async fn register(sign_up: SignUp) -> laravel::Result<Self> {
+        let locale = sign_up.locale.code();
+
+        create!(User {
+            name: sign_up.name,
+            email: sign_up.email.as_str(),
+            email_verified_at: laravel::now(),
+            is_active: true,
+            mail_locale: StoredLocale::offered(locale),
+            password: sign_up.password,
+        })
+        .await
+    }
+}
+
+impl HasPermissions for User {
+    fn permission_holder_id(&self) -> i64 {
+        self.id
+    }
+
+    fn is_super_admin(&self) -> bool {
+        self.is_super_admin
+    }
+}
+
+#[factory(User)]
+pub struct UserFactory;
+
+impl UserFactory {
+    fn definition(fake: &mut Faker) -> impl IntoCreate<User> {
+        create!(User {
+            name: fake.name(),
+            email: fake.unique().email(),
+            email_verified_at: laravel::now(),
+            password: "password",
+        })
+    }
+
+    #[must_use]
+    pub fn inactive(self) -> Self {
+        self.state(|user, _| user.is_active(false))
+    }
+
+    #[must_use]
+    pub fn super_admin(self) -> Self {
+        self.state(|user, _| user.is_super_admin(true))
+    }
+
+    #[must_use]
+    pub fn unverified(self) -> Self {
+        self.state(|user, _| user.email_verified_at(None::<Timestamp>))
+    }
+}
+
+pub struct UserPolicy;
+
+#[policy]
+impl UserPolicy {
+    /// Customer administrators must not take over the account of whoever runs the installation,
+    /// nor learn that it exists.
+    pub fn view(me: &User, user: &User) -> Access {
+        Self::viewing(me, user)
+    }
+
+    /// As [`view`](Self::view), and only an account that holds nothing `me` lacks: a weaker administrator must
+    /// not deactivate or strip a stronger one.
+    pub async fn update(me: &User, user: &User) -> laravel::Result<Access> {
+        Self::changing(me, user).await
+    }
+}
+
+/// The rules themselves, for whoever acts: a user in the browser, or a user or service account through MCP.
+impl UserPolicy {
+    pub fn viewing(me: &impl HasPermissions, user: &User) -> Access {
+        if hidden(me, user) {
+            Access::deny_as_not_found()
+        } else {
+            Access::allow()
+        }
+    }
+
+    pub async fn changing(me: &impl HasPermissions, user: &User) -> laravel::Result<Access> {
+        if hidden(me, user) {
+            return Ok(Access::deny_as_not_found());
+        }
+
+        Ok(if may_change(me, user).await? {
+            Access::allow()
+        } else {
+            Access::deny(trans("validation.account_holds_beyond_yours"))
+        })
+    }
+}
+
+fn hidden(me: &impl HasPermissions, user: &User) -> bool {
+    user.is_super_admin && !sees_super_admins(me)
+}
+
+/// Whether `me` sees and changes the accounts of the super admins: only a super admin who is a person. A service
+/// account never touches them, not even one that may act as a super admin.
+pub fn sees_super_admins(me: &impl HasPermissions) -> bool {
+    me.is_super_admin() && me.holder_tables() == HolderTables::USERS
+}
+
+/// The accounts hidden from `me`: the super admins, for everyone who doesn't see them, as in the user list, the
+/// sign-in log and through MCP.
+pub fn hidden_from(me: &impl HasPermissions) -> Option<laravel::db::Builder> {
+    (!sees_super_admins(me)).then(|| {
+        laravel::db::table("users")
+            .select(["id"])
+            .filter(laravel::db::col("is_super_admin").eq(true))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // A new appearance stops this match from compiling until it is listed in `ALL` too...
+    #[test]
+    fn every_appearance_is_offered() {
+        let offered = |appearance| match appearance {
+            Appearance::Light | Appearance::Dark | Appearance::System => Appearance::ALL.contains(&appearance),
+        };
+
+        assert!(
+            [Appearance::Light, Appearance::Dark, Appearance::System]
+                .into_iter()
+                .all(offered)
+        );
+    }
+}

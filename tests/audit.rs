@@ -1,0 +1,633 @@
+//! The audit log here: who reads it, what it records of users, service accounts and modules, and its MCP tools.
+
+use std::sync::atomic::Ordering;
+
+use app::audit::{ACTIONS, MODULE_SWITCHED};
+use app::features::MailStatus;
+use app::http::handlers::{super_admin::modules, users};
+use app::mcp::Area;
+use app::models::{Note, ServiceAccount, StoredLocale, User};
+use app::modules::notes;
+use app::permissions::{MANAGE_USERS, USE_MCP, VIEW_AUDIT};
+use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, mcp_tools, with_second_factor};
+use laravel::db;
+use laravel::mail;
+use laravel::model::{Model, create};
+use laravel::testing::prelude::*;
+use laravel_rust_audit::{Action, Actor, Auditable, http};
+use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
+use laravel_rust_mcp_access::McpArea;
+use laravel_rust_permissions::HasPermissions;
+
+const TOOLS: [&str; 2] = ["audit_entries_list", "audit_entry_show"];
+
+async fn auditor() -> laravel::Result<User> {
+    let olga = create!(User::factory() { name: "Olga", locale: StoredLocale::stored("de") }).await?;
+    olga.give_permission(&VIEW_AUDIT).await?;
+    olga.give_permission(&USE_MCP).await?;
+
+    Ok(olga)
+}
+
+async fn administrator() -> laravel::Result<User> {
+    let ada = create!(User::factory() { name: "Ada" }).await?;
+    ada.give_permission(&MANAGE_USERS).await?;
+    ada.give_permission(&USE_MCP).await?;
+    with_second_factor(&ada).await?;
+
+    Ok(ada)
+}
+
+async fn super_admin() -> laravel::Result<User> {
+    let root = User::factory().super_admin().create().await?;
+    with_second_factor(&root).await?;
+
+    Ok(root)
+}
+
+#[laravel::test]
+async fn only_who_holds_the_right_reads_the_log(app: Application) -> laravel::Result<()> {
+    let index = route!(http::index::<User>)?;
+    let root = super_admin().await?;
+    let entry = audit_trail(&root, "user", root.id).await?[0].id;
+    let shown = route!(http::show::<User>, entry)?;
+
+    app.get(&index).await.assert_redirect_to("/login");
+    app.get(&shown).await.assert_redirect_to("/login");
+
+    // Managing users is no right to read what was done to them...
+    let ada = administrator().await?;
+    app.get(&index).acting_as(&ada).await.assert_not_found();
+    app.get(&shown).acting_as(&ada).await.assert_not_found();
+    app.get(format!("{index}?from=gestern"))
+        .acting_as(&ada)
+        .await
+        .assert_not_found();
+
+    let olga = auditor().await?;
+    app.get(&index)
+        .acting_as(&olga)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("vendor/audit/Index");
+    app.get(&shown)
+        .acting_as(&olga)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("vendor/audit/Show");
+
+    app.get(&index).acting_as(&root).await.assert_ok();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn input_the_log_cannot_read_is_left_out_or_not_found(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let index = route!(http::index::<User>)?;
+
+    app.get(format!("{index}?from=gestern&action=erfunden&subject=x"))
+        .acting_as(&olga)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("query.from", json!(null))
+        .equals("query.subject", json!(null));
+    app.get(format!("{index}/abc"))
+        .acting_as(&olga)
+        .await
+        .assert_not_found();
+    app.get(format!("{index}/999999"))
+        .acting_as(&olga)
+        .await
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn changing_a_user_is_written_down_with_who_did_it(app: Application) -> laravel::Result<()> {
+    let ada = administrator().await?;
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    let olga = auditor().await?;
+
+    app.put(route!(users::update, bob.id)?)
+        .acting_as(&ada)
+        .header("x-request-id", "req-users-1")
+        .json(
+            json!({ "name": "Robert", "email": "bob@example.com", "is_active": true, "roles": [], "permissions": [] }),
+        )
+        .await
+        .assert_redirect();
+
+    let entries = audit_trail(&olga, "user", bob.id).await?;
+    let changed = &entries[0];
+    assert_eq!(changed.action, Action::UPDATED.name());
+    assert_eq!(changed.subject.label, "Robert");
+    assert_eq!(changed.actor, Actor::account(User::META.morph, ada.id, "Ada"));
+    assert_eq!(changed.request_id.as_deref(), Some("req-users-1"));
+    assert_eq!(changed.ip.as_deref(), Some("127.0.0.1"));
+    let fields: Vec<&str> = changed.changes.iter().map(|change| change.field.as_str()).collect();
+    assert_eq!(fields, ["name"]);
+    assert_eq!(changed.changes[0].old, Some(json!("Bob")));
+    assert_eq!(changed.changes[0].new, Some(json!("Robert")));
+    assert_eq!(entries.last().map(|entry| entry.action.as_str()), Some("created"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn switching_a_module_is_written_down_once(app: Application) -> laravel::Result<()> {
+    let root = super_admin().await?;
+    app::testing::with_notes().await?;
+
+    for _ in 0..2 {
+        app.put(route!(modules::update, "notes")?)
+            .acting_as(&root)
+            .json(json!({ "enabled": false }))
+            .await
+            .assert_redirect();
+    }
+    assert!(!notes::MODULE.is_enabled().await?);
+
+    let entries = audit_trail(&root, "module", "notes").await?;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].action, MODULE_SWITCHED.name());
+    assert_eq!(entries[0].subject.label, "Notes");
+    assert_eq!(entries[0].changes[0].field, "enabled");
+    assert_eq!(entries[0].changes[0].old, Some(json!(true)));
+    assert_eq!(entries[0].changes[0].new, Some(json!(false)));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_at_the_console_is_the_consoles(app: Application) -> laravel::Result<()> {
+    let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
+
+    app.command("super-admin ada@example.com").await.assert_successful();
+
+    let root = super_admin().await?;
+    let entries = audit_trail(&root, "user", ada.id).await?;
+    assert_eq!(entries[0].changes[0].field, "is_super_admin");
+    assert!(
+        matches!(&entries[0].actor, Actor::Console { command: Some(command), .. } if command == "super-admin"),
+        "{:?}",
+        entries[0].actor
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_page_costs_the_same_however_many_entries(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let index = route!(http::index::<User>)?;
+    // The first request also stores each switch's default once...
+    app.get(&index).acting_as(&olga).await.assert_ok();
+    let mut counted = Vec::new();
+    // Olga's account and her two permissions, then four more accounts; then a full page...
+    for (more, shown) in [(4, 7), (51, 50)] {
+        for _ in 0..more {
+            User::factory().create().await?;
+        }
+        let queries = count_queries();
+        app.get(&index)
+            .acting_as(&olga)
+            .await
+            .assert_inertia()
+            .has_count("entries", shown);
+        counted.push(queries.load(Ordering::SeqCst));
+    }
+
+    assert_eq!(counted[0], counted[1], "{counted:?}");
+    assert!(counted[1] <= 4, "{counted:?} queries");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn only_a_ticked_token_of_a_reader_sees_the_tools(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let ticked = mcp_token(&olga, &[Area::Profile, Area::Audit], true).await?;
+    let everyday = mcp_token(&olga, &[Area::Profile], false).await?;
+    let ada = administrator().await?;
+    let robot = create!(ServiceAccount::factory() { name: "Wartung", may_act_as_super_admin: true }).await?;
+    // Neither someone without the right nor a service account gets a token for the area...
+    let _refused: laravel::Error = mcp_token(&ada, &[Area::Users, Area::Audit], false)
+        .await
+        .expect_err("Ada may not read the log");
+    let _refused: laravel::Error = mcp_token(&robot, &[Area::SuperAdmin, Area::Audit], false)
+        .await
+        .expect_err("a service account reads no log");
+    let admins = mcp_token(&ada, &[Area::Profile, Area::Users], false).await?;
+    let robots = mcp_token(&robot, &[Area::SuperAdmin], false).await?;
+
+    let seen = mcp_tools(&app, &ticked).await;
+    assert!(TOOLS.iter().all(|tool| seen.iter().any(|it| it == tool)), "{seen:?}");
+    for token in [&everyday, &admins, &robots] {
+        let seen = mcp_tools(&app, token).await;
+        assert!(seen.iter().all(|tool| !tool.starts_with("audit")), "{seen:?}");
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let token = mcp_token(&olga, &[Area::Audit], true).await?;
+    let invalid = json!({ "id": "x", "from": 3 });
+
+    let refused = mcp_call(&app, &token, "audit_entry_show", invalid.clone()).await;
+    assert_eq!(refused["isError"], json!(true), "{refused}");
+
+    olga.revoke_permission(&VIEW_AUDIT).await?;
+    for tool in TOOLS {
+        mcp(
+            &app,
+            &token,
+            "tools/call",
+            json!({ "name": tool, "arguments": invalid }),
+        )
+        .await
+        .assert_json(json!({ "error": { "code": -32602, "message": format!("Unknown tool: {tool}") } }));
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_reader_works_with_the_log_through_mcp(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+    let token = mcp_token(&olga, &[Area::Audit], true).await?;
+
+    let listed = mcp_call(
+        &app,
+        &token,
+        "audit_entries_list",
+        json!({ "subject": format!("user:{}", bob.id) }),
+    )
+    .await;
+    let entries = &listed["structuredContent"]["entries"];
+    assert_eq!(entries.as_array().map(Vec::len), Some(1), "{listed}");
+    assert_eq!(entries[0]["action_label"], json!("Angelegt"));
+    assert_eq!(entries[0]["subject"]["kind_label"], json!("Benutzer"));
+
+    let id = entries[0]["id"].clone();
+    let shown = mcp_call(&app, &token, "audit_entry_show", json!({ "id": id })).await;
+    assert_eq!(shown["structuredContent"]["subject"]["label"], json!("Bob"), "{shown}");
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_through_mcp_names_the_token(app: Application) -> laravel::Result<()> {
+    let ada = administrator().await?;
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    let token = mcp_token(&ada, &[Area::Users], false).await?;
+
+    let saved = mcp_call(
+        &app,
+        &token,
+        "users_update",
+        json!({ "user": bob.id, "name": "Robert" }),
+    )
+    .await;
+    assert_ne!(saved["isError"], json!(true), "{saved}");
+
+    let root = super_admin().await?;
+    let entries = audit_trail(&root, "user", bob.id).await?;
+    assert!(
+        matches!(
+            &entries[0].actor,
+            Actor::Token { kind, id, name, token_name, .. }
+                if kind == "user" && *id == ada.id && name == "Ada" && token_name == "Laptop"
+        ),
+        "{:?}",
+        entries[0].actor
+    );
+
+    Ok(())
+}
+
+#[test]
+fn the_log_has_its_words_in_german_and_english_and_no_others() {
+    let mut wanted: Vec<String> = TOOLS.iter().map(|tool| format!("audit.mcp.{tool}")).collect();
+    wanted.extend(
+        Action::BUILT_IN
+            .iter()
+            .chain(ACTIONS)
+            .map(|action| format!("audit.actions.{action}")),
+    );
+    let owned = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect::<Vec<_>>();
+    let areas = Area::ALL.iter().map(|area| format!("area_{}", area.name()));
+    for (kind, fields) in [
+        (
+            User::META.morph,
+            owned(
+                &[
+                    User::audited().names(),
+                    HOLDER_FIELDS.to_vec(),
+                    SECOND_FACTOR_FIELDS.to_vec(),
+                ]
+                .concat(),
+            ),
+        ),
+        (
+            ServiceAccount::META.morph,
+            owned(&[ServiceAccount::audited().names(), HOLDER_FIELDS.to_vec()].concat()),
+        ),
+        ("module", owned(&["enabled"])),
+        // The log's own switch, `audit:enable` and `audit:disable`, the installation's settings, MCP's switches and the
+        // sign-in settings.
+        (
+            "feature",
+            owned(&[&["active", "theme"], SIGN_IN_SETTINGS].concat())
+                .into_iter()
+                .chain(areas)
+                .collect(),
+        ),
+        ("role", owned(&["name", "permissions"])),
+        (Note::META.morph, owned(&Note::audited().names())),
+    ] {
+        wanted.push(format!("audit.kinds.{kind}"));
+        wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
+    }
+    // ...the answers to whether a token or an agent may change, kept as `yes` and `no`, why an agent ended...
+    for kind in ["user", "service_account"] {
+        for field in ["mcp_access_may_write", "mcp_agent_may_write"] {
+            wanted.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.{field}.{answer}")));
+        }
+        wanted.extend(
+            AGENT_ENDINGS
+                .iter()
+                .map(|ending| format!("audit.values.{kind}.mcp_agent_ended_because.{ending}")),
+        );
+    }
+    // ...the choices of the sign-in settings, kept by their names...
+    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
+    wanted.extend(
+        [TwoFactor::Off, TwoFactor::Optional, TwoFactor::Required]
+            .map(|choice| format!("audit.values.feature.two_factor.{}", named(json!(choice)))),
+    );
+    wanted.extend(
+        [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
+            .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
+    );
+    // ...and what the packages' entries note besides their changes.
+    wanted.extend(
+        [
+            "mcp_access_id",
+            "mcp_access_ids",
+            "mcp_agent_id",
+            "oauth_client_id",
+            "ended_sessions",
+        ]
+        .map(|name| format!("audit.context.{name}")),
+    );
+    wanted.sort();
+
+    for language in ["de", "en"] {
+        let path = format!("{}/lang/{language}/audit.json", env!("CARGO_MANIFEST_DIR"));
+        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let mut keys = Vec::new();
+        leaves(&texts, "audit", &mut keys);
+        keys.sort();
+
+        assert_eq!(keys, wanted, "lang/{language}/audit.json");
+    }
+}
+
+/// What a reset of an account's second factor took away.
+const SECOND_FACTOR_FIELDS: &[&str] = &["authenticator_app", "passkeys"];
+
+/// The sign-in settings as the log names them.
+const SIGN_IN_SETTINGS: &[&str] = &[
+    "registration",
+    "email_verification",
+    "reset_by_mail",
+    "two_factor",
+    "managers_need_second_factor",
+    "magic_link",
+    "magic_link_minutes",
+    "new_device_mail",
+    "passkeys",
+];
+
+/// What the packages' events write on an account: its roles and permissions, its tokens and its agents.
+const HOLDER_FIELDS: &[&str] = &[
+    "roles",
+    "direct_permissions",
+    "mcp_access",
+    "mcp_access_areas",
+    "mcp_access_may_write",
+    "mcp_access_expires_at",
+    "mcp_agent",
+    "mcp_agent_areas",
+    "mcp_agent_may_write",
+    "mcp_agent_ends_at",
+    "mcp_agent_ended_because",
+    "oauth_client",
+];
+
+/// Why an agent was disconnected, kept by its name.
+const AGENT_ENDINGS: &[&str] = &[
+    "revoked",
+    "client_asked",
+    "token_revoked",
+    "reused",
+    "client_removed",
+    "secret_rotated",
+    "holder_deleted",
+];
+
+fn leaves(value: &serde_json::Value, prefix: &str, keys: &mut Vec<String>) {
+    match value.as_object() {
+        Some(entries) => {
+            for (name, inner) in entries {
+                leaves(inner, &format!("{prefix}.{name}"), keys);
+            }
+        }
+        None => keys.push(prefix.to_owned()),
+    }
+}
+
+const CHOSEN: &str = "ein-langes-gewaehltes-passwort";
+
+/// Opens sign-ups as the authentication package stores its settings: opening them needs a confirmed super admin.
+async fn open_registration(app: &Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    app.scope(Methods::current).await?;
+    db::table("features")
+        .filter(db::col("name").eq("authentication_methods"))
+        .update(db::values! { value: json!({ "registration": true }).to_string() })
+        .await?;
+
+    Ok(())
+}
+
+/// The token in the fragment of the link in the last confirmation mail.
+fn sign_up_token(mail: &mail::MailFake) -> String {
+    let queued = mail.queued::<ConfirmSignUp>();
+    let text = queued.last().and_then(|queued| queued.text()).unwrap_or_default();
+
+    text.split_whitespace()
+        .find_map(|word| word.split_once("/register/confirmation#token="))
+        .map_or_default(|(_, token)| token.to_owned())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn a_confirmed_sign_up_is_written_down_as_a_guests(app: Application) -> laravel::Result<()> {
+    open_registration(&app).await?;
+    let mail = mail::fake();
+
+    app.post("/register")
+        .json(json!({ "name": "Grace", "email": "grace@example.com", "password": CHOSEN, "password_confirmation": CHOSEN }))
+        .await
+        .assert_status(202);
+    app.put("/register/confirmation")
+        .json(json!({ "token": "falsch", "password": CHOSEN }))
+        .await
+        .assert_status(422);
+    let root = super_admin().await?;
+
+    app.put("/register/confirmation")
+        .json(json!({ "token": sign_up_token(&mail), "password": CHOSEN }))
+        .await
+        .assert_no_content();
+
+    let grace = User::query()
+        .filter(User::email.eq("grace@example.com"))
+        .first()
+        .await?;
+    let grace = grace.ok_or_else(|| laravel::abort(500))?;
+    let entries = audit_trail(&root, "user", grace.id).await?;
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].action, Action::CREATED.name());
+    assert_eq!(entries[0].actor, Actor::Guest);
+    let field = |name| entries[0].changes.iter().find(|change| change.field == name);
+    assert_eq!(
+        field("name").and_then(|change| change.new.clone()),
+        Some(json!("Grace"))
+    );
+    assert!(field("password").is_some_and(|change| change.masked && change.new.is_none()));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn accounts_deleted_as_never_confirmed_are_written_down(_app: Application) -> laravel::Result<()> {
+    let stale =
+        create!(User::factory().unverified().inactive() { name: "Niemand", email: "niemand@example.com" }).await?;
+    let kept = create!(User::factory().unverified().inactive() { name: "Neu", email: "neu@example.com" }).await?;
+    let week_ago = laravel::now() - 8.days();
+    db::query!("UPDATE users SET updated_at = {week_ago} WHERE id = {stale.id}")
+        .update()
+        .await?;
+
+    assert_eq!(app::actions::registration::prune_unconfirmed().await?, 1);
+
+    let root = super_admin().await?;
+    let entries = audit_trail(&root, "user", stale.id).await?;
+    assert_eq!(entries[0].action, Action::DELETED.name());
+    assert_eq!(entries[0].subject.label, "Niemand");
+    assert_eq!(entries[0].changes[1].field, "email");
+    assert_eq!(entries[0].changes[1].old, Some(json!("niemand@example.com")));
+    assert_eq!(entries[0].changes[1].new, None);
+    assert!(
+        audit_trail(&root, "user", kept.id)
+            .await?
+            .iter()
+            .all(|entry| entry.action != Action::DELETED.name())
+    );
+
+    Ok(())
+}
+
+/// A write by query on accounts or service accounts, raw SQL or the query builder, fires no model event, so the code
+/// doing it writes its own entry: as many `audit::` calls in a file as such writes.
+#[test]
+fn every_write_to_accounts_by_query_is_written_down() {
+    fn sources(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                sources(&path, found);
+            } else if path.extension().is_some_and(|extension| extension == "rs") {
+                found.push(path);
+            }
+        }
+    }
+
+    fn writes_accounts(statement: &str) -> bool {
+        let sql = statement.to_uppercase();
+        let by_sql = [
+            "UPDATE USERS",
+            "DELETE FROM USERS",
+            "UPDATE SERVICE_ACCOUNTS",
+            "DELETE FROM SERVICE_ACCOUNTS",
+        ]
+        .iter()
+        .any(|write| sql.contains(write));
+        let by_builder = [
+            "User::query()",
+            "ServiceAccount::query()",
+            "table(\"users\")",
+            "table(\"service_accounts\")",
+        ]
+        .iter()
+        .any(|query| statement.contains(query))
+            && ["update!(", ".update(", ".delete("]
+                .iter()
+                .any(|write| statement.contains(write));
+
+        by_sql || by_builder
+    }
+
+    // The browser's language for mail changes on every sign-in and stays out of the log, like the remembered device...
+    fn is_left_out(statement: &str) -> bool {
+        statement.contains("{ mail_locale }")
+    }
+
+    let mut files = Vec::new();
+    sources(
+        std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
+        &mut files,
+    );
+    // Each write by query in a file needs an entry of its own, written by an `audit::` call beside it...
+    let writing: Vec<_> = files
+        .iter()
+        .filter_map(|path| Some((path, std::fs::read_to_string(path).ok()?)))
+        .map(|(path, code)| {
+            let writes = code
+                .split(';')
+                .filter(|statement| writes_accounts(statement) && !is_left_out(statement))
+                .count();
+            let entries = code
+                .lines()
+                .map(str::trim_start)
+                .filter(|line| !line.starts_with("use ") && !line.starts_with("//"))
+                .map(|line| line.matches("audit::").count())
+                .sum::<usize>();
+            (path, writes, entries)
+        })
+        .filter(|(_, writes, _)| *writes > 0)
+        .collect();
+
+    assert_eq!(
+        writing.len(),
+        3,
+        "the cleanup, the email change and the first password write by query"
+    );
+    for (path, writes, entries) in writing {
+        assert!(
+            entries >= writes,
+            "{} writes accounts {writes} times by query, with {entries} entries",
+            path.display()
+        );
+    }
+}

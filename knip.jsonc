@@ -1,0 +1,22 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "workspaces": {
+        ".": {
+            // Inertia's Vite plugin loads every page itself.
+            "entry": ["resources/js/pages/**/*.tsx", "resources/js/tests/**/*.{ts,tsx}"],
+            "project": ["resources/js/**/*.{ts,tsx}", "resources/css/**/*.css"],
+        },
+    },
+    // The shadcn registry files stay as generated, sub-components nobody uses yet included, so an update can
+    // replace them whole. Every one of these files is still used.
+    "ignoreIssues": {
+        "resources/js/components/ui/**": ["exports", "types"],
+        // Written by `wayfinder:generate`: a function for every route, whether a page links to it yet or not, and the
+        // runtime's types for them. CI checks with `--check` that they match the routes.
+        "resources/js/actions/**": ["files", "exports", "types"],
+        "resources/js/wayfinder/**": ["exports", "types"],
+        // The packages' pages, as `laravel <package>:ui` writes them and `assert_ui_current` keeps them: their types
+        // are the packages' API, whether this app uses each or not.
+        "resources/js/vendor/**": ["exports", "types"],
+    },
+}

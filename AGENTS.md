@@ -1,0 +1,83 @@
+# Laravel for Rust Application
+
+This is a full-stack Laravel for Rust application with an Inertia + React + TypeScript + Tailwind frontend.
+
+## Project Layout
+
+- `src/app.rs` — Application configuration (`Application::configure()`), migrations, auth, routing, and middleware.
+- `src/routes/` — Route definitions (`web.rs`; add `api.rs` or `channels.rs` when the app gets an API or broadcasting).
+- `src/http/handlers/` — Request handlers organized by resource.
+- `src/http/middleware/` — Application middleware (including `HandleInertiaRequests`).
+- `src/models/` — Database models and factories.
+- `src/config/` — Application configuration structs.
+- `src/console/` — Console commands.
+- `database/migrations/` — SQL migrations.
+- `resources/js/pages/` — Inertia React page components.
+- `resources/js/pages/vendor/` and `resources/js/vendor/` — the pages of laravel-rust-permissions, laravel-rust-mcp-access and laravel-rust-authentication, written by `laravel permissions:ui`, `laravel mcp-access:ui` and `laravel authentication:ui`. Don't edit them; run the commands again after updating the crates (`tests/package_pages.rs` fails until then).
+- `tests/` — Feature and direct component tests (`#[laravel::test]`).
+
+## Commands
+
+- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`). The tests need Postgres at `DATABASE_URL`, each test on its own copy of the database. Where that database runs on your machine belongs in `AGENTS.local.md`, if there is one; CI brings its own.
+- Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed. Outside `local` and `testing` the sign-in package refuses the `memory` cache: give `CACHE_STORE=database`, or `APP_ENV=testing` for a command that only writes or checks files, as CI does for `wayfinder:generate --check`.
+- Lint Rust: `cargo clippy --all-targets`
+- Format Rust: `cargo fmt`
+- CI's Rust: `scripts/rust-like-ci.sh` runs the Rust job's steps (fmt, clippy, tests) with the Rust CI pins in `.github/rust-version`, in Docker against a Postgres of its own; the local toolchain may be older, and a newer clippy finds more. Part of every full run, next to the local toolchain.
+- Run frontend tests: `npm test` (Vitest through `vp test`, React Testing Library on happy-dom). They live in `resources/js/tests/`, never under `pages/`, whose every file Inertia bundles as a page; `resources/js/tests/setup.ts` stubs `usePage` and the router, `resources/js/tests/page.ts` hands a page its props with the real `lang/` translations.
+- Typecheck frontend: `npm run types:check`
+- Lint/format frontend: `npm run check` / `npm run check:fix`
+- Unused code: `npm run knip` (files, exports, npm packages; `knip.jsonc`), `cargo shear --deny-warnings` (crates nothing uses, `.rs` files no `mod` line reaches; `cargo install cargo-shear --locked`), `scripts/check-clean.sh` (TODO notes outside TypeScript, commented-out code, utils/helpers/common modules, `max-w-*` in pages)
+- Build frontend assets: `npm run build` (or `npm run build:ssr` for SSR)
+- Route functions for pages: `cargo run -- wayfinder:generate` writes `resources/js/actions` (one module per handler module, `import { update } from '@/actions/app/http/handlers/profile'`) and `resources/js/wayfinder`; commit them, CI fails on `--check` when they don't match the routes. A link that also says the user may do something stays a server prop or becomes a `can_*` bool.
+- Page props: a page is a struct with `#[derive(laravel_rust_wayfinder::Page)]` and `#[page("users/Index")]`, rendered with `.render()`, its field types `Serialize + ts_rs::TS` (timestamps `#[ts(as = "String")]`); shared props are the middleware's `#[derive(SharedProps)]` struct. `wayfinder:generate` writes their TypeScript to `resources/js/wayfinder/pages.ts`, and the page reads `PageProps<'users/Index'>` from `@/wayfinder/pages` instead of an interface of its own. Name a prop type for its area (`MailSetup`, not `Mail`): every page's types share that one file. The packages' types come with their `typescript` feature.
+
+## Conventions
+
+- Credo: take the idea of a Laravel feature, not its PHP code or conventions. Where Rust makes it safer, clearer or simpler, for example with types the compiler checks instead of strings checked at runtime, build it the Rust way. Every plan answers: what is the Laravel idea, and where does Rust do it better?
+- Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
+- Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
+- Model IDs and foreign keys are `i64`, as in the framework docs: Postgres has no unsigned `bigint`. The skills' `u64` examples, which came with laravel-rust 0.1.5's starter, don't apply here.
+- Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
+- Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
+- Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
+
+## Skills
+
+Load the relevant skill under `.agents/skills/` when working on these areas:
+
+- `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
+- `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
+- `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
+- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
+- `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
+- `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
+- `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
+- `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
+- `rust-best-practices` — General Rust (Apollo GraphQL's handbook): borrowing, error handling, clippy discipline, generics, docs.
+
+When skills disagree, the Laravel for Rust skills win for anything the framework covers: handlers, models, input, auth, tests and errors (`laravel::Result`, not `anyhow`; feature tests check several things about one request). `rust-best-practices` covers plain Rust beyond that. Reference for the packages' public API: the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html) and Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
+
+## Product rules
+
+- Every visible text exists in German and English: `lang/de` and `lang/en` for the app, the package's `i18n.ts` for packages. This includes validation messages, toasts and aria-labels; tests and E2E checks cover both languages.
+- Every action that changes something answers with a toast (Sonner via `inertia::flash`, see `src/http/toast.rs`).
+- Pages use the layout's frame and `PageHeader` at full width. Tables and lists span the full width; forms and settings use `FormSection` (title and explanation left, fields right). No page-level `max-w-*`; reuse the shared components instead of rebuilding them per page.
+- Theming goes through shadcn components and tokens only, nothing hand-rolled.
+- Performance from the start:
+  - Database: no N+1 (`.with(...)`, `with_count`), indexes in the migration, pagination with a fixed `order_by`.
+  - Server: slow side effects (mail, images, external APIs) run in jobs, not in the request.
+  - Frontend: only the props a page needs, deferred props for expensive data, small page bundles.
+  - Report query count, response time and bundle size for every step.
+- Clean code: follow `rust-best-practices` in addition to the Laravel for Rust skills (which win on conflict). No dead code, leftovers or comments that narrate the code. Justify every new dependency (license, maintenance, why the framework doesn't cover it); `cargo deny check` and `npm audit` stay green.
+
+## Quality gates
+
+- Lints live in `[workspace.lints]` in `Cargo.toml`: no `unsafe`, no `unwrap`/`expect` outside tests, clippy `pedantic`. Fix a lint rather than silencing it; when silencing is right, use `#[expect(...)]` with the reason.
+- `cargo deny check` (config in `deny.toml`) checks dependencies for known vulnerabilities, licenses and sources; CI runs it on every push.
+- Cleanliness can't get worse unnoticed: clippy (`dbg!`, `todo!`, `println!`, `#[allow]`, `#[expect]` without `reason`) and oxlint (`console`, TODO comments, `@ts-ignore`, blanket `eslint-disable`) refuse leftovers; the translations test fails on a text in only one language or one no code uses; CI's Cleanliness job and the Frontend job run the three unused-code checks above. Fix a finding instead of widening an exception; a new exception (knip.jsonc, `cargo-shear` metadata, a dynamic translation key the test can't see) needs its reason next to it.
+
+## Definition of done
+
+- Every endpoint is tested: guest, missing permission, invalid input, and success including the database state.
+- A visual E2E check in the running app: desktop and real device emulation at 1170×2532, German and English, light and dark. Look at the screenshots yourself; tests alone are not enough.
+- A fresh reviewer checks each step before it counts as finished.

@@ -1,0 +1,404 @@
+//! What MCP clients may do here: the areas a token may be limited to, who reaches them, and the tools in each.
+
+mod actor;
+mod agents;
+mod notes;
+mod overview;
+mod profile;
+mod roles;
+mod service_accounts;
+mod super_admin;
+mod users;
+
+use std::sync::Arc;
+
+use laravel::axum::body::Body;
+use laravel::axum::http::request::Parts;
+use laravel::config::Config;
+use laravel::config::app::App;
+use laravel::container::{Container, Registrar};
+use laravel::foundation::ServiceProvider;
+use laravel::http::Request;
+use laravel::validation::InvalidInput;
+use laravel_rust_api_tokens::{Ability, ApiToken, HasApiTokens, USER};
+use laravel_rust_audit::AuditViewer;
+use laravel_rust_devtools::DevtoolsServiceProvider;
+use laravel_rust_localization::{Scope, trans, trans_choice};
+use laravel_rust_mcp_access::{
+    Access, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, Tool, access_of,
+};
+use laravel_rust_permissions::HasPermissions;
+use serde_json::{Map, Value};
+
+pub use self::actor::{Acting, Actor};
+use crate::actions::mcp::Oversight;
+use crate::app::translate_errors;
+use crate::models::{SERVICE_ACCOUNT, ServiceAccount, User, hidden_from};
+use crate::permissions::{MANAGE_MCP, MANAGE_NOTES, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+use laravel_rust_authentication::security_log::Reader;
+use laravel_rust_authentication::two_factor;
+
+/// The parts of the application a token may be limited to, each an API token ability of the same name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Area {
+    Profile,
+    Users,
+    Roles,
+    ServiceAccounts,
+    /// Shows everyone's tokens and what they did, so a token for everyday work doesn't reach it unless ticked.
+    Mcp,
+    /// Changes the whole installation, so a token for everyday work doesn't reach it unless ticked.
+    SuperAdmin,
+    /// Shows who changed what, everyone's changes, so a token for everyday work doesn't reach it unless ticked.
+    Audit,
+    /// The example module's notes, while the module is switched on.
+    Notes,
+}
+
+impl McpArea for Area {
+    const ALL: &'static [Self] = &[
+        Area::Profile,
+        Area::Users,
+        Area::Roles,
+        Area::ServiceAccounts,
+        Area::Mcp,
+        Area::SuperAdmin,
+        Area::Audit,
+        Area::Notes,
+    ];
+
+    fn ability(self) -> Ability {
+        const PROFILE: Ability = Ability::new("profile", "app.mcp.areas.profile").preselected();
+        const USERS: Ability = Ability::new("users", "app.mcp.areas.users").preselected();
+        const ROLES: Ability = Ability::new("roles", "app.mcp.areas.roles").preselected();
+        const SERVICE_ACCOUNTS: Ability =
+            Ability::new("service_accounts", "app.mcp.areas.service_accounts").preselected();
+        const MCP: Ability = Ability::new("mcp", "app.mcp.areas.mcp");
+        const SUPER_ADMIN: Ability = Ability::new("super_admin", "app.mcp.areas.super_admin");
+        const AUDIT: Ability = Ability::new("audit", "app.mcp.areas.audit");
+        const NOTES: Ability = Ability::new("notes", "app.mcp.areas.notes").preselected();
+
+        match self {
+            Area::Profile => PROFILE,
+            Area::Users => USERS,
+            Area::Roles => ROLES,
+            Area::ServiceAccounts => SERVICE_ACCOUNTS,
+            Area::Mcp => MCP,
+            Area::SuperAdmin => SUPER_ADMIN,
+            Area::Audit => AUDIT,
+            Area::Notes => NOTES,
+        }
+    }
+}
+
+/// The notes are there for who holds their right, while their module is switched on, as in the browser.
+async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {
+    Ok(crate::modules::notes::MODULE.is_enabled().await? && holder.has_permission(&MANAGE_NOTES).await?)
+}
+
+/// `actor` as the token may act. Without the opt-in area `super_admin`, a super admin works as a customer
+/// administrator would: other super admins stay out of sight and reach, and nothing is theirs to grant beyond what
+/// they hold. An everyday token so carries no super powers, nor does a service account's.
+fn acting<'a>(actor: &'a Actor, request: &McpRequest) -> Acting<'a> {
+    Acting {
+        actor,
+        as_super_admin: actor.is_super_admin() && request.token().can(Area::SuperAdmin.ability()),
+    }
+}
+
+/// The HTTP request of an MCP call, for what notes where a change came from, such as the sign-in log.
+async fn http_request(request: &McpRequest) -> laravel::Result<Request> {
+    let parts = request.extract::<Parts>().await?;
+
+    Ok(Request::from_http(laravel::axum::http::Request::from_parts(
+        parts,
+        Body::empty(),
+    )))
+}
+
+/// A tool's arguments as clients see them. Written out rather than derived from the input type: the input also reads
+/// fields a token may send but only the browser sets, such as roles, which the action refuses...
+fn object(schema: Value) -> Map<String, Value> {
+    match schema {
+        Value::Object(map) => map,
+        _ => Map::new(),
+    }
+}
+
+/// The MCP endpoint with the application's tools. The developer tools' switch is among them only where the developer
+/// tools run, which only the final configuration tells, so this provider builds the package's from it.
+pub struct McpProvider;
+
+impl McpProvider {
+    fn package(config: &Config) -> McpAccessServiceProvider<Actor> {
+        let issuer = config.section::<App>().url.trim_end_matches('/').to_owned();
+
+        McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::is_active(config)))
+            .administered_by(Oversight)
+            .authorized_by(issuer)
+    }
+}
+
+impl ServiceProvider for McpProvider {
+    fn register(&self, app: &mut Registrar) {
+        Self::package(app.config()).register(app);
+    }
+
+    async fn boot(&self, app: &Container) -> laravel::Result<()> {
+        Self::package(&laravel::config()).boot(app).await
+    }
+}
+
+/// The application's tools, and, where they run, the developer tools' switch.
+fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
+    let mut tools: Vec<Arc<dyn Tool<Actor>>> = vec![
+        Arc::new(profile::Get),
+        Arc::new(profile::Rename),
+        Arc::new(profile::ChooseLocale),
+        Arc::new(profile::ChooseAppearance),
+        Arc::new(profile::RemoveAvatar),
+        Arc::new(profile::ResendEmailLink),
+        Arc::new(profile::DiscardEmailChange),
+        Arc::new(profile::SecurityStatus),
+        Arc::new(profile::PasskeysList),
+        Arc::new(profile::PasskeysRename),
+        Arc::new(profile::DevicesList),
+        Arc::new(profile::SecurityLogList),
+        Arc::new(agents::List),
+        Arc::new(agents::Disconnect),
+        Arc::new(users::List),
+        Arc::new(users::Get),
+        Arc::new(users::Create),
+        Arc::new(users::Update),
+        Arc::new(users::Delete),
+        Arc::new(users::RemoveAvatar),
+        Arc::new(users::SendPasswordLink),
+        Arc::new(users::SecurityLogAll),
+        Arc::new(roles::List),
+        Arc::new(roles::Get),
+        Arc::new(roles::ListPermissions),
+        Arc::new(roles::Create),
+        Arc::new(roles::Update),
+        Arc::new(roles::Delete),
+        Arc::new(service_accounts::List),
+        Arc::new(service_accounts::Get),
+        Arc::new(service_accounts::Create),
+        Arc::new(service_accounts::Update),
+        Arc::new(service_accounts::Delete),
+        Arc::new(service_accounts::DeleteClient),
+        Arc::new(overview::TokensList),
+        Arc::new(overview::ActionsList),
+        Arc::new(super_admin::ModulesList),
+        Arc::new(super_admin::ModulesSwitch),
+        Arc::new(super_admin::ThemeGet),
+        Arc::new(super_admin::ThemeSet),
+        Arc::new(super_admin::AuthenticationGet),
+        Arc::new(super_admin::AuthenticationUpdate),
+        Arc::new(super_admin::TestMailSend),
+        Arc::new(super_admin::McpSettingsGet),
+        Arc::new(super_admin::MonitoringGet),
+        Arc::new(super_admin::MonitoringSwitch),
+        Arc::new(notes::List),
+        Arc::new(notes::Get),
+        Arc::new(notes::Create),
+        Arc::new(notes::Update),
+        Arc::new(notes::Delete),
+    ];
+    tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
+    tools.extend(crate::audit::tools());
+    if devtools {
+        tools.extend([
+            Arc::new(super_admin::DevtoolsGet) as Arc<dyn Tool<Actor>>,
+            Arc::new(super_admin::DevtoolsSwitch),
+        ]);
+    }
+
+    // Every tool names the token and its holder as who acts, for the audit log.
+    laravel_rust_audit::mcp::attributed(tools)
+}
+
+impl HasApiTokens for User {
+    type Key = i64;
+
+    async fn find_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
+        if kind != USER {
+            return Ok(None);
+        }
+
+        User::query().find(id).await
+    }
+
+    fn token_holder_id(&self) -> i64 {
+        self.id
+    }
+
+    // Without this, a deactivated account's tokens would pass every guard that asks only the token, and the token
+    // endpoint would still hand it new ones.
+    fn may_use_tokens(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
+        std::future::ready(Ok(self.is_active))
+    }
+
+    async fn may_grant(&self, ability: &Ability) -> laravel::Result<bool> {
+        laravel_rust_mcp_access::may_grant(self, ability).await
+    }
+}
+
+impl McpHolder for User {
+    type Area = Area;
+
+    fn holder_name(&self) -> String {
+        self.name.clone()
+    }
+
+    // Whatever would keep the user out of the browser keeps their tokens out too, so MCP is no way around it...
+    async fn may_use_mcp(&self) -> laravel::Result<bool> {
+        Ok(self.is_active
+            && self.has_permission(&USE_MCP).await?
+            && (!two_factor::required_for(self).await? || two_factor::has_second_factor(self.id).await?))
+    }
+
+    async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
+        Ok(match area {
+            Area::Profile => true,
+            Area::Users => self.has_permission(&MANAGE_USERS).await?,
+            Area::Roles => self.has_permission(&MANAGE_ROLES).await?,
+            Area::ServiceAccounts => self.has_permission(&MANAGE_SERVICE_ACCOUNTS).await?,
+            Area::Mcp => self.has_permission(&MANAGE_MCP).await?,
+            Area::SuperAdmin => self.is_super_admin,
+            Area::Audit => self.may_read_audit().await?,
+            Area::Notes => may_keep_notes(self).await?,
+        })
+    }
+
+    async fn speaking<T>(&self, work: impl Future<Output = T> + Send) -> T {
+        let Some(scope) = Scope::current() else {
+            return work.await;
+        };
+        let supported = scope.supported().unwrap_or_default().to_vec();
+        let locale = self.chosen_locale(&supported).unwrap_or_else(|| scope.locale().clone());
+
+        Scope::new(scope.translator().clone(), locale)
+            .with_supported(supported)
+            .run(work)
+            .await
+    }
+
+    fn translate(&self, notice: Notice) -> String {
+        translate(notice)
+    }
+
+    fn translate_errors(&self, errors: InvalidInput) -> InvalidInput {
+        translate_errors(errors)
+    }
+}
+
+impl HasApiTokens for ServiceAccount {
+    type Key = i64;
+
+    async fn find_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
+        if kind != SERVICE_ACCOUNT {
+            return Ok(None);
+        }
+
+        ServiceAccount::query().find(id).await
+    }
+
+    fn holder_kind(&self) -> &'static str {
+        SERVICE_ACCOUNT
+    }
+
+    fn token_holder_id(&self) -> i64 {
+        self.id
+    }
+
+    // Without this, a deactivated service account's tokens would pass every guard that asks only the token, and the token
+    // endpoint would still hand it new ones.
+    fn may_use_tokens(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
+        std::future::ready(Ok(self.is_active))
+    }
+
+    async fn may_grant(&self, ability: &Ability) -> laravel::Result<bool> {
+        laravel_rust_mcp_access::may_grant(self, ability).await
+    }
+}
+
+/// A service account has no language of its own: it speaks the request's, as it works through tokens only.
+impl McpHolder for ServiceAccount {
+    type Area = Area;
+
+    fn holder_name(&self) -> String {
+        self.name.clone()
+    }
+
+    // No sign-in, so no second factor: switching it off is the way to stop it...
+    fn may_use_mcp(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
+        std::future::ready(Ok(self.is_active))
+    }
+
+    // A service account has no profile of its own...
+    // Nor does it read the audit log: the log names people, and only a person holds `audit.view`.
+    async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
+        Ok(match area {
+            Area::Profile | Area::Audit => false,
+            Area::Users => self.has_permission(&MANAGE_USERS).await?,
+            Area::Roles => self.has_permission(&MANAGE_ROLES).await?,
+            Area::ServiceAccounts => self.has_permission(&MANAGE_SERVICE_ACCOUNTS).await?,
+            Area::Mcp => self.has_permission(&MANAGE_MCP).await?,
+            Area::SuperAdmin => self.may_act_as_super_admin,
+            Area::Notes => may_keep_notes(self).await?,
+        })
+    }
+
+    fn translate(&self, notice: Notice) -> String {
+        translate(notice)
+    }
+
+    fn translate_errors(&self, errors: InvalidInput) -> InvalidInput {
+        translate_errors(errors)
+    }
+}
+
+/// The areas `token` has the abilities of, by name, as a tool tells of it.
+fn areas_of(token: &ApiToken) -> Vec<&'static str> {
+    Area::ALL
+        .iter()
+        .filter(|area| token.can(area.ability()))
+        .map(|area| area.name())
+        .collect()
+}
+
+/// Whether `token` may only read.
+fn is_read_only(token: &ApiToken) -> bool {
+    access_of(token) == Access::Read
+}
+
+/// `label` translated, when it is a key the request's language has; otherwise as it is, such as a permission's label
+/// written out in English.
+fn translated(label: &str) -> String {
+    match Scope::current() {
+        Some(scope) if scope.translator().has(scope.locale(), label) => trans(label),
+        _ => label.to_owned(),
+    }
+}
+
+fn translate(notice: Notice) -> String {
+    let key = notice.key();
+    match Scope::current() {
+        Some(scope) if scope.translator().has(scope.locale(), key) => match notice.count() {
+            Some(count) => trans_choice(key, count, ()),
+            None => trans(key),
+        },
+        _ => notice.english(),
+    }
+}
+
+/// Who reads the sign-in log through this call: its account, if it is one, with what the token lets it see.
+pub(super) async fn log_reader(me: &Acting<'_>) -> laravel::Result<Reader> {
+    let account = match me.holder() {
+        Actor::User(user) => Some(user.id),
+        Actor::Service(_) => None,
+    };
+    let manages = me.is_super_admin() || me.has_permission(&MANAGE_USERS).await?;
+
+    Ok(Reader::new(account, manages, hidden_from(me)))
+}

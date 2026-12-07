@@ -1,0 +1,436 @@
+//! Agents sign in to MCP in the browser: the person agrees on the consent page, the agent gets a token for the MCP
+//! endpoint alone, and it acts there with what the person allowed and may still do. The log keeps the connection and
+//! its end, not every hourly token.
+
+use app::http::handlers::profile;
+use app::mcp::Area;
+use app::models::User;
+use app::permissions::{MANAGE_USERS, USE_MCP};
+use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token};
+use laravel::model::{create, update};
+use laravel::testing::TestResponse;
+use laravel::testing::prelude::*;
+use laravel_rust_mcp_access::{McpAction, Outcome};
+use laravel_rust_oauth::{Client, Grant};
+use laravel_rust_permissions::HasPermissions;
+use serde_json::{Value, json};
+use std::sync::atomic::Ordering;
+
+/// The verifier and its S256 challenge of RFC 7636's example.
+const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+const REDIRECT_URI: &str = "http://127.0.0.1:33418/callback";
+
+async fn agent() -> laravel::Result<Client> {
+    Ok(Client::public("Claude Code", ["http://127.0.0.1/callback"])
+        .await?
+        .client)
+}
+
+async fn mcp_user(name: &str) -> laravel::Result<User> {
+    let user = create!(User::factory() { name }).await?;
+    user.give_permission(&USE_MCP).await?;
+
+    Ok(user)
+}
+
+fn authorization(client: &Client, scope: &str) -> String {
+    format!(
+        "response_type=code&client_id={}&redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback\
+         &code_challenge={CHALLENGE}&code_challenge_method=S256&scope={}&state=s\
+         &resource=http%3A%2F%2Flocalhost%2Fmcp",
+        client.client_id,
+        scope.replace(' ', "%20").replace(':', "%3A"),
+    )
+}
+
+async fn ask(app: &Application, user: &User, client: &Client, scope: &str) -> TestResponse {
+    app.get(format!("/oauth/authorize?{}", authorization(client, scope)))
+        .acting_as(user)
+        .header("accept", "application/json")
+        .await
+}
+
+/// The person allows `kept`; the agent exchanges the code.
+async fn connect(app: &Application, user: &User, client: &Client, scope: &str, kept: &[&str]) -> Value {
+    let page = ask(app, user, client, scope).await;
+    page.assert_ok();
+    let answer = app
+        .post("/oauth/authorize")
+        .acting_as(user)
+        .with_cookies_from(&page)
+        .json(json!({ "authorization": page.json()["authorization"], "scopes": kept }))
+        .await;
+    let location = answer.json()["redirect_to"].as_str().unwrap_or_default().to_owned();
+    let code = location
+        .split(['?', '&'])
+        .find_map(|pair| pair.strip_prefix("code="))
+        .unwrap_or_default()
+        .to_owned();
+
+    app.post("/oauth/token")
+        .form([
+            ("grant_type", "authorization_code"),
+            ("code", code.as_str()),
+            ("redirect_uri", REDIRECT_URI),
+            ("code_verifier", VERIFIER),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await
+        .json()
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn an_agent_finds_the_server_from_the_mcp_endpoint(app: Application) -> laravel::Result<()> {
+    let challenge = app.post("/mcp").json(json!({})).await;
+    challenge.assert_unauthorized();
+    let header = challenge.header("www-authenticate").unwrap_or_default().to_owned();
+    assert!(
+        header.contains(r#"resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp""#),
+        "{header}"
+    );
+
+    app.get("/.well-known/oauth-protected-resource/mcp")
+        .await
+        .assert_ok()
+        .assert_json_path("authorization_servers.0", "http://localhost")
+        .assert_json_path("resource", "http://localhost/mcp");
+    app.get("/.well-known/oauth-authorization-server")
+        .await
+        .assert_ok()
+        .assert_json_path("issuer", "http://localhost")
+        .assert_json_path("authorization_endpoint", "http://localhost/oauth/authorize");
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn only_who_may_use_mcp_connects_an_agent(app: Application) -> laravel::Result<()> {
+    let client = agent().await?;
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+
+    app.get(format!("/oauth/authorize?{}", authorization(&client, "profile")))
+        .await
+        .assert_redirect();
+    ask(&app, &bob, &client, "profile").await.assert_forbidden();
+    app.get("/oauth/connections").acting_as(&bob).await.assert_forbidden();
+    assert_eq!(Grant::query().count().await?, 0);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn a_connected_agent_works_through_mcp_with_what_the_person_allowed(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+
+    let tokens = connect(&app, &ada, &client, "profile mcp:write", &["profile"]).await;
+    assert_eq!(tokens["scope"], "profile");
+    let access_token = tokens["access_token"].as_str().unwrap_or_default();
+
+    let profile = mcp_call(&app, access_token, "profile_get", json!({})).await;
+    assert_eq!(profile["structuredContent"]["name"], "Ada");
+    let listed = mcp(&app, access_token, "tools/list", json!({})).await.json();
+    let tools: Vec<&str> = listed["result"]["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert!(tools.contains(&"profile_get"), "{tools:?}");
+    assert!(!tools.contains(&"profile_update"), "{tools:?}");
+    let refused = mcp(
+        &app,
+        access_token,
+        "tools/call",
+        json!({ "name": "profile_update", "arguments": { "name": "Eve" } }),
+    )
+    .await
+    .json();
+    assert!(refused["error"].is_object(), "{refused}");
+    assert_eq!(
+        User::query().find(ada.id).await?.map(|user| user.name).as_deref(),
+        Some("Ada")
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn the_profile_lists_own_tokens_and_points_to_the_connected_agents(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+    connect(&app, &ada, &client, "profile", &["profile"]).await;
+
+    app.get(route!(profile::edit)?)
+        .acting_as(&ada)
+        .await
+        .assert_inertia()
+        .has_count("mcp.tokens", 0)
+        .equals("agents", "http://localhost/oauth/connections");
+    app.get("/oauth/connections")
+        .acting_as(&ada)
+        .await
+        .assert_inertia()
+        .component("vendor/oauth/connections/Index")
+        .equals("connections.0.client", "Claude Code");
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn the_log_keeps_the_connection_and_its_end_not_every_token(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let reader = create!(User::factory().super_admin() { name: "Rita" }).await?;
+    let client = agent().await?;
+    let tokens = connect(&app, &ada, &client, "profile mcp:write", &["profile", "mcp:write"]).await;
+    app.post("/oauth/token")
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens["refresh_token"].as_str().unwrap_or_default()),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await
+        .assert_ok();
+    let grant = Grant::query()
+        .first()
+        .await?
+        .unwrap_or_else(|| unreachable!("Ada connected"));
+    app.delete(format!("/oauth/connections/{}", grant.id))
+        .acting_as(&ada)
+        .await
+        .assert_redirect();
+
+    let actions: Vec<String> = audit_trail(&reader, "user", ada.id)
+        .await?
+        .into_iter()
+        .map(|entry| entry.action)
+        .filter(|action| action.starts_with("mcp_"))
+        .collect();
+    assert_eq!(actions, ["mcp_agents.disconnected", "mcp_agents.connected"]);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working_in_german)]
+async fn a_person_lists_and_disconnects_their_agents_through_mcp(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let bob = mcp_user("Bob").await?;
+    let client = agent().await?;
+    connect(&app, &ada, &client, "profile", &["profile"]).await;
+    connect(&app, &bob, &client, "profile", &["profile"]).await;
+    let [bobs, adas] = Grant::query()
+        .order_by(Grant::id.desc())
+        .get()
+        .await?
+        .try_into()
+        .map_err(|_| laravel::Error::msg("two grants"))?;
+    let token = mcp_token(&ada, &[Area::Profile], false).await?;
+    let reading = mcp_token(&ada, &[Area::Profile], true).await?;
+
+    let listed = mcp_call(&app, &token, "agents_list", json!({})).await;
+    assert_eq!(listed["structuredContent"]["agents"][0]["name"], "Claude Code");
+    assert_eq!(listed["structuredContent"]["agents"].as_array().map(Vec::len), Some(1));
+
+    let read_only = mcp(
+        &app,
+        &reading,
+        "tools/call",
+        json!({ "name": "agents_disconnect", "arguments": { "agent": adas.id } }),
+    )
+    .await
+    .json();
+    assert!(read_only["error"].is_object(), "{read_only}");
+    let invalid = mcp_call(&app, &token, "agents_disconnect", json!({})).await;
+    assert_eq!(invalid["isError"], true);
+    let another = mcp_call(&app, &token, "agents_disconnect", json!({ "agent": bobs.id })).await;
+    assert_eq!(another["isError"], true);
+    assert_eq!(Grant::query().count().await?, 2);
+
+    let ended = mcp_call(&app, &token, "agents_disconnect", json!({ "agent": adas.id })).await;
+    assert_eq!(ended["structuredContent"]["message"], "Agent getrennt.");
+    let left: Vec<i64> = Grant::query().get().await?.into_iter().map(|grant| grant.id).collect();
+    assert_eq!(left, [bobs.id]);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn the_agent_tools_check_the_right_before_the_input(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    ada.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&ada).await?;
+    let users_only = mcp_token(&ada, &[Area::Users], false).await?;
+    let invalid = json!({ "agent": "x" });
+
+    // Without the profile's area, neither tool is there to read its input...
+    for tool in ["agents_list", "agents_disconnect"] {
+        mcp(
+            &app,
+            &users_only,
+            "tools/call",
+            json!({ "name": tool, "arguments": invalid }),
+        )
+        .await
+        .assert_json(json!({ "error": { "code": -32602, "message": format!("Unknown tool: {tool}") } }));
+    }
+    // ...so nothing reached them to be logged, not even as refused.
+    let logged: Vec<(String, Outcome)> = McpAction::query()
+        .order_by(McpAction::id)
+        .get()
+        .await?
+        .into_iter()
+        .map(|action| (action.tool, action.outcome))
+        .collect();
+    assert_eq!(logged, []);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn the_consent_page_offers_only_the_areas_the_person_reaches(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+
+    let page = ask(&app, &ada, &client, "profile users mcp:write").await;
+    let offered: Vec<(String, bool)> = page.json()["scopes"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|scope| {
+            (
+                scope["name"].as_str().unwrap_or_default().to_owned(),
+                scope["available"] == true,
+            )
+        })
+        .collect();
+    assert_eq!(
+        offered,
+        [
+            ("profile".to_owned(), true),
+            ("users".to_owned(), false),
+            ("mcp:write".to_owned(), true)
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+    // A first round stores what a first visit stores, such as the switches' defaults.
+    connect(&app, &ada, &client, "profile", &["profile"]).await;
+    let queries = count_queries();
+    let mut used = Vec::new();
+    let mut measure = |step: &'static str| {
+        used.push((step, queries.swap(0, Ordering::SeqCst)));
+    };
+
+    let page = ask(&app, &ada, &client, "profile").await;
+    measure("consent page");
+    let answer = app
+        .post("/oauth/authorize")
+        .acting_as(&ada)
+        .with_cookies_from(&page)
+        .json(json!({ "authorization": page.json()["authorization"], "scopes": ["profile"] }))
+        .await;
+    measure("approve");
+    let location = answer.json()["redirect_to"].as_str().unwrap_or_default().to_owned();
+    let code = location
+        .split(['?', '&'])
+        .find_map(|pair| pair.strip_prefix("code="))
+        .unwrap_or_default()
+        .to_owned();
+    let tokens = app
+        .post("/oauth/token")
+        .form([
+            ("grant_type", "authorization_code"),
+            ("code", code.as_str()),
+            ("redirect_uri", REDIRECT_URI),
+            ("code_verifier", VERIFIER),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await
+        .json();
+    measure("token");
+    mcp_call(
+        &app,
+        tokens["access_token"].as_str().unwrap_or_default(),
+        "profile_get",
+        json!({}),
+    )
+    .await;
+    measure("mcp call");
+    app.get("/oauth/connections").acting_as(&ada).await.assert_ok();
+    measure("connections");
+
+    // The token is one transaction: the code under a lock, the holder's agents counted, the holder, the access token,
+    // the grant, the log's entry naming the holder, the code marked used and the refresh token, besides the switch and
+    // the client before it.
+    assert_eq!(
+        used,
+        [
+            ("consent page", 3),
+            ("approve", 5),
+            ("token", 15),
+            ("mcp call", 7),
+            ("connections", 4)
+        ]
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn the_user_form_lists_the_tokens_a_person_issued_not_their_agents(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    mcp_token(&ada, &[Area::Profile], true).await?;
+    let admin = User::factory().create().await?;
+    admin.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&admin).await?;
+    let client = agent().await?;
+    connect(&app, &ada, &client, "profile", &["profile"]).await;
+
+    app.get(route!(app::http::handlers::users::edit, &ada)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .component("users/Form")
+        .has_count("user.mcp_tokens", 1)
+        .equals("user.mcp_tokens.0.name", "Laptop");
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn a_deactivated_person_gets_no_new_token_for_their_agent(app: Application) -> laravel::Result<()> {
+    let mut ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+    let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
+    let refresh_token = tokens["refresh_token"].as_str().unwrap_or_default();
+    update!(ada { is_active: false }).await?;
+
+    let refused = app
+        .post("/oauth/token")
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await;
+
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
+    let profile = mcp(
+        &app,
+        tokens["access_token"].as_str().unwrap_or_default(),
+        "tools/list",
+        json!({}),
+    )
+    .await;
+    profile.assert_status(401);
+
+    Ok(())
+}

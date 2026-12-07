@@ -1,0 +1,24 @@
+pub mod actions;
+pub mod administration;
+mod app;
+pub mod audit;
+pub mod avatar;
+pub mod config;
+mod console;
+pub mod features;
+pub mod http;
+pub mod listeners;
+pub mod mail;
+pub mod mcp;
+pub mod models;
+pub mod modules;
+pub mod monitor;
+pub mod permissions;
+pub mod routes;
+#[path = "../database/seeders/mod.rs"]
+pub mod seeders;
+pub mod support;
+#[cfg(feature = "testing")]
+pub mod testing;
+
+pub use app::{TOKEN_PREFIX, configure, create};

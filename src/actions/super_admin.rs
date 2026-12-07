@@ -1,0 +1,68 @@
+use laravel::db;
+use laravel::model::update;
+use laravel::validation::invalid;
+use laravel_rust_localization::trans;
+
+use crate::actions::through::Through;
+use crate::models::User;
+
+/// Makes `user` a super admin: a person in the browser with their own password, or the console, never a token,
+/// and never for whoever asks.
+pub async fn grant(through: Through<'_>, user: User) -> laravel::Result<User> {
+    change(through, user, true).await
+}
+
+/// Takes the super admin right from `user`, by the same rules as [`grant`], so nobody locks themselves out. It keeps
+/// the last active super admin.
+pub async fn revoke(through: Through<'_>, user: User) -> laravel::Result<User> {
+    change(through, user, false).await
+}
+
+async fn change(through: Through<'_>, mut user: User, granted: bool) -> laravel::Result<User> {
+    if through.is_token() {
+        invalid!(super_admin => trans("validation.super_admin_switch_browser_only"));
+    }
+    if through.person().is_some_and(|person| person.id == user.id) {
+        invalid!(super_admin => trans("validation.super_admin_self"));
+    }
+    through.confirm_access_change()?;
+
+    db::transaction(async |_| {
+        if !granted && is_last_active(&user).await? {
+            invalid!(super_admin => trans("validation.last_super_admin"));
+        }
+
+        update!(user {
+            is_super_admin: granted
+        })
+        .await
+    })
+    .await?;
+
+    Ok(user)
+}
+
+/// Whether `user` is the only active super admin left, asked in the transaction that would take them away. It
+/// locks the active super admins until that transaction ends: a second save taking one away waits for it, then
+/// counts without the one it took.
+pub(crate) async fn is_last_active(user: &User) -> laravel::Result<bool> {
+    let active: Vec<i64> = User::query()
+        .filter(User::is_super_admin.eq(true))
+        .filter(User::is_active.eq(true))
+        .order_by(User::id)
+        .lock_for_update()
+        .pluck(User::id)
+        .await?;
+
+    Ok(active == [user.id])
+}
+
+/// The super admins who are switched on, the longest-serving first.
+pub(crate) async fn active() -> laravel::Result<Vec<User>> {
+    User::query()
+        .filter(User::is_super_admin.eq(true))
+        .filter(User::is_active.eq(true))
+        .order_by(User::id.asc())
+        .get()
+        .await
+}

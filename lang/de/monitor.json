@@ -1,0 +1,25 @@
+{
+    "mail": {
+        "new_issue": "Neuer Fehler in :origin",
+        "issue_back": "Fehler wieder da in :origin",
+        "more_issues": {
+            "one": ":count weiterer neuer Fehler",
+            "other": ":count weitere neue Fehler"
+        },
+        "explained": "In der letzten Stunde kamen mehr neue Fehler auf, als der Monitor einzeln meldet.",
+        "error": "Fehler",
+        "place": "Wo",
+        "code": "Im Code",
+        "open": "Im Monitor öffnen"
+    },
+    "mcp": {
+        "overview": "Der Monitor auf einen Blick über die letzte Stunde, den letzten Tag oder die letzte Woche: offene und neue Fehler, Anfragen, der Anteil der fehlgeschlagenen, das 95. Perzentil der Antwortzeit und die langsamsten Seiten.",
+        "issues": "Die Fehlergruppen, eine je Stelle im Code, die fehlschlägt, die zuletzt fehlgeschlagenen zuerst, 25 je Seite: offene, wenn nicht anders gewünscht, eingegrenzt danach, wo sie fehlschlagen.",
+        "issue": "Eine Fehlergruppe mit ihren Fehlschlägen je Stunde der letzten sieben Tage.",
+        "resolve": "Markiert eine Fehlergruppe als erledigt. Schlägt sie wieder fehl, ist sie wieder offen und kommt wieder per Mail.",
+        "reopen": "Öffnet eine erledigte Fehlergruppe wieder.",
+        "routes": "Die Seiten mit ihren Antwortzeiten über die letzte Stunde, den letzten Tag oder die letzte Woche: Anzahl, Fehlschläge, Median, 95. und 99. Perzentil und längste, höchstens 4,5 % neben dem genauen Wert.",
+        "queries": "Die Datenbankabfragen, die länger als ihre Schwelle brauchten, nach ihrer Form mit jedem Wert als `?`, die insgesamt längsten zuerst.",
+        "jobs": "Die Jobs der Warteschlange mit ihren Laufzeiten über die letzte Stunde, den letzten Tag oder die letzte Woche, und die offenen Fehlergruppen endgültig fehlgeschlagener Jobs."
+    }
+}
