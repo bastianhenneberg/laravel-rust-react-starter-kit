@@ -3,8 +3,9 @@
 # .github/rust-version, Node, Postgres, cargo-shear and the cargo-deny of the pinned cargo-deny-action. A run here
 # answers what a run on GitHub would, without one.
 #
-#   scripts/like-ci.sh                      every job
-#   scripts/like-ci.sh frontend setup       only these: cleanliness, dependencies, frontend, rust, setup, rust-stable
+#   scripts/like-ci.sh                       every job
+#   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, setup, rust-stable
+#   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
 #
 # Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh against a fresh
 # clone of the repository that workflow compares with. The copy has no history, so it names the files that differ but
@@ -12,19 +13,30 @@
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
-# checks what a push sends. The Rust job is scripts/rust-like-ci.sh. Rust (stable), as on GitHub, only warns.
+# checks what a push sends. Rust (stable), as on GitHub, only warns. A crate that a Cargo.toml finds by path outside
+# the working tree, such as a [patch] on ../some-crate, is mounted read-only where that path points, together with
+# the repository it belongs to.
+#
+# Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed.
 #
 # Downloads, builds and the last log of each job are kept in ~/.cache/<folder of the checkout>-ci, owned by you;
-# delete the folder to free the space. The last lines name each job's exit code, time and tests.
+# delete the folder to free the space. The copies of a run are removed at its end. The last lines name each job's
+# exit code, time and tests.
 set -euo pipefail
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ci=$root/.github/workflows/ci.yml
 rust_version=$(cat "$root/.github/rust-version")
-# The same names as scripts/rust-like-ci.sh, so the Setup job builds on the Rust job's cache.
+if [[ ${1-} == --rust ]]; then
+    rust_version=${2:?--rust needs a version, such as 1.101.0}
+    shift 2
+fi
+# Docker takes lower case letters, digits and . _ - in a name.
 name=$(basename "$root" | tr '[:upper:]' '[:lower:]' | tr -c 'a-z0-9._\n-' '-')-ci
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/$name"
 run="$name-$$"
+label="like-ci.run=$run"
+work=$cache/work/$run
 
 pinned() {
     grep -m1 -oP "$1" "$ci" || { echo "ci.yml no longer names $2" >&2; exit 1; }
@@ -45,12 +57,57 @@ for id in "${jobs[@]}"; do
     [[ " ${all[*]} " == *" $id "* ]] || { echo "unknown job $id; the jobs are: ${all[*]}" >&2; exit 2; }
 done
 
-mkdir -p "$cache/$rust_version/cargo" "$cache/$rust_version/target" "$cache/npm" "$cache/tools" "$cache/work" "$cache/logs"
-
-cleanup() {
-    docker rm -fv "$run-postgres" >/dev/null 2>&1 || true
+# The repositories of the crates that a Cargo.toml finds by path outside the working tree, and theirs in turn.
+dependency_roots=()
+outside_tree() {
+    local known
+    for known in "$root" "${dependency_roots[@]}"; do
+        [[ $1 == "$known" || $1 == "$known"/* ]] && return 1
+    done
+    return 0
 }
-trap cleanup EXIT
+path_dependencies() {
+    local manifest relative dependency
+    while IFS= read -r manifest; do
+        while IFS= read -r relative; do
+            dependency=$(realpath -m "$(dirname "$manifest")/$relative")
+            outside_tree "$dependency" || continue
+            [[ -d $dependency ]] || { echo "$manifest points to $relative, and $dependency doesn't exist" >&2; exit 1; }
+            dependency_roots+=("$(git -C "$dependency" rev-parse --show-toplevel 2>/dev/null || echo "$dependency")")
+            path_dependencies "${dependency_roots[-1]}"
+        done < <(grep -oP '^[^#]*\bpath\s*=\s*"\K[^"]+' "$manifest" || true)
+    done < <(find "$1" \( -name target -o -name node_modules -o -name .git \) -prune -o -name Cargo.toml -print)
+}
+path_dependencies "$root"
+dependency_mounts=()
+for dependency in "${dependency_roots[@]}"; do
+    dependency_mounts+=(-v "$dependency:$(realpath -m "/work/$(realpath -m --relative-to="$root" "$dependency")"):ro")
+done
+
+mkdir -p "$cache/$rust_version/cargo" "$cache/$rust_version/target" "$cache/npm" "$cache/tools" "$cache/logs" "$work"
+
+remove_containers() {
+    local containers
+    mapfile -t containers < <(docker ps -aq --filter "label=$label")
+    ((${#containers[@]} == 0)) || docker rm -fv "${containers[@]}" >/dev/null 2>&1 || true
+}
+job=
+stop() {
+    trap '' INT TERM HUP PIPE
+    echo "== like-ci stopped: removing the run's processes and containers" >&2 || true
+    if [[ -n $job ]]; then
+        kill -TERM -- "-$job" 2>/dev/null || true
+        remove_containers
+        for _ in {1..30}; do
+            kill -0 -- "-$job" 2>/dev/null || break
+            sleep 1
+        done
+        kill -KILL -- "-$job" 2>/dev/null || true
+    fi
+    exit 130
+}
+trap 'remove_containers; rm -rf -- "${work:?}"' EXIT
+trap stop INT TERM HUP PIPE
 
 # A fresh clone of the working tree in $1, a repository of one commit, as scripts/check-clean.sh needs one.
 fresh_copy() {
@@ -68,15 +125,26 @@ fresh_copy() {
 
 # As yourself, so nothing in the copy or the cache belongs to root; CI=true as on GitHub's runners.
 container() {
-    docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e CI=true -e CARGO_TERM_COLOR=always "$@"
+    docker run --rm --label "$label" "${dependency_mounts[@]}" --user "$(id -u):$(id -g)" \
+        -e HOME=/tmp -e CI=true -e CARGO_TERM_COLOR=always "$@"
+}
+
+# A Postgres for the job $1, as ci.yml's service. The job's containers join its network, where it is 127.0.0.1.
+start_postgres() {
+    local id=$run-postgres-$1 tries=0
+    shift
+    docker run -d --name "$id" --label "$label" "$@" "$postgres" >/dev/null
+    until docker exec "$id" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; do
+        ((++tries < 120)) || { echo "$id wasn't ready after two minutes" >&2; return 1; }
+        sleep 1
+    done
 }
 
 steps='step() { echo "== $*"; "$@"; }'
 
 job_cleanliness() {
-    local work=$cache/work/cleanliness
-    fresh_copy "$work"
-    container -v "$work:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/tools:/cache/tools" \
+    fresh_copy "$work/cleanliness"
+    container -v "$work/cleanliness:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/tools:/cache/tools" \
         -e CARGO_HOME=/cache/cargo -e PATH="/cache/tools/cargo-shear-$shear/bin:/usr/local/cargo/bin:/usr/bin:/bin" \
         -e SHEAR="$shear" "rust:$rust_version" bash -euo pipefail -c "$steps"'
             [[ -x /cache/tools/cargo-shear-$SHEAR/bin/cargo-shear ]] ||
@@ -86,34 +154,44 @@ job_cleanliness() {
         '
 }
 
-job_dependencies() {
-    local work=$cache/work/dependencies deny
-    fresh_copy "$work"
-    # The cargo-deny that the pinned action's image installs.
-    deny=$(curl -fsSL "https://raw.githubusercontent.com/EmbarkStudios/cargo-deny-action/$deny_action/Dockerfile" |
+# The cargo-deny that the pinned action's image installs, checked against the checksum of its release.
+cargo_deny() {
+    local version release tools
+    version=$(curl -fsSL "https://raw.githubusercontent.com/EmbarkStudios/cargo-deny-action/$deny_action/Dockerfile" |
         sed -n 's/^ENV deny_version="\(.*\)"$/\1/p')
-    [[ -n $deny ]] || { echo "the cargo-deny version of cargo-deny-action@$deny_action couldn't be read" >&2; return 1; }
-    if [[ ! -x $cache/tools/cargo-deny-$deny/cargo-deny ]]; then
-        mkdir -p "$cache/tools/cargo-deny-$deny"
-        curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/$deny/cargo-deny-$deny-x86_64-unknown-linux-musl.tar.gz" |
-            tar -xz -C "$cache/tools/cargo-deny-$deny" --strip-components=1
+    [[ -n $version ]] || { echo "the cargo-deny version of cargo-deny-action@$deny_action couldn't be read" >&2; return 1; }
+    tools=$cache/tools/cargo-deny-$version
+    if [[ ! -x $tools/cargo-deny ]]; then
+        release=https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/cargo-deny-$version-x86_64-unknown-linux-musl.tar.gz
+        mkdir -p "$tools"
+        curl -fsSL -o "$tools/release.tar.gz" "$release"
+        echo "$(curl -fsSL "$release.sha256")  $tools/release.tar.gz" | sha256sum --check --quiet ||
+            { echo "cargo-deny $version doesn't match the checksum of its release" >&2; rm -rf -- "${tools:?}"; return 1; }
+        tar -xzf "$tools/release.tar.gz" -C "$tools" --strip-components=1
+        rm -f -- "$tools/release.tar.gz"
     fi
-    container -v "$work:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" \
-        -v "$cache/tools/cargo-deny-$deny:/cache/deny:ro" -e CARGO_HOME=/cache/cargo "rust:$rust_version" \
+    echo "$tools"
+}
+
+job_dependencies() {
+    local deny
+    fresh_copy "$work/dependencies"
+    deny=$(cargo_deny)
+    container -v "$work/dependencies:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" \
+        -v "$deny:/cache/deny:ro" -e CARGO_HOME=/cache/cargo "rust:$rust_version" \
         bash -euo pipefail -c "$steps"'
             step /cache/deny/cargo-deny --version
             step /cache/deny/cargo-deny --log-level warn --manifest-path ./Cargo.toml --all-features check
         '
-    container -v "$work:/work" -w /work -v "$cache/npm:/cache/npm" -e npm_config_cache=/cache/npm "node:$node" \
+    container -v "$work/dependencies:/work" -w /work -v "$cache/npm:/cache/npm" -e npm_config_cache=/cache/npm "node:$node" \
         bash -euo pipefail -c "$steps"'
             step npm audit --audit-level=moderate
         '
 }
 
 job_frontend() {
-    local work=$cache/work/frontend
-    fresh_copy "$work"
-    container -v "$work:/work" -w /work -v "$cache/npm:/cache/npm" -e npm_config_cache=/cache/npm "node:$node" \
+    fresh_copy "$work/frontend"
+    container -v "$work/frontend:/work" -w /work -v "$cache/npm:/cache/npm" -e npm_config_cache=/cache/npm "node:$node" \
         bash -euo pipefail -c "$steps"'
             echo "node $(node --version), npm $(npm --version)"
             step npm ci
@@ -125,8 +203,30 @@ job_frontend() {
         '
 }
 
+# The steps of ci.yml's Rust job with the Rust $1, against the Postgres the job has as its service.
+rust_job() {
+    local version=$1 image="$name:$1"
+    fresh_copy "$work/rust-$version"
+    printf 'FROM rust:%s\nRUN rustup component add rustfmt clippy\n' "$version" |
+        docker build -q -t "$image" - >/dev/null
+    start_postgres "rust-$version" -e POSTGRES_PASSWORD=password -e POSTGRES_DB=laravel
+    mkdir -p "$cache/$version/cargo" "$cache/$version/target"
+    container --network "container:$run-postgres-rust-$version" -v "$work/rust-$version:/work" -w /work \
+        -v "$cache/$version/cargo:/cache/cargo" -v "$cache/$version/target:/cache/target" \
+        -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
+        -e CARGO_INCREMENTAL=0 -e CARGO_PROFILE_DEV_DEBUG=0 \
+        -e DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel "$image" \
+        bash -euo pipefail -c "$steps"'
+            rustc --version
+            step cargo fmt --all --check
+            step cargo clippy --workspace --all-targets -- -D warnings
+            step cargo test --workspace
+            step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
+        '
+}
+
 job_rust() {
-    "$root/scripts/rust-like-ci.sh"
+    rust_job "$rust_version"
 }
 
 # Rust and Node in one image, as the Setup job's runner has both.
@@ -142,13 +242,12 @@ rust_node_image() {
 
 # The steps of ci.yml's Setup job, against a Postgres on 127.0.0.1 that trusts postgres, as .env.example expects.
 job_setup() {
-    local work=$cache/work/setup image
-    fresh_copy "$work"
+    local image
+    fresh_copy "$work/setup"
     image=$(rust_node_image)
-    docker run -d --name "$run-postgres" -e POSTGRES_HOST_AUTH_METHOD=trust "$postgres" >/dev/null
-    until docker exec "$run-postgres" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; do sleep 1; done
+    start_postgres setup -e POSTGRES_HOST_AUTH_METHOD=trust
     # In the Postgres container's network, where 127.0.0.1 is the database, the app and the asset server.
-    container --network "container:$run-postgres" -v "$work:/work" -w /work \
+    container --network "container:$run-postgres-setup" -v "$work/setup:/work" -w /work \
         -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/$rust_version/target:/cache/target" -v "$cache/npm:/cache/npm" \
         -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
         -e CARGO_INCREMENTAL=0 -e CARGO_PROFILE_DEV_DEBUG=0 -e npm_config_cache=/cache/npm "$image" \
@@ -184,11 +283,11 @@ job_setup() {
 }
 
 job_drift() {
-    local work=$cache/work/drift image
-    fresh_copy "$work"
+    local image
+    fresh_copy "$work/drift"
     image=$(rust_node_image)
-    git clone -q --depth 1 "https://github.com/$starter.git" "$work/.starter"
-    container -v "$work:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/npm:/cache/npm" \
+    git clone -q --depth 1 "https://github.com/$starter.git" "$work/drift/.starter"
+    container -v "$work/drift:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/npm:/cache/npm" \
         -e CARGO_HOME=/cache/cargo -e npm_config_cache=/cache/npm "$image" \
         bash -euo pipefail -c "$steps"'
             step scripts/starter-export/drift.sh .starter
@@ -202,10 +301,10 @@ job_rust_stable() {
         sed -n '/^\[pkg\.rust\]$/,/^version/s/^version = "\([0-9]*\.[0-9]*\.[0-9]*\) .*/\1/p')
     [[ -n $stable ]] || { echo "the newest stable couldn't be read" >&2; return 1; }
     if [[ $stable == "$rust_version" ]]; then
-        echo "The newest stable is $rust_version, the one the Rust job checks with."
+        echo "== skipped: the newest stable is $rust_version, the Rust the Rust job checks with"
         return 0
     fi
-    "$root/scripts/rust-like-ci.sh" "$stable"
+    rust_job "$stable"
 }
 
 title() {
@@ -229,9 +328,28 @@ tests() {
     '
 }
 
+# What a job's line in the summary adds to its exit code: skipped, only a warning, or tests counted only in part.
+note() {
+    local id=$1 status=$2 log=$3
+    if grep -q '^== skipped:' "$log"; then
+        echo 'skipped, stable is the pinned Rust'
+    elif ((status != 0)) && [[ $id == rust-stable ]]; then
+        echo 'a warning, as on GitHub'
+    elif ((status != 0)) && [[ $id == rust && -n $(tests "$log") ]]; then
+        echo 'so far: cargo test stops at the first test file with a failure'
+    fi
+}
+
+images=()
+for id in "${jobs[@]}"; do
+    case $id in dependencies | frontend | setup | drift) images+=("node:$node") ;; esac
+    case $id in rust | setup | rust-stable) images+=("$postgres") ;; esac
+done
 echo "== like-ci: Rust $rust_version, Node $node, $postgres, cargo-shear $shear, cargo-deny-action@${deny_action:0:7}"
-docker pull -q "node:$node" >/dev/null
-docker pull -q "$postgres" >/dev/null
+((${#dependency_roots[@]} == 0)) || echo "== crates by path, mounted read-only: ${dependency_roots[*]}"
+while IFS= read -r image; do
+    docker pull -q "$image" >/dev/null
+done < <(printf '%s\n' "${images[@]}" | sort -u | grep .)
 
 failed=0
 summary=()
@@ -239,15 +357,19 @@ for id in "${jobs[@]}"; do
     echo
     echo "==== $(title "$id")"
     start=$SECONDS
-    set +e
-    (set -e; "job_${id//-/_}") 2>&1 | tee "$cache/logs/$id.log"
-    status=${PIPESTATUS[0]}
-    set -e
-    note=
-    if ((status != 0)); then
-        if [[ $id == rust-stable ]]; then note='(a warning, as on GitHub)'; else failed=1; fi
-    fi
-    summary+=("$(printf '%-26s exit %-3s %5ss  %s %s' "$(title "$id")" "$status" "$((SECONDS - start))" "$(tests "$cache/logs/$id.log")" "$note")")
+    # In a process group of its own, which a stop ends as a whole.
+    set -m
+    { (set -e; "job_${id//-/_}") 2>&1 | tee "$cache/logs/$id.log"; } &
+    job=$!
+    set +m
+    status=0
+    wait "$job" || status=$?
+    job=
+    remove_containers
+    if ((status != 0)) && [[ $id != rust-stable ]]; then failed=1; fi
+    summary+=("$(printf '%-26s exit %-3s %5ss  %s' "$(title "$id")" "$status" "$((SECONDS - start))" "$(tests "$cache/logs/$id.log")")")
+    note=$(note "$id" "$status" "$cache/logs/$id.log")
+    [[ -z $note ]] || summary[-1]+=" ($note)"
 done
 
 echo

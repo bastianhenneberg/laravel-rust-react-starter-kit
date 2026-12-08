@@ -23,7 +23,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
 - CI's Rust: `scripts/rust-like-ci.sh` runs the Rust job's steps (fmt, clippy, tests) with the Rust CI pins in `.github/rust-version`, in Docker against a Postgres of its own; the local toolchain may be older, and a newer clippy finds more. Part of every full run, next to the local toolchain.
-- CI, every job: `scripts/like-ci.sh` runs all jobs of `ci.yml` (Rust, Rust stable, Frontend, Cleanliness, Dependencies, Setup from a fresh clone) in Docker with the versions `ci.yml` pins, each on a fresh copy of the working tree; `scripts/like-ci.sh frontend` runs one. The last lines name each job's exit code, time and tests.
+- CI, every job: `scripts/like-ci.sh` runs all jobs of `ci.yml` (Rust, Rust stable, Frontend, Cleanliness, Dependencies, Setup from a fresh clone) in Docker with the versions `ci.yml` pins, each on a fresh copy of the working tree; `scripts/like-ci.sh frontend` runs one. A crate that `Cargo.toml` finds by path outside the tree (a `[patch]` on `../some-crate`) is mounted read-only; Ctrl-C stops the run and removes its containers. The last lines name each job's exit code, time and tests.
 - Run frontend tests: `npm test` (Vitest through `vp test`, React Testing Library on happy-dom). They live in `resources/js/tests/`, never under `pages/`, whose every file Inertia bundles as a page; `resources/js/tests/setup.ts` stubs `usePage` and the router, `resources/js/tests/page.ts` hands a page its props with the real `lang/` translations.
 - Typecheck frontend: `npm run types:check`
 - Lint/format frontend: `npm run check` / `npm run check:fix`
