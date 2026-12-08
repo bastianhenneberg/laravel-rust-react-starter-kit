@@ -1,3 +1,5 @@
+mod common;
+
 use app::http::handlers::users;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
@@ -245,6 +247,66 @@ async fn refusals_for_json_clients_come_in_the_users_language(app: Application) 
         .await;
     refused.assert_status(403);
     assert_eq!(refused.json()["message"], "Set up two-factor sign-in first.");
+
+    Ok(())
+}
+
+// Too many new recovery codes in a minute: the owner reads why in their language, on the page as a JSON client does,
+// with the message for a request, not for signing in, and "1 second" in the singular.
+#[laravel::test]
+async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Application) -> laravel::Result<()> {
+    for (locale, wait, one_second) in [
+        (
+            "de",
+            "Zu viele Anfragen. Versuche es in ",
+            "Zu viele Anfragen. Versuche es in 1 Sekunde noch einmal.",
+        ),
+        (
+            "en",
+            "Too many requests. Please try again in ",
+            "Too many requests. Please try again in 1 second.",
+        ),
+    ] {
+        let owner = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
+        app::testing::with_second_factor(&owner).await?;
+        let sudo = common::with_sudo(&app, &owner, "password").await;
+        // The budget refills as time goes by: a slow run would get a set back before the last one.
+        app.freeze_second();
+        let renew = || {
+            app.post("/profile/two-factor/recovery-codes")
+                .with_cookies_from(&sudo)
+                .acting_as(&owner)
+                .json(json!({}))
+        };
+        for _ in 0..6 {
+            renew().await.assert_ok();
+        }
+
+        let held = renew().await;
+
+        held.assert_status(429);
+        let message = held.json()["message"].as_str().unwrap_or_default().to_owned();
+        assert!(
+            message.starts_with(wait) && !message.contains(" 1 "),
+            "{locale}: {message}"
+        );
+        app.post("/profile/two-factor/recovery-codes")
+            .with_cookies_from(&sudo)
+            .acting_as(&owner)
+            .form(json!({}))
+            .await
+            .assert_invalid_messages(&[("code", wait)]);
+
+        let seconds: i64 = held
+            .header("retry-after")
+            .unwrap_or_default()
+            .parse()
+            .unwrap_or_default();
+        app.travel((seconds - 1).seconds());
+        let last_second = renew().await;
+        last_second.assert_status(429);
+        assert_eq!(last_second.json()["message"], one_second, "{locale}");
+    }
 
     Ok(())
 }
