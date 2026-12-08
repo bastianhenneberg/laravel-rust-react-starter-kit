@@ -170,6 +170,8 @@ says the mail works, and the steps above take mail.
 - Tests: `cargo test` against the database in `DATABASE_URL` (each test on its own copy), `npm test` for the pages.
 - Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `npm run check`, `npm run types:check`, `npm run knip`,
   `scripts/check-clean.sh`. `scripts/rust-like-ci.sh` runs CI's Rust job locally, with CI's Rust version, in Docker.
+- To check on your own machine instead of on GitHub, for a private repository without Actions minutes for example,
+  `scripts/like-ci.sh` runs every job of CI in Docker, with the versions CI pins, and names each job's result.
 - After changing routes or page props: `cargo run -- wayfinder:generate`, and commit what it writes to
   `resources/js/actions` and `resources/js/wayfinder`.
 - `AGENTS.md` describes the project's layout and conventions, for people and coding agents alike.
