@@ -22,7 +22,13 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
 
     function renderPage(devtools: Switched | null, recording = true) {
         setPage(locale);
-        render(<Modules modules={modules} devtools={devtools} monitoring={{ ...monitoring, recording }} />);
+        render(
+            <Modules
+                modules={modules}
+                devtools={devtools}
+                monitoring={{ ...monitoring, recording, monitor: recording ? monitoring.monitor : null }}
+            />,
+        );
 
         return userEvent.setup();
     }
@@ -57,6 +63,14 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
         await user.click(toggle);
 
         expect(put).toHaveBeenCalledWith('/super-admin/monitoring', { recording: false }, expect.anything());
+    });
+
+    it('links to the monitor only while it records, as its pages are gone otherwise', () => {
+        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        renderPage(null, false);
+
+        expect(screen.getByRole('switch', { name: m('label') }).getAttribute('aria-checked')).toBe('false');
+        expect(screen.queryByRole('link', { name: m('open') })).toBeNull();
     });
 
     it('says in words whether the monitor records', () => {

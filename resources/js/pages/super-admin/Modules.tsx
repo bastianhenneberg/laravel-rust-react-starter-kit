@@ -63,7 +63,9 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                         {monitoring.recording ? t('app.super_admin.modules.on') : t('app.super_admin.modules.off')}
                     </span>
                 </Field>
-                <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
+                {monitoring.monitor && (
+                    <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
+                )}
             </FormSection>
 
             {devtools && (

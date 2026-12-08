@@ -1,7 +1,8 @@
-use app::http::handlers::profile;
+use app::http::handlers::{profile, users};
 use app::models::User;
-use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
+use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT, names};
 use app::testing::flashed;
+use laravel::feature;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role, roles};
@@ -44,7 +45,35 @@ async fn everyone_else_neither_sees_nor_opens_them(app: Application) -> laravel:
     app.get(route!(roles::create)?)
         .acting_as(&user)
         .await
-        .assert_forbidden();
+        .assert_not_found();
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn a_package_switched_off_leaves_no_page_in_the_menu(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    for permission in [&MANAGE_USERS, &MANAGE_ROLES, &MANAGE_MCP, &VIEW_AUDIT] {
+        user.give_permission(permission).await?;
+    }
+    app::testing::with_second_factor(&user).await?;
+    app.get(route!(users::index)?)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .has_count("navigation", 5);
+
+    feature::deactivate(laravel_rust_permissions::administration).await?;
+    feature::deactivate(laravel_rust_mcp_access::endpoint).await?;
+    laravel_rust_audit::deactivate().await?;
+
+    app.get(route!(users::index)?)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .has_count("navigation", 1)
+        .equals("navigation.0.title", "Benutzer");
+    app.get(route!(roles::index)?).acting_as(&user).await.assert_not_found();
 
     Ok(())
 }

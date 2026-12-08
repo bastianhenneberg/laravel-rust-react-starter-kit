@@ -83,10 +83,10 @@ async fn only_those_who_manage_mcp_get_in(app: Application) -> laravel::Result<(
     app::testing::with_second_factor(&admin).await?;
     admin.give_permission(&MANAGE_ROLES).await?;
     for page in &pages {
-        app.get(page).acting_as(&admin).await.assert_forbidden();
+        app.get(page).acting_as(&admin).await.assert_not_found();
     }
     for revoke in &revoking {
-        app.delete(revoke).acting_as(&admin).await.assert_forbidden();
+        app.delete(revoke).acting_as(&admin).await.assert_not_found();
     }
     assert_eq!(ApiToken::query().count().await?, 1);
 
@@ -744,22 +744,6 @@ async fn the_overview_speaks_german_and_english(app: Application) -> laravel::Re
             .assert_inertia()
             .equals("locale", language);
     }
-
-    Ok(())
-}
-
-#[laravel::test]
-async fn the_log_keeps_an_entry_for_a_year(app: Application) -> laravel::Result<()> {
-    app.freeze_time();
-    let (ada, token) = holder("Ada").await?;
-    let year = 365 * 24 * 60;
-    let past = logged(&ada, token, "users_update", Outcome::Done, year + 1).await?;
-    let kept = logged(&ada, token, "users_update", Outcome::Done, year).await?;
-
-    assert_eq!(app::actions::mcp::prune_log().await?, 1);
-
-    assert!(McpAction::query().find(past.id).await?.is_none());
-    assert!(McpAction::query().find(kept.id).await?.is_some());
 
     Ok(())
 }

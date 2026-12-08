@@ -9,12 +9,12 @@ use laravel::time::Timestamp;
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::{AuthenticationUser, EmailAddress, Locale as AuthenticationLocale, SignUp};
 use laravel_rust_localization::{Locale, PrefersLocale, Scope, trans};
-use laravel_rust_permissions::{HasPermissions, HolderTables, may_change};
+use laravel_rust_permissions::{HasPermissions, HolderTables, RoleManager, may_change};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::modules::Module;
-use crate::permissions::MANAGE_USERS;
+use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
 /// An account. Deleted as a model, it takes its API tokens and the OAuth clients acting for it along, in its
 /// `deleting` hook; deleted by query, which runs no hook, the code doing it deletes them itself, as a test checks.
@@ -192,6 +192,11 @@ impl AuthenticationUser for User {
         Ok(self.is_super_admin || self.has_permission(&MANAGE_USERS).await?)
     }
 
+    /// Only the super admin changes how everyone signs in.
+    fn may_change_sign_in_settings(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
+        std::future::ready(Ok(self.is_super_admin))
+    }
+
     /// With the right to manage users, and only an account the policy lets `self` change: a manager of users never
     /// weakens a super admin or someone who holds more than they do.
     async fn may_manage(&self, other: &Self) -> laravel::Result<bool> {
@@ -255,6 +260,12 @@ impl HasPermissions for User {
 
     fn is_super_admin(&self) -> bool {
         self.is_super_admin
+    }
+}
+
+impl RoleManager for User {
+    async fn may_manage_roles(&self) -> laravel::Result<bool> {
+        self.has_permission(&MANAGE_ROLES).await
     }
 }
 

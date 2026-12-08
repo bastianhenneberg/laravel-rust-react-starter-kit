@@ -52,6 +52,7 @@ async fn log() -> laravel::Result<Vec<McpAction>> {
 
 #[laravel::test]
 async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> laravel::Result<()> {
+    laravel_rust_monitor::activate().await?;
     let sam = super_admin("de").await?;
     let everyday = mcp_token(&sam, &[Area::Profile], false).await?;
     let reading = mcp_token(&sam, &[Area::SuperAdmin], true).await?;

@@ -437,7 +437,11 @@ active: boolean, };
 /**
  * The monitor's switch: whether every server records errors and times.
  */
-export type Monitoring = { recording: boolean, href: string, monitor: string, };
+export type Monitoring = { recording: boolean, href: string, 
+/**
+ * The monitor's pages, there only while it records.
+ */
+monitor: string | null, };
 
 /**
  * How the list is narrowed and sorted, as the URL says.
@@ -588,7 +592,7 @@ export type ProfileEdit = {
     confirmation: AuthenticationConfirmation;
     /** Only for those who may use MCP. */
     mcp: OwnTokens | null;
-    /** The page of the agents connected in the browser, for those who may use MCP. */
+    /** The page of the agents connected in the browser, for those who may use MCP while the OAuth server is on. */
     agents: string | null;
 };
 

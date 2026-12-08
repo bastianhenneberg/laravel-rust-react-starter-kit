@@ -7,7 +7,7 @@ use laravel::schedule::{self, Schedule};
 use laravel::validation::InvalidInput;
 use laravel_rust_localization::{Detector, Scope, Translator, trans_with};
 
-use crate::actions::{mcp, registration};
+use crate::actions::registration;
 use crate::models::User;
 
 #[schedule::tasks]
@@ -17,46 +17,11 @@ fn schedule(schedule: &mut Schedule) {
         .name("prune-unconfirmed-accounts")
         .daily()
         .on_one_runner();
-    schedule
-        .call(prune_mcp_log)
-        .name("prune-mcp-log")
-        .daily()
-        .on_one_runner();
-    schedule
-        .call(prune_expired_tokens)
-        .name("prune-expired-tokens")
-        .daily()
-        .on_one_runner();
-    schedule.call(prune_oauth).name("prune-oauth").daily().on_one_runner();
 }
 
 async fn prune_unconfirmed_accounts() -> laravel::Result<()> {
     let deleted = registration::prune_unconfirmed().await?;
     tracing::info!(deleted, "deleted accounts that were never confirmed");
-
-    Ok(())
-}
-
-async fn prune_mcp_log() -> laravel::Result<()> {
-    let deleted = mcp::prune_log().await?;
-    tracing::info!(deleted, "deleted MCP log entries past their keeping");
-
-    Ok(())
-}
-
-async fn prune_expired_tokens() -> laravel::Result<()> {
-    let deleted = mcp::prune_expired_tokens().await?;
-    tracing::info!(deleted, "deleted tokens that expired");
-
-    Ok(())
-}
-
-async fn prune_oauth() -> laravel::Result<()> {
-    let deleted = laravel_rust_oauth::prune().await?;
-    tracing::info!(
-        deleted,
-        "deleted agents' codes, refresh tokens and grants that can't be used any more"
-    );
 
     Ok(())
 }

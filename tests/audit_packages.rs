@@ -302,7 +302,7 @@ async fn a_refused_change_leaves_no_entry(app: Application) -> laravel::Result<(
         .acting_as(&viewer)
         .json(json!({ "name": "Vertrieb", "permissions": [] }))
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post("/administration/roles")
         .acting_as(&ada)
         .header("accept", "application/json")

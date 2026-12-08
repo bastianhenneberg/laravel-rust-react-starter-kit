@@ -6,6 +6,7 @@ pub mod mcp_tokens;
 pub mod pending_email;
 
 use laravel::auth::Auth;
+use laravel::feature;
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::session::Session;
@@ -33,7 +34,7 @@ struct Edit {
     confirmation: Confirmation,
     /// Only for those who may use MCP.
     mcp: Option<mcp_tokens::OwnTokens>,
-    /// The page of the agents connected in the browser, for those who may use MCP.
+    /// The page of the agents connected in the browser, for those who may use MCP while the OAuth server is on.
     agents: Option<String>,
 }
 
@@ -53,10 +54,11 @@ struct Profile {
 pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<inertia::Page> {
     let confirmation = Confirmation::of(&user, &session).await?;
     let mcp = mcp_tokens::section(&user).await?;
-    let agents = mcp
-        .is_some()
-        .then(|| laravel::url::route(laravel_rust_oauth::connections::index, ()))
-        .transpose()?;
+    let agents = if mcp.is_some() && feature::active(laravel_rust_oauth::authorization_server).await? {
+        Some(laravel::url::route(laravel_rust_oauth::connections::index, ())?)
+    } else {
+        None
+    };
 
     Ok(Edit {
         profile: Profile {

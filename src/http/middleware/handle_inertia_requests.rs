@@ -118,7 +118,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             navigation,
             administration: entry,
             super_admin_menu: if is_super_admin {
-                Some(super_admin_menu()?)
+                Some(super_admin_menu().await?)
             } else {
                 None
             },
@@ -146,8 +146,8 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
-    Ok(vec![
+async fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
+    let mut menu = vec![
         NavItem::new(
             "app.nav.modules",
             route!(super_admin::modules::index)?,
@@ -165,10 +165,14 @@ fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
             route!(laravel_rust_mcp_access::administration::show)?,
             NavIcon::Plug,
         ),
-        NavItem::new(
+    ];
+    if laravel_rust_monitor::is_active().await? {
+        menu.push(NavItem::new(
             "app.nav.monitor",
             route!(laravel_rust_monitor::http::overview::<User>)?,
             NavIcon::Activity,
-        ),
-    ])
+        ));
+    }
+
+    Ok(menu)
 }

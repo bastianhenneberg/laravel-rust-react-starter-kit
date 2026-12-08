@@ -1,7 +1,7 @@
 use laravel::auth::Access;
 use laravel::feature;
 use laravel::validation::InvalidInput;
-use laravel_rust_api_tokens::HasApiTokens;
+use laravel_rust_api_tokens::{Ability, HasApiTokens};
 use laravel_rust_mcp_access::{McpHolder, Notice};
 use laravel_rust_permissions::{HasPermissions, HolderTables};
 
@@ -97,6 +97,10 @@ impl HasApiTokens for Actor {
     type Key = i64;
 
     async fn find_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
+        // Asked only once a token works: from here on the request reads the switches, the API tokens' own among them,
+        // all with one query. Earlier, a request without a valid token would store their defaults...
+        feature::all().await?;
+
         if let Some(user) = User::find_token_holder(kind, id).await? {
             return Ok(Some(Actor::User(Box::new(user))));
         }
@@ -117,6 +121,20 @@ impl HasApiTokens for Actor {
             Actor::Service(account) => account.token_holder_id(),
         }
     }
+
+    async fn may_use_tokens(&self) -> laravel::Result<bool> {
+        match self {
+            Actor::User(user) => user.may_use_tokens().await,
+            Actor::Service(account) => account.may_use_tokens().await,
+        }
+    }
+
+    async fn may_grant(&self, ability: &Ability) -> laravel::Result<bool> {
+        match self {
+            Actor::User(user) => user.may_grant(ability).await,
+            Actor::Service(account) => account.may_grant(ability).await,
+        }
+    }
 }
 
 impl McpHolder for Actor {
@@ -130,10 +148,6 @@ impl McpHolder for Actor {
     }
 
     async fn may_use_mcp(&self) -> laravel::Result<bool> {
-        // Asked only of a real token's holder: from here on the call reads the switches, all with one query. Earlier,
-        // a request without a valid token would store their defaults...
-        feature::all().await?;
-
         match self {
             Actor::User(user) => user.may_use_mcp().await,
             Actor::Service(account) => account.may_use_mcp().await,

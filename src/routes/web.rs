@@ -7,7 +7,7 @@ use laravel_rust_permissions::RequirePermission;
 use crate::http::handlers::{avatars, home, profile, service_accounts, super_admin, users};
 use crate::http::middleware::ensure_super_admin;
 use crate::models::User;
-use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+use crate::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 
 pub fn routes(route: &mut Router) {
     // Signing in and out, the second factor, a forgotten password and registering, with their pages...
@@ -84,15 +84,9 @@ fn administration(route: &mut Router) {
             route.delete("/users/{user}/mcp-tokens/{api_token}", users::mcp_tokens::destroy);
         });
 
-    // Everyone's security log and resetting another account's second factor: the package asks the account itself
-    // whether it manages others...
-    route
-        .middleware(RequirePermission::<User>::new(MANAGE_USERS))
-        .group(laravel_rust_authentication::admin_routes::<User>);
-
-    route
-        .middleware(RequirePermission::<User>::new(MANAGE_ROLES))
-        .group(laravel_rust_permissions::routes);
+    // The packages' pages bring their guard and ask the account itself: whether it manages accounts, roles, or MCP...
+    laravel_rust_authentication::admin_routes::<User>(route);
+    laravel_rust_permissions::routes::<User>(route);
 
     route
         .middleware(RequirePermission::<User>::new(MANAGE_SERVICE_ACCOUNTS))
@@ -120,9 +114,7 @@ fn administration(route: &mut Router) {
             );
         });
 
-    route
-        .middleware(RequirePermission::<User>::new(MANAGE_MCP))
-        .group(laravel_rust_mcp_access::admin_routes);
+    laravel_rust_mcp_access::admin_routes(route);
 
     // Asks `audit.view` itself, through `AuditViewer`, and answers 404 without it.
     laravel_rust_audit::routes::<User>(route);

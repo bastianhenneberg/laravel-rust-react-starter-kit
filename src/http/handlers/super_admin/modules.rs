@@ -41,7 +41,8 @@ struct ListedModule {
 struct Monitoring {
     recording: bool,
     href: String,
-    monitor: String,
+    /// The monitor's pages, there only while it records.
+    monitor: Option<String>,
 }
 
 /// The developer tools' switch, where they run.
@@ -73,10 +74,13 @@ pub async fn index() -> laravel::Result<inertia::Page> {
         None
     };
 
+    let recording = laravel_rust_monitor::is_active().await?;
     let monitoring = Monitoring {
-        recording: laravel_rust_monitor::is_active().await?,
+        recording,
         href: route!(monitoring::update)?,
-        monitor: route!(laravel_rust_monitor::http::overview::<User>)?,
+        monitor: recording
+            .then(|| route!(laravel_rust_monitor::http::overview::<User>))
+            .transpose()?,
     };
 
     Ok(Index {

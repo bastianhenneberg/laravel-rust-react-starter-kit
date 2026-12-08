@@ -42,6 +42,11 @@ async fn customer_administrator() -> laravel::Result<User> {
     Ok(ada)
 }
 
+/// Switches the monitor on, off until then: its pages and tools are there only while it records.
+async fn recording() -> laravel::Result<()> {
+    laravel_rust_monitor::activate().await
+}
+
 /// An open error group, as the monitor writes it when a request fails.
 async fn failing(origin: &str) -> laravel::Result<i64> {
     let now = laravel::now().timestamp();
@@ -83,7 +88,13 @@ async fn only_super_admins_find_the_monitor(app: Application) -> laravel::Result
     app.post(&resolution).acting_as(&ada).await.assert_not_found();
     assert_eq!(state(group).await?, IssueState::Open);
 
+    // Switched off, the monitor is gone for the super admin too, and its errors stay...
     let sam = super_admin().await?;
+    app.get(&overview).acting_as(&sam).await.assert_not_found();
+    app.post(&resolution).acting_as(&sam).await.assert_not_found();
+    assert_eq!(state(group).await?, IssueState::Open);
+
+    recording().await?;
     app.get(&overview)
         .acting_as(&sam)
         .await
@@ -97,6 +108,7 @@ async fn only_super_admins_find_the_monitor(app: Application) -> laravel::Result
 
 #[laravel::test]
 async fn a_super_admin_resolves_a_group_with_a_toast(app: Application) -> laravel::Result<()> {
+    recording().await?;
     let sam = super_admin().await?;
     let group = failing("/orders").await?;
     let page = route!(http::issue::<User>, group)?;
@@ -194,6 +206,12 @@ async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> 
     let ada = customer_administrator().await?;
     let admins = mcp_token(&ada, &[Area::Profile, Area::Users], false).await?;
 
+    // Switched off, only the switch is there...
+    let seen = mcp_tools(&app, &ticked).await;
+    assert!(seen.iter().all(|tool| !tool.starts_with("monitor_")), "{seen:?}");
+    assert!(seen.iter().any(|tool| tool == "monitoring_switch"), "{seen:?}");
+
+    recording().await?;
     let seen = mcp_tools(&app, &ticked).await;
     for tool in READING.iter().chain(&WRITING) {
         assert!(seen.iter().any(|it| it == tool), "{tool}: {seen:?}");
@@ -211,6 +229,7 @@ async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> 
 
 #[laravel::test(app = app::testing::in_german)]
 async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Result<()> {
+    recording().await?;
     let group = failing("/orders").await?;
     let mut sam = super_admin().await?;
     let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
@@ -247,7 +266,7 @@ async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Res
     }
 
     assert_eq!(state(group).await?, IssueState::Open);
-    assert!(!laravel_rust_monitor::is_active().await?);
+    assert!(laravel_rust_monitor::is_active().await?);
     let logged = McpAction::query().get().await?;
     assert!(
         logged.iter().all(|action| action.outcome == Outcome::Denied),

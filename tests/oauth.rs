@@ -7,6 +7,7 @@ use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
 use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token};
+use laravel::feature;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -174,6 +175,22 @@ async fn the_profile_lists_own_tokens_and_points_to_the_connected_agents(app: Ap
         .assert_inertia()
         .component("vendor/oauth/connections/Index")
         .equals("connections.0.client", "Claude Code");
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn with_the_oauth_server_off_the_profile_points_to_no_agents(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    feature::deactivate(laravel_rust_oauth::authorization_server).await?;
+
+    app.get(route!(profile::edit)?)
+        .acting_as(&ada)
+        .await
+        .assert_inertia()
+        .has_count("mcp.tokens", 0)
+        .equals("agents", Value::Null);
+    app.get("/oauth/connections").acting_as(&ada).await.assert_not_found();
 
     Ok(())
 }
@@ -368,13 +385,13 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
 
     // The token is one transaction: the code under a lock, the holder's agents counted, the holder, the access token,
     // the grant, the log's entry naming the holder, the code marked used and the refresh token, besides the switch and
-    // the client before it.
+    // the client before it, and the application's other switches, read together once the holder is found.
     assert_eq!(
         used,
         [
             ("consent page", 3),
             ("approve", 5),
-            ("token", 15),
+            ("token", 16),
             ("mcp call", 7),
             ("connections", 4)
         ]

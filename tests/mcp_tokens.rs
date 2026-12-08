@@ -699,29 +699,3 @@ async fn a_token_name_holds_no_invisible_characters(app: Application) -> laravel
 
     Ok(())
 }
-
-#[laravel::test]
-async fn tokens_go_a_day_after_they_expired(app: Application) -> laravel::Result<()> {
-    app.freeze_time();
-    let user = mcp_user().await?;
-    for _ in 0..3 {
-        mcp_token(&user, &[Area::Profile], false).await?;
-    }
-    let mut tokens = tokens_of(&user).await?;
-    tokens.sort_by_key(|token| token.id);
-    let now = laravel::now().timestamp();
-    for (token, hours) in tokens.iter_mut().zip([-25, -23, 1]) {
-        update!(token {
-            expires_at: now.checked_add(i64::from(hours).hours())?
-        })
-        .await?;
-    }
-
-    assert_eq!(app::actions::mcp::prune_expired_tokens().await?, 1);
-
-    let mut left: Vec<i64> = tokens_of(&user).await?.iter().map(|token| token.id).collect();
-    left.sort_unstable();
-    assert_eq!(left, [tokens[1].id, tokens[2].id]);
-
-    Ok(())
-}

@@ -15,10 +15,7 @@ use serde_json::json;
 use crate::http::handlers::{service_accounts, users};
 use crate::mcp::Actor;
 use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount, User, sees_super_admins};
-use crate::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS};
-
-/// How long the MCP log keeps an entry.
-pub const LOG_KEPT_DAYS: i64 = 365;
+use crate::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS};
 
 /// The super admins and the service accounts that may act as one, as [`hidden_from`] gives them.
 #[derive(Clone, Debug, Default)]
@@ -141,20 +138,6 @@ pub async fn own_actions(me: &User, limit: u64) -> laravel::Result<Vec<McpAction
         .await
 }
 
-/// Deletes the log's entries older than [`LOG_KEPT_DAYS`], returning how many.
-pub async fn prune_log() -> laravel::Result<u64> {
-    laravel_rust_mcp_access::prune(laravel::now().minus(LOG_KEPT_DAYS.days()).timestamp()).await
-}
-
-/// How long an expired token stays listed, so that its holder still sees why it stopped working.
-pub const EXPIRED_TOKENS_KEPT_HOURS: u32 = 24;
-
-/// Deletes the tokens that expired more than [`EXPIRED_TOKENS_KEPT_HOURS`] ago, returning how many. They open
-/// nothing any more, and those of deleted holders would otherwise stay for good.
-pub async fn prune_expired_tokens() -> laravel::Result<u64> {
-    laravel_rust_api_tokens::prune_expired(EXPIRED_TOKENS_KEPT_HOURS).await
-}
-
 /// The users and service accounts behind these holders that are still there, in a query for each kind.
 pub async fn holders(holders: impl IntoIterator<Item = Holder>) -> laravel::Result<HashMap<Holder, Actor>> {
     let mut users = Vec::new();
@@ -192,6 +175,14 @@ pub struct Oversight;
 
 impl McpAdministration for Oversight {
     type Admin = User;
+
+    async fn may_oversee(&self, admin: &User) -> laravel::Result<bool> {
+        admin.has_permission(&MANAGE_MCP).await
+    }
+
+    fn may_switch(&self, admin: &User) -> impl Future<Output = laravel::Result<bool>> + Send {
+        std::future::ready(Ok(admin.is_super_admin))
+    }
 
     fn visible(&self, admin: &User) -> impl Future<Output = laravel::Result<Visible>> + Send {
         std::future::ready(Ok(visible_to(admin)))

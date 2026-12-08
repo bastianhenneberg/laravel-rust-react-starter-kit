@@ -201,6 +201,7 @@ async fn audit_and_security_log_readers(app: Application) -> laravel::Result<()>
 async fn monitor(app: Application) -> laravel::Result<()> {
     let root = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&root).await?;
+    laravel_rust_monitor::activate().await?;
 
     assert_budgets(
         &app,

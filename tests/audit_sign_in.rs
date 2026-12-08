@@ -281,7 +281,7 @@ async fn a_refused_reset_writes_nothing(app: Application) -> laravel::Result<()>
         .acting_as(&mallory)
         .json(json!({}))
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.delete(&path)
         .acting_as(&ada)
         .json(json!({}))

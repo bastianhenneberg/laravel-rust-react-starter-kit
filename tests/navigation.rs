@@ -122,6 +122,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
     let super_admin = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&super_admin).await?;
     app::testing::with_notes().await?;
+    laravel_rust_monitor::activate().await?;
 
     for page in [
         route!(notes::handlers::notes::index)?,
@@ -145,6 +146,16 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
             .equals("super_admin_menu.5.href", "/super-admin/monitor")
             .equals("super_admin_menu.5.icon", "activity");
     }
+
+    // Switched off, the monitor is gone from the menu, as its pages are...
+    laravel_rust_monitor::deactivate().await?;
+    app.get(route!(super_admin::modules::index)?)
+        .acting_as(&super_admin)
+        .await
+        .assert_inertia()
+        .has_count("super_admin_menu", 5)
+        .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
+        .equals("monitoring.monitor", json!(null));
 
     app.get(route!(notes::handlers::notes::index)?)
         .acting_as(&super_admin)
