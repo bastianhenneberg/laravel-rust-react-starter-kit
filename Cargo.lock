@@ -2866,9 +2866,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.5.3"
+version = "0.5.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5185307197fba41ccbbd4d0478337eb036606aa7bbe361488415f91945d24d2f"
+checksum = "882e47fa569d4f930c60b9c132f3dcb2ebcdf3f112dafd32e349aa18bbc3d21a"
 dependencies = [
  "base64 0.23.1",
  "email_address",
