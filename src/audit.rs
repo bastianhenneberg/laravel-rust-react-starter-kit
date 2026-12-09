@@ -55,9 +55,13 @@ pub const FIRST_PASSWORD_LINK_SENT: Action = Action::new("sign_in.first_password
 /// The console showed the link to an account's first password.
 pub const FIRST_PASSWORD_LINK_SHOWN: Action = Action::new("sign_in.first_password_link_shown");
 
+/// An administrator ran into the address of an account hidden from them, while creating or changing an account.
+pub const HIDDEN_ADDRESS_TRIED: Action = Action::new("users.hidden_address_tried");
+
 /// The actions the application writes itself, next to the package's own.
 pub const ACTIONS: &[Action] = &[
     MODULE_SWITCHED,
+    HIDDEN_ADDRESS_TRIED,
     THEME_CHOSEN,
     DEVTOOLS_SWITCHED,
     MONITORING_SWITCHED,
@@ -207,6 +211,14 @@ fn area_state_label(state: AreaState) -> &'static str {
         AreaState::ReadOnly => "app.mcp.area_states.read_only",
         AreaState::Off => "app.mcp.area_states.off",
     }
+}
+
+/// Writes that whoever acts ran into the address of an account hidden from them: which account it was stays out, as
+/// the log's readers may not see it either.
+pub async fn hidden_address_tried() -> laravel::Result<()> {
+    audit(HIDDEN_ADDRESS_TRIED)
+        .on(Subject::named("address", "hidden").labelled(in_installation_language("audit.hidden_account").await?))
+        .await
 }
 
 /// Writes that `module` was switched on or off, named in the installation's language.

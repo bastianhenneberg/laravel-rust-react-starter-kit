@@ -19,6 +19,29 @@ impl ValidationRule for Printable {
     }
 }
 
+/// Text of several lines, such as a note or a description: [`Printable`], except for the line breaks and tabs such a
+/// text is made of.
+pub struct PrintableLines;
+
+impl ValidationRule for PrintableLines {
+    fn validate(&self, field: &Field<'_>) -> impl Future<Output = Result<(), RuleError>> {
+        std::future::ready(match field.value.and_then(|value| value.as_str()) {
+            Some(text)
+                if text
+                    .chars()
+                    .any(|character| is_unprintable(character) && !is_layout(character)) =>
+            {
+                Err(field.reject(CONTROL_CHARACTERS))
+            }
+            _ => Ok(()),
+        })
+    }
+}
+
+fn is_layout(character: char) -> bool {
+    matches!(character, '\n' | '\r' | '\t')
+}
+
 // The zero width joiner and non-joiner are format characters too, yet Persian and Indic names and emoji need them, as
 // Unicode's identifiers (UAX #31) allow them...
 fn is_unprintable(character: char) -> bool {

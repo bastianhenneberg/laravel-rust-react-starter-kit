@@ -1,4 +1,6 @@
+use laravel::config::app::Environment;
 use laravel::cookie::EncryptCookies;
+use laravel::crypt::Encrypter;
 use laravel::foundation::ApplicationBuilder;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
@@ -79,6 +81,12 @@ pub fn configure() -> ApplicationBuilder {
                         .with(Redirect::back().status(303))
                         .into_response();
                 }
+                // Too many tries in a row, such as of taken addresses: the form stays, and a toast says to wait.
+                if response.status() == 429 && request.header("X-Inertia").is_some() {
+                    return Toast::error("app.errors.429")
+                        .with(Redirect::back().status(303))
+                        .into_response();
+                }
                 // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end...
                 if response.status() == 404
                     && request.header("X-Inertia").is_some()
@@ -147,6 +155,7 @@ pub fn configure() -> ApplicationBuilder {
                 .api_prefix("")
                 .health("/up");
         })
+        .booted(async |_| ensure_key_works())
         .with_middleware(|middleware, config| {
             middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
             // The sidebar writes this cookie itself in the browser...
@@ -158,6 +167,21 @@ pub fn configure() -> ApplicationBuilder {
                     .append(inertia::middleware(HandleInertiaRequests));
             });
         })
+}
+
+/// Without a key that works, every session, signed link and queued mail fails, while `/up`, which a deploy trusts,
+/// would still answer: the app doesn't boot. A fresh checkout runs `key:generate` first, so it may boot without one.
+fn ensure_key_works() -> laravel::Result<()> {
+    let app = &laravel::config().app;
+    if !matches!(app.env, Environment::Local | Environment::Testing) {
+        // `key:generate`, which the framework's message names, can't boot here either...
+        Encrypter::from_config(app).context(
+            "outside local and testing the app needs a working APP_KEY to start, `key:generate` included: set it to \
+             `base64:` followed by what `openssl rand -base64 32` prints",
+        )?;
+    }
+
+    Ok(())
 }
 
 pub fn create() -> Application {

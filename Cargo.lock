@@ -3397,6 +3397,7 @@ dependencies = [
 name = "laravel-rust-react-starter-kit"
 version = "0.1.0"
 dependencies = [
+ "futures",
  "image",
  "ipnet",
  "laravel-rust",

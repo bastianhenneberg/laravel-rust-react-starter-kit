@@ -4,13 +4,17 @@ use laravel_rust_authentication::security_log::{Kind, SecurityEvent};
 use laravel_rust_authentication::{AuthenticationUser, Locale as AuthenticationLocale, ResetPasswordLink, sessions};
 use std::sync::atomic::Ordering;
 
+use app::actions::users::HiddenAddressTried;
 use app::features::MailStatus;
 use app::http::handlers::{profile, users};
 use app::mail::{AddressMoved, SetPassword};
-use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, names};
+use app::mcp::Area;
+use app::models::{ServiceAccount, StoredLocale, User};
+use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP, names};
+use app::testing::{audit_trail, mcp_call, mcp_token};
 use laravel::mail;
 use laravel::model::create;
+use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role};
 
@@ -247,7 +251,7 @@ async fn only_user_managers_get_in(app: Application) -> laravel::Result<()> {
     app.get(route!(users::index)?)
         .acting_as(&User::factory().create().await?)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     Ok(())
 }
@@ -762,21 +766,21 @@ async fn guests_and_users_without_the_permission_change_nobody(app: Application)
     app.get(route!(users::create)?)
         .acting_as(&outsider)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.get(route!(users::edit, &bob)?)
         .acting_as(&outsider)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post(route!(users::store)?)
         .acting_as(&outsider)
         .form(changed)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.put(route!(users::update, &bob)?)
         .acting_as(&outsider)
         .form(changed)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.assert_database_count("users", 2).await;
     app.assert_database_has("users", json!({ "id": bob.id, "name": bob.name, "email": bob.email }))
@@ -1518,6 +1522,173 @@ async fn a_change_without_the_lists_leaves_roles_and_permissions(app: Applicatio
         .await
         .assert_invalid(&["roles"]);
     assert_eq!(bob.roles().await?.len(), 1);
+
+    Ok(())
+}
+
+// A user manager still learns that an address is taken, by a super admin hidden from them too: an answer that hid it
+// would claim a save that didn't happen. Running into a hidden account is written down for the super admins, and after
+// ten taken addresses in an hour the manager checks no further one...
+#[laravel::test(app = app::testing::in_german)]
+async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let root = User::factory().super_admin().create().await?;
+    let visible = User::factory().create().await?;
+    let taken = "Ein anderes Konto nutzt diese E-Mail-Adresse schon.";
+    let tried = async || audit_trail(&root, "address", "hidden").await.map(|trail| trail.len());
+
+    app.post(route!(users::store)?)
+        .acting_as(&admin)
+        .form([("name", "Kopie"), ("email", visible.email.as_str())])
+        .await
+        .assert_invalid_messages(&[("email", taken)])
+        .assert_not_reported::<HiddenAddressTried>();
+    assert_eq!(tried().await?, 0);
+
+    app.post(route!(users::store)?)
+        .acting_as(&admin)
+        .form([("name", "Kopie"), ("email", root.email.as_str())])
+        .await
+        .assert_invalid_messages(&[("email", taken)])
+        .assert_reported::<HiddenAddressTried>();
+    app.put(route!(users::update, &visible)?)
+        .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
+        .acting_as(&admin)
+        .header("accept-language", "en")
+        .form([
+            ("name", visible.name.as_str()),
+            ("email", root.email.as_str()),
+            ("is_active", "1"),
+        ])
+        .await
+        .assert_invalid_messages(&[("email", "Another account already uses this email address.")])
+        .assert_reported::<HiddenAddressTried>();
+    assert_eq!(tried().await?, 2);
+
+    for _ in 0..7 {
+        app.post(route!(users::store)?)
+            .acting_as(&admin)
+            .form([("name", "Kopie"), ("email", visible.email.as_str())])
+            .await
+            .assert_invalid(&["email"]);
+    }
+    // With none of the ten left, a free address fails as a taken one does, so it tells nothing either; one more comes
+    // back every six minutes...
+    app.post(route!(users::store)?)
+        .acting_as(&admin)
+        .form([("name", "Neu"), ("email", "frei@example.com")])
+        .await
+        .assert_status(429);
+    app.post(route!(users::store)?)
+        .acting_as(&admin)
+        .header("X-Inertia", "true")
+        .from(&route!(users::create)?)
+        .form([("name", "Neu"), ("email", "frei@example.com")])
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
+    app.assert_database_missing("users", json!({ "email": "frei@example.com" }))
+        .await;
+    assert_eq!(tried().await?, 2);
+
+    // Another manager has ten of their own...
+    let other = administrator().await?;
+    app.post(route!(users::store)?)
+        .acting_as(&other)
+        .form([("name", "Kopie"), ("email", visible.email.as_str())])
+        .await
+        .assert_invalid(&["email"]);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let visible = User::factory().create().await?;
+
+    let tries = (0..40).map(|_| {
+        app.post(route!(users::store).unwrap_or_else(|error| panic!("{error}")))
+            .acting_as(&admin)
+            .form([("name", "Kopie"), ("email", visible.email.as_str())])
+            .into_future()
+    });
+    let answers = futures::future::join_all(tries).await;
+
+    let throttled = answers
+        .iter()
+        .filter(|answer| answer.error().is_some_and(laravel::Error::is::<TooManyAttempts>))
+        .count();
+    assert_eq!((answers.len() - throttled, throttled), (10, 30));
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn waiting_too_long_for_ones_own_checks_reads_as_throttled(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    // Another request of the same administrator is checking, and goes on checking...
+    let checking = laravel::cache::lock(
+        &format!("taken-addresses:user_roles:{}:checking", admin.id),
+        1.minutes(),
+    )?;
+    assert!(checking.acquire().await?);
+
+    for language in ["de", "en"] {
+        app.post(route!(users::store)?)
+            .acting_as(&admin)
+            .header("X-Inertia", "true")
+            .header("accept-language", language)
+            .from(&route!(users::create)?)
+            .form([("name", "Neu"), ("email", "frei@example.com")])
+            .follow_redirects()
+            .await
+            .assert_inertia()
+            .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
+    }
+    checking.release().await?;
+    app.assert_database_missing("users", json!({ "email": "frei@example.com" }))
+        .await;
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn a_service_account_counts_apart_from_the_person_with_its_number(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    admin.give_permission(&USE_MCP).await?;
+    let visible = User::factory().create().await?;
+    let robot = create!(ServiceAccount::factory() { id: admin.id, name: "Robot" }).await?;
+    robot.give_permission(&USE_MCP).await?;
+    robot.give_permission(&MANAGE_USERS).await?;
+    let robots = mcp_token(&robot, &[Area::Users], false).await?;
+
+    for _ in 0..10 {
+        app.post(route!(users::store)?)
+            .acting_as(&admin)
+            .form([("name", "Kopie"), ("email", visible.email.as_str())])
+            .await
+            .assert_invalid(&["email"]);
+    }
+    app.post(route!(users::store)?)
+        .acting_as(&admin)
+        .form([("name", "Kopie"), ("email", visible.email.as_str())])
+        .await
+        .assert_status(429);
+
+    let checked = mcp_call(
+        &app,
+        &robots,
+        "users_create",
+        json!({ "name": "Kopie", "email": visible.email }),
+    )
+    .await;
+    assert_eq!(
+        checked["structuredContent"]["errors"]["email"],
+        json!(["Ein anderes Konto nutzt diese E-Mail-Adresse schon."]),
+        "{checked}"
+    );
 
     Ok(())
 }

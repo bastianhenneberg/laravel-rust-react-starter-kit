@@ -309,7 +309,7 @@ async fn a_new_link_needs_the_right_the_account_and_the_administrators_sudo(app:
         .with_cookies_from(&common::with_sudo(&app, &plain, "password").await)
         .acting_as(&plain)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post(&url)
         .acting_as(&admin)
         .await

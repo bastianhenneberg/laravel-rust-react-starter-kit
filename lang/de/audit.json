@@ -40,6 +40,9 @@
             "sessions_ended": "Sitzungen beendet",
             "first_password_link_sent": "Link zum ersten Passwort gesendet",
             "first_password_link_shown": "Link zum ersten Passwort angezeigt"
+        },
+        "users": {
+            "hidden_address_tried": "Adresse eines verborgenen Kontos probiert"
         }
     },
     "kinds": {
@@ -48,7 +51,8 @@
         "module": "Modul",
         "feature": "Funktion",
         "role": "Rolle",
-        "note": "Notiz"
+        "note": "Notiz",
+        "address": "Adresse"
     },
     "fields": {
         "user": {
@@ -192,5 +196,6 @@
                 "everyone": "Jedes Konto"
             }
         }
-    }
+    },
+    "hidden_account": "verborgenes Konto"
 }

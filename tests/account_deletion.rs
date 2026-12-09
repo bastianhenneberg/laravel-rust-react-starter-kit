@@ -137,7 +137,7 @@ async fn guests_and_users_without_the_right_delete_nobody(app: Application) -> l
     app.delete(route!(users::destroy, &bob)?)
         .acting_as(&ada)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.delete(route!(users::destroy, &root)?)
         .with_cookies_from(&sudo)
         .acting_as(&olga)

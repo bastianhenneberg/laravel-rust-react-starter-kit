@@ -68,22 +68,22 @@ async fn guests_and_users_without_the_right_stay_out(app: Application) -> larave
     bob.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&bob).await?;
     for page in &pages {
-        app.get(page).acting_as(&bob).await.assert_forbidden();
+        app.get(page).acting_as(&bob).await.assert_not_found();
     }
     app.post(route!(service_accounts::store)?)
         .acting_as(&bob)
         .form([("name", "Import")])
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.put(route!(service_accounts::update, &account)?)
         .acting_as(&bob)
         .form([("name", "Anders")])
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.delete(route!(service_accounts::destroy, &account)?)
         .acting_as(&bob)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.post(route!(service_accounts::mcp_tokens::store, &account)?)
         .acting_as(&bob)
         .form([
@@ -94,7 +94,7 @@ async fn guests_and_users_without_the_right_stay_out(app: Application) -> larave
             ("current_password", PASSWORD),
         ])
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.assert_database_count("service_accounts", 1).await;
     app.assert_database_has("service_accounts", json!({ "id": account.id, "name": account.name }))

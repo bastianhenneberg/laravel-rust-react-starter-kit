@@ -102,9 +102,9 @@ async fn guests_and_users_without_the_right_change_no_client(app: Application) -
         .acting_as(&bob)
         .form([("name", "")])
         .await
-        .assert_forbidden();
-    app.put(&rotate).acting_as(&bob).await.assert_forbidden();
-    app.delete(&destroy).acting_as(&bob).await.assert_forbidden();
+        .assert_not_found();
+    app.put(&rotate).acting_as(&bob).await.assert_not_found();
+    app.delete(&destroy).acting_as(&bob).await.assert_not_found();
 
     app.assert_database_count("oauth_clients", 1).await;
     app.assert_database_has("oauth_clients", json!({ "id": client.id, "name": "Nightly" }))

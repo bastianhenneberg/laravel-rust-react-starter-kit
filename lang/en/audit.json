@@ -40,6 +40,9 @@
             "sessions_ended": "Sessions ended",
             "first_password_link_sent": "First password link sent",
             "first_password_link_shown": "First password link shown"
+        },
+        "users": {
+            "hidden_address_tried": "Tried the address of a hidden account"
         }
     },
     "kinds": {
@@ -48,7 +51,8 @@
         "module": "Module",
         "feature": "Feature",
         "role": "Role",
-        "note": "Note"
+        "note": "Note",
+        "address": "Address"
     },
     "fields": {
         "user": {
@@ -192,5 +196,6 @@
                 "everyone": "Every account"
             }
         }
-    }
+    },
+    "hidden_account": "hidden account"
 }

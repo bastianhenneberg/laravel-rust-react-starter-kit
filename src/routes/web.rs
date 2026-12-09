@@ -2,10 +2,9 @@ use laravel::auth::Authenticate;
 use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 use laravel::routing::{Action, resource};
-use laravel_rust_permissions::RequirePermission;
 
 use crate::http::handlers::{avatars, home, profile, service_accounts, super_admin, users};
-use crate::http::middleware::ensure_super_admin;
+use crate::http::middleware::{OnlyWith, ensure_super_admin};
 use crate::models::User;
 use crate::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 
@@ -38,13 +37,11 @@ pub fn routes(route: &mut Router) {
             .prefix("/profile")
             .group(laravel_rust_authentication::account_routes::<User>);
 
-        route
-            .middleware(RequirePermission::<User>::new(USE_MCP))
-            .group(|route| {
-                route.post("/profile/mcp-tokens", profile::mcp_tokens::store);
-                route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
-                laravel_rust_oauth::routes(route);
-            });
+        route.middleware(OnlyWith(USE_MCP)).group(|route| {
+            route.post("/profile/mcp-tokens", profile::mcp_tokens::store);
+            route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
+            laravel_rust_oauth::routes(route);
+        });
     });
 
     route.prefix("/administration").group(administration);
@@ -75,44 +72,40 @@ pub fn routes(route: &mut Router) {
 
 /// The pages of the administration, each behind its permission.
 fn administration(route: &mut Router) {
-    route
-        .middleware(RequirePermission::<User>::new(MANAGE_USERS))
-        .group(|route| {
-            resource!(users).except([Action::Show]);
-            route.delete("/users/{user}/avatar", users::avatar::destroy);
-            route.post("/users/{user}/password-link", users::password_link::store);
-            route.delete("/users/{user}/mcp-tokens/{api_token}", users::mcp_tokens::destroy);
-        });
+    route.middleware(OnlyWith(MANAGE_USERS)).group(|route| {
+        resource!(users).except([Action::Show]);
+        route.delete("/users/{user}/avatar", users::avatar::destroy);
+        route.post("/users/{user}/password-link", users::password_link::store);
+        route.delete("/users/{user}/mcp-tokens/{api_token}", users::mcp_tokens::destroy);
+    });
 
     // The packages' pages bring their guard and ask the account itself: whether it manages accounts, roles, or MCP...
     laravel_rust_authentication::admin_routes::<User>(route);
     laravel_rust_permissions::routes::<User>(route);
 
-    route
-        .middleware(RequirePermission::<User>::new(MANAGE_SERVICE_ACCOUNTS))
-        .group(|route| {
-            resource!(service_accounts).except([Action::Show]);
-            route.post(
-                "/service-accounts/{service_account}/mcp-tokens",
-                service_accounts::mcp_tokens::store,
-            );
-            route.delete(
-                "/service-accounts/{service_account}/mcp-tokens/{api_token}",
-                service_accounts::mcp_tokens::destroy,
-            );
-            route.post(
-                "/service-accounts/{service_account}/oauth-clients",
-                service_accounts::oauth_clients::store,
-            );
-            route.delete(
-                "/service-accounts/{service_account}/oauth-clients/{client}",
-                service_accounts::oauth_clients::destroy,
-            );
-            route.put(
-                "/service-accounts/{service_account}/oauth-clients/{client}/secret",
-                service_accounts::oauth_client_secrets::update,
-            );
-        });
+    route.middleware(OnlyWith(MANAGE_SERVICE_ACCOUNTS)).group(|route| {
+        resource!(service_accounts).except([Action::Show]);
+        route.post(
+            "/service-accounts/{service_account}/mcp-tokens",
+            service_accounts::mcp_tokens::store,
+        );
+        route.delete(
+            "/service-accounts/{service_account}/mcp-tokens/{api_token}",
+            service_accounts::mcp_tokens::destroy,
+        );
+        route.post(
+            "/service-accounts/{service_account}/oauth-clients",
+            service_accounts::oauth_clients::store,
+        );
+        route.delete(
+            "/service-accounts/{service_account}/oauth-clients/{client}",
+            service_accounts::oauth_clients::destroy,
+        );
+        route.put(
+            "/service-accounts/{service_account}/oauth-clients/{client}/secret",
+            service_accounts::oauth_client_secrets::update,
+        );
+    });
 
     laravel_rust_mcp_access::admin_routes(route);
 

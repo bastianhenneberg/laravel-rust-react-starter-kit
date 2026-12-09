@@ -17,7 +17,7 @@ use crate::actions::through::Through;
 use crate::actions::users::{changes_access, chosen_permissions, chosen_roles};
 use crate::http::listing::Direction;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
-use crate::support::printable::Printable;
+use crate::support::printable::{Printable, PrintableLines};
 
 /// Service accounts on one page of the list.
 pub const PER_PAGE: u64 = 25;
@@ -28,7 +28,7 @@ pub const PER_PAGE: u64 = 25;
 pub struct NewServiceAccount {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
-    #[validate(max_length(1000))]
+    #[validate(max_length(1000), PrintableLines)]
     pub description: Option<String>,
     /// Left out, the new account works right away, as the form's switch starts on.
     pub is_active: Sometimes<bool>,
@@ -48,7 +48,7 @@ pub struct ChangedServiceAccount {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
     /// Left out, it stays as it is; sent empty, it goes.
-    #[validate(max_length(1000))]
+    #[validate(max_length(1000), PrintableLines)]
     pub description: Sometimes<Option<String>>,
     /// Left out, the account stays switched on or off as it is.
     pub is_active: Sometimes<bool>,
@@ -86,7 +86,7 @@ pub enum ServiceAccountSort {
 #[laravel::query]
 #[derive(Default)]
 pub struct ServiceAccountFilter {
-    #[validate(max_length(255))]
+    #[validate(max_length(255), Printable)]
     pub search: Option<String>,
     pub status: Option<ServiceAccountStatus>,
     pub sort: Option<ServiceAccountSort>,

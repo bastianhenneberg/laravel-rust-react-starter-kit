@@ -17,7 +17,11 @@
         "is_active": "active",
         "title": "title",
         "body": "text",
-        "note": "note"
+        "note": "note",
+        "description": "description",
+        "search": "search",
+        "client": "client",
+        "tool": "tool"
     },
     "deactivate_self": "You cannot deactivate yourself.",
     "super_admin_self": "You cannot change your own super admin right.",

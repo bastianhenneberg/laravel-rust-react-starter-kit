@@ -95,3 +95,6 @@ tokio = { version = "1", features = ["net", "io-util", "macros", "rt", "time"] }
 # Codes of an authenticator app, to sign in with a second factor set up before the authentication package: the crate
 # the package checks them with (MIT, maintained), so the test computes them as an app does.
 totp-rs = { version = "6", default-features = false, features = ["std"] }
+# Requests sent at once, as a guesser would (MIT/Apache-2.0, the Rust project's): already in the lock file through the
+# framework, so nothing new is built.
+futures = "0.3"

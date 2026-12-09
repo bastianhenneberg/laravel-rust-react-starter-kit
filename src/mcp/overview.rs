@@ -14,6 +14,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Actor, Area, acting, areas_of, is_read_only, object};
 use crate::actions::mcp;
+use crate::support::printable::Printable;
 
 #[derive(Deserialize, Validate)]
 struct ChosenTokens {
@@ -106,7 +107,7 @@ struct ChosenActions {
     #[validate(max_length(64))]
     holder: Option<String>,
     token: Option<i64>,
-    #[validate(max_length(255))]
+    #[validate(max_length(255), Printable)]
     tool: Option<String>,
     outcome: Option<Outcome>,
     from: Option<Date>,

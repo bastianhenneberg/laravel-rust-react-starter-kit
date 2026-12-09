@@ -268,7 +268,7 @@ async fn administrators_may_remove_a_picture_but_never_upload_one(app: Applicati
     app.delete(&remove)
         .acting_as(&User::factory().create().await?)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     disk.assert_exists(&format!("avatars/{name}")).await;
 
     app.delete(&remove)

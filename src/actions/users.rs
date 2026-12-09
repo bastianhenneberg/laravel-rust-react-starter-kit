@@ -1,12 +1,15 @@
 use std::collections::BTreeSet;
+use std::fmt;
 
 use laravel::auth::Passwords;
+use laravel::cache::{self, LockTimeout};
 use laravel::console::Console;
 use laravel::db;
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
+use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Sometimes, Validate, invalid};
 use laravel_rust_authentication::passwords::FirstPasswordLink;
 use laravel_rust_authentication::security_log;
@@ -20,12 +23,12 @@ use ts_rs::TS;
 
 use crate::actions::through::Through;
 use crate::actions::{email_change, registration, super_admin};
-use crate::avatar;
 use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::mail::AddressMoved;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
 use crate::support::printable::Printable;
+use crate::{audit, avatar};
 
 /// A new account an administrator sets up. Its owner chooses the password through a link: no administrator knows it.
 #[laravel::input]
@@ -98,7 +101,7 @@ impl UserStatus {
 #[derive(Default)]
 pub struct UserFilter {
     /// Part of a name or an address, in any case.
-    #[validate(max_length(255))]
+    #[validate(max_length(255), Printable)]
     pub search: Option<String>,
     pub status: Option<UserStatus>,
     pub role: Option<i64>,
@@ -159,7 +162,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
         ])?;
     }
     let email = input.email.to_lowercase();
-    ensure_email_free(&email, None).await?;
+    ensure_email_free_for(me, &email, None).await?;
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
     // Once before saving, and once more under the lock...
@@ -202,7 +205,7 @@ pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperA
     input.validate().await?;
     let email = input.email.to_lowercase();
     ensure_no_super_admin().await?;
-    ensure_email_free(&email, None).await?;
+    ensure_email_free(&email).await?;
 
     create!(User {
         name: input.name,
@@ -286,7 +289,7 @@ pub async fn update(
         ensure_mail_works("is_active", "validation.activation_needs_mail").await?;
         through.confirm_access_change()?;
     }
-    ensure_email_free(&email, Some(user.id)).await?;
+    ensure_email_free_for(me, &email, Some(user.id)).await?;
     let roles = match changes.roles {
         Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
         Sometimes::Missing => None,
@@ -473,20 +476,87 @@ fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
     Err(error)
 }
 
+/// How many taken addresses one administrator may run into: ten at once, then one more every six minutes, as `Limit`
+/// is a token bucket. A guessing administrator gets through ten addresses an hour, not a few thousand.
+const TAKEN_ADDRESSES: Limit = Limit::per_hour(10);
+
+/// Reported to the monitor, and so to the super admins, when an administrator ran into the address of an account
+/// hidden from them. Every such try lands in the same group, which sends its mail once.
+#[derive(Debug)]
+pub struct HiddenAddressTried;
+
+impl fmt::Display for HiddenAddressTried {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("An administrator tried the address of an account hidden from them")
+    }
+}
+
+impl std::error::Error for HiddenAddressTried {}
+
 // Checked against every account, the super admins hidden from `me` included: an address belongs to one account only.
-// So whoever manages users can tell that some account uses an address they guessed. Accepted,
-// as the answer names nothing about that account and it stays out of their reach...
-async fn ensure_email_free(email: &str, except: Option<i64>) -> laravel::Result<()> {
+// So whoever manages users can still tell that some account uses an address they guessed; an answer that hid it would
+// have to claim a save that didn't happen. It doesn't go unseen, though: running into a hidden account is written to the
+// audit log and reported to the super admins through the monitor, and `TAKEN_ADDRESSES` slows the guessing down. While
+// `me` has none left, they check no address at all, free or taken, so a free one can't be told apart either.
+async fn ensure_email_free_for(me: &impl HasPermissions, email: &str, except: Option<i64>) -> laravel::Result<()> {
+    let key = format!(
+        "taken-addresses:{}:{}",
+        me.holder_tables().roles,
+        me.permission_holder_id()
+    );
+    // Checking and counting under one lock: requests sent at once would otherwise all pass the check before any of
+    // them counts...
+    let holder = cache::lock(&format!("{key}:checking"), 10.seconds())?
+        .block(5.seconds())
+        .get(async || {
+            rate_limit::check(&key, TAKEN_ADDRESSES).await??;
+            let holder = holder_of(email, except).await?;
+            if holder.is_some() {
+                rate_limit::hit(&key, TAKEN_ADDRESSES).await?;
+            }
+
+            Ok(holder)
+        })
+        .await
+        .map_err(throttled_while_waiting)?;
+    let Some(holder) = holder else {
+        return Ok(());
+    };
+
+    if !UserPolicy::viewing(me, &holder).allowed() {
+        audit::hidden_address_tried().await?;
+        laravel::report(HiddenAddressTried);
+    }
+    invalid!(email => trans("validation.email_taken"));
+}
+
+/// Requests of one administrator piled up for longer than the lock waits come from guessing as well: they get the
+/// answer a throttled request gets, not a page of their own.
+fn throttled_while_waiting(error: laravel::Error) -> laravel::Error {
+    if error.is::<LockTimeout>() {
+        laravel::abort(429)
+    } else {
+        error
+    }
+}
+
+/// As [`ensure_email_free_for`], at the console, where whoever holds the server sees every account.
+async fn ensure_email_free(email: &str) -> laravel::Result<()> {
+    if holder_of(email, None).await?.is_some() {
+        invalid!(email => trans("validation.email_taken"));
+    }
+
+    Ok(())
+}
+
+/// The account other than `except` with this address.
+async fn holder_of(email: &str, except: Option<i64>) -> laravel::Result<Option<User>> {
     let mut others = User::query().filter(User::email.eq(email));
     if let Some(id) = except {
         others = others.filter(User::id.ne(id));
     }
 
-    if others.exists().await? {
-        invalid!(email => trans("validation.email_taken"));
-    }
-
-    Ok(())
+    others.first().await
 }
 
 pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<Role>> {

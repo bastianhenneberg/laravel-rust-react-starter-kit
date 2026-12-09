@@ -54,7 +54,7 @@ async fn guests_and_users_without_the_right_get_no_token(app: Application) -> la
         .assert_redirect_to(route!(sessions::create)?);
 
     let user = create!(User::factory() { password: PASSWORD }).await?;
-    issue(&app, &user, &everyday("Laptop")).await?.assert_forbidden();
+    issue(&app, &user, &everyday("Laptop")).await?.assert_not_found();
     app.get(route!(profile::edit)?)
         .acting_as(&user)
         .await
@@ -468,7 +468,7 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
     app.delete(route!(users::mcp_tokens::destroy, &anna, &annas)?)
         .acting_as(&anna)
         .await
-        .assert_forbidden();
+        .assert_not_found();
     // Bob's token, named under Anna's account...
     app.delete(route!(users::mcp_tokens::destroy, &anna, &bobs)?)
         .acting_as(&admin)

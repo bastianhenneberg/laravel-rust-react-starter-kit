@@ -2,10 +2,12 @@ mod features;
 mod handle_inertia_requests;
 mod locale;
 mod modules;
+mod permission;
 mod super_admin;
 
 pub use features::LoadFeaturesFirst;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::{offered_to_browser, user_locale};
 pub use modules::{ensure_enabled, remember};
+pub use permission::OnlyWith;
 pub use super_admin::ensure_super_admin;

@@ -37,22 +37,22 @@ async fn guests_and_users_without_the_right_stay_out(app: Application) -> larave
     bob.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&bob).await?;
     for page in &pages {
-        app.get(page).acting_as(&bob).await.assert_forbidden();
+        app.get(page).acting_as(&bob).await.assert_not_found();
     }
     app.post(route!(notes::store)?)
         .acting_as(&bob)
         .form([("title", "Einkauf")])
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.put(route!(notes::update, &note)?)
         .acting_as(&bob)
         .form([("title", "Anders")])
         .await
-        .assert_forbidden();
+        .assert_not_found();
     app.delete(route!(notes::destroy, &note)?)
         .acting_as(&bob)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.assert_database_count("notes", 1).await;
     app.assert_database_has("notes", json!({ "id": note.id, "title": note.title }))

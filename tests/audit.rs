@@ -378,6 +378,8 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
             .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
     );
+    // ...the address an administrator tried, named for the hidden account it belongs to...
+    wanted.extend(["audit.kinds.address".to_owned(), "audit.hidden_account".to_owned()]);
     // ...and what the packages' entries note besides their changes.
     wanted.extend(
         [

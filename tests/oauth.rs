@@ -113,8 +113,8 @@ async fn only_who_may_use_mcp_connects_an_agent(app: Application) -> laravel::Re
     app.get(format!("/oauth/authorize?{}", authorization(&client, "profile")))
         .await
         .assert_redirect();
-    ask(&app, &bob, &client, "profile").await.assert_forbidden();
-    app.get("/oauth/connections").acting_as(&bob).await.assert_forbidden();
+    ask(&app, &bob, &client, "profile").await.assert_not_found();
+    app.get("/oauth/connections").acting_as(&bob).await.assert_not_found();
     assert_eq!(Grant::query().count().await?, 0);
 
     Ok(())

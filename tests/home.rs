@@ -79,7 +79,7 @@ async fn a_module_stays_closed_to_whoever_lacks_its_right(app: Application) -> l
     app.get(route!(notes::handlers::notes::index)?)
         .acting_as(&user)
         .await
-        .assert_forbidden();
+        .assert_not_found();
 
     app.get(route!(home::show)?)
         .acting_as(&user)

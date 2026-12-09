@@ -7,11 +7,9 @@ use laravel::feature::flag;
 use laravel::foundation::ServiceProvider;
 use laravel::prelude::*;
 use laravel::routing::{Action, resource};
-use laravel_rust_permissions::RequirePermission;
 
 use super::{Module, NavIcon, NavItem};
-use crate::http::middleware::{ensure_enabled, remember};
-use crate::models::User;
+use crate::http::middleware::{OnlyWith, ensure_enabled, remember};
 use crate::permissions::{MANAGE_NOTES, NOTES};
 
 pub mod handlers;
@@ -42,7 +40,7 @@ impl ServiceProvider for Provider {
             route
                 .middleware(Authenticate)
                 .middleware(ensure_enabled(&MODULE))
-                .middleware(RequirePermission::<User>::new(MANAGE_NOTES))
+                .middleware(OnlyWith(MANAGE_NOTES))
                 .middleware(remember(&MODULE))
                 .group(|route| {
                     resource!(handlers::notes).except([Action::Show]);

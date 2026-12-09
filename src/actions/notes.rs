@@ -4,7 +4,7 @@ use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 
 use crate::models::Note;
-use crate::support::printable::Printable;
+use crate::support::printable::{Printable, PrintableLines};
 
 /// Notes on one page of the list.
 pub const PER_PAGE: u64 = 25;
@@ -15,14 +15,14 @@ pub const PER_PAGE: u64 = 25;
 pub struct WrittenNote {
     #[validate(required, max_length(200), Printable)]
     pub title: String,
-    #[validate(max_length(10000))]
+    #[validate(max_length(10000), PrintableLines)]
     pub body: Option<String>,
 }
 
 #[laravel::query]
 #[derive(Default)]
 pub struct NoteFilter {
-    #[validate(max_length(255))]
+    #[validate(max_length(255), Printable)]
     pub search: Option<String>,
     #[validate(min_value(1))]
     pub page: Option<u64>,

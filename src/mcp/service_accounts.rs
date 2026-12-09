@@ -17,6 +17,7 @@ use crate::actions::service_accounts::{
 use crate::actions::through::Through;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, ServiceAccountPolicy};
 use crate::permissions;
+use crate::support::printable::Printable;
 
 /// Which service account a tool works on.
 #[derive(Deserialize, Validate)]
@@ -119,7 +120,7 @@ fn changes_schema(existing: bool) -> Value {
 /// A page of the list, narrowed as on the page.
 #[derive(Deserialize, Validate)]
 struct Wanted {
-    #[validate(max_length(255))]
+    #[validate(max_length(255), Printable)]
     search: Option<String>,
     status: Option<ServiceAccountStatus>,
     #[validate(min_value(1))]
@@ -329,7 +330,7 @@ impl Tool<Actor> for Delete {
 /// Which of the account's clients the tool deletes, by the `client_id` the account's listing shows.
 #[derive(Deserialize, Validate)]
 struct ChosenClient {
-    #[validate(required, max_length(255))]
+    #[validate(required, max_length(255), Printable)]
     client: Option<String>,
 }
 
