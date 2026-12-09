@@ -154,10 +154,10 @@ async fn a_form_posted_to_an_unknown_address_finds_no_page_in_the_visitors_langu
     Ok(())
 }
 
-// From a page, the answer would be HTML in a modal; Inertia loads the page it came from anew instead, and only from
+// From a page, the answer would be HTML in a modal; it goes back to the page it came from instead, and only within
 // this application: a referer from elsewhere leads to the start page...
 #[laravel::test]
-async fn a_page_that_sends_to_an_unknown_address_loads_anew(app: Application) -> laravel::Result<()> {
+async fn a_page_that_sends_to_an_unknown_address_goes_back(app: Application) -> laravel::Result<()> {
     let page = route!(sessions::create)?;
     for (referer, goes_to) in [
         (page.clone(), page),
@@ -167,8 +167,8 @@ async fn a_page_that_sends_to_an_unknown_address_loads_anew(app: Application) ->
             .header("X-Inertia", "true")
             .header("referer", &referer)
             .await
-            .assert_status(409)
-            .assert_header("x-inertia-location", &goes_to);
+            .assert_status(303)
+            .assert_redirect_to(&goes_to);
     }
 
     Ok(())
