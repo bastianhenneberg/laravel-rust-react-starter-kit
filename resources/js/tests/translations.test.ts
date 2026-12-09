@@ -96,6 +96,7 @@ const lookedUpByPackages = [
     'validation.authentication_wrong_password',
     'validation.authentication_confirm_first',
     'validation.authentication_not_confirmed',
+    'validation.authentication_invisible_characters',
     'validation.authentication_common_password',
     'validation.authentication_context_password',
     'validation.authentication_breached_password',

@@ -75,6 +75,7 @@
     "authentication_magic_link_other_browser": "Open this link in the browser you asked for it in.",
     "authentication_wrong_password": "The password is incorrect.",
     "authentication_not_confirmed": "This sign-up can't be confirmed with this password.",
+    "authentication_invisible_characters": "The :attribute field can't contain control or invisible characters.",
     "authentication_common_password": "This password is one of the most common ones. Use a sentence of several words instead.",
     "authentication_context_password": "Without the name of this application, your name and your address, this password is too short. Use a sentence of several words instead.",
     "authentication_breached_password": "This password appeared in a data breach, so attackers try it first. Use a sentence of several words instead.",
