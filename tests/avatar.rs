@@ -1,13 +1,19 @@
 use laravel_rust_authentication::sessions;
 use std::io::Cursor;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use app::avatar::DeleteAvatar;
 use app::http::handlers::{avatars, profile, users};
 use app::models::User;
 use app::permissions::MANAGE_USERS;
 use app::testing::fresh;
-use image::{ImageFormat, RgbImage};
+use image::codecs::jpeg::JpegEncoder;
+use image::codecs::webp::WebPDecoder;
+use image::{ImageDecoder, ImageEncoder, ImageFormat, Rgb, RgbImage};
+use laravel::db;
 use laravel::http::client::Attachment;
+use laravel::queue;
 use laravel::storage::{self, FakeDisk};
 use laravel::stream::TryStreamExt;
 use laravel::testing::TestResponse;
@@ -20,6 +26,95 @@ fn png(width: u32, height: u32) -> laravel::Result<Vec<u8>> {
         .write_to(&mut Cursor::new(&mut bytes), ImageFormat::Png)?;
 
     Ok(bytes)
+}
+
+const RED: Rgb<u8> = Rgb([220, 30, 30]);
+const BLUE: Rgb<u8> = Rgb([30, 30, 220]);
+const GREEN: Rgb<u8> = Rgb([30, 200, 30]);
+const YELLOW: Rgb<u8> = Rgb([230, 230, 30]);
+
+/// A photo as a phone stores it: as the sensor saw it, red top left, blue top right, green bottom left and yellow
+/// bottom right, with a note in its Exif data how the phone was held (`orientation`), and where and on what it was
+/// taken.
+fn phone_photo(orientation: u16) -> laravel::Result<Vec<u8>> {
+    let sensor = RgbImage::from_fn(300, 200, |x, y| match (x < 150, y < 100) {
+        (true, true) => RED,
+        (false, true) => BLUE,
+        (true, false) => GREEN,
+        (false, false) => YELLOW,
+    });
+    let mut bytes = Vec::new();
+    let mut encoder = JpegEncoder::new_with_quality(&mut bytes, 95);
+    encoder.set_exif_metadata(exif(orientation))?;
+    encoder.write_image(&sensor, 300, 200, image::ExtendedColorType::Rgb8)?;
+
+    Ok(bytes)
+}
+
+/// Exif as a little-endian TIFF: the orientation, the camera's model and a pointer to the place it was taken.
+fn exif(orientation: u16) -> Vec<u8> {
+    let model = b"Camera 4711\0";
+    let model_at: u32 = 8 + 2 + 3 * 12 + 4;
+    let gps_at = model_at + 12;
+
+    let mut tiff = b"II*\0".to_vec();
+    tiff.extend(8_u32.to_le_bytes());
+    tiff.extend(3_u16.to_le_bytes());
+    for (tag, kind, count, value) in [
+        (0x0110_u16, 2_u16, 12_u32, model_at),
+        (0x0112, 3, 1, u32::from(orientation)),
+        (0x8825, 4, 1, gps_at),
+    ] {
+        tiff.extend(tag.to_le_bytes());
+        tiff.extend(kind.to_le_bytes());
+        tiff.extend(count.to_le_bytes());
+        tiff.extend(value.to_le_bytes());
+    }
+    tiff.extend(0_u32.to_le_bytes());
+    tiff.extend(model);
+    // The place: one entry, latitude north.
+    tiff.extend(1_u16.to_le_bytes());
+    tiff.extend(1_u16.to_le_bytes());
+    tiff.extend(2_u16.to_le_bytes());
+    tiff.extend(2_u32.to_le_bytes());
+    tiff.extend(*b"N\0\0\0");
+    tiff.extend(0_u32.to_le_bytes());
+
+    tiff
+}
+
+/// The colour a stored picture shows at a point, which a JPEG may shift a little.
+fn colour_at(picture: &image::RgbImage, x: u32, y: u32) -> &'static str {
+    let Rgb([red, green, blue]) = *picture.get_pixel(x, y);
+    match (red > 150, green > 150, blue > 150) {
+        (true, false, false) => "red",
+        (false, false, true) => "blue",
+        (false, true, false) => "green",
+        (true, true, false) => "yellow",
+        _ => "mixed",
+    }
+}
+
+async fn stored_picture(disk: &FakeDisk, user: &User) -> laravel::Result<Vec<u8>> {
+    let name = avatar_of(user).await?.expect("the picture is saved on the user");
+
+    Ok(disk.get(&format!("avatars/{name}")).await?.to_vec())
+}
+
+async fn pictures(disk: &FakeDisk) -> laravel::Result<Vec<String>> {
+    disk.all_files("avatars").try_collect().await
+}
+
+/// Every change of a user's row fails from now on, as when the database goes away midway.
+async fn refuse_saving_users() -> laravel::Result<()> {
+    db::query!(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+         CREATE TRIGGER refuse_saving BEFORE UPDATE ON users FOR EACH ROW EXECUTE FUNCTION refuse();"
+    )
+    .unprepared()
+    .await?;
+
+    Ok(())
 }
 
 async fn upload(app: &Application, user: &User, file: Attachment) -> laravel::Result<TestResponse> {
@@ -47,7 +142,7 @@ async fn avatar_of(user: &User) -> laravel::Result<Option<String>> {
 }
 
 async fn assert_no_pictures(disk: &FakeDisk) -> laravel::Result<()> {
-    let files: Vec<String> = disk.all_files("avatars").try_collect().await?;
+    let files = pictures(disk).await?;
     assert!(files.is_empty(), "no picture is stored, found {files:?}");
 
     Ok(())
@@ -150,6 +245,76 @@ async fn a_new_picture_replaces_the_old_file(app: Application) -> laravel::Resul
     Ok(())
 }
 
+#[laravel::test]
+async fn a_photo_taken_upright_is_kept_upright(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+
+    // The corners top left, top right, bottom left and bottom right as the Exif standard turns and mirrors them...
+    for (orientation, corners) in [
+        (1, ["red", "blue", "green", "yellow"]),
+        (2, ["blue", "red", "yellow", "green"]),
+        (3, ["yellow", "green", "blue", "red"]),
+        (4, ["green", "yellow", "red", "blue"]),
+        (5, ["red", "green", "blue", "yellow"]),
+        (6, ["green", "red", "yellow", "blue"]),
+        (7, ["yellow", "blue", "green", "red"]),
+        (8, ["blue", "yellow", "red", "green"]),
+    ] {
+        upload(
+            &app,
+            &fresh(&user).await?,
+            Attachment::from_data(phone_photo(orientation)?, "handy.jpg"),
+        )
+        .await?
+        .assert_redirect();
+
+        let picture = image::load_from_memory(&stored_picture(&disk, &user).await?)?.to_rgb8();
+        assert_eq!(
+            [
+                colour_at(&picture, 64, 64),
+                colour_at(&picture, 192, 64),
+                colour_at(&picture, 64, 192),
+                colour_at(&picture, 192, 192)
+            ],
+            corners,
+            "the corners of a photo with orientation {orientation}"
+        );
+    }
+    assert_eq!(
+        pictures(&disk).await?.len(),
+        1,
+        "each new photo let go of the one before"
+    );
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nothing_a_photo_tells_about_itself_is_kept(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+
+    upload(&app, &user, Attachment::from_data(phone_photo(6)?, "handy.jpg"))
+        .await?
+        .assert_redirect();
+
+    let stored = stored_picture(&disk, &user).await?;
+    let mut decoder = WebPDecoder::new(Cursor::new(&stored))?;
+    assert_eq!(
+        decoder.exif_metadata()?,
+        None,
+        "no Exif data, so neither place nor orientation"
+    );
+    assert_eq!(decoder.icc_profile()?, None);
+    assert!(
+        !stored.windows(6).any(|window| window == b"Camera"),
+        "the camera is not named in the file"
+    );
+
+    Ok(())
+}
+
 #[laravel::test(app = app::testing::in_german)]
 async fn only_readable_images_up_to_five_megabytes_are_taken(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
@@ -193,6 +358,192 @@ async fn only_readable_images_up_to_five_megabytes_are_taken(app: Application) -
 
     assert_eq!(avatar_of(&user).await?, None);
     assert_no_pictures(&disk).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_picture_that_cannot_be_written_changes_nothing(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    // A file where the folder of pictures belongs: no picture can be written into it...
+    disk.put("avatars", b"kein Ordner".to_vec()).await?;
+
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "ich.png"))
+        .await?
+        .assert_server_error();
+
+    assert_eq!(avatar_of(&user).await?, None);
+    disk.assert_contents("avatars", b"kein Ordner").await;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_picture_the_database_refuses_leaves_no_file_and_keeps_the_old_one(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    let old = avatar_of(&user).await?.expect("the first picture is saved");
+    refuse_saving_users().await?;
+
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(400, 300)?, "neu.png"),
+    )
+    .await?
+    .assert_server_error();
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_server_error();
+
+    assert_eq!(avatar_of(&user).await?.as_deref(), Some(old.as_str()));
+    assert_eq!(pictures(&disk).await?, [format!("avatars/{old}")]);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn replacing_or_removing_lets_go_of_the_old_file_once(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    let old = avatar_of(&user).await?.expect("the first picture is saved");
+    let jobs = queue::fake().only::<DeleteAvatar>();
+
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(400, 300)?, "neu.png"),
+    )
+    .await?;
+    jobs.assert_pushed_times::<DeleteAvatar>(1);
+    jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == old);
+
+    let new = avatar_of(&user).await?.expect("the second picture is saved");
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_redirect();
+    jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == new);
+
+    // Without a picture, removing it again changes nothing and lets go of nothing...
+    let untouched = fresh(&user).await?.updated_at;
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_redirect();
+    jobs.assert_pushed_times::<DeleteAvatar>(2);
+    assert_eq!(fresh(&user).await?.updated_at, untouched);
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_change_locks_the_row_before_it_reads_the_picture_it_replaces(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+
+    // A test's database runs on one connection, so two changes can't overlap here. The lock is what makes the later
+    // of two wait and then read the picture the earlier one put there, instead of the one both would let go of...
+    let locked = Arc::new(Mutex::new(Vec::new()));
+    let seen = Arc::clone(&locked);
+    db::listen(move |query| {
+        if query.sql.ends_with(" for update") {
+            seen.lock().expect("the list of locking reads").push(query.sql.clone());
+        }
+    });
+
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(400, 300)?, "neu.png"),
+    )
+    .await?
+    .assert_redirect();
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_redirect();
+
+    let locked = locked.lock().expect("the list of locking reads");
+    assert_eq!(locked.len(), 2, "{locked:?}");
+    assert!(locked.iter().all(|sql| sql.contains("\"users\"")), "{locked:?}");
+
+    Ok(())
+}
+
+/// The tests' application with jobs queued in the database, as in production.
+fn queued_in_the_database() -> Application {
+    app::testing::configure()
+        .with_envs([("QUEUE_CONNECTION", "database")])
+        .create()
+}
+
+#[laravel::test(app = queued_in_the_database)]
+async fn a_job_that_cannot_be_queued_neither_undoes_nor_fails_the_change(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    db::query!(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+         CREATE TRIGGER refuse_queueing BEFORE INSERT ON jobs FOR EACH ROW EXECUTE FUNCTION refuse();"
+    )
+    .unprepared()
+    .await?;
+
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(400, 300)?, "neu.png"),
+    )
+    .await?
+    .assert_redirect();
+
+    // The new picture is saved and there; the old file, whose job found no queue, went at once...
+    let new = avatar_of(&user).await?.expect("the new picture is saved");
+    assert_eq!(pictures(&disk).await?, [format!("avatars/{new}")]);
+
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_redirect();
+    assert_eq!(avatar_of(&user).await?, None);
+    assert_no_pictures(&disk).await?;
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_old_file_that_cannot_be_deleted_leaves_the_new_picture_intact(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    let old = avatar_of(&user).await?.expect("the first picture is saved");
+    // A folder where the old file was: deleting it fails, in the job and at once...
+    disk.delete(&format!("avatars/{old}")).await?;
+    disk.put(&format!("avatars/{old}/inhalt"), b"x".to_vec()).await?;
+
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(400, 300)?, "neu.png"),
+    )
+    .await?
+    .assert_redirect();
+
+    let new = avatar_of(&user).await?.expect("the new picture is saved");
+    assert_ne!(new, old);
+    disk.assert_exists(&format!("avatars/{new}")).await;
+
+    app.delete(route!(profile::avatar::destroy)?)
+        .acting_as(&fresh(&user).await?)
+        .await
+        .assert_redirect();
+    assert_eq!(avatar_of(&user).await?, None);
 
     Ok(())
 }
@@ -325,6 +676,26 @@ async fn pictures_larger_than_the_decoding_limit_are_refused(app: Application) -
             .await?
             .assert_invalid_messages(&[("avatar", "Das Bild lässt sich nicht lesen. Bitte wähle ein anderes.")]);
     }
+
+    assert_eq!(avatar_of(&user).await?, None);
+    assert_no_pictures(&disk).await?;
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::in_german)]
+async fn pictures_that_would_need_too_much_memory_are_refused(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+
+    // Within the limit on the sides, but 16-bit RGBA: decoded and copied once, just over 128 MiB...
+    let mut deep = Vec::new();
+    image::ImageBuffer::from_pixel(4096, 2049, image::Rgba([1000_u16, 2000, 3000, 65535]))
+        .write_to(&mut Cursor::new(&mut deep), ImageFormat::Png)?;
+
+    upload(&app, &user, Attachment::from_data(deep, "tief.png"))
+        .await?
+        .assert_invalid_messages(&[("avatar", "Das Bild lässt sich nicht lesen. Bitte wähle ein anderes.")]);
 
     assert_eq!(avatar_of(&user).await?, None);
     assert_no_pictures(&disk).await?;

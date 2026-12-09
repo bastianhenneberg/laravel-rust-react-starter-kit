@@ -4,7 +4,9 @@
 use std::io::Cursor;
 
 use image::imageops::FilterType;
-use image::{ImageFormat, ImageReader, Limits};
+use image::metadata::Orientation;
+use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, Limits};
+use laravel::db;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
@@ -30,13 +32,21 @@ fn draw(upload: &[u8]) -> Option<Vec<u8>> {
     limits.max_alloc = Some(128 * 1024 * 1024);
 
     let mut reader = ImageReader::new(Cursor::new(upload)).with_guessed_format().ok()?;
-    reader.limits(limits);
-    let decoded = reader.decode().ok()?;
+    reader.limits(limits.clone());
+    let mut decoder = reader.into_decoder().ok()?;
+    // The decoded picture and one copy of it, turned or cut, are in memory at once.
+    limits.reserve(decoder.total_bytes().saturating_mul(2)).ok()?;
+
+    // A phone stores a photo as its sensor saw it and only notes how it was held, so turn it upright before the
+    // metadata is left behind.
+    let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
+    let mut photo = DynamicImage::from_decoder(decoder).ok()?;
+    photo.apply_orientation(orientation);
 
     // Cut the square first: scaling a thin strip to fill it would grow it to millions of pixels...
-    let side = decoded.width().min(decoded.height());
-    let picture = decoded
-        .crop_imm((decoded.width() - side) / 2, (decoded.height() - side) / 2, side, side)
+    let side = photo.width().min(photo.height());
+    let picture = photo
+        .crop_imm((photo.width() - side) / 2, (photo.height() - side) / 2, side, side)
         .resize_exact(SIZE, SIZE, FilterType::Lanczos3);
 
     let mut webp = Vec::new();
@@ -48,32 +58,70 @@ fn draw(upload: &[u8]) -> Option<Vec<u8>> {
     Some(webp)
 }
 
-/// Gives the user a new picture, and only then lets go of the old one.
+/// Gives the user a new picture. Should saving it on the user fail, its file goes again and the old picture stays.
 pub async fn replace(user: &mut User, picture: Vec<u8>) -> laravel::Result<()> {
     let name = format!("{}.webp", str::random(40));
     storage::put(&path(&name), picture).await?;
 
-    let old = user.avatar.clone();
-    update!(user { avatar: Some(name) }).await?;
-
-    if let Some(old) = old {
-        storage::delete(&path(&old)).await?;
-    }
+    let old = match swap(user, Some(name.clone())).await {
+        Ok(old) => old,
+        Err(error) => {
+            if let Err(cleanup) = storage::delete(&path(&name)).await {
+                tracing::warn!(%cleanup, %name, "the file of a picture that was never saved stays behind");
+            }
+            return Err(error);
+        }
+    };
+    let_go_of(old).await;
 
     Ok(())
 }
 
 pub async fn remove(user: &mut User) -> laravel::Result<()> {
-    if let Some(old) = user.avatar.clone() {
-        update!(user { avatar: None::<String> }).await?;
-        storage::delete(&path(&old)).await?;
-    }
+    let old = swap(user, None).await?;
+    let_go_of(old).await;
 
     Ok(())
 }
 
-/// Deletes the file of a picture whose account is gone, once the deletion is committed. Deleting a file that is gone
-/// already succeeds, so a retry after a failure, or a second run, does no harm.
+/// Puts `new` on the user and returns the picture it replaced. The row stays locked until the change is committed: of
+/// two changes at once, the later one sees the picture the earlier one put there, so neither file is left behind.
+async fn swap(user: &mut User, new: Option<String>) -> laravel::Result<Option<String>> {
+    Box::pin(db::transaction(async |_| {
+        let old = User::query()
+            .filter(User::id.eq(user.id))
+            .lock_for_update()
+            .first()
+            .await?
+            .and_then(|locked| locked.avatar);
+        update!(user { avatar: new }).await?;
+
+        Ok(old)
+    }))
+    .await
+}
+
+/// Deletes the file of a picture the user no longer has. The change is committed already, so a failure here doesn't
+/// undo it: the job retries, and should it not even be queued, the file goes at once or stays behind with a warning.
+async fn let_go_of(old: Option<String>) {
+    let Some(name) = old else {
+        return;
+    };
+    let Err(error) = (DeleteAvatar { name: name.clone() }).dispatch().await else {
+        return;
+    };
+    match storage::delete(&path(&name)).await {
+        Ok(()) => {
+            tracing::warn!(%error, %name, "deleted the file of a replaced picture at once, its job found no queue");
+        }
+        Err(cleanup) => {
+            tracing::warn!(%error, %cleanup, %name, "the file of a replaced picture stays behind");
+        }
+    }
+}
+
+/// Deletes the file of a picture that was replaced or removed, or whose account is gone, once that is committed.
+/// Deleting a file that is gone already succeeds, so a retry after a failure, or a second run, does no harm.
 #[derive(Queueable)]
 pub struct DeleteAvatar {
     pub name: String,
