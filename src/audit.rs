@@ -6,7 +6,9 @@
 use std::sync::Arc;
 
 use laravel_rust_audit::mcp::AuditHolder;
-use laravel_rust_audit::{Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, Subject, audit};
+use laravel_rust_audit::{
+    Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, SecretNames, Subject, audit,
+};
 use laravel_rust_localization::{Translator, trans};
 use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
 use laravel_rust_permissions::{HasPermissions, PermissionGroup};
@@ -86,6 +88,8 @@ pub fn provider() -> AuditServiceProvider<User> {
         .audit::<ServiceAccount>()
         .audit::<Note>()
         .actions(ACTIONS)
+        // How many sessions ended is a number, not a session's secret...
+        .secret_names(SecretNames::default().except(["ended_sessions"]))
 }
 
 // Columns that change on every sign-in, such as the remembered device or the language the browser asked for, stay out:

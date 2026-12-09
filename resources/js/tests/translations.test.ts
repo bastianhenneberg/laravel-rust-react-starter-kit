@@ -59,6 +59,7 @@ const lookedUpByPackages = [
     'mcp-access.too_many_attempts',
     'mcp-access.try_again_in',
     'mcp-access.failed',
+    'mcp-access.too_large',
     'mcp-access.tokens.write',
     'validation.mcp_access_areas_required',
     'validation.mcp_access_area_closed',

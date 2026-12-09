@@ -1,5 +1,4 @@
 use laravel::auth::Authenticate;
-use laravel::http::middleware::PreventRequestForgery;
 use laravel::prelude::*;
 use laravel::routing::{Action, resource};
 
@@ -65,9 +64,7 @@ pub fn routes(route: &mut Router) {
             laravel_rust_authentication::settings_routes::<User>(route);
         });
 
-    route
-        .fallback(async || laravel::abort(404))
-        .without_middleware::<PreventRequestForgery>();
+    route.fallback(async || laravel::abort(404));
 }
 
 /// The pages of the administration, each behind its permission.

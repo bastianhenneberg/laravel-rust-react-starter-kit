@@ -32,10 +32,11 @@
         "403": "Dafür fehlt dir die Berechtigung.",
         "404": "Diese Seite gibt es nicht.",
         "405": "Diese Aktion ist hier nicht möglich.",
-        "419": "Die Seite ist abgelaufen. Bitte lade sie neu.",
         "429": "Zu viele Anfragen. Bitte warte einen Moment.",
         "500": "Auf dem Server ist ein Fehler aufgetreten.",
-        "503": "Der Dienst ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal."
+        "503": "Der Dienst ist gerade nicht erreichbar. Bitte versuche es gleich noch einmal.",
+        "page_expired": "Die Seite ist abgelaufen. Bitte geh zurück, lade die Seite neu und versuche es noch einmal.",
+        "page_expired_title": "Seite abgelaufen"
     },
     "users": {
         "title": "Benutzer",

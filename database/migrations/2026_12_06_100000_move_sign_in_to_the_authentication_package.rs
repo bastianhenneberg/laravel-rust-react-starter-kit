@@ -1,8 +1,8 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 // The authentication package takes over signing in. Only copies: the old columns and the old settings stay, under
 // their own names, so going back to the version before loses nothing...
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     for statement in [
         // The package finds accounts by their address in lower case; two that differ only in case would become one...
         "DO $$ BEGIN

@@ -157,6 +157,20 @@ pub fn count_queries() -> Arc<AtomicUsize> {
     count
 }
 
+/// Where the app's own transaction begins in `statements`, as `db::listen` recorded them in lower case, and the
+/// statement that commits it. Inside the test's own transaction, the app's begins as a savepoint and commits by
+/// releasing it.
+pub fn app_transaction(statements: &[String]) -> Option<(usize, String)> {
+    statements.iter().enumerate().find_map(|(at, statement)| {
+        if statement == "begin" {
+            return Some((at, "commit".to_owned()));
+        }
+        statement
+            .strip_prefix("savepoint ")
+            .map(|savepoint| (at, format!("release savepoint {savepoint}")))
+    })
+}
+
 /// What a redirect flashed for the next page, such as its `toast`, for a test that checks the redirect itself
 /// rather than following it to the page and asserting the page's `flash`.
 pub fn flashed(response: &TestResponse, key: &str) -> Option<Value> {

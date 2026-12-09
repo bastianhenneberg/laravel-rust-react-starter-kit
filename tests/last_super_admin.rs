@@ -6,7 +6,7 @@ use app::http::handlers::users;
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
 use app::permissions::MANAGE_USERS;
-use app::testing::{fresh, mcp, mcp_call, mcp_token};
+use app::testing::{app_transaction, fresh, mcp, mcp_call, mcp_token};
 use laravel::db;
 use laravel::task;
 use laravel::testing::prelude::*;
@@ -167,7 +167,7 @@ fn taken(statements: &Mutex<Vec<String>>) -> Vec<String> {
 fn assert_locked_before_writing(statements: &[String]) {
     let lowered: Vec<String> = statements.iter().map(|statement| statement.to_lowercase()).collect();
     let position = |found: &dyn Fn(&str) -> bool| lowered.iter().position(|statement| found(statement));
-    let begin = position(&|statement| statement == "begin");
+    let transaction = app_transaction(&lowered);
     let lock = position(&|statement| {
         let order = statement.find(r#"order by "users"."id""#);
         let for_update = statement.find("for update");
@@ -181,13 +181,10 @@ fn assert_locked_before_writing(statements: &[String]) {
     });
     let write = position(&|statement| statement.starts_with(r#"update "users""#));
 
-    match (begin, lock, write) {
-        (Some(begin), Some(lock), Some(write)) => {
+    match (transaction, lock, write) {
+        (Some((begin, commit)), Some(lock), Some(write)) => {
             assert!(begin < lock && lock < write, "{statements:#?}");
-            assert!(
-                !lowered[begin..write].iter().any(|statement| statement == "commit"),
-                "{statements:#?}"
-            );
+            assert!(!lowered[begin..write].contains(&commit), "{statements:#?}");
         }
         _ => panic!("no lock before the write: {statements:#?}"),
     }

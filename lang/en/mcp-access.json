@@ -7,6 +7,7 @@
         "other": "Too many attempts. Try again in :count seconds."
     },
     "failed": "Something went wrong.",
+    "too_large": "The answer is larger than 1 MiB. Ask for less, such as with a filter or a smaller page.",
     "tokens": {
         "write": "Change things through MCP"
     }

@@ -14,7 +14,6 @@ const MESSAGES: Partial<Record<number, TranslationKey>> = {
     403: 'app.errors.403',
     404: 'app.errors.404',
     405: 'app.errors.405',
-    419: 'app.errors.419',
     429: 'app.errors.429',
     500: 'app.errors.500',
     503: 'app.errors.503',

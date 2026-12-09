@@ -1,8 +1,8 @@
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
 // Service accounts hold roles and permissions in tables of their own, beside users', so a user's data stays as it is
 // and deleting an account deletes its entries...
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("service_accounts", |table| {
             table.id();

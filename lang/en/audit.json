@@ -3,6 +3,7 @@
         "created": "Created",
         "updated": "Updated",
         "deleted": "Deleted",
+        "read": "Read",
         "audit": {
             "switched": "Audit log switched"
         },

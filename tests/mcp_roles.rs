@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use app::mcp::Area;
 use app::models::{ServiceAccount, StoredLocale, User};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP, names};
-use app::testing::{count_queries, mcp, mcp_call, mcp_call_in, mcp_token, mcp_tools};
+use app::testing::{app_transaction, count_queries, mcp, mcp_call, mcp_call_in, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -537,22 +537,19 @@ async fn a_token_locks_the_role_before_looking_for_its_holders(app: Application)
 
         let statements = std::mem::take(&mut *statements.lock().unwrap_or_else(PoisonError::into_inner));
         let position = |found: &dyn Fn(&str) -> bool| statements.iter().position(|statement| found(statement));
-        let begin = position(&|statement| statement == "begin");
+        let transaction = app_transaction(&statements);
         let lock = position(&|statement| {
             statement == r#"select "roles"."id" from "roles" where "roles"."id" = $1 for update"#
         });
         let holders = position(&|statement| statement.contains(r#"from "user_roles" where "role_id" = $1"#));
         let written = position(&|statement| statement.starts_with(write));
-        match (begin, lock, holders, written) {
-            (Some(begin), Some(lock), Some(holders), Some(written)) => {
+        match (transaction, lock, holders, written) {
+            (Some((begin, commit)), Some(lock), Some(holders), Some(written)) => {
                 assert!(
                     begin < lock && lock < holders && holders < written,
                     "{tool}: {statements:#?}"
                 );
-                assert!(
-                    !statements[begin..written].iter().any(|statement| statement == "commit"),
-                    "{tool}: {statements:#?}"
-                );
+                assert!(!statements[begin..written].contains(&commit), "{tool}: {statements:#?}");
             }
             _ => panic!("{tool}: no lock before looking for holders: {statements:#?}"),
         }

@@ -27,3 +27,13 @@ export function choose(message: Message, count: number, locale: string): string 
 
     return message[form] ?? message.other ?? '';
 }
+
+/**
+ * `count` as the language of `message` writes numbers, for its `:count`: `1,234.5` in English and `1.234,5` in German,
+ * as the server writes it, from the same CLDR data.
+ */
+export function written(count: number, message: Message, locale: string): string {
+    const language = typeof message === 'string' ? locale : (message['@locale'] ?? locale);
+
+    return new Intl.NumberFormat(language, { maximumFractionDigits: 20 }).format(count);
+}

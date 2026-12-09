@@ -84,6 +84,8 @@ describe.each(locales)('Data table (%s)', (locale) => {
         [0, { de: '0 Einträge', en: '0 entries' }],
         [1, { de: '1 Eintrag', en: '1 entry' }],
         [2, { de: '2 Einträge', en: '2 entries' }],
+        // ...and writes the number as the language does, as the server does in its messages.
+        [1234, { de: '1.234 Einträge', en: '1,234 entries' }],
     ])('counts %i entries in the right number', (total, said) => {
         renderTable({}, people.slice(0, total), undefined, { ...pages, current: 1, last: 1, total });
 

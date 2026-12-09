@@ -3,6 +3,7 @@
         "created": "Angelegt",
         "updated": "Geändert",
         "deleted": "Gelöscht",
+        "read": "Gelesen",
         "audit": {
             "switched": "Änderungsprotokoll umgeschaltet"
         },

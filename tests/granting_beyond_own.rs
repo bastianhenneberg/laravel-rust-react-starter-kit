@@ -8,7 +8,7 @@ use app::mcp::Area;
 use app::models::User;
 use app::models::{ServiceAccount, StoredLocale};
 use app::permissions::{MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, names};
-use app::testing::{mcp_call, mcp_token};
+use app::testing::{app_transaction, mcp_call, mcp_token};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
@@ -448,7 +448,8 @@ fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giv
             .position(|statement| found(statement))
             .map(|at| from + at)
     };
-    let begin = after(0, &|statement| statement == "begin");
+    let transaction = app_transaction(statements);
+    let begin = transaction.as_ref().map(|(begin, _)| *begin);
     let lock = begin.and_then(|begin| {
         after(begin, &|statement| {
             statement == r#"select "id" from "roles" where "id" in ($1) for share"#
@@ -460,16 +461,13 @@ fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giv
         })
     });
     let given = after(0, &|statement| statement.starts_with(giving));
-    match (begin, lock, checked, given) {
-        (Some(begin), Some(lock), Some(checked), Some(given)) => {
+    match (transaction, lock, checked, given) {
+        (Some((begin, commit)), Some(lock), Some(checked), Some(given)) => {
             assert!(
                 begin < lock && lock < checked && checked < given,
                 "{path}: {statements:#?}"
             );
-            assert!(
-                !statements[begin..given].iter().any(|statement| statement == "commit"),
-                "{path}: {statements:#?}"
-            );
+            assert!(!statements[begin..given].contains(&commit), "{path}: {statements:#?}");
         }
         _ => panic!("{path}: no lock before checking what the role grants: {statements:#?}"),
     }

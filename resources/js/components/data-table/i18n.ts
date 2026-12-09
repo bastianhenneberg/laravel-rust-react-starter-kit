@@ -1,4 +1,4 @@
-import { choose, type Message } from '@/lib/choose';
+import { choose, type Message, written } from '@/lib/choose';
 import { fill, isMessage, lookUp, type Translations } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
 
@@ -68,7 +68,12 @@ export function useDataTableText() {
         const found = lookUp(translations, key);
         const message = isMessage(found) ? found : own[key];
 
-        return fill(choose(message, count, locale ?? language), { count, ...replace });
+        const messageLocale = locale ?? language;
+
+        return fill(choose(message, count, messageLocale), {
+            count: written(count, message, messageLocale),
+            ...replace,
+        });
     };
 
     return Object.assign(text, { choice });

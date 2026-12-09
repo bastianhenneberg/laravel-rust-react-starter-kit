@@ -3,9 +3,12 @@ mod common;
 use app::http::handlers::users;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
+use app::testing::with_second_factor;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+use laravel::url;
 use laravel_rust_authentication::sessions;
+use laravel_rust_mcp_access::Notice;
 use laravel_rust_permissions::HasPermissions;
 
 /// An installation that names no language, as a fresh one from `.env.example` without the line.
@@ -125,17 +128,77 @@ async fn error_pages_bring_their_text_in_the_visitors_language(app: Application)
     Ok(())
 }
 
+// A form sent to an address that doesn't exist finds no route, so neither the CSRF check nor Inertia runs:
+// `resources/views/errors/404.html` answers in the visitor's language, and a 404 rather than an expired page...
 #[laravel::test]
-async fn a_form_posted_to_an_unknown_address_finds_no_page_instead_of_an_expired_one(
+async fn a_form_posted_to_an_unknown_address_finds_no_page_in_the_visitors_language(
     app: Application,
 ) -> laravel::Result<()> {
-    app.post("/does-not-exist")
-        .header("sec-fetch-site", "cross-site")
-        .form([("name", "Anna")])
+    for (language, text) in [
+        ("de", "Diese Seite gibt es nicht."),
+        ("en", "This page doesn&#039;t exist."),
+    ] {
+        let response = app
+            .post("/does-not-exist")
+            .header("sec-fetch-site", "cross-site")
+            .header("accept-language", language)
+            .form([("name", "Anna")])
+            .await;
+        response
+            .assert_status(404)
+            .assert_see(&format!("<html lang=\"{language}\""))
+            .assert_see(text);
+        assert_eq!(response.header("x-csrf-error"), None);
+    }
+
+    Ok(())
+}
+
+// From a page, the answer would be HTML in a modal; Inertia loads the page it came from anew instead, and only from
+// this application: a referer from elsewhere leads to the start page...
+#[laravel::test]
+async fn a_page_that_sends_to_an_unknown_address_loads_anew(app: Application) -> laravel::Result<()> {
+    let page = route!(sessions::create)?;
+    for (referer, goes_to) in [
+        (page.clone(), page),
+        ("https://elsewhere.example/".to_owned(), format!("{}/", url::to("/"))),
+    ] {
+        app.delete("/does-not-exist/7")
+            .header("X-Inertia", "true")
+            .header("referer", &referer)
+            .await
+            .assert_status(409)
+            .assert_header("x-inertia-location", &goes_to);
+    }
+
+    Ok(())
+}
+
+// Only an address without a route: a route that finds nothing keeps Inertia's Error page, and a JSON client its 404...
+#[laravel::test]
+async fn a_route_that_finds_nothing_keeps_its_own_answer(app: Application) -> laravel::Result<()> {
+    let manager = User::factory().create().await?;
+    manager.give_permission(&MANAGE_USERS).await?;
+    with_second_factor(&manager).await?;
+    let gone = User::factory().create().await?;
+    let avatar = route!(users::avatar::destroy, &gone)?;
+    gone.delete().await?;
+
+    app.delete(&avatar)
+        .acting_as(&manager)
+        .header("X-Inertia", "true")
+        .header("sec-fetch-site", "same-origin")
         .await
         .assert_status(404)
+        .assert_header("x-inertia", "true")
         .assert_inertia()
-        .equals("error.status", 404);
+        .component("Error");
+
+    app.post("/does-not-exist")
+        .json(json!({ "name": "Anna" }))
+        .await
+        .assert_status(404)
+        .assert_json(json!({ "message": "Not Found" }));
 
     Ok(())
 }
@@ -205,6 +268,19 @@ fn every_error_of_the_packages_speaks_german_and_english() {
             .chain(laravel_rust_oauth::MESSAGES)
         {
             assert!(texts[name].is_string(), "validation.{name} is missing in {language}");
+        }
+    }
+}
+
+#[test]
+fn every_notice_of_the_mcp_endpoint_speaks_german_and_english() {
+    for language in ["de", "en"] {
+        let path = format!("{}/lang/{language}/mcp-access.json", env!("CARGO_MANIFEST_DIR"));
+        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+
+        for notice in Notice::ALL {
+            let name = notice.key().trim_start_matches("mcp-access.");
+            assert!(!texts[name].is_null(), "{} is missing in {language}", notice.key());
         }
     }
 }

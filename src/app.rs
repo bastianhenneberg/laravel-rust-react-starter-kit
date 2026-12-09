@@ -1,7 +1,9 @@
 use laravel::config::app::Environment;
 use laravel::cookie::EncryptCookies;
 use laravel::crypt::Encrypter;
+use laravel::errors::Errors;
 use laravel::foundation::ApplicationBuilder;
+use laravel::http::middleware::TokenMismatch;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel::{Application, inertia, model};
@@ -19,7 +21,9 @@ use crate::actions::current_password::RolePasswords;
 use crate::config::proxies::Proxies;
 use crate::features::{Devtools, MailStatus};
 use crate::http::handlers::home;
-use crate::http::middleware::{HandleInertiaRequests, LoadFeaturesFirst, cache_built_assets, user_locale};
+use crate::http::middleware::{
+    HandleInertiaRequests, LoadFeaturesFirst, cache_built_assets, find_no_page_in_the_visitors_language, user_locale,
+};
 use crate::http::security_headers;
 use crate::http::toast::Toast;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
@@ -72,37 +76,7 @@ pub fn configure() -> ApplicationBuilder {
                 localization.add_validation_template(name, english);
             }
         })
-        .with_errors(|errors, _| {
-            // Only where the browser doesn't vouch for its own origin (plain HTTP, older browsers) does a
-            // form whose session expired fail the CSRF check; elsewhere the login page tells them...
-            errors.respond(|response, _error, request| {
-                if response.status() == 419 && request.header("X-Inertia").is_some() {
-                    return Toast::info("app.page_expired")
-                        .with(Redirect::back().status(303))
-                        .into_response();
-                }
-                // Too many tries in a row, such as of taken addresses: the form stays, and a toast says to wait.
-                if response.status() == 429 && request.header("X-Inertia").is_some() {
-                    return Toast::error("app.errors.429")
-                        .with(Redirect::back().status(303))
-                        .into_response();
-                }
-                // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end...
-                if response.status() == 404
-                    && request.header("X-Inertia").is_some()
-                    && (request.route_is(roles::edit)
-                        || request.route_is(roles::update)
-                        || request.route_is(roles::destroy))
-                    && let Ok(list) = route!(roles::index)
-                {
-                    return Toast::error("app.roles.gone")
-                        .with(Redirect::to(list).status(303))
-                        .into_response();
-                }
-
-                response
-            });
-        })
+        .with_errors(|errors, _| answer_errors(errors))
         .with_services(|app| {
             app.mail().extend(smtp::DRIVER, async |_app, mailer| {
                 SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
@@ -161,6 +135,7 @@ pub fn configure() -> ApplicationBuilder {
             // The sidebar writes this cookie itself in the browser...
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
             middleware.append(cache_built_assets);
+            middleware.append(find_no_page_in_the_visitors_language);
 
             middleware.web(|web| {
                 // Before Inertia, so the shared props already speak the user's language...
@@ -168,6 +143,44 @@ pub fn configure() -> ApplicationBuilder {
                     .append(inertia::middleware(HandleInertiaRequests));
             });
         })
+}
+
+/// How an error answers a visit from a page: where it can, the page stays, with a toast that says what happened.
+fn answer_errors(errors: &mut Errors) {
+    // Only where the browser doesn't vouch for its own origin (plain HTTP, older browsers) does a
+    // form whose session expired fail the CSRF check; elsewhere the login page tells them...
+    errors.render(|_: &TokenMismatch, request, status| {
+        if request.header("X-Inertia").is_some() {
+            return Some(
+                Toast::info("app.page_expired")
+                    .with(Redirect::back().status(303))
+                    .into_response(),
+            );
+        }
+        // A form sent without Inertia gets a page in the visitor's language instead of the framework's English one,
+        // and a JSON client keeps the framework's answer...
+        (!request.expects_json()).then(|| (status, view("errors.page-expired", ())).into_response())
+    });
+    errors.respond(|response, _error, request| {
+        // Too many tries in a row, such as of taken addresses: the form stays, and a toast says to wait.
+        if response.status() == 429 && request.header("X-Inertia").is_some() {
+            return Toast::error("app.errors.429")
+                .with(Redirect::back().status(303))
+                .into_response();
+        }
+        // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end...
+        if response.status() == 404
+            && request.header("X-Inertia").is_some()
+            && (request.route_is(roles::edit) || request.route_is(roles::update) || request.route_is(roles::destroy))
+            && let Ok(list) = route!(roles::index)
+        {
+            return Toast::error("app.roles.gone")
+                .with(Redirect::to(list).status(303))
+                .into_response();
+        }
+
+        response
+    });
 }
 
 /// Without a key that works, every session, signed link and queued mail fails, while `/up`, which a deploy trusts,
