@@ -9,13 +9,13 @@ use app::mail::{ConfirmNewEmail, EmailChangeRequested, EmailTaken};
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::flashed;
-use app::testing::{audit_trail, fresh};
+use app::testing::{audit_trail, fresh, reset_token};
 use laravel::mail::{self, MailFake};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor};
-use laravel_rust_authentication::{Methods, ResetPasswordLink, sessions};
+use laravel_rust_authentication::{Methods, sessions};
 use laravel_rust_permissions::HasPermissions;
 
 const PASSWORD: &str = "mein-langes-passwort";
@@ -215,23 +215,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         .json(json!({ "email": "anna@example.com" }))
         .await
         .assert_successful();
-    // The link goes out after the answer, so the time tells nothing about the address...
-    for _ in 0..500 {
-        if !mail.queued::<ResetPasswordLink>().is_empty() {
-            break;
-        }
-        laravel::task::sleep(10.milliseconds()).await;
-    }
-    let reset = mail.queued::<ResetPasswordLink>()[0]
-        .text()
-        .unwrap_or_default()
-        .to_owned();
-    let token = reset
-        .split("token=")
-        .nth(1)
-        .and_then(|rest| rest.split(['&', ' ', '\n']).next())
-        .expect("a token")
-        .to_owned();
+    let token = reset_token(&mail).await;
     ask(&app, &anna, "neu@example.com", Some(PASSWORD))
         .await
         .assert_redirect();

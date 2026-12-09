@@ -11,7 +11,7 @@ use app::mail::{AddressMoved, SetPassword};
 use app::mcp::Area;
 use app::models::{ServiceAccount, StoredLocale, User};
 use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP, names};
-use app::testing::{audit_trail, mcp_call, mcp_token};
+use app::testing::{audit_trail, mcp_call, mcp_token, reset_links};
 use laravel::mail;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
@@ -349,13 +349,7 @@ async fn a_new_account_speaks_its_creators_language_until_it_chooses_one(app: Ap
         .json(json!({ "email": silent.email }))
         .await
         .assert_successful();
-    for _ in 0..500 {
-        if !mail.queued::<ResetPasswordLink>().is_empty() {
-            break;
-        }
-        laravel::task::sleep(10.milliseconds()).await;
-    }
-    assert_eq!(mail.queued::<ResetPasswordLink>()[0].subject(), "Neues Passwort wählen");
+    assert_eq!(reset_links(&mail).await[0].subject(), "Neues Passwort wählen");
 
     Ok(())
 }
@@ -526,14 +520,9 @@ async fn a_stolen_session_moves_no_account_to_another_mailbox(app: Application) 
             .await
             .assert_successful();
     }
-    for _ in 0..500 {
-        if !mail.queued::<ResetPasswordLink>().is_empty() {
-            break;
-        }
-        laravel::task::sleep(10.milliseconds()).await;
-    }
     assert!(
-        mail.queued::<ResetPasswordLink>()
+        reset_links(&mail)
+            .await
             .iter()
             .any(|queued| queued.has_to("bob@example.com"))
     );

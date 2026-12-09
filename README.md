@@ -289,6 +289,28 @@ Programs such as Claude Code work with the app over MCP, with the same permissio
 Programs that only work over MCP get a **service account** (Administration → Service accounts) instead of a user:
 no password and no sign-in, with roles, tokens and OAuth clients of their own.
 
+### A new password ends every agent
+
+A changed or reset password must end the tokens and agents the old one let in. No package does this alone:
+`laravel-rust-authentication` ends sessions and links but knows no tokens, and `laravel-rust-oauth` ends an agent's
+grant only when its token is revoked. The bridge is the listener `revoke_mcp_tokens_after_a_new_password` in
+`src/listeners.rs`:
+
+```rust
+#[listener(at_dispatch)]
+pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
+    if let Some(user) = User::query().find(event.user_id).await? {
+        user.revoke_tokens().await?;
+    }
+
+    Ok(())
+}
+```
+
+Keep it when you rework the listeners; `a_new_password_disconnects_the_agents` in `tests/oauth.rs` fails without it.
+`PasswordChanged` comes for exactly a new password, from the profile or a link, and not when signing in hashes the
+same password anew.
+
 ## Operations
 
 [`docs/operations.md`](docs/operations.md) covers the settings that matter in production: encrypted sessions, the

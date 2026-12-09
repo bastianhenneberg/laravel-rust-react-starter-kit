@@ -2,15 +2,20 @@
 //! endpoint alone, and it acts there with what the person allowed and may still do. The log keeps the connection and
 //! its end, not every hourly token.
 
+mod common;
+
+use app::features::MailStatus;
 use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token};
+use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, reset_token};
 use laravel::feature;
+use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel_rust_authentication::Methods;
 use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_oauth::{Client, Grant};
 use laravel_rust_permissions::HasPermissions;
@@ -191,6 +196,62 @@ async fn with_the_oauth_server_off_the_profile_points_to_no_agents(app: Applicat
         .has_count("mcp.tokens", 0)
         .equals("agents", Value::Null);
     app.get("/oauth/connections").acting_as(&ada).await.assert_not_found();
+
+    Ok(())
+}
+
+/// The packages leave this bridge to the application: authentication tells of a new password, only the listener
+/// `revoke_mcp_tokens_after_a_new_password` revokes the account's tokens, and OAuth ends each grant with its token.
+/// Without the listener, an agent someone connected with a stolen password stays connected after the owner changed it.
+#[laravel::test(app = app::testing::working)]
+async fn a_new_password_disconnects_the_agents(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    Methods::current()
+        .await?
+        .with_password_reset(true)
+        .save_without_sudo()
+        .await?;
+    let mail = mail::fake();
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+    let still_connected = async |tokens: &Value| {
+        let access_token = tokens["access_token"].as_str().unwrap_or_default();
+        let answer = mcp(&app, access_token, "ping", json!({})).await;
+        Ok::<_, laravel::Error>((answer.status() != 401, Grant::query().count().await?))
+    };
+
+    // Changed in the profile...
+    let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
+    assert_eq!(still_connected(&tokens).await?, (true, 1));
+    app.put("/profile/password")
+        .with_cookies_from(&common::with_sudo(&app, &ada, "password").await)
+        .acting_as(&ada)
+        .json(json!({
+            "password": "ein neues und langes passwort",
+            "password_confirmation": "ein neues und langes passwort",
+        }))
+        .await
+        .assert_no_content();
+    assert_eq!(still_connected(&tokens).await?, (false, 0));
+
+    // ...or chosen through the link of a forgotten password.
+    let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
+    assert_eq!(still_connected(&tokens).await?, (true, 1));
+    app.post("/forgot-password")
+        .json(json!({ "email": ada.email }))
+        .await
+        .assert_successful();
+    let token = reset_token(&mail).await;
+    app.put("/reset-password")
+        .json(json!({
+            "token": token,
+            "email": ada.email,
+            "password": "noch ein neues und langes passwort",
+            "password_confirmation": "noch ein neues und langes passwort",
+        }))
+        .await
+        .assert_successful();
+    assert_eq!(still_connected(&tokens).await?, (false, 0));
 
     Ok(())
 }

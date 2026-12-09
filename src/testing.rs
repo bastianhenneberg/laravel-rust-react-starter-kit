@@ -6,9 +6,12 @@ use laravel::crypt;
 use laravel::db;
 use laravel::foundation::ApplicationBuilder;
 use laravel::lottery::Lottery;
+use laravel::mail::{MailFake, QueuedEmail};
+use laravel::prelude::ToSpan;
 use laravel::routing::Router;
 use laravel::testing::{MakesHttpRequests, TestResponse};
 use laravel_rust_audit::{AuditEntry, AuditFilter};
+use laravel_rust_authentication::ResetPasswordLink;
 use laravel_rust_mcp_access::{Access, McpHolder, NewToken, issue};
 use laravel_rust_permissions::HasPermissions;
 use serde_json::{Value, json};
@@ -325,4 +328,36 @@ pub async fn audit_trail(reader: &User, kind: &str, key: impl std::fmt::Display)
     };
 
     Ok(laravel_rust_audit::list(reader, &filter).await?.into_items())
+}
+
+/// The reset links queued so far, once there is one: `/forgot-password` sends its link after the answer, so the time
+/// tells nothing about the address. Empty when none came within five seconds.
+pub async fn reset_links(mail: &MailFake) -> Vec<QueuedEmail<ResetPasswordLink>> {
+    for _ in 0..500 {
+        let queued = mail.queued::<ResetPasswordLink>();
+        if !queued.is_empty() {
+            return queued;
+        }
+        laravel::task::sleep(10.milliseconds()).await;
+    }
+
+    Vec::new()
+}
+
+/// The token the first reset link carries, as `/reset-password` takes it.
+///
+/// # Panics
+///
+/// When no reset link with a token came.
+pub async fn reset_token(mail: &MailFake) -> String {
+    let links = reset_links(mail).await;
+    let text = links.first().and_then(|link| link.text()).unwrap_or_default();
+    let token = text
+        .split("token=")
+        .nth(1)
+        .and_then(|rest| rest.split(['&', ' ', '\n']).next())
+        .unwrap_or_default();
+    assert!(!token.is_empty(), "no reset link with a token came");
+
+    token.to_owned()
 }

@@ -14,6 +14,10 @@ use crate::models::User;
 
 /// A new password, changed in the profile or chosen through a link, ends the MCP tokens the old one let in: whoever
 /// knew it may have made one.
+///
+/// Keep this listener: it is the only bridge between the packages. Authentication ends sessions and links but knows
+/// no tokens, and OAuth ends an agent's grant only when its token is revoked. Without it, an agent connected with a
+/// stolen password stays connected after the owner changed it (`tests/oauth.rs` and `tests/mcp_tokens.rs` fail).
 #[listener(at_dispatch)]
 pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
     if let Some(user) = User::query().find(event.user_id).await? {
