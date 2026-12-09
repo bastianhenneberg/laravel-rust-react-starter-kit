@@ -66,3 +66,13 @@ Once, at the first deploy with `laravel-rust-authentication`; tell the users bef
   registrations (`/register/{user}/confirmation`) lead nowhere. Whoever just asked for one asks again. Accounts left
   unconfirmed that way stay locked until the daily `prune-unconfirmed-accounts` deletes them after 7 days; this only
   concerns installations with open registration.
+
+## Developer tools switch (laravel-rust-devtools 0.5)
+
+The switch on the modules page (Super admin → Modules → Developer tools) now turns the developer tools off for
+everyone, on the application's machine and behind a proxy there too; before, it only hid them from super admins
+elsewhere. Its stored value keeps its name, `devtools`, and is kept:
+
+- Where it stood off, the developer tools are off after the update, local development included. A super admin switches
+  them on again there, in the browser or with the MCP tool `devtools_switch`.
+- Where it was never switched, they are on, as the package's default.

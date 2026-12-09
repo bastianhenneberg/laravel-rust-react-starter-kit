@@ -134,8 +134,9 @@ fn chosen() -> Option<Theme> {
     Some(Theme::Standard)
 }
 
-/// Whether the super admins see the developer tools: the toolbar on each page and its panel, wherever their browser
-/// is, without a key. Only where the developer tools run, which their package decides.
+/// Whether the developer tools are on, the package's one switch: on, the super admins see the toolbar on each page and
+/// its panel wherever their browser is, without a key; off, they are gone for everyone, on the application's machine
+/// too. Only where the developer tools run, which their package decides.
 pub struct Devtools;
 
 impl Devtools {
@@ -145,22 +146,22 @@ impl Devtools {
     }
 
     pub async fn shown() -> laravel::Result<bool> {
-        feature::active(devtools).await
+        laravel_rust_devtools::is_active().await
     }
 
-    /// Shows or hides the developer tools, and writes the change to the audit log in the same transaction.
+    /// Switches the developer tools on or off, and writes the change to the audit log in the same transaction.
     pub async fn show(shown: bool) -> laravel::Result<()> {
         db::transaction(async |_| {
             let was = Self::shown().await?;
             if shown {
-                feature::activate(devtools).await?;
+                laravel_rust_devtools::activate().await?;
             } else {
-                feature::deactivate(devtools).await?;
+                laravel_rust_devtools::deactivate().await?;
             }
             if was != shown {
                 audit::setting_changed(
                     audit::DEVTOOLS_SWITCHED,
-                    <devtools as Feature>::NAME,
+                    "devtools",
                     "app.super_admin.devtools.section",
                     "active",
                     was,
@@ -174,20 +175,12 @@ impl Devtools {
     }
 }
 
+/// The package asks only while the developer tools are switched on.
 impl DevtoolsGate for Devtools {
     async fn allows(&self, request: &Request) -> laravel::Result<bool> {
         let user: Option<User> = request.user().await?;
-        if !user.is_some_and(|user| user.is_super_admin) {
-            return Ok(false);
-        }
-
-        Self::shown().await
+        Ok(user.is_some_and(|user| user.is_super_admin))
     }
-}
-
-#[flag(name = "devtools")]
-fn devtools() -> bool {
-    false
 }
 
 #[cfg(test)]

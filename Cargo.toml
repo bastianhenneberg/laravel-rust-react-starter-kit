@@ -67,7 +67,7 @@ laravel-rust-permissions = { version = "0.4.0", features = ["ui", "typescript"] 
 laravel-rust-security-headers = "0.1.0"
 laravel-rust = { version = "0.2", features = ["database-postgres", "redis", "sqs"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
-laravel-rust-devtools = "0.4.1"
+laravel-rust-devtools = "0.5.0"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
 laravel-rust-wayfinder = "0.2.0"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }

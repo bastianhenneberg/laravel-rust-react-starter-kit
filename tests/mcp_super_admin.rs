@@ -191,37 +191,37 @@ async fn modules_and_the_theme_are_switched_and_logged(app: Application) -> lara
 }
 
 #[laravel::test(app = app::testing::working)]
-async fn the_developer_tools_are_shown_and_logged(app: Application) -> laravel::Result<()> {
+async fn the_developer_tools_are_switched_and_logged(app: Application) -> laravel::Result<()> {
     let sam = super_admin("en").await?;
     let token = whole(&sam).await?;
 
     let read = mcp_call(&app, &token, "devtools_get", json!({})).await;
-    assert_eq!(read["structuredContent"], json!({ "shown": false }));
+    assert_eq!(read["structuredContent"], json!({ "shown": true }));
 
     for invalid in [json!({}), json!({ "shown": "yes" })] {
         let refused = mcp_call(&app, &token, "devtools_switch", invalid).await;
         assert_eq!(refused["isError"], json!(true));
     }
-    assert!(!Devtools::shown().await?);
+    assert!(Devtools::shown().await?, "on until switched off");
 
-    let shown = mcp_call(&app, &token, "devtools_switch", json!({ "shown": true })).await;
+    let off = mcp_call(&app, &token, "devtools_switch", json!({ "shown": false })).await;
     assert_eq!(
-        shown["structuredContent"],
-        json!({ "message": "Developer tools shown.", "shown": true })
+        off["structuredContent"],
+        json!({ "message": "Developer tools switched off.", "shown": false })
     );
-    app.assert_database_has("features", json!({ "name": "devtools", "value": "true" }))
+    app.assert_database_has("features", json!({ "name": "devtools", "value": "false" }))
         .await;
     assert_eq!(
         mcp_call(&app, &token, "devtools_get", json!({})).await["structuredContent"],
-        json!({ "shown": true })
+        json!({ "shown": false })
     );
 
-    let hidden = mcp_call(&app, &token, "devtools_switch", json!({ "shown": false })).await;
+    let on = mcp_call(&app, &token, "devtools_switch", json!({ "shown": true })).await;
     assert_eq!(
-        hidden["structuredContent"],
-        json!({ "message": "Developer tools hidden.", "shown": false })
+        on["structuredContent"],
+        json!({ "message": "Developer tools switched on.", "shown": true })
     );
-    app.assert_database_has("features", json!({ "name": "devtools", "value": "false" }))
+    app.assert_database_has("features", json!({ "name": "devtools", "value": "true" }))
         .await;
 
     assert_eq!(
@@ -446,7 +446,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
         ("test_mail_send", json!({})),
         ("mcp_settings_get", json!({})),
         ("devtools_get", json!({})),
-        ("devtools_switch", json!({ "shown": true })),
+        ("devtools_switch", json!({ "shown": false })),
         ("monitoring_get", json!({})),
         ("monitoring_switch", json!({ "recording": true })),
         ("monitor_overview", json!({})),

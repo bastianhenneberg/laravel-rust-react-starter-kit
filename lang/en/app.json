@@ -162,10 +162,10 @@
         },
         "devtools": {
             "section": "Developer tools",
-            "hint": "Shows you, and only super admins, the developer tools' toolbar on every page, without a key. Only developer builds with APP_ENV=local have it, never production.",
-            "label": "Show the toolbar",
-            "shown": "Developer tools shown.",
-            "hidden": "Developer tools hidden."
+            "hint": "Switches the developer tools of this installation on and off. On, you, and only super admins, see their toolbar on every page, without a key; off, they are gone for everyone, on the application's machine too. Only developer builds with APP_ENV=local have them, never production.",
+            "label": "Switched on",
+            "shown": "Developer tools switched on.",
+            "hidden": "Developer tools switched off."
         },
         "theme": {
             "title": "Theme",

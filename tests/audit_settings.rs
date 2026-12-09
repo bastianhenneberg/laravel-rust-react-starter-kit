@@ -42,12 +42,12 @@ fn settings() -> laravel::Result<[Setting; 3]> {
         Setting {
             route: route!(devtools::update)?,
             field: "active",
-            browser: json!({ "shown": true }),
-            mcp: ("devtools_switch", json!({ "shown": false })),
+            browser: json!({ "shown": false }),
+            mcp: ("devtools_switch", json!({ "shown": true })),
             feature: "devtools",
             action: DEVTOOLS_SWITCHED.name(),
             label: "Entwickler-Werkzeuge",
-            values: [json!(false), json!(true), json!(false)],
+            values: [json!(true), json!(false), json!(true)],
         },
         Setting {
             route: route!(monitoring::update)?,

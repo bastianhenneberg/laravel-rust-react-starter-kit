@@ -37,24 +37,20 @@ async fn customer_administrator() -> laravel::Result<User> {
     Ok(admin)
 }
 
+/// The gate lets in only super admins; whether the developer tools are there at all is the package's switch, which
+/// it reads before it asks the gate.
 #[laravel::test(app = asking_the_gate)]
-async fn only_a_super_admin_who_switched_them_on_sees_the_developer_tools(app: Application) -> laravel::Result<()> {
+async fn only_a_super_admin_passes_the_gate(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let admin = customer_administrator().await?;
     let sam = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&sam).await?;
 
-    app.get(GATE).acting_as(&sam).await.assert_json(json!(false));
-
-    Devtools::show(true).await?;
     app.get(GATE).await.assert_json(json!(false));
     for someone in [&user, &admin] {
         app.get(GATE).acting_as(someone).await.assert_json(json!(false));
     }
     app.get(GATE).acting_as(&sam).await.assert_json(json!(true));
-
-    Devtools::show(false).await?;
-    app.get(GATE).acting_as(&sam).await.assert_json(json!(false));
 
     Ok(())
 }
@@ -72,7 +68,7 @@ async fn guests_and_customer_administrators_switch_nothing(app: Application) -> 
         .await
         .assert_not_found();
 
-    assert!(!Devtools::shown().await?);
+    assert!(Devtools::shown().await?, "on until switched off");
 
     Ok(())
 }
@@ -90,7 +86,7 @@ async fn the_switch_needs_a_clear_answer(app: Application) -> laravel::Result<()
             .assert_invalid(&["shown"]);
     }
 
-    assert!(!Devtools::shown().await?);
+    assert!(Devtools::shown().await?, "on until switched off");
 
     Ok(())
 }
@@ -104,12 +100,12 @@ async fn a_super_admin_shows_and_hides_them_beside_the_modules(app: Application)
         .acting_as(&sam)
         .await
         .assert_inertia()
-        .equals("devtools", json!({ "shown": false, "href": route!(devtools::update)? }))
+        .equals("devtools", json!({ "shown": true, "href": route!(devtools::update)? }))
         .equals("translations.app.super_admin.devtools.section", "Entwickler-Werkzeuge");
 
     for (shown, toast) in [
-        (true, "app.super_admin.devtools.shown"),
         (false, "app.super_admin.devtools.hidden"),
+        (true, "app.super_admin.devtools.shown"),
     ] {
         let response = app
             .put(route!(devtools::update)?)
@@ -155,10 +151,10 @@ async fn where_they_don_t_run_there_is_no_switch(app: Application) -> laravel::R
         .equals("devtools", json!(null));
     app.put(route!(devtools::update)?)
         .acting_as(&sam)
-        .json(json!({ "shown": true }))
+        .json(json!({ "shown": false }))
         .await
         .assert_not_found();
-    app.assert_database_missing("features", json!({ "name": "devtools", "value": "true" }))
+    app.assert_database_missing("features", json!({ "name": "devtools", "value": "false" }))
         .await;
     let token = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
     let tools = mcp_tools(&app, &token).await;
@@ -186,8 +182,11 @@ async fn the_switch_speaks_english(app: Application) -> laravel::Result<()> {
         .await
         .assert_inertia()
         .equals("translations.app.super_admin.devtools.section", "Developer tools")
-        .equals("translations.app.super_admin.devtools.label", "Show the toolbar")
-        .equals("translations.app.super_admin.devtools.shown", "Developer tools shown.");
+        .equals("translations.app.super_admin.devtools.label", "Switched on")
+        .equals(
+            "translations.app.super_admin.devtools.shown",
+            "Developer tools switched on.",
+        );
 
     Ok(())
 }
