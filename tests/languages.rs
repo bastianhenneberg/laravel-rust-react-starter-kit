@@ -88,7 +88,7 @@ async fn the_menu_and_validation_messages_follow_the_language(app: Application) 
         .assert_inertia()
         .equals("navigation.0.title", "Notes")
         .equals("administration", json!(null))
-        .equals(&format!("modules.{notes}.title"), "Notes");
+        .equals(&format!("module_links.{notes}.title"), "Notes");
 
     app.post(route!(sessions::store::<User>)?)
         .header("accept-language", "en")

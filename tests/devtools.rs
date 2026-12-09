@@ -182,7 +182,7 @@ async fn the_switch_speaks_english(app: Application) -> laravel::Result<()> {
         .await
         .assert_inertia()
         .equals("translations.app.super_admin.devtools.section", "Developer tools")
-        .equals("translations.app.super_admin.devtools.label", "Switched on")
+        .equals("translations.app.super_admin.devtools.label", "Tools available")
         .equals(
             "translations.app.super_admin.devtools.shown",
             "Developer tools switched on.",

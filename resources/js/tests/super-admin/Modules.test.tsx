@@ -1,6 +1,6 @@
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -73,22 +73,21 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
         expect(screen.queryByRole('link', { name: m('open') })).toBeNull();
     });
 
-    it('says in words whether the monitor records', () => {
-        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+    it('says the state of every switch in a word right beside it', () => {
         const state = (key: string) => text(locale, `app.super_admin.modules.${key}`);
-        const section = () => within(screen.getByRole('region', { name: m('section') }));
+        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        const wordBeside = (toggle: HTMLElement) => toggle.parentElement?.textContent;
 
-        renderPage(null);
-        expect(section().getByText(state('on'))).toBeTruthy();
-        expect(section().queryByText(state('off'))).toBeNull();
+        renderPage({ shown: false, href: '/super-admin/devtools' }, true);
+        const devtools = screen.getByRole('switch', { name: t('label') });
+        expect(devtools.getAttribute('aria-checked')).toBe('false');
+        expect(wordBeside(devtools)).toBe(state('off'));
+        expect(wordBeside(screen.getByRole('switch', { name: m('label') }))).toBe(state('on'));
+        expect(wordBeside(screen.getByRole('switch', { name: /Notes/ }))).toBe(state('on'));
         cleanup();
 
-        renderPage(null, false);
-        expect(section().getByText(state('off'))).toBeTruthy();
-        expect(
-            section()
-                .getByRole('switch', { name: m('label') })
-                .getAttribute('aria-checked'),
-        ).toBe('false');
+        renderPage({ shown: true, href: '/super-admin/devtools' }, false);
+        expect(wordBeside(screen.getByRole('switch', { name: t('label') }))).toBe(state('on'));
+        expect(wordBeside(screen.getByRole('switch', { name: m('label') }))).toBe(state('off'));
     });
 });

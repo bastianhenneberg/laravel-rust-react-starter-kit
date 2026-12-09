@@ -153,6 +153,24 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
     Ok(())
 }
 
+// The page's rows switch a module by PUT; the module bar beside them must keep the links that open it.
+#[laravel::test]
+async fn the_modules_page_leaves_the_module_bar_its_links(app: Application) -> laravel::Result<()> {
+    let user = User::factory().super_admin().create().await?;
+    app::testing::with_second_factor(&user).await?;
+    app::testing::with_notes().await?;
+    let notes = position_of_notes();
+
+    app.get(route!(modules::index)?)
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .equals(&format!("modules.{notes}.href"), route!(modules::update, "notes")?)
+        .equals(&format!("module_links.{notes}.href"), "/notes");
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn super_admins_find_the_switches_in_english(app: Application) -> laravel::Result<()> {
     let user = User::factory().super_admin().create().await?;
@@ -208,7 +226,7 @@ async fn a_switched_off_module_is_gone_for_everyone_until_switched_on(app: Appli
         .acting_as(&colleague)
         .await
         .assert_inertia()
-        .has_count("modules", app_modules::ALL.len() - 1);
+        .has_count("module_links", app_modules::ALL.len() - 1);
 
     app.get(route!(notes::handlers::notes::index)?)
         .acting_as(&colleague)

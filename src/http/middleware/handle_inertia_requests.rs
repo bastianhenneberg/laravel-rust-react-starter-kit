@@ -21,7 +21,7 @@ struct Shared {
     links: FrameLinks,
     sidebar_open: bool,
     /// The switched-on modules, for the signed-in only.
-    modules: Vec<ModuleLink>,
+    module_links: Vec<ModuleLink>,
     navigation: Vec<NavItem>,
     administration: Option<AdministrationEntry>,
     /// Everyone else must not even learn that this menu exists, so for them it never comes.
@@ -92,7 +92,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             },
             (None, _) => Vec::new(),
         };
-        let modules = match &user {
+        let module_links = match &user {
             Some(user) => modules::open_to(user)
                 .await?
                 .into_iter()
@@ -114,7 +114,7 @@ impl inertia::Middleware for HandleInertiaRequests {
                 logout: laravel::url::route(laravel_rust_authentication::sessions::destroy::<User>, ())?,
             },
             sidebar_open: request.cookie("sidebar_state").as_deref() != Some("false"),
-            modules,
+            module_links,
             navigation,
             administration: entry,
             super_admin_menu: if is_super_admin {

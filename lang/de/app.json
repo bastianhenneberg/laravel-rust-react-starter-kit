@@ -163,7 +163,7 @@
         "devtools": {
             "section": "Entwickler-Werkzeuge",
             "hint": "Schaltet die Entwickler-Werkzeuge dieser Installation ein und aus. Eingeschaltet siehst du, und nur Super-Admins, ihre Leiste auf jeder Seite, ohne Schlüssel; ausgeschaltet sind sie für alle weg, auch auf dem Rechner der Anwendung. Es gibt sie nur in Entwickler-Builds mit APP_ENV=local, nie in Produktion.",
-            "label": "Eingeschaltet",
+            "label": "Werkzeuge verfügbar",
             "shown": "Entwickler-Werkzeuge eingeschaltet.",
             "hidden": "Entwickler-Werkzeuge ausgeschaltet."
         },

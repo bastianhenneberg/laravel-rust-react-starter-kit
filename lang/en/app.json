@@ -163,7 +163,7 @@
         "devtools": {
             "section": "Developer tools",
             "hint": "Switches the developer tools of this installation on and off. On, you, and only super admins, see their toolbar on every page, without a key; off, they are gone for everyone, on the application's machine too. Only developer builds with APP_ENV=local have them, never production.",
-            "label": "Switched on",
+            "label": "Tools available",
             "shown": "Developer tools switched on.",
             "hidden": "Developer tools switched off."
         },

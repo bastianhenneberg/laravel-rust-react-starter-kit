@@ -15,9 +15,9 @@ import { useTranslation } from '@/lib/i18n';
 import { Link, usePage } from '@inertiajs/react';
 
 export function AppSidebar() {
-    const { navigation, modules, administration, links } = usePage().props;
+    const { navigation, module_links, administration, links } = usePage().props;
     const { t } = useTranslation();
-    const current = modules.find((module) => module.active);
+    const current = module_links.find((module) => module.active);
 
     return (
         <Sidebar collapsible="icon" variant="inset">

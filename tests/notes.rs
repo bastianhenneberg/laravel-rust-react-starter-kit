@@ -78,7 +78,7 @@ async fn a_switched_off_module_has_no_notes(app: Application) -> laravel::Result
         .acting_as(&olga)
         .await
         .assert_inertia()
-        .has_count("modules", app::modules::ALL.len() - 1);
+        .has_count("module_links", app::modules::ALL.len() - 1);
     assert_eq!(Note::find_or_fail(note.id).await?.title, note.title);
 
     Ok(())

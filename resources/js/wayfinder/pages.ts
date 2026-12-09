@@ -806,7 +806,7 @@ export type SharedData = {
     links: FrameLinks;
     sidebar_open: boolean;
     /** The switched-on modules, for the signed-in only. */
-    modules: Array<ModuleLink>;
+    module_links: Array<ModuleLink>;
     navigation: Array<NavItem>;
     administration: AdministrationEntry | null;
     /** Everyone else must not even learn that this menu exists, so for them it never comes. */

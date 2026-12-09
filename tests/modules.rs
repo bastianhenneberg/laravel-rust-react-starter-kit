@@ -24,9 +24,9 @@ async fn a_module_brings_its_start_page_and_menu(app: Application) -> laravel::R
         .await
         .assert_inertia()
         .component("notes/Index")
-        .equals(&format!("modules.{index}.href"), "/notes")
-        .equals(&format!("modules.{index}.icon"), "notebook-pen")
-        .equals(&format!("modules.{index}.active"), true)
+        .equals(&format!("module_links.{index}.href"), "/notes")
+        .equals(&format!("module_links.{index}.icon"), "notebook-pen")
+        .equals(&format!("module_links.{index}.active"), true)
         .has_count("navigation", 1)
         .equals("navigation.0.href", "/notes");
 
@@ -41,8 +41,8 @@ async fn outside_of_a_module_no_module_is_current(app: Application) -> laravel::
         .acting_as(&user)
         .await
         .assert_inertia()
-        .has_count("modules", modules::ALL.len())
-        .equals(&format!("modules.{}.active", position_of_notes()), false);
+        .has_count("module_links", modules::ALL.len())
+        .equals(&format!("module_links.{}.active", position_of_notes()), false);
 
     Ok(())
 }
@@ -54,7 +54,7 @@ async fn guests_do_not_learn_which_modules_exist(app: Application) -> laravel::R
     app.get(route!(sessions::create)?)
         .await
         .assert_inertia()
-        .has_count("modules", 0)
+        .has_count("module_links", 0)
         .has_count("navigation", 0);
 
     Ok(())

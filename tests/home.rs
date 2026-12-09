@@ -86,7 +86,7 @@ async fn a_module_stays_closed_to_whoever_lacks_its_right(app: Application) -> l
         .await
         .assert_inertia()
         .component("Home")
-        .has_count("modules", 0)
+        .has_count("module_links", 0)
         .has_count("navigation", 0);
 
     assert_eq!(User::find_or_fail(user.id).await?.last_module, None);
@@ -105,7 +105,7 @@ async fn without_any_module_the_page_says_so_in_german_and_english(app: Applicat
         .assert_inertia()
         .component("Home")
         .has_count("navigation", 0)
-        .has_count("modules", 0)
+        .has_count("module_links", 0)
         .equals("translations.app.home.title", "Noch kein Modul")
         .equals(
             "translations.app.home.empty",

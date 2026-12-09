@@ -8,7 +8,7 @@ import { Switch } from '@/components/ui/switch';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { type PageProps } from '@/wayfinder/pages';
 import { router } from '@inertiajs/react';
-import { Fragment } from 'react';
+import { type ComponentProps, Fragment } from 'react';
 
 export default function Modules({ modules, devtools, monitoring }: PageProps<'super-admin/Modules'>) {
     const { t } = useTranslation();
@@ -29,11 +29,8 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                                 <ItemContent>
                                     <ItemTitle>{module.title}</ItemTitle>
                                 </ItemContent>
-                                <ItemActions className="text-muted-foreground">
-                                    {module.enabled
-                                        ? t('app.super_admin.modules.on')
-                                        : t('app.super_admin.modules.off')}
-                                    <Switch
+                                <ItemActions>
+                                    <StateSwitch
                                         checked={module.enabled}
                                         onCheckedChange={(enabled) =>
                                             router.put(module.href, { enabled }, { preserveScroll: true })
@@ -51,17 +48,14 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                 description={t('app.super_admin.monitoring.hint')}
             >
                 <Field orientation="horizontal">
-                    <Switch
+                    <FieldLabel htmlFor="monitoring">{t('app.super_admin.monitoring.label')}</FieldLabel>
+                    <StateSwitch
                         id="monitoring"
                         checked={monitoring.recording}
                         onCheckedChange={(recording) =>
                             router.put(monitoring.href, { recording }, { preserveScroll: true })
                         }
                     />
-                    <FieldLabel htmlFor="monitoring">{t('app.super_admin.monitoring.label')}</FieldLabel>
-                    <span className="text-sm text-muted-foreground">
-                        {monitoring.recording ? t('app.super_admin.modules.on') : t('app.super_admin.modules.off')}
-                    </span>
                 </Field>
                 {monitoring.monitor && (
                     <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
@@ -74,16 +68,28 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                     description={t('app.super_admin.devtools.hint')}
                 >
                     <Field orientation="horizontal">
-                        <Switch
+                        <FieldLabel htmlFor="devtools">{t('app.super_admin.devtools.label')}</FieldLabel>
+                        <StateSwitch
                             id="devtools"
                             checked={devtools.shown}
                             onCheckedChange={(shown) => router.put(devtools.href, { shown }, { preserveScroll: true })}
                         />
-                        <FieldLabel htmlFor="devtools">{t('app.super_admin.devtools.label')}</FieldLabel>
                     </Field>
                 </FormSection>
             )}
         </>
+    );
+}
+
+// Every switch of the page says its state in a word right beside it, the same way in the list and in the sections.
+function StateSwitch({ checked, ...props }: ComponentProps<typeof Switch> & { checked: boolean }) {
+    const { t } = useTranslation();
+
+    return (
+        <span className="flex items-center gap-2 text-sm text-muted-foreground">
+            {checked ? t('app.super_admin.modules.on') : t('app.super_admin.modules.off')}
+            <Switch checked={checked} {...props} />
+        </span>
     );
 }
 
