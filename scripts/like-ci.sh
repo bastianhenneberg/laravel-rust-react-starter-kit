@@ -17,12 +17,15 @@
 # the working tree, such as a [patch] on ../some-crate, is mounted read-only where that path points, together with
 # the repository it belongs to.
 #
-# Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed.
+# Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed, and
+# the run ends with the signal's exit code (130 for Ctrl-C, 143 for TERM).
 #
 # Downloads, builds and the last log of each job are kept in ~/.cache/<folder of the checkout>-ci, owned by you;
 # delete the folder to free the space. The copies of a run are removed at its end. The last lines name each job's
-# exit code, time and tests.
+# exit code, time and tests; the run exits with the code of the first job that failed, 101 for a failed cargo test.
 set -euo pipefail
+# A failure inside $(...) ends it, as everywhere else, instead of handing on what it printed so far.
+shopt -s inherit_errexit
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ci=$root/.github/workflows/ci.yml
@@ -93,6 +96,7 @@ remove_containers() {
 }
 job=
 stop() {
+    local status=$1
     trap '' INT TERM HUP PIPE
     echo "== like-ci stopped: removing the run's processes and containers" >&2 || true
     if [[ -n $job ]]; then
@@ -104,10 +108,13 @@ stop() {
         done
         kill -KILL -- "-$job" 2>/dev/null || true
     fi
-    exit 130
+    exit "$status"
 }
 trap 'remove_containers; rm -rf -- "${work:?}"' EXIT
-trap stop INT TERM HUP PIPE
+trap 'stop 129' HUP
+trap 'stop 130' INT
+trap 'stop 141' PIPE
+trap 'stop 143' TERM
 
 # A fresh clone of the working tree in $1, a repository of one commit, as scripts/check-clean.sh needs one.
 fresh_copy() {
@@ -156,7 +163,7 @@ job_cleanliness() {
 
 # The cargo-deny that the pinned action's image installs, checked against the checksum of its release.
 cargo_deny() {
-    local version release tools
+    local version release tools checksum
     version=$(curl -fsSL "https://raw.githubusercontent.com/EmbarkStudios/cargo-deny-action/$deny_action/Dockerfile" |
         sed -n 's/^ENV deny_version="\(.*\)"$/\1/p')
     [[ -n $version ]] || { echo "the cargo-deny version of cargo-deny-action@$deny_action couldn't be read" >&2; return 1; }
@@ -165,10 +172,11 @@ cargo_deny() {
         release=https://github.com/EmbarkStudios/cargo-deny/releases/download/$version/cargo-deny-$version-x86_64-unknown-linux-musl.tar.gz
         mkdir -p "$tools"
         curl -fsSL -o "$tools/release.tar.gz" "$release"
-        echo "$(curl -fsSL "$release.sha256")  $tools/release.tar.gz" | sha256sum --check --quiet ||
+        checksum=$(curl -fsSL "$release.sha256")
+        echo "$checksum  $tools/release.tar.gz" | sha256sum --check --quiet ||
             { echo "cargo-deny $version doesn't match the checksum of its release" >&2; rm -rf -- "${tools:?}"; return 1; }
         tar -xzf "$tools/release.tar.gz" -C "$tools" --strip-components=1
-        rm -f -- "$tools/release.tar.gz"
+        rm -f -- "${tools:?}/release.tar.gz"
     fi
     echo "$tools"
 }
@@ -366,7 +374,7 @@ for id in "${jobs[@]}"; do
     wait "$job" || status=$?
     job=
     remove_containers
-    if ((status != 0)) && [[ $id != rust-stable ]]; then failed=1; fi
+    if ((status != 0 && failed == 0)) && [[ $id != rust-stable ]]; then failed=$status; fi
     summary+=("$(printf '%-26s exit %-3s %5ss  %s' "$(title "$id")" "$status" "$((SECONDS - start))" "$(tests "$cache/logs/$id.log")")")
     note=$(note "$id" "$status" "$cache/logs/$id.log")
     [[ -z $note ]] || summary[-1]+=" ($note)"
