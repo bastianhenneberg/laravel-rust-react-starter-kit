@@ -1,3 +1,4 @@
+mod built_assets;
 mod features;
 mod handle_inertia_requests;
 mod locale;
@@ -5,6 +6,7 @@ mod modules;
 mod permission;
 mod super_admin;
 
+pub use built_assets::cache_built_assets;
 pub use features::LoadFeaturesFirst;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::{offered_to_browser, user_locale};
