@@ -55,6 +55,26 @@ export default defineConfig({
         // What the Laravel plugin, left out under Vitest, sets for the app.
         alias: { '@': '/resources/js' },
     },
+    build: {
+        rolldownOptions: {
+            output: {
+                codeSplitting: {
+                    groups: [
+                        // React and Inertia change rarely: in a chunk of their own, the browser keeps them across
+                        // releases of the app.
+                        {
+                            name: 'vendor',
+                            test: /node_modules[\\/](react|react-dom|scheduler|@inertiajs[\\/][^\\/]+)[\\/]/,
+                            priority: 1,
+                        },
+                        // Everything else the first page loads stays in one chunk with the entry, instead of the
+                        // handful of small shared chunks Rolldown splits off once a group exists.
+                        { name: 'app', tags: ['$initial'] },
+                    ],
+                },
+            },
+        },
+    },
     server: {
         host: 'localhost',
         // The app writes to storage/ and Cargo to target/: neither is a change to the frontend.

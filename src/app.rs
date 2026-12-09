@@ -19,7 +19,7 @@ use crate::actions::current_password::RolePasswords;
 use crate::config::proxies::Proxies;
 use crate::features::{Devtools, MailStatus};
 use crate::http::handlers::home;
-use crate::http::middleware::{HandleInertiaRequests, LoadFeaturesFirst, user_locale};
+use crate::http::middleware::{HandleInertiaRequests, LoadFeaturesFirst, cache_built_assets, user_locale};
 use crate::http::security_headers;
 use crate::http::toast::Toast;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
@@ -160,6 +160,7 @@ pub fn configure() -> ApplicationBuilder {
             middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
             // The sidebar writes this cookie itself in the browser...
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
+            middleware.append(cache_built_assets);
 
             middleware.web(|web| {
                 // Before Inertia, so the shared props already speak the user's language...
