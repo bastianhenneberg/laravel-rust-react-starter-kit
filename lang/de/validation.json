@@ -74,6 +74,7 @@
     "authentication_common_password": "Dieses Passwort gehört zu den häufigsten. Nimm stattdessen einen Satz aus mehreren Wörtern.",
     "authentication_context_password": "Ohne den Namen dieser Anwendung, deinen Namen und deine Adresse ist dieses Passwort zu kurz. Nimm stattdessen einen Satz aus mehreren Wörtern.",
     "authentication_breached_password": "Dieses Passwort stand in einem Datenleck, deshalb probieren Angreifer es zuerst. Nimm stattdessen einen Satz aus mehreren Wörtern.",
+    "authentication_unchecked_password": "Dieses Passwort lässt sich gerade nicht gegen Datenlecks prüfen. Versuch es gleich noch einmal.",
     "authentication_wrong_code": "Der Code stimmt nicht.",
     "authentication_code_required": "Gib einen Code aus deiner Authenticator-App oder einen Ersatzcode ein.",
     "authentication_two_factor_on": "Die Zwei-Faktor-Anmeldung ist schon an.",

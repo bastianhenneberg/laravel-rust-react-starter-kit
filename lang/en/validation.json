@@ -74,6 +74,7 @@
     "authentication_common_password": "This password is one of the most common ones. Use a sentence of several words instead.",
     "authentication_context_password": "Without the name of this application, your name and your address, this password is too short. Use a sentence of several words instead.",
     "authentication_breached_password": "This password appeared in a data breach, so attackers try it first. Use a sentence of several words instead.",
+    "authentication_unchecked_password": "This password can't be checked against data breaches right now. Try again in a moment.",
     "authentication_wrong_code": "The code is invalid.",
     "authentication_code_required": "Enter a code from your authenticator app or a recovery code.",
     "authentication_two_factor_on": "Two-factor sign-in is on already.",

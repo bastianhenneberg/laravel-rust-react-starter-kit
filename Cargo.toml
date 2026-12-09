@@ -55,7 +55,7 @@ ipnet = "2.12"
 laravel-rust-localization = "0.2.0"
 laravel-rust-api-tokens = "0.4.0"
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.6.1", features = ["ui", "mcp"] }
+laravel-rust-authentication = { version = "0.6.2", features = ["ui", "mcp"] }
 laravel-rust-mcp-access = { version = "0.4.1", features = ["ui", "typescript"] }
 laravel-rust-oauth = { version = "0.2.0", features = ["ui"] }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
