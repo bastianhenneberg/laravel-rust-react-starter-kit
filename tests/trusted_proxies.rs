@@ -77,3 +77,32 @@ async fn the_installation_names_its_proxies(app: Application) -> laravel::Result
 
     Ok(())
 }
+
+// Behind a trusted proxy the budget over every account counts the client it names, not the proxy: a client that tries
+// account after account runs out, the next one behind the same proxy doesn't.
+#[laravel::test(app = app::testing::in_german)]
+async fn behind_a_proxy_each_client_gets_its_own_thirty_accounts(app: Application) -> laravel::Result<()> {
+    // The budgets refill as time goes by: a slow run would get a try back before the last one.
+    app.freeze_second();
+    let login = route!(sessions::store::<User>)?;
+    let guess = |email: String, client: &'static str| {
+        app.post(&login)
+            .with_ip([127, 0, 0, 1])
+            .header("x-forwarded-for", client)
+            .json(json!({ "email": email, "password": "falsch" }))
+    };
+    for number in 0..30 {
+        guess(format!("person{number}@example.com"), "198.51.100.1")
+            .await
+            .assert_unprocessable();
+    }
+
+    guess("anna@example.com".to_owned(), "198.51.100.1")
+        .await
+        .assert_status(429);
+    guess("anna@example.com".to_owned(), "198.51.100.2")
+        .await
+        .assert_unprocessable();
+
+    Ok(())
+}
