@@ -1,7 +1,8 @@
 //! What the packages change in their own tables, written down from the events they dispatch: roles and what an account
 //! holds, the switches for MCP, tokens issued and revoked, agents connected and disconnected, the sign-in settings and
-//! what a manager or the console does to someone else's sign-in. Each listener runs inside the package's transaction,
-//! so the entry is kept or undone with the change, and names whoever made it, through a token too.
+//! what a manager or the console does to someone else's sign-in, and the signs of life the monitor no longer watches.
+//! Each listener runs inside the package's transaction, so the entry is kept or undone with the change, and names
+//! whoever made it, through a token too.
 
 use laravel::event::{Event, listener};
 use laravel_rust_api_tokens::USER;
@@ -12,6 +13,7 @@ use laravel_rust_authentication::events::{
 };
 use laravel_rust_mcp_access::events::McpSettingsChanged;
 use laravel_rust_mcp_access::{AreaState, McpArea, WRITE};
+use laravel_rust_monitor::events::HeartbeatForgotten;
 use laravel_rust_oauth::events::{
     AccessGranted, ClientDeleted, ClientRegistered, ClientSecretRotated, GrantRevoked, RevokedBecause,
 };
@@ -22,8 +24,8 @@ use serde_json::json;
 
 use super::{
     AGENT_CONNECTED, AGENT_DISCONNECTED, CLIENT_CREATED, CLIENT_DELETED, CLIENT_SECRET_ROTATED,
-    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, MCP_SWITCHED, SECOND_FACTOR_RESET, SESSIONS_ENDED,
-    SIGN_IN_SETTINGS_CHANGED, TOKEN_ISSUED, TOKENS_REVOKED, in_installation_language,
+    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, HEARTBEAT_FORGOTTEN, MCP_SWITCHED, SECOND_FACTOR_RESET,
+    SESSIONS_ENDED, SIGN_IN_SETTINGS_CHANGED, TOKEN_ISSUED, TOKENS_REVOKED, in_installation_language,
 };
 use crate::mcp::Area;
 use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
@@ -92,6 +94,14 @@ pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::
     }
 
     entry.await
+}
+
+/// The event names the sign of life by its key alone: it is deleted by then, and with it its name.
+#[listener(at_dispatch)]
+pub async fn heartbeat_forgotten(event: Event<HeartbeatForgotten>) -> laravel::Result<()> {
+    audit(HEARTBEAT_FORGOTTEN)
+        .on(Subject::named("monitor_heartbeat", event.heartbeat_id.to_string()))
+        .await
 }
 
 /// The fields and the context say `mcp_access`, not `token`: the log takes every name with `token` in it for a secret

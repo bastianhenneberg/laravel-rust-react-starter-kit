@@ -4,17 +4,18 @@ use app::http::handlers::super_admin::{modules, monitoring};
 use app::mcp::Area;
 use app::models::{ServiceAccount, StoredLocale, User};
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{flashed, mcp, mcp_call, mcp_token, mcp_tools};
+use app::testing::{audit_trail, flashed, mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db::{self, col, values};
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
+use laravel_rust_audit::Actor;
 use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_monitor::http;
 use laravel_rust_monitor::issue::IssueState;
 use laravel_rust_permissions::HasPermissions;
 
-const READING: [&str; 7] = [
+const READING: [&str; 8] = [
     "monitoring_get",
     "monitor_overview",
     "monitor_issues_list",
@@ -22,8 +23,14 @@ const READING: [&str; 7] = [
     "monitor_slow_routes",
     "monitor_slow_queries",
     "monitor_jobs",
+    "monitor_heartbeats",
 ];
-const WRITING: [&str; 3] = ["monitoring_switch", "monitor_issue_resolve", "monitor_issue_reopen"];
+const WRITING: [&str; 4] = [
+    "monitoring_switch",
+    "monitor_issue_resolve",
+    "monitor_issue_reopen",
+    "monitor_heartbeat_forget",
+];
 
 async fn super_admin() -> laravel::Result<User> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("de") }).await?;
@@ -60,6 +67,25 @@ async fn failing(origin: &str) -> laravel::Result<i64> {
             "id",
         )
         .await
+}
+
+/// A scheduled task's sign of life, as the scheduler reports it, such as of a task the schedule no longer has.
+async fn task_sign_of_life(name: &str) -> laravel::Result<i64> {
+    let now = laravel::now().timestamp();
+    db::table("monitor_heartbeats")
+        .insert_get_id(
+            values! {
+                kind: "task", fingerprint: laravel::str::random(64), name: name, expression: "0 3 * * *",
+                last_seen_at: now, due_at: now,
+            },
+            "id",
+        )
+        .await
+}
+
+/// Whether the monitor still watches the sign of life `id`.
+async fn is_watched(id: i64) -> laravel::Result<bool> {
+    Ok(db::table("monitor_heartbeats").filter(col("id").eq(id)).count().await? == 1)
 }
 
 /// The group's state as stored; the package keeps its table to itself, so the test reads the two columns.
@@ -328,6 +354,67 @@ async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> l
             ("monitoring_switch", Outcome::Done),
             ("monitor_issue_resolve", Outcome::Done),
         ]
+    );
+
+    Ok(())
+}
+
+// A task the schedule no longer has stops being watched, on its page with a toast and through MCP, and the audit log
+// names who did it each time; nobody else finds it, and one that isn't there is not found.
+#[laravel::test(app = app::testing::working)]
+async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> laravel::Result<()> {
+    recording().await?;
+    let sam = super_admin().await?;
+    let ada = customer_administrator().await?;
+    let gone = task_sign_of_life("export-alte-rechnungen").await?;
+    let renamed = task_sign_of_life("nachtbericht").await?;
+    let page = route!(http::heartbeats::<User>)?;
+    let forget = route!(http::forget_heartbeat::<User>, gone)?;
+
+    app.delete(&forget).await.assert_not_found();
+    app.delete(&forget).acting_as(&ada).await.assert_not_found();
+    app.delete(route!(http::forget_heartbeat::<User>, i64::MAX)?)
+        .acting_as(&sam)
+        .await
+        .assert_not_found();
+    assert!(is_watched(gone).await? && is_watched(renamed).await?);
+
+    app.delete(&forget)
+        .acting_as(&sam)
+        .from(&page)
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("vendor/monitor/Heartbeats")
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "monitor.heartbeat.forgotten" }),
+        );
+    assert!(!is_watched(gone).await?);
+
+    let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
+    let forgotten = mcp_call(&app, &token, "monitor_heartbeat_forget", json!({ "id": renamed })).await;
+    assert_eq!(forgotten["isError"], json!(false), "{forgotten}");
+    assert!(!is_watched(renamed).await?);
+
+    let on_the_page = audit_trail(&sam, "monitor_heartbeat", gone).await?;
+    let [entry] = on_the_page.as_slice() else {
+        panic!("{on_the_page:?}");
+    };
+    assert_eq!(entry.action, "monitoring.heartbeat_forgotten");
+    assert!(
+        matches!(entry.actor, Actor::Account { id, .. } if id == sam.id),
+        "{:?}",
+        entry.actor
+    );
+    let through_mcp = audit_trail(&sam, "monitor_heartbeat", renamed).await?;
+    let [entry] = through_mcp.as_slice() else {
+        panic!("{through_mcp:?}");
+    };
+    assert!(
+        matches!(entry.actor, Actor::Token { id, .. } if id == sam.id),
+        "{:?}",
+        entry.actor
     );
 
     Ok(())

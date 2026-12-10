@@ -94,6 +94,8 @@ const lookedUpByPackages = [
     'validation.authentication_invalid_first_password_link',
     'validation.authentication_invalid_magic_link',
     'validation.authentication_magic_link_other_browser',
+    'validation.authentication_invalid_magic_code',
+    'validation.authentication_magic_code_other_browser',
     'validation.authentication_wrong_password',
     'validation.authentication_confirm_first',
     'validation.authentication_not_confirmed',

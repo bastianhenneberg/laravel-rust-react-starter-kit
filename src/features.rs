@@ -15,15 +15,13 @@ use crate::models::User;
 
 /// Whether this installation can send email: a real mailer, and a test email that went through it
 /// with the sender it uses now. Changing either in `.env` asks for a new test.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, TS)]
+#[laravel_rust_wayfinder::typescript]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum MailStatus {
     Missing,
     Untested,
-    Working {
-        #[ts(as = "String")]
-        tested_at: Timestamp,
-    },
+    Working { tested_at: Timestamp },
 }
 
 #[derive(Clone, Serialize, Deserialize)]

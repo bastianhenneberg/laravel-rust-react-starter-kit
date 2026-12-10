@@ -17,7 +17,8 @@
             "switched": "Einstellung umgeschaltet"
         },
         "monitoring": {
-            "switched": "Einstellung umgeschaltet"
+            "switched": "Einstellung umgeschaltet",
+            "heartbeat_forgotten": "Lebenszeichen nicht mehr überwacht"
         },
         "mcp_access": {
             "switched": "Einstellungen geändert"
@@ -53,7 +54,8 @@
         "feature": "Funktion",
         "role": "Rolle",
         "note": "Notiz",
-        "address": "Adresse"
+        "address": "Adresse",
+        "monitor_heartbeat": "Lebenszeichen"
     },
     "fields": {
         "user": {
@@ -136,7 +138,7 @@
         }
     },
     "mcp": {
-        "audit_entries_list": "Das Änderungsprotokoll: wer was an welchem Datensatz wann geändert hat, neueste zuerst, 50 je Seite. Eingrenzen auf einen Datensatz (`subject`, als `art:schlüssel` wie `user:5`), auf das, was ein Konto getan hat (`actor`, als `art:id`, oder `guest`, `console`, `schedule` bzw. `system`), auf eine Aktion oder auf Tage. `next` ist der `cursor` der nächsten Seite.",
+        "audit_entries_list": "Das Änderungsprotokoll: wer was an welchem Datensatz wann geändert hat, neueste zuerst, 50 je Seite. Eingrenzen auf einen Datensatz (`subject`, als `art:schlüssel` wie `user:5`), auf das, was ein Konto getan hat (`actor`, als `art:id`, oder `guest`, `console`, `schedule` bzw. `system`), auf eine Aktion, auf eine Massenänderung (`batch`) oder auf Tage. `next` ist der `cursor` der nächsten Seite.",
         "audit_entry_show": "Ein Eintrag des Änderungsprotokolls mit dem alten und neuen Wert jeder erfassten Spalte."
     },
     "context": {

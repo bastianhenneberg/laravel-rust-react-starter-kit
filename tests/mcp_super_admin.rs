@@ -81,6 +81,7 @@ async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> la
             "monitor_slow_routes",
             "monitor_slow_queries",
             "monitor_jobs",
+            "monitor_heartbeats",
             "devtools_get"
         ]
     );
@@ -454,6 +455,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
         ("monitor_slow_routes", json!({})),
         ("monitor_slow_queries", json!({})),
         ("monitor_jobs", json!({})),
+        ("monitor_heartbeats", json!({})),
     ] {
         queries.store(0, Ordering::SeqCst);
         mcp_call(&app, &token, tool, arguments).await;
@@ -477,12 +479,13 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
             ("devtools_get", 5),
             ("devtools_switch", 12),
             ("monitoring_get", 5),
-            ("monitoring_switch", 12),
+            ("monitoring_switch", 13),
             ("monitor_overview", 7),
             ("monitor_issues_list", 6),
             ("monitor_slow_routes", 6),
             ("monitor_slow_queries", 6),
             ("monitor_jobs", 7),
+            ("monitor_heartbeats", 6),
         ]
     );
 

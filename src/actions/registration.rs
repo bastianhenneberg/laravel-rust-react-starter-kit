@@ -19,7 +19,7 @@ const UNCONFIRMED_DAYS: i64 = 7;
 
 /// Deletes accounts that were never confirmed and haven't changed for a week, as long as nobody gave them rights
 /// and they never signed in: what an administrator touched stays. Their MCP tokens go with them, though such an
-/// account can't have made any. The audit log notes each, as the delete by query fires no model event.
+/// account can't have made any. The audit log notes each as one batch, as the delete by query fires no model event.
 pub async fn prune_unconfirmed() -> laravel::Result<u64> {
     let cutoff = laravel::now() - UNCONFIRMED_DAYS.days();
 
@@ -35,9 +35,7 @@ pub async fn prune_unconfirmed() -> laravel::Result<u64> {
         .select_as::<User>()
         .await?;
         laravel_rust_api_tokens::revoke_tokens_of(&deleted).await?;
-        for user in &deleted {
-            laravel_rust_audit::audit_deleted(user).await?;
-        }
+        laravel_rust_audit::audit_deleted_many(&deleted).await?;
 
         Ok(deleted.len() as u64)
     })

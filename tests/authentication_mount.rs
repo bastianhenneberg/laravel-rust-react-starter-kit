@@ -1,6 +1,8 @@
 //! How the application mounts the sign-in package: its own routes stay behind the package's checks, and the package's
-//! pages with secrets stay out of every cache.
+//! pages with secrets stay out of every cache, and the code from a sign-in link's mail answers in the application's
+//! language.
 
+use app::features::MailStatus;
 use app::http::handlers::profile;
 use app::models::User;
 use laravel::auth::Auth;
@@ -8,7 +10,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::routing::Router;
 use laravel::testing::prelude::*;
-use laravel_rust_authentication::sessions;
+use laravel_rust_authentication::{MagicLink, MagicLinkMail, Methods, sessions};
 
 /// Signs Ada in with the framework's `Auth::login`, past the package, as other code of the application could.
 async fn around(auth: Auth<User>) -> laravel::Result<StatusCode> {
@@ -81,6 +83,82 @@ async fn pages_with_secrets_are_no_store(app: Application) -> laravel::Result<()
         let response = app.get(page).await;
         assert_eq!(response.header("cache-control"), Some("no-store"), "{page}");
     }
+
+    Ok(())
+}
+
+/// The code of the newest mail with a sign-in link, a line of six digits. The mail goes out after the answer, so this
+/// waits for it, ten seconds at most: on a busy machine the work before it can take a while.
+async fn code_in(mail: &mail::MailFake) -> Option<String> {
+    for _ in 0..500 {
+        let sent = mail.queued::<MagicLinkMail>();
+        if let Some(text) = sent.last().and_then(|mail| mail.text()) {
+            return text
+                .lines()
+                .find(|line| line.len() == 6 && line.bytes().all(|byte| byte.is_ascii_digit()))
+                .map(str::to_owned);
+        }
+        laravel::task::sleep(20.milliseconds()).await;
+    }
+
+    None
+}
+
+// The code from the mail counts only in the browser that asked for the link, and says so in the application's
+// German; a wrong code is turned away in German too. The right one leads on to the second factor, as the link does.
+#[laravel::test(app = app::testing::with_sessions_in_german)]
+async fn the_code_from_the_mail_signs_in_where_the_link_was_asked_for(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let mail = mail::fake();
+    Methods::current()
+        .await?
+        .with_magic_link(MagicLink::WithSecondFactor)
+        .save_without_sudo()
+        .await?;
+    let ada = create!(User::factory() { email: "ada@example.com" }).await?;
+    app::testing::with_second_factor(&ada).await?;
+
+    let asked = app
+        .post("/magic-link")
+        .json(json!({ "email": "ada@example.com" }))
+        .await;
+    asked.assert_status(StatusCode::ACCEPTED);
+    let code = code_in(&mail).await.expect("a code in the mail");
+
+    app.post("/magic-link/code")
+        .json(json!({ "code": code }))
+        .await
+        .assert_invalid_messages(&[(
+            "code",
+            "Gib den Code in dem Browser ein, in dem du den Link angefordert hast.",
+        )])
+        .assert_guest();
+    let wrong = if code == "000000" { "111111" } else { "000000" };
+    app.post("/magic-link/code")
+        .json(json!({ "code": wrong }))
+        .with_cookies_from(&asked)
+        .await
+        .assert_invalid_messages(&[(
+            "code",
+            "Mit diesem Code meldest du dich nicht an. Prüfe ihn oder fordere einen neuen Link an.",
+        )]);
+
+    let right = app
+        .post("/magic-link/code")
+        .json(json!({ "code": code }))
+        .with_cookies_from(&asked)
+        .await;
+    assert_eq!(right.json()["two_factor"], true, "{}", right.text());
+    let signed_in = app
+        .post("/two-factor-challenge")
+        .with_cookies_from(&right)
+        .json(json!({ "code": app::testing::second_factor_code() }))
+        .await;
+    assert!(signed_in.status().is_success(), "{}", signed_in.text());
+    app.get(route!(profile::edit)?)
+        .with_cookies_from(&signed_in)
+        .await
+        .assert_ok();
 
     Ok(())
 }

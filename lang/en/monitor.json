@@ -10,7 +10,11 @@
         "error": "Error",
         "place": "Where",
         "code": "In the code",
-        "open": "Open in the monitor"
+        "open": "Open in the monitor",
+        "scheduler_stopped": "The scheduler isn't running",
+        "queue_stalled": "No worker takes the jobs of the queue :origin",
+        "task_missed": "The scheduled task :origin didn't run",
+        "flapping": "It keeps failing and coming back: until :until, its outages go without a mail."
     },
     "mcp": {
         "overview": "The monitor at a glance over the last hour, day or week: open and new errors, requests, the share that failed, the 95th percentile of the response time and the slowest pages.",
@@ -20,6 +24,8 @@
         "reopen": "Opens a resolved error group again.",
         "routes": "The pages with their response times over the last hour, day or week: count, failures, median, 95th and 99th percentile and longest, within 4.5 % of the exact value.",
         "queries": "The database queries that took longer than their threshold, by their shape with every value as `?`, the longest altogether first.",
-        "jobs": "The queued jobs with their run times over the last hour, day or week, and the open error groups of jobs that failed for good."
+        "jobs": "The queued jobs with their run times over the last hour, day or week, and the open error groups of jobs that failed for good.",
+        "heartbeats": "The signs of life of the scheduler, the watched queues and each scheduled task: when each came last, by when the next must come, and since when it is late.",
+        "heartbeat_forget": "Stops watching a sign of life, such as of a task the schedule no longer has. It is watched again once it comes again."
     }
 }

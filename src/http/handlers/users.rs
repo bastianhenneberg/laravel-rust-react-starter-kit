@@ -114,9 +114,9 @@ struct EditedUser {
 }
 
 /// Two-factor sign-in of a user someone else looks at.
-#[derive(Serialize, TS)]
+#[laravel_rust_wayfinder::typescript]
+#[derive(Serialize)]
 struct UserTwoFactor {
-    #[ts(as = "Option<String>")]
     since: Option<Timestamp>,
     /// Where to reset it, while it's on and isn't your own.
     reset: Option<String>,

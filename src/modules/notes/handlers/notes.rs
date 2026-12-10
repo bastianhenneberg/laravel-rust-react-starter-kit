@@ -20,12 +20,12 @@ struct Index {
     create: String,
 }
 
-#[derive(Serialize, TS)]
+#[laravel_rust_wayfinder::typescript]
+#[derive(Serialize)]
 struct ListedNote {
     title: String,
     /// Who wrote it, while their account exists.
     author: Option<String>,
-    #[ts(as = "String")]
     updated_at: Timestamp,
     href: String,
 }

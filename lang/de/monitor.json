@@ -10,7 +10,11 @@
         "error": "Fehler",
         "place": "Wo",
         "code": "Im Code",
-        "open": "Im Monitor öffnen"
+        "open": "Im Monitor öffnen",
+        "scheduler_stopped": "Der Scheduler läuft nicht",
+        "queue_stalled": "Kein Worker holt die Jobs der Warteschlange :origin ab",
+        "task_missed": "Die geplante Aufgabe :origin ist nicht gelaufen",
+        "flapping": "Es fällt immer wieder aus und kommt zurück: Bis :until bleiben seine Ausfälle ohne Mail."
     },
     "mcp": {
         "overview": "Der Monitor auf einen Blick über die letzte Stunde, den letzten Tag oder die letzte Woche: offene und neue Fehler, Anfragen, der Anteil der fehlgeschlagenen, das 95. Perzentil der Antwortzeit und die langsamsten Seiten.",
@@ -20,6 +24,8 @@
         "reopen": "Öffnet eine erledigte Fehlergruppe wieder.",
         "routes": "Die Seiten mit ihren Antwortzeiten über die letzte Stunde, den letzten Tag oder die letzte Woche: Anzahl, Fehlschläge, Median, 95. und 99. Perzentil und längste, höchstens 4,5 % neben dem genauen Wert.",
         "queries": "Die Datenbankabfragen, die länger als ihre Schwelle brauchten, nach ihrer Form mit jedem Wert als `?`, die insgesamt längsten zuerst.",
-        "jobs": "Die Jobs der Warteschlange mit ihren Laufzeiten über die letzte Stunde, den letzten Tag oder die letzte Woche, und die offenen Fehlergruppen endgültig fehlgeschlagener Jobs."
+        "jobs": "Die Jobs der Warteschlange mit ihren Laufzeiten über die letzte Stunde, den letzten Tag oder die letzte Woche, und die offenen Fehlergruppen endgültig fehlgeschlagener Jobs.",
+        "heartbeats": "Die Lebenszeichen des Schedulers, der beobachteten Warteschlangen und jeder geplanten Aufgabe: wann jedes zuletzt kam, bis wann das nächste kommen muss und seit wann es zu spät ist.",
+        "heartbeat_forget": "Überwacht ein Lebenszeichen nicht mehr, etwa einer Aufgabe, die der Zeitplan nicht mehr hat. Kommt es wieder, wird es wieder überwacht."
     }
 }

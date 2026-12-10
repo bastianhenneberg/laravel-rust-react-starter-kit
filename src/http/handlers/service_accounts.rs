@@ -43,7 +43,8 @@ struct Index {
     create: String,
 }
 
-#[derive(Serialize, TS)]
+#[laravel_rust_wayfinder::typescript]
+#[derive(Serialize)]
 struct ListedAccount {
     name: String,
     description: Option<String>,
@@ -51,7 +52,6 @@ struct ListedAccount {
     may_act_as_super_admin: bool,
     roles: Vec<String>,
     tokens: u64,
-    #[ts(as = "Option<String>")]
     last_used_at: Option<Timestamp>,
     href: String,
 }
@@ -120,11 +120,11 @@ struct AccountClients {
     create: Option<String>,
 }
 
-#[derive(Serialize, TS)]
+#[laravel_rust_wayfinder::typescript]
+#[derive(Serialize)]
 struct ListedClient {
     name: String,
     client_id: String,
-    #[ts(as = "String")]
     created_at: Timestamp,
     /// Where it gets a new secret, for who may make one.
     rotate: Option<String>,

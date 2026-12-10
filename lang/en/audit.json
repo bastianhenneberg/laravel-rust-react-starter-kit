@@ -17,7 +17,8 @@
             "switched": "Setting switched"
         },
         "monitoring": {
-            "switched": "Setting switched"
+            "switched": "Setting switched",
+            "heartbeat_forgotten": "Sign of life no longer watched"
         },
         "mcp_access": {
             "switched": "Settings changed"
@@ -53,7 +54,8 @@
         "feature": "Feature",
         "role": "Role",
         "note": "Note",
-        "address": "Address"
+        "address": "Address",
+        "monitor_heartbeat": "Sign of life"
     },
     "fields": {
         "user": {
@@ -136,7 +138,7 @@
         }
     },
     "mcp": {
-        "audit_entries_list": "The audit log: who changed what on which record and when, newest first, 50 to a page. Narrow it to one record (`subject`, as `kind:key` such as `user:5`), to what one account did (`actor`, as `kind:id`, or `guest`, `console`, `schedule` or `system`), to an action, or to days. `next` is the `cursor` of the following page.",
+        "audit_entries_list": "The audit log: who changed what on which record and when, newest first, 50 to a page. Narrow it to one record (`subject`, as `kind:key` such as `user:5`), to what one account did (`actor`, as `kind:id`, or `guest`, `console`, `schedule` or `system`), to an action, to one change of many records (`batch`), or to days. `next` is the `cursor` of the following page.",
         "audit_entry_show": "One entry of the audit log, with the old and new value of every column it recorded."
     },
     "context": {

@@ -353,6 +353,8 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         ),
         ("role", owned(&["name", "permissions"])),
         (Note::META.morph, owned(&Note::audited().names())),
+        // A sign of life the monitor stops watching, named by its key alone.
+        ("monitor_heartbeat", Vec::new()),
     ] {
         wanted.push(format!("audit.kinds.{kind}"));
         wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
@@ -540,6 +542,7 @@ async fn accounts_deleted_as_never_confirmed_are_written_down(_app: Application)
     assert_eq!(entries[0].changes[1].field, "email");
     assert_eq!(entries[0].changes[1].old, Some(json!("niemand@example.com")));
     assert_eq!(entries[0].changes[1].new, None);
+    assert_eq!(entries[0].batch.as_ref().map(|batch| batch.records), Some(1));
     assert!(
         audit_trail(&root, "user", kept.id)
             .await?

@@ -2829,9 +2829,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "59a266b9f4480046225f3de3a975c041ba54e250f12cd7fe2e288cde765e0101"
+checksum = "f293c5d95399685cfb4397c62248105f1e0d27a82c159afcec513977f297935c"
 dependencies = [
  "laravel-rust",
  "laravel-rust-mcp-access",
@@ -2843,9 +2843,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.7.0"
+version = "0.8.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eca7ada5990181f221ae833a365b2fced2fc201467e2415bc3536cae3ec0be7f"
+checksum = "b164fe365912dbc55325392d62fb4bbf937daa69224b893674e106802d878b0b"
 dependencies = [
  "base64 0.23.1",
  "email_address",
@@ -3256,10 +3256,11 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "122b76f8053b060f5b1302109cce157ac7de7d313d817a4f8710934e565a931a"
+checksum = "451b765e0bc3223a4c44c9649eba1ffef1af4ffa9251d66a04949a4427b0c6ae"
 dependencies = [
+ "cronexpr",
  "laravel-rust",
  "laravel-rust-mcp-access",
  "laravel-rust-support",
@@ -3520,9 +3521,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-wayfinder"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4f31c7fc7d78cb58468e277aef7ff69e4b0e3afe84776cf66a24d761e2538d7d"
+checksum = "7b55e4c63c833ff51dca6151689e72ac656aa0654951b7712a28a1a45c6016c1"
 dependencies = [
  "icu_normalizer",
  "inventory",
@@ -3536,9 +3537,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-wayfinder-macros"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2d3916e277bb30abba0e167f6de51a799702d4b5d42f42eb104e0df5e5561b09"
+checksum = "ec5f8dcfd62519b308b21dba8c8c7a74780141808f6be66dd4c89b8e2f3516f5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -5251,7 +5252,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.4",
  "once_cell",
  "rustix",
  "windows-sys 0.61.2",
@@ -5687,6 +5688,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.21",
  "ts-rs-macros",
+ "uuid",
 ]
 
 [[package]]

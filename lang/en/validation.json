@@ -73,6 +73,8 @@
     "authentication_invalid_first_password_link": "This link to a first password doesn't work any more. Ask for a new link.",
     "authentication_invalid_magic_link": "This sign-in link doesn't work any more. Ask for a new one.",
     "authentication_magic_link_other_browser": "Open this link in the browser you asked for it in.",
+    "authentication_invalid_magic_code": "This code doesn't sign you in. Check it, or ask for a new link.",
+    "authentication_magic_code_other_browser": "Type the code in the browser you asked for the link in.",
     "authentication_wrong_password": "The password is incorrect.",
     "authentication_not_confirmed": "This sign-up can't be confirmed with this password.",
     "authentication_invisible_characters": "The :attribute field can't contain control or invisible characters.",

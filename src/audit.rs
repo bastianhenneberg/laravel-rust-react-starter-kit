@@ -30,6 +30,8 @@ pub const THEME_CHOSEN: Action = Action::new("theme.chosen");
 pub const DEVTOOLS_SWITCHED: Action = Action::new("devtools.switched");
 /// The monitor's recording was switched on or off for every server.
 pub const MONITORING_SWITCHED: Action = Action::new("monitoring.switched");
+/// The monitor stopped watching a sign of life, such as of a task the schedule no longer has.
+pub const HEARTBEAT_FORGOTTEN: Action = Action::new("monitoring.heartbeat_forgotten");
 /// MCP as a whole or one of its areas was switched.
 pub const MCP_SWITCHED: Action = Action::new("mcp_access.switched");
 /// An account was issued a token for MCP clients.
@@ -67,6 +69,7 @@ pub const ACTIONS: &[Action] = &[
     THEME_CHOSEN,
     DEVTOOLS_SWITCHED,
     MONITORING_SWITCHED,
+    HEARTBEAT_FORGOTTEN,
     MCP_SWITCHED,
     TOKEN_ISSUED,
     TOKENS_REVOKED,
