@@ -10,8 +10,14 @@ license = "MIT OR Apache-2.0"
 [lib]
 name = "app"
 
-# The helpers of the app's tests, kept out of the binary that runs in production.
 [features]
+# What a build may leave out, every one of them on unless `--no-default-features` turns them off: passkeys bring
+# webauthn-rs and its MPL-2.0 crates, `redis` the Redis drivers for cache and queue, `sqs` the AWS SDK for queues.
+default = ["passkeys", "redis", "sqs"]
+passkeys = ["laravel-rust-authentication/passkeys"]
+redis = ["laravel-rust/redis"]
+sqs = ["laravel-rust/sqs"]
+# The helpers of the app's tests, kept out of the binary that runs in production.
 testing = ["dep:totp-rs", "laravel-rust-authentication/testing"]
 
 [workspace]
@@ -55,7 +61,7 @@ ipnet = "2.12"
 laravel-rust-localization = "0.3.0"
 laravel-rust-api-tokens = "0.5.0"
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.8.1", features = ["ui", "mcp"] }
+laravel-rust-authentication = { version = "0.10.0", default-features = false, features = ["ui", "mcp"] }
 laravel-rust-mcp-access = { version = "0.5.0", features = ["ui", "typescript"] }
 laravel-rust-oauth = { version = "0.3.0", features = ["ui"] }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
@@ -65,7 +71,7 @@ laravel-rust-audit = { version = "0.5.0", features = ["ui", "mcp"] }
 laravel-rust-permissions = { version = "0.5.1", features = ["ui", "typescript"] }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
 laravel-rust-security-headers = "0.2.0"
-laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "sqs"] }
+laravel-rust = { version = "0.3", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
 laravel-rust-devtools = "0.6.0"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
@@ -89,8 +95,9 @@ debug = "line-tables-only"
 debug = false
 
 [dev-dependencies]
-# The app's own test helpers, for its integration tests.
-app = { package = "laravel-rust-react-starter-kit", path = ".", features = ["testing"] }
+# The app's own test helpers, for its integration tests; without the default features, which would otherwise come
+# back into a test run with `--no-default-features`.
+app = { package = "laravel-rust-react-starter-kit", path = ".", default-features = false, features = ["testing"] }
 tokio = { version = "1", features = ["net", "io-util", "macros", "rt", "time"] }
 # Codes of an authenticator app, to sign in with a second factor set up before the authentication package: the crate
 # the package checks them with (MIT, maintained), so the test computes them as an app does.

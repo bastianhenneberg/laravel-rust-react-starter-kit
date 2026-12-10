@@ -296,6 +296,7 @@ struct ChangedMethods {
     #[validate(min_value(5), max_value(15))]
     magic_link_minutes: Option<u8>,
     new_device_mail: Option<bool>,
+    #[cfg(feature = "passkeys")]
     passkeys: Option<bool>,
 }
 
@@ -312,21 +313,21 @@ const _: () = assert!(LinkLifetime::MIN == 5 && LinkLifetime::MAX == 15);
 impl AuthenticationUpdate {
     fn schema() -> Value {
         let switch = json!({ "type": "boolean" });
+        let mut properties = json!({
+            "registration": switch,
+            "email_verification": switch,
+            "password_reset": switch,
+            "two_factor": { "type": "string", "enum": ["off", "optional", "required"] },
+            "managers_need_second_factor": switch,
+            "magic_link": { "type": "string", "enum": ["off", "with_second_factor", "everyone"] },
+            "magic_link_minutes": { "type": "integer", "minimum": LinkLifetime::MIN, "maximum": LinkLifetime::MAX },
+            "new_device_mail": switch,
+        });
+        if cfg!(feature = "passkeys") {
+            properties["passkeys"] = switch;
+        }
 
-        json!({
-            "type": "object",
-            "properties": {
-                "registration": switch,
-                "email_verification": switch,
-                "password_reset": switch,
-                "two_factor": { "type": "string", "enum": ["off", "optional", "required"] },
-                "managers_need_second_factor": switch,
-                "magic_link": { "type": "string", "enum": ["off", "with_second_factor", "everyone"] },
-                "magic_link_minutes": { "type": "integer", "minimum": LinkLifetime::MIN, "maximum": LinkLifetime::MAX },
-                "new_device_mail": switch,
-                "passkeys": switch,
-            },
-        })
+        json!({ "type": "object", "properties": properties })
     }
 
     // A change that opens something needs the super admin's confirmation in the browser, which a token has none of:
@@ -358,6 +359,7 @@ impl AuthenticationUpdate {
         if let Some(on) = changed.new_device_mail {
             methods = methods.with_new_device_mail(on);
         }
+        #[cfg(feature = "passkeys")]
         if let Some(on) = changed.passkeys {
             methods = methods.with_passkeys(on);
         }

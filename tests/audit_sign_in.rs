@@ -416,15 +416,18 @@ async fn ones_own_sign_in_is_not_written_down(app: Application) -> laravel::Resu
     let _mail = mail::fake();
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
     with_second_factor(&bob).await?;
-    let passkey = with_passkey(&bob, "Laptop").await?;
     let sudo = common::with_sudo(&app, &bob, "password").await;
 
-    app.delete(format!("/profile/passkeys/{passkey}"))
-        .with_cookies_from(&sudo)
-        .acting_as(&bob)
-        .json(json!({}))
-        .await
-        .assert_no_content();
+    #[cfg(feature = "passkeys")]
+    {
+        let passkey = with_passkey(&bob, "Laptop").await?;
+        app.delete(format!("/profile/passkeys/{passkey}"))
+            .with_cookies_from(&sudo)
+            .acting_as(&bob)
+            .json(json!({}))
+            .await
+            .assert_no_content();
+    }
     app.delete("/profile/two-factor")
         .with_cookies_from(&sudo)
         .acting_as(&bob)

@@ -1,7 +1,5 @@
 //! The user's own profile, as far as it changes without a password.
 
-use laravel::validation::invalid;
-use laravel_rust_authentication::passkeys::{self, INVALID_NAME, PasskeyName};
 use laravel_rust_authentication::security_log::{Whose, visible};
 use laravel_rust_authentication::{devices, two_factor};
 use laravel_rust_localization::{Locale, Scope, trans};
@@ -314,7 +312,11 @@ impl Tool<Actor> for SecurityStatus {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.security_status")
+        if cfg!(feature = "passkeys") {
+            trans("mcp.tools.security_status")
+        } else {
+            trans("mcp.tools.security_status_without_passkeys")
+        }
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -328,11 +330,14 @@ impl Tool<Actor> for SecurityStatus {
             let devices = serde_json::to_value(devices::list(user).await?)?;
             let count = |list: &str| devices[list].as_array().map_or(0, Vec::len);
 
-            Ok(json!({
+            let status = json!({
                 "two_factor": two_factor::status_of(user).await?,
-                "passkeys": passkeys::of(user).await?.len(),
                 "devices": { "signed_in": count("sessions"), "remembered": count("remembered") },
-            }))
+            });
+            #[cfg(feature = "passkeys")]
+            let status = super::passkeys::counted_in(status, user).await?;
+
+            Ok(status)
         })
     }
 }
@@ -397,93 +402,6 @@ impl Tool<Actor> for SecurityLogList {
             let entries = visible::<User>(&reader, Whose::Own, Some(wanted.page.unwrap_or(1))).await?;
 
             Ok(json!({ "entries": entries.items(), "page": entries.current_page(), "last_page": entries.last_page() }))
-        })
-    }
-}
-
-pub struct PasskeysList;
-
-impl Tool<Actor> for PasskeysList {
-    fn name(&self) -> &'static str {
-        "passkeys_list"
-    }
-
-    fn area(&self) -> Area {
-        Area::Profile
-    }
-
-    fn effect(&self) -> Effect {
-        Effect::Reads
-    }
-
-    fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.passkeys_list")
-    }
-
-    fn input_schema(&self) -> Map<String, Value> {
-        object(json!({ "type": "object", "properties": {} }))
-    }
-
-    // Adding one needs the browser on this site, which is what keeps a passkey from a fake page; removing one needs
-    // sudo there, so a stolen token never weakens the account...
-    fn call<'a>(&'a self, actor: &'a Actor, _: Value, _: &'a McpRequest) -> Called<'a> {
-        Box::pin(async move { Ok(json!({ "passkeys": passkeys::of(actor.user()?).await? })) })
-    }
-}
-
-/// A passkey's new name, which `PasskeyName` checks as the browser's: trimmed, its length and its characters.
-#[laravel::input]
-struct RenamedPasskey {
-    #[validate(required)]
-    name: String,
-}
-
-pub struct PasskeysRename;
-
-impl Tool<Actor> for PasskeysRename {
-    fn name(&self) -> &'static str {
-        "passkeys_rename"
-    }
-
-    fn area(&self) -> Area {
-        Area::Profile
-    }
-
-    fn effect(&self) -> Effect {
-        Effect::Updates
-    }
-
-    fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.passkeys_rename")
-    }
-
-    fn input_schema(&self) -> Map<String, Value> {
-        object(json!({
-            "type": "object",
-            "properties": {
-                "passkey": { "type": "integer" },
-                // At most 100 characters once trimmed, which a schema can't say...
-                "name": { "type": "string", "minLength": 1 },
-            },
-            "required": ["passkey", "name"],
-        }))
-    }
-
-    // A passkey of another account is not found before the name is checked, so an error tells nothing about it...
-    fn call<'a>(&'a self, actor: &'a Actor, input: Value, _: &'a McpRequest) -> Called<'a> {
-        Box::pin(async move {
-            let user = actor.user()?;
-            let id = input["passkey"].as_i64().unwrap_or_default();
-            if !passkeys::of(user).await?.iter().any(|passkey| passkey.id() == id) {
-                return Err(laravel::abort(404));
-            }
-            let renamed: RenamedPasskey = arguments(input).await?;
-            let Some(name) = PasskeyName::new(&renamed.name) else {
-                invalid!(name => INVALID_NAME);
-            };
-            passkeys::rename(user, id, &name).await?;
-
-            Ok(json!({ "message": trans("auth.passkeys.renamed"), "passkey": id, "name": name.as_str() }))
         })
     }
 }

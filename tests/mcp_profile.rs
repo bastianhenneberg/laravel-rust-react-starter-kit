@@ -69,7 +69,7 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
 
     assert_eq!(
         mcp_tools(&app, &token).await,
-        [
+        without_passkeys_unless_built([
             "profile_get",
             "profile_update",
             "profile_locale_update",
@@ -84,7 +84,7 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
             "security_log_list",
             "agents_list",
             "agents_disconnect"
-        ]
+        ])
     );
     let tools = mcp(&app, &token, "tools/list", json!({})).await.json();
     assert_eq!(
@@ -133,14 +133,14 @@ async fn a_read_only_token_reads_and_changes_nothing(app: Application) -> larave
 
     assert_eq!(
         mcp_tools(&app, &token).await,
-        [
+        without_passkeys_unless_built([
             "profile_get",
             "security_status",
             "passkeys_list",
             "devices_list",
             "security_log_list",
             "agents_list"
-        ]
+        ])
     );
     mcp(
         &app,
@@ -393,4 +393,12 @@ async fn the_picture_and_address_tools_answer_in_english_too(app: Application) -
     }
 
     Ok(())
+}
+
+/// `tools` without the passkeys' own, in a build without them.
+fn without_passkeys_unless_built<const N: usize>(tools: [&'static str; N]) -> Vec<&'static str> {
+    tools
+        .into_iter()
+        .filter(|tool| cfg!(feature = "passkeys") || !tool.starts_with("passkeys_"))
+        .collect()
 }

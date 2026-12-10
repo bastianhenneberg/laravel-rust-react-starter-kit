@@ -337,6 +337,34 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     Ok(())
 }
 
+// A build without them offers none, tests/without_passkeys.rs.
+#[cfg(feature = "passkeys")]
+#[laravel::test(app = app::testing::working)]
+async fn passkeys_switch_by_mcp_in_a_build_with_them(app: Application) -> laravel::Result<()> {
+    let sam = super_admin("en").await?;
+    let token = whole(&sam).await?;
+
+    let listed = mcp(&app, &token, "tools/list", json!({})).await.json();
+    let update = listed["result"]["tools"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|tool| tool["name"] == "authentication_update")
+        .expect("authentication_update is listed");
+    assert_eq!(
+        update["inputSchema"]["properties"]["passkeys"],
+        json!({ "type": "boolean" })
+    );
+    let read = mcp_call(&app, &token, "authentication_get", json!({})).await;
+    assert_eq!(read["structuredContent"]["settings"]["passkeys"], json!(true), "{read}");
+
+    let off = mcp_call(&app, &token, "authentication_update", json!({ "passkeys": false })).await;
+    assert_eq!(off["structuredContent"]["settings"]["passkeys"], json!(false), "{off}");
+    assert!(!Methods::current().await?.passkeys());
+
+    Ok(())
+}
+
 #[laravel::test(app = app::testing::working)]
 async fn the_test_mail_goes_to_the_super_admin_three_times_a_minute(app: Application) -> laravel::Result<()> {
     let sam = super_admin("de").await?;

@@ -129,6 +129,12 @@ async fn a_token_reads_where_its_own_sign_in_stands(app: Application) -> laravel
     );
     // The secret of a setup never leaves the browser...
     assert_eq!(status["structuredContent"]["two_factor"]["setup"], json!(null));
+    // ...and a build without passkeys counts none.
+    assert_eq!(
+        status["structuredContent"].get("passkeys").is_some(),
+        cfg!(feature = "passkeys"),
+        "{status}"
+    );
     let browsers = &devices["structuredContent"]["sessions"];
     assert_eq!(browsers.as_array().map(Vec::len), Some(1), "{devices}");
     assert_eq!(browsers[0]["this_browser"], json!(false));

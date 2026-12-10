@@ -136,6 +136,22 @@ const lookedUpByMonitor = (key: string) => key.startsWith('monitor.');
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
 
+// Texts that only a build with the `passkeys` feature uses, or only one without: the app loads every file under
+// `lang/`, whatever it was built with, so they stay in both builds. The code that uses them sits behind
+// `#[cfg(feature = "passkeys")]` or its `not`; this list is where a reader learns which they are.
+const onlyWithPasskeys = [
+    'auth.passkeys.renamed',
+    'mcp.tools.passkeys_list',
+    'mcp.tools.passkeys_rename',
+    'mcp.tools.security_status',
+    'validation.authentication_passkey_failed',
+    'validation.authentication_passkey_expired',
+    'validation.authentication_too_many_passkeys',
+    'validation.authentication_invalid_passkey_name',
+    'validation.authentication_last_passkey',
+];
+const onlyWithoutPasskeys = ['mcp.tools.security_status_without_passkeys'];
+
 const groups = [...new Set(Object.keys(files).map((path) => path.split('/')[3].replace('.json', '')))];
 
 describe('translations', () => {
@@ -167,6 +183,12 @@ describe('translations', () => {
 
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter((key) => !known.has(key) && !permissions.includes(key))).toEqual([]);
+    });
+
+    it('names only texts it has as those of one build', () => {
+        const known = new Set(groups.flatMap((name) => keys(group('en', name), `${name}.`)));
+
+        expect([...onlyWithPasskeys, ...onlyWithoutPasskeys].filter((key) => !known.has(key))).toEqual([]);
     });
 
     it('uses every text it has', () => {

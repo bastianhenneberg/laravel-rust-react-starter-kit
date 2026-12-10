@@ -4,12 +4,13 @@
 # answers what a run on GitHub would, without one.
 #
 #   scripts/like-ci.sh                       every job
-#   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, setup, rust-stable
+#   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, rust-minimum,
+#                                            setup, rust-stable (and drift, see below)
 #   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
 #
-# Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh against a fresh
-# clone of the repository that workflow compares with. The copy has no history, so it names the files that differ but
-# not which side changed: drift.sh in the checkout itself tells that.
+# Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh
+# against a fresh clone of the repository that workflow compares with. The copy has no history, so it names the files
+# that differ but not which side changed: drift.sh in the checkout itself tells that.
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
@@ -49,7 +50,7 @@ postgres=$(pinned 'image:\s*\Kpostgres:\S+' 'a postgres image')
 shear=$(pinned 'tool:\s*cargo-shear@\K\S+' 'a cargo-shear version')
 deny_action=$(pinned 'cargo-deny-action@\K[0-9a-f]{40}' 'a pinned cargo-deny-action')
 
-all=(cleanliness dependencies frontend rust setup rust-stable)
+all=(cleanliness dependencies frontend rust rust-minimum setup rust-stable)
 drift=$root/.github/workflows/starter-drift.yml
 if [[ -f $drift ]]; then
     starter=$(grep -m1 -oP 'repository:\s*\K\S+' "$drift") || { echo "starter-drift.yml names no repository" >&2; exit 1; }
@@ -211,9 +212,16 @@ job_frontend() {
         '
 }
 
-# The steps of ci.yml's Rust job with the Rust $1, against the Postgres the job has as its service.
+# The steps of ci.yml's Rust job with the Rust $1, against the Postgres the job has as its service; $2 instead of the
+# Rust job's steps, for another job with the same tools.
 rust_job() {
     local version=$1 image="$name:$1"
+    local checks=${2:-'
+            step cargo fmt --all --check
+            step cargo clippy --workspace --all-targets -- -D warnings
+            step cargo test --workspace
+            step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
+        '}
     fresh_copy "$work/rust-$version"
     printf 'FROM rust:%s\nRUN rustup component add rustfmt clippy\n' "$version" |
         docker build -q -t "$image" - >/dev/null
@@ -226,15 +234,23 @@ rust_job() {
         -e DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel "$image" \
         bash -euo pipefail -c "$steps"'
             rustc --version
-            step cargo fmt --all --check
-            step cargo clippy --workspace --all-targets -- -D warnings
-            step cargo test --workspace
-            step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
-        '
+        '"$checks"
 }
 
 job_rust() {
     rust_job "$rust_version"
+}
+
+# CI's Rust (minimum) job: the app without the features a build may leave out, linted and tested, and none of their
+# crates in its tree.
+job_rust_minimum() {
+    rust_job "$rust_version" '
+            step cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+            step cargo test --workspace --no-default-features
+            echo "== none of the crates the features bring"
+            tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
+            if grep -E "^(webauthn-rs|redis|aws-sdk-sqs) " <<< "$tree"; then exit 1; fi
+        '
 }
 
 # Rust and Node in one image, as the Setup job's runner has both.
@@ -323,6 +339,7 @@ title() {
     rust) echo Rust ;;
     setup) echo 'Setup from a fresh clone' ;;
     rust-stable) echo 'Rust (stable)' ;;
+    rust-minimum) echo 'Rust (minimum)' ;;
     drift) echo 'Starter drift' ;;
     esac
 }
@@ -351,7 +368,7 @@ note() {
 images=()
 for id in "${jobs[@]}"; do
     case $id in dependencies | frontend | setup | drift) images+=("node:$node") ;; esac
-    case $id in rust | setup | rust-stable) images+=("$postgres") ;; esac
+    case $id in rust | setup | rust-stable | rust-minimum) images+=("$postgres") ;; esac
 done
 echo "== like-ci: Rust $rust_version, Node $node, $postgres, cargo-shear $shear, cargo-deny-action@${deny_action:0:7}"
 ((${#dependency_roots[@]} == 0)) || echo "== crates by path, mounted read-only: ${dependency_roots[*]}"

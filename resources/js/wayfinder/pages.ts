@@ -134,9 +134,10 @@ magic_link_minutes: number,
  */
 new_device_mail: boolean, 
 /**
- * Whether people may add passkeys and sign in with them without a password.
+ * Whether people may add passkeys and sign in with them without a password. A build without the `passkeys`
+ * feature reads it as off and leaves it out, so no client shows a switch for something it can't have.
  */
-passkeys: boolean, };
+passkeys?: boolean, };
 
 /**
  * A passkey of an account, as a list shows it; never its key.
@@ -796,7 +797,9 @@ export type VendorAuthenticationAdminSettings = {
     confirmation: AuthenticationConfirmation;
     /** Whether mail goes out now; while it doesn't, resetting and registering are off whatever they say. */
     mail_works: boolean;
-    /** Whether `APP_URL` can have passkeys: on HTTPS with a domain name, or on localhost. */
+    /** Whether the package was built with its `passkeys` feature; without it the page offers no passkeys at all. */
+    passkeys_built: boolean;
+    /** Whether passkeys can work here: built in, and `APP_URL` on HTTPS with a domain name, or on localhost. */
     passkeys_available: boolean;
 };
 

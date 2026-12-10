@@ -90,6 +90,65 @@ jobs:
               env:
                   APP_ENV: testing
 
+    # The app without the features a build may leave out (passkeys, redis, sqs; README, "Leaving out what you don't
+    # use"): it lints and passes its tests, and none of their crates is in its tree. Only passkeys has code of the app
+    # behind it, so this and the Rust job see both of its sides. scripts/like-ci.sh rust-minimum runs it locally.
+    rust-minimum:
+        name: Rust (minimum)
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            # As in the Rust job.
+            CARGO_PROFILE_DEV_DEBUG: 0
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # As in the Rust job.
+            - name: Free disk space
+              run: |
+                  df -h /
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  df -h /
+
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+                  components: clippy
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  cache-on-failure: true
+
+            - name: Lint
+              run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+
+            - name: Test
+              run: cargo test --workspace --no-default-features
+
+            - name: None of the crates the features bring
+              run: |
+                  tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
+                  if grep -E '^(webauthn-rs|redis|aws-sdk-sqs) ' <<< "$tree"; then exit 1; fi
+
     # The newest stable, which .github/rust-version will be raised to: a new clippy lint or a changed test shows
     # up here as a warning before it matters, without turning main red.
     rust-stable:

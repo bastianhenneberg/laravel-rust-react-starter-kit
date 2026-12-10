@@ -299,7 +299,8 @@ pub async fn with_second_factor(user: &User) -> laravel::Result<()> {
 }
 
 /// A passkey of `user` named `name`, as the authentication package stores one its browser added: the public key of a
-/// test authenticator, which only the package's own tests sign with.
+/// test authenticator, which only the package's own tests sign with. Without the `passkeys` feature it is one a build
+/// with them left behind, which counts for nothing but goes with a reset of the second factor.
 ///
 /// # Errors
 ///

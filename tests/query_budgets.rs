@@ -159,10 +159,11 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
         &app,
         Some(&user),
         &[
-            ("/profile/security", 8),
+            ("/profile/security", if cfg!(feature = "passkeys") { 8 } else { 6 }),
             ("/profile/security-log", 3),
             ("/profile/devices", 3),
             ("/profile/two-factor", 4),
+            #[cfg(feature = "passkeys")]
             ("/profile/passkeys", 3),
             ("/oauth/connections", 4),
         ],

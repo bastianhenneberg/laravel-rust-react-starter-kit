@@ -98,7 +98,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 |---|---|---|
 | Tests | Feature tests for every endpoint (guest, missing permission, invalid input, success), Vitest for the pages | app |
 | Strict checks | clippy pedantic, no `unwrap` outside tests, `cargo deny`, `npm audit`, unused code found by knip and cargo-shear | app |
-| CI | GitHub Actions: Rust (pinned and latest stable), frontend, cleanliness, dependencies, setup from a fresh clone; also checks that the TypeScript routes are current | app |
+| CI | GitHub Actions: Rust (pinned and latest stable, and without the build features), frontend, cleanliness, dependencies, setup from a fresh clone; also checks that the TypeScript routes are current | app |
 | The packages' pages current | A test fails when the packages' pages don't match the package version | app |
 
 ## Requirements
@@ -175,6 +175,23 @@ says the mail works, and the steps above take mail.
 - After changing routes or page props: `cargo run -- wayfinder:generate`, and commit what it writes to
   `resources/js/actions` and `resources/js/wayfinder`.
 - `AGENTS.md` describes the project's layout and conventions, for people and coding agents alike.
+
+### Leaving out what you don't use
+
+Three parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
+
+| Feature | What it brings | Without it |
+|---|---|---|
+| `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. |
+| `redis` | Redis for cache and queue (`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) | Cache and queue in the database, as `.env.example` sets them |
+| `sqs` | Amazon SQS and Laravel Cloud's queues, through the AWS SDK | The same |
+
+To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
+build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
+the same flags, `cargo test --no-default-features`.
+
+The texts under `lang/` stay the same in every build: the app loads every file there, whatever it was built with. The
+few that only a build with passkeys, or only one without, uses are named in `resources/js/tests/translations.test.ts`.
 
 ### Themes
 

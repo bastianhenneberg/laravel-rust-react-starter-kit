@@ -4,6 +4,8 @@ mod actor;
 mod agents;
 mod notes;
 mod overview;
+#[cfg(feature = "passkeys")]
+mod passkeys;
 mod profile;
 mod roles;
 mod service_accounts;
@@ -160,8 +162,10 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(profile::ResendEmailLink),
         Arc::new(profile::DiscardEmailChange),
         Arc::new(profile::SecurityStatus),
-        Arc::new(profile::PasskeysList),
-        Arc::new(profile::PasskeysRename),
+        #[cfg(feature = "passkeys")]
+        Arc::new(passkeys::List),
+        #[cfg(feature = "passkeys")]
+        Arc::new(passkeys::Rename),
         Arc::new(profile::DevicesList),
         Arc::new(profile::SecurityLogList),
         Arc::new(agents::List),
