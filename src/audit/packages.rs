@@ -14,6 +14,7 @@ use laravel_rust_authentication::events::{
 use laravel_rust_mcp_access::events::McpSettingsChanged;
 use laravel_rust_mcp_access::{AreaState, McpArea, WRITE};
 use laravel_rust_monitor::events::HeartbeatForgotten;
+use laravel_rust_monitor::heartbeat::HeartbeatKind;
 use laravel_rust_oauth::events::{
     AccessGranted, ClientDeleted, ClientRegistered, ClientSecretRotated, GrantRevoked, RevokedBecause,
 };
@@ -96,11 +97,12 @@ pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::
     entry.await
 }
 
-/// The event names the sign of life by its key alone: it is deleted by then, and with it its name.
 #[listener(at_dispatch)]
 pub async fn heartbeat_forgotten(event: Event<HeartbeatForgotten>) -> laravel::Result<()> {
     audit(HEARTBEAT_FORGOTTEN)
-        .on(Subject::named("monitor_heartbeat", event.heartbeat_id.to_string()))
+        .on(Subject::named("monitor_heartbeat", event.heartbeat_id.to_string()).labelled(&event.name))
+        .changed("kind", event.kind, None::<HeartbeatKind>)
+        .changed("name", &event.name, None::<&str>)
         .await
 }
 

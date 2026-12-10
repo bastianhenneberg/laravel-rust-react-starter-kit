@@ -17,6 +17,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor, Auditable, http};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
 use laravel_rust_mcp_access::McpArea;
+use laravel_rust_monitor::heartbeat::HeartbeatKind;
 use laravel_rust_permissions::HasPermissions;
 
 const TOOLS: [&str; 2] = ["audit_entries_list", "audit_entry_show"];
@@ -353,8 +354,8 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         ),
         ("role", owned(&["name", "permissions"])),
         (Note::META.morph, owned(&Note::audited().names())),
-        // A sign of life the monitor stops watching, named by its key alone.
-        ("monitor_heartbeat", Vec::new()),
+        // A sign of life the monitor stops watching.
+        ("monitor_heartbeat", owned(&["kind", "name"])),
     ] {
         wanted.push(format!("audit.kinds.{kind}"));
         wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
@@ -379,6 +380,11 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     wanted.extend(
         [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
             .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
+    );
+    // ...what gave a sign of life the monitor stops watching...
+    wanted.extend(
+        [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
+            .map(|kind| format!("audit.values.monitor_heartbeat.kind.{}", named(json!(kind)))),
     );
     // ...the address an administrator tried, named for the hidden account it belongs to...
     wanted.extend(["audit.kinds.address".to_owned(), "audit.hidden_account".to_owned()]);

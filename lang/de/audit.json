@@ -135,6 +135,10 @@
             "title": "Titel",
             "body": "Text",
             "created_by": "Geschrieben von"
+        },
+        "monitor_heartbeat": {
+            "kind": "Art",
+            "name": "Name"
         }
     },
     "mcp": {
@@ -197,6 +201,13 @@
                 "off": "Niemand",
                 "with_second_factor": "Konten mit zweitem Faktor",
                 "everyone": "Jedes Konto"
+            }
+        },
+        "monitor_heartbeat": {
+            "kind": {
+                "scheduler": "Scheduler",
+                "queue": "Warteschlange",
+                "task": "Geplante Aufgabe"
             }
         }
     },

@@ -2843,9 +2843,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b164fe365912dbc55325392d62fb4bbf937daa69224b893674e106802d878b0b"
+checksum = "ae73c21ef927657c700653e9fdaefe3310203b07231a05ad62a92518ad788627"
 dependencies = [
  "base64 0.23.1",
  "email_address",
@@ -3256,9 +3256,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "451b765e0bc3223a4c44c9649eba1ffef1af4ffa9251d66a04949a4427b0c6ae"
+checksum = "837648a517d649a2403b7acf03f2ca0ffb15d902ee057f25a3cf7e90f884a638"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -4007,9 +4007,9 @@ dependencies = [
 
 [[package]]
 name = "p521"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4ad64cc32c2dc466317c12ee5853e61f159f9eab1fe7efade0395dc2e7b43449"
+checksum = "8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08"
 dependencies = [
  "base16ct",
  "ecdsa",

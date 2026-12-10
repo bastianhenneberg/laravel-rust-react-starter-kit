@@ -360,7 +360,7 @@ async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> l
 }
 
 // A task the schedule no longer has stops being watched, on its page with a toast and through MCP, and the audit log
-// names who did it each time; nobody else finds it, and one that isn't there is not found.
+// names who did it and which sign of life each time; nobody else finds it, and one that isn't there is not found.
 #[laravel::test(app = app::testing::working)]
 async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> laravel::Result<()> {
     recording().await?;
@@ -407,6 +407,19 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
         "{:?}",
         entry.actor
     );
+    assert_eq!(entry.subject.label, "export-alte-rechnungen");
+    let removed: Vec<_> = entry
+        .changes
+        .iter()
+        .map(|change| (change.field.as_str(), change.old.clone(), change.new.clone()))
+        .collect();
+    assert_eq!(
+        removed,
+        [
+            ("kind", Some(json!("task")), None),
+            ("name", Some(json!("export-alte-rechnungen")), None),
+        ]
+    );
     let through_mcp = audit_trail(&sam, "monitor_heartbeat", renamed).await?;
     let [entry] = through_mcp.as_slice() else {
         panic!("{through_mcp:?}");
@@ -416,6 +429,7 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
         "{:?}",
         entry.actor
     );
+    assert_eq!(entry.subject.label, "nachtbericht");
 
     Ok(())
 }

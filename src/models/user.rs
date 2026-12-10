@@ -106,6 +106,15 @@ impl PrefersLocale for User {
     }
 }
 
+/// The language of the authentication package's mails for `locale`: German for every German, English otherwise.
+fn authentication_locale(locale: &Locale) -> AuthenticationLocale {
+    if locale.language() == "de" {
+        AuthenticationLocale::German
+    } else {
+        AuthenticationLocale::English
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Appearance {
@@ -205,17 +214,18 @@ impl AuthenticationUser for User {
 
     /// An account that never said speaks the installation's language, as `in_locale_of` gives it.
     fn mail_locale(&self) -> AuthenticationLocale {
-        let locale = self.preferred_locale().unwrap_or_else(|| {
-            Scope::current().map_or_else(laravel_rust_localization::locale, |scope| {
-                scope.translator().default_locale().clone()
-            })
-        });
+        self.chosen_mail_locale().unwrap_or_else(|| {
+            authentication_locale(
+                &Scope::current().map_or_else(laravel_rust_localization::locale, |scope| {
+                    scope.translator().default_locale().clone()
+                }),
+            )
+        })
+    }
 
-        if locale.tag().starts_with("de") {
-            AuthenticationLocale::German
-        } else {
-            AuthenticationLocale::English
-        }
+    /// While the account never said, the mail with a link to sign in speaks the language of the page that asked for it.
+    fn chosen_mail_locale(&self) -> Option<AuthenticationLocale> {
+        self.preferred_locale().as_ref().map(authentication_locale)
     }
 
     async fn find_by_email(email: &EmailAddress) -> laravel::Result<Option<Self>> {

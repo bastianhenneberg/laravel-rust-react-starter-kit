@@ -1,10 +1,10 @@
 //! How the application mounts the sign-in package: its own routes stay behind the package's checks, and the package's
 //! pages with secrets stay out of every cache, and the code from a sign-in link's mail answers in the application's
-//! language.
+//! language, as the mail speaks the request's where the account never chose one.
 
 use app::features::MailStatus;
 use app::http::handlers::profile;
-use app::models::User;
+use app::models::{StoredLocale, User};
 use laravel::auth::Auth;
 use laravel::mail;
 use laravel::model::create;
@@ -159,6 +159,57 @@ async fn the_code_from_the_mail_signs_in_where_the_link_was_asked_for(app: Appli
         .with_cookies_from(&signed_in)
         .await
         .assert_ok();
+
+    Ok(())
+}
+
+// An account that never chose a language gets the link in the language of the page that asked for it, not in the
+// installation's English; an account that chose keeps its language.
+#[laravel::test(app = app::testing::working)]
+async fn the_link_speaks_the_language_of_the_request_while_the_account_never_chose(
+    app: Application,
+) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let mail = mail::fake();
+    Methods::current()
+        .await?
+        .with_magic_link(MagicLink::WithSecondFactor)
+        .save_without_sudo()
+        .await?;
+    for (email, chosen) in [
+        ("ada@example.com", None),
+        ("grace@example.com", None),
+        ("linus@example.com", Some("en")),
+    ] {
+        let user = create!(User::factory() { email: email, locale: chosen.map(StoredLocale::stored) }).await?;
+        app::testing::with_second_factor(&user).await?;
+    }
+
+    for (email, language) in [
+        ("ada@example.com", "de-DE,de;q=0.9"),
+        ("grace@example.com", "en"),
+        ("linus@example.com", "de"),
+    ] {
+        app.post("/magic-link")
+            .header("accept-language", language)
+            .json(json!({ "email": email }))
+            .await
+            .assert_status(StatusCode::ACCEPTED);
+    }
+
+    for _ in 0..500 {
+        if mail.queued::<MagicLinkMail>().len() == 3 {
+            break;
+        }
+        laravel::task::sleep(20.milliseconds()).await;
+    }
+    for (email, subject) in [
+        ("ada@example.com", "Dein Link zum Anmelden"),
+        ("grace@example.com", "Your link to sign in"),
+        ("linus@example.com", "Your link to sign in"),
+    ] {
+        mail.assert_queued_where::<MagicLinkMail>(|queued| queued.has_to(email) && queued.subject() == subject);
+    }
 
     Ok(())
 }
