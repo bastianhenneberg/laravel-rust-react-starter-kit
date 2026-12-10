@@ -1,6 +1,6 @@
 use laravel_rust_permissions::{Catalog, Permission, PermissionGroup, permission};
 
-use crate::modules;
+use crate::modules::{self, Module};
 
 pub const MANAGE_ROLES: Permission = permission!("administration.roles");
 pub const MANAGE_USERS: Permission = permission!("administration.users");
@@ -39,10 +39,15 @@ pub fn declared() -> Catalog {
 /// What the forms offer and the administrator role grants: the app's permissions and those of the modules that are
 /// on. A switched-off module's permission stays stored, granting nothing until the module is back.
 pub async fn catalog() -> laravel::Result<Catalog> {
-    let modules = modules::enabled().await?;
+    let enabled = modules::enabled().await?;
+    let (on, off): (Vec<&Module>, Vec<&Module>) = modules::ALL
+        .iter()
+        .copied()
+        .partition(|module| enabled.contains(module));
 
     Ok(Catalog::new(
         APP.into_iter()
-            .chain(modules.iter().filter_map(|module| module.permission_group)),
-    ))
+            .chain(on.iter().filter_map(|module| module.permission_group)),
+    )
+    .switched_off(off.iter().filter_map(|module| module.permission_group)))
 }

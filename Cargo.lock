@@ -3325,9 +3325,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-permissions"
-version = "0.5.0"
+version = "0.5.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed3757e6c635880aa78fc1a0254e445d29475b882f8a7ac81766dbf2949d9f5c"
+checksum = "524214dec17c435c4c4fc012d61d62329c6522b1f1830d513a71240a3a55f9d5"
 dependencies = [
  "laravel-rust",
  "laravel-rust-support",

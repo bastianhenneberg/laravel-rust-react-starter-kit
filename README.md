@@ -215,11 +215,6 @@ A module is open to whoever holds its permission, and only while it is switched 
 404, its menu entry, MCP tools and permission disappear, and the administrator role no longer grants that permission.
 Its data stays, and so do the permissions people were given: they count again once the module is back on.
 
-> [!NOTE]
-> Known limitation: a role or account saved while the module is off loses that module's permission, since the form
-> saves only what it offers. The next version of `laravel-rust-permissions` keeps the permissions a form doesn't
-> offer.
-
 **Switching it off.** A super admin switches it under Super admin → Modules, for the whole installation. To start
 without it, let `enabled()` in `src/modules/notes/mod.rs` return `false`.
 

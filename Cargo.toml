@@ -62,7 +62,7 @@ laravel-rust-oauth = { version = "0.3.0", features = ["ui"] }
 laravel-rust-monitor = { version = "0.5.1", features = ["ui", "typescript", "mcp"] }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
 laravel-rust-audit = { version = "0.5.0", features = ["ui", "mcp"] }
-laravel-rust-permissions = { version = "0.5.0", features = ["ui", "typescript"] }
+laravel-rust-permissions = { version = "0.5.1", features = ["ui", "typescript"] }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
 laravel-rust-security-headers = "0.2.0"
 laravel-rust = { version = "0.3", features = ["database-postgres", "redis", "sqs"] }

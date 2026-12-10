@@ -81,8 +81,8 @@ pub fn configure() -> ApplicationBuilder {
             app.mail().extend(smtp::DRIVER, async |_app, mailer| {
                 SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
             });
-            // Replaces the permissions package's catalog of everything declared with the one of the modules that are
-            // on, built for each request...
+            // Replaces the permissions package's catalog of everything declared with one that switches off the
+            // modules that are off, built for each request...
             app.bind(async |_app| permissions::catalog().await);
         })
         .with_providers(|providers| {
