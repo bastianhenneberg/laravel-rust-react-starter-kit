@@ -1,0 +1,429 @@
+# Running the app on a server of your own
+
+This recipe puts the app on a small Hetzner Cloud server with Ubuntu 26.04 LTS, behind Caddy. The same server takes
+more apps of this kind, each on its own (section 2b). The recipe covers setting up, deploying, HTTPS, migrations, the
+queue and the scheduler, backups, logs, updates and going back to the previous version. Every step is proven in a
+throwaway copy of the server (`simulation/prove.sh`, see below) and ran on a real one.
+
+The examples call the app `myapp` at `app.example.com`; use your own names.
+
+## What the server looks like
+
+```
+Internet ──443──▶ Caddy (TLS, Let's Encrypt) ──▶ 127.0.0.1:8000  myapp-web      (service)
+                                                                myapp-queue    (service)
+                                                                myapp-schedule (timer, every minute)
+                                                                        │ Unix socket
+                                                                   PostgreSQL 18
+myapp-backup (timer, at night) ── restic ──▶ Hetzner Storage Box
+```
+
+Every further app gets the same again under its own name: its own services, port, database, folder under `/srv` and
+backup. Caddy and PostgreSQL are shared.
+
+| Where | What |
+|---|---|
+| `/srv/myapp/releases/<commit>/` | one version: the program, `public/`, `resources/views/`, `lang/` |
+| `/srv/myapp/current` | points to the running version |
+| `/srv/myapp/previous` | points to the version before it, for going back |
+| `/srv/myapp/shared/.env` | this server's settings, linked into every version |
+| `/srv/myapp/shared/storage/` | what the app writes (avatars), linked into every version |
+| `/srv/myapp/incoming/` | where the user `deploy-myapp` uploads new versions |
+| `/etc/myapp/` | the program's name, the app's port and domain (`app.env`), the backup (`backup.env`) |
+
+Nothing is built on the server. A version is a finished package: the program, with the migrations built in, and the
+built assets. So the server runs no Rust, no Node and no PHP.
+
+Two users per app:
+
+- `myapp` runs the app. It has no shell and may write only to `shared/storage`. It signs in to the database over the
+  Unix socket, so there is no database password. It gets into no other app's database and sees no other app's files.
+- `deploy-myapp` may do exactly three things with its SSH key: upload a package, deploy it and go back to the
+  previous version. The key runs only `myapp-ssh` (`command=` in `authorized_keys`): no shell, no `scp`; key and home
+  folder belong to root. Of all that, only `myapp-deploy` and `myapp-rollback` run as root. For another app it may do
+  nothing.
+
+The database and its user take the app's name with underscores for dashes (`my-app` → `my_app`).
+
+## 1. Order the server (Hetzner Console, by hand)
+
+1. **Server:** Cloud → Add server, type CX22 (2 vCPU, 4 GB), image **Ubuntu 26.04**, any location. Add your SSH key
+   for root.
+2. Turn on **Backups** for the server (7 daily images of the whole machine, +20 % on the price). That is the coarse way
+   back, next to the backups of step 6.
+3. Create a **Firewall** (Cloud → Firewalls) and assign it to the server. Incoming only TCP 22, TCP 80, TCP 443 and
+   UDP 443 (HTTP/3). On the server, `ufw` blocks the same again.
+4. **DNS:** an A and an AAAA record of the domain to the server's addresses. Caddy fetches the certificate only once
+   the domain points to the server.
+
+## 2. Set up
+
+From your own machine, in the repository:
+
+```sh
+scp -r deploy root@SERVER:/root/
+ssh root@SERVER
+```
+
+On the server:
+
+```sh
+cd /root/deploy
+ACME_EMAIL=ops@example.com ADMIN_USER=you TIMEZONE=Europe/Berlin ./setup-server.sh
+APP_NAME=myapp APP_DOMAIN=app.example.com APP_PORT=8000 \
+DEPLOY_KEY="ssh-ed25519 AAAA… ci@example" \
+    ./add-app.sh
+```
+
+`setup-server.sh` sets the server up, once per machine:
+
+- `ADMIN_USER` is your own login with `sudo`. It gets root's first SSH key, or the one in `ADMIN_KEY`. It is needed
+  because the script turns off signing in as root over SSH.
+- `TIMEZONE` sets the server's clock. The backup (03:15 to 03:30) and the restart after updates (04:00) follow it.
+  Without it the clock stays on UTC, the default of Hetzner's image.
+- The script installs PostgreSQL, Caddy (from Caddy's official repository), restic and the automatic security updates,
+  removes snapd, turns on the firewall and turns off SSH sign-in as root, with a password and with X11 forwarding.
+  An SSH connection whose other end is gone (a CI runner that died mid-upload, say) is dropped by sshd after two
+  minutes; until then it would hold its app's upload lock.
+
+`add-app.sh` sets one app up:
+
+- `APP_NAME` is its name on the server: lower case letters, digits and dashes, at most 24 characters. It names the
+  paths, services and commands (`myapp-deploy`), the system user and the database, and the deploy login
+  (`deploy-myapp`). The script refuses names the server uses itself: an existing user or folder in `/etc`
+  (`postgres`, `ssl`) and reserved ones such as `caddy` or `root`.
+- `APP_PORT` is the port the app listens on, locally only. Every app has its own.
+- `DEPLOY_KEY` is the public key that uploads this app's versions later, best one of its own for the CI. Running the
+  script again with a new key replaces it.
+- `APP_BINARY` (optional) is the program's name in the package. It defaults to `APP_NAME`, the name the package is
+  built under (section 3); a second installation of the same packages under another name sets it.
+
+The script first checks the app's Caddy site and refuses a port or a domain another app already has. Then it creates
+the users, the database, the folders, the `.env` and the services. Run a second time, neither script changes what is
+already right, so they also bring an older server up to the recipe.
+
+**Keep the root session open** and check in a second terminal that your login works: `ssh you@SERVER sudo true`.
+Only then close the root session. From now on you sign in as `ADMIN_USER`, not as root, and the commands below with
+`sudo` run under that login. Whoever holds this login's key is root (`sudo` without a password, because the login has
+none).
+
+Then fill in the mail settings (`MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS`) and the app's
+`APP_NAME`: `sudoedit /srv/myapp/shared/.env`. After every later change to the `.env`, restart the app:
+`sudo systemctl restart myapp-web myapp-queue`. `add-app.sh` generated the `APP_KEY`. **Copy it into your password
+manager:** without it, the two-factor secrets and all sessions of a restored backup can't be read.
+
+## 2b. Another app on the same server
+
+Point the new domain's DNS to the server, then from your own machine:
+
+```sh
+scp -r deploy you@SERVER:
+ssh you@SERVER
+cd deploy
+sudo env APP_NAME=second-app APP_DOMAIN=second.example.com APP_PORT=8001 DEPLOY_KEY="ssh-ed25519 AAAA… ci@example" \
+    ./add-app.sh
+```
+
+Everything else as for the first app, under its name: mail settings and `APP_NAME` in `/srv/second-app/shared/.env`,
+versions built with `deploy/build-release.sh second-app` and rolled out with `ssh deploy-second-app@SERVER upload …`
+and `… deploy …`, a `backup.env` of its own in `/etc/second-app/`.
+
+`add-app.sh`, deploying, going back and restoring one app don't stop the other: Caddy takes a new site with a reload,
+not a restart. Even a reload can drop a request that arrives at the very moment of the switch, so both scripts ask
+Caddy to compare: it reloads only when the configuration differs from the one it runs, and a run of `add-app.sh` or
+`setup-server.sh` that changes nothing leaves it alone. One app's deploy login can neither lock the other nor fill
+its disk: its incoming folder keeps only the package on its way and its checksum, at most 256 MiB, and only one upload
+runs at a time. The simulation proves this with two apps. If `add-app.sh` stops halfway, it takes a new Caddy site out
+again; a second run sets up the rest, and Caddy takes a changed site the stopped run left behind.
+
+## What Ubuntu 26.04 does differently
+
+| What | So |
+|---|---|
+| `sudo` is sudo-rs, written in Rust | Kept. `visudo` checks the recipe's rules (fixed commands, `NOPASSWD`) before they go in, and the simulation proves them with sudo-rs. |
+| `install`, `mv`, `ln` and the like are the Rust coreutils (uutils) | The scripts use only what both versions do alike. The simulation runs with uutils. |
+| sshd starts through `ssh.socket` | The script checks the configuration with `sshd -t` and reloads a running sshd; new connections take it anyway. |
+| snapd comes preinstalled | Removed and kept out with an apt pin: nothing here comes as a snap, and a second update path with a service of its own would only be attack surface. |
+| AppArmor is on | Stays on. The apps' real protection is their systemd sandbox. `sudo aa-status` on the real server shows which profiles apply; in the simulation (a container) AppArmor doesn't run. |
+
+## 3. Build a version (on your machine or in the CI)
+
+It takes Linux with Docker, git, `objdump` (binutils), zstd and sha256sum.
+
+```sh
+deploy/build-release.sh myapp
+```
+
+The script builds the current commit in Docker: the program in Rust's Debian 12 image, the assets with Node 24. The
+result is `dist/myapp-<commit>.tar.zst` with its checksum; the package Cargo.toml names is called `myapp` in it.
+
+It builds on Debian 12 because its glibc (2.36) is older than Ubuntu 26.04's (2.43). A program built against a newer
+glibc than the server's doesn't start there at all: it stops before writing a single log line. So the script checks
+the highest glibc version the program asks for and refuses a package that wants more.
+
+A working tree with changes is refused: a version is always a commit.
+
+## 4. Deploy
+
+```sh
+NAME=myapp-1a2b3c4d5e6f.tar.zst
+ssh deploy-myapp@SERVER upload $NAME < dist/$NAME
+ssh deploy-myapp@SERVER upload $NAME.sha256 < dist/$NAME.sha256
+ssh deploy-myapp@SERVER deploy $NAME
+```
+
+`myapp-deploy` does, in this order:
+
+1. copy the package into a folder for root only and check the checksum there. It is read with the rights of
+   `deploy-myapp` and at most 256 MiB: a link to someone else's file or to `/dev/zero` gets nowhere,
+2. refuse a package that holds anything but files and folders,
+3. unpack it into `releases/<commit>/` and link `.env` and `storage`,
+4. **start it once on trial** (`myapp list`): if the program doesn't fit the server, the deploy ends here,
+5. back the database up to `/var/backups/myapp/before-<commit>.dump` (the last three are kept),
+6. **migrate the database** (`migrate --force`) with the new program,
+7. switch `current` and point `previous` to the old version,
+8. restart the web server and the queue worker. The scheduler takes the new version from the next minute on; on the
+   first deploy this step also starts it, because `add-app.sh` only enables it: before the first version it would
+   have nothing to run,
+9. wait for `/up`,
+10. delete old versions but the last five.
+
+If one of steps 1 to 6 fails, `current` stays as it was and the running version keeps working. Two deploys, or a
+deploy and a rollback, never run at once. The command refuses to deploy the running version again.
+
+While the app restarts, Caddy holds requests for up to 20 seconds (`lb_try_duration`) instead of answering 502, and
+the app still finishes running requests after `SIGTERM`. In the simulation and on a real server no request went
+unanswered during a deploy.
+
+### The first super admin
+
+After the first deploy there is no user yet. `users:create` creates the first super admin and shows the link to choose
+a password with (valid for an hour). The command works only while there is no active super admin; every other account
+is made in the browser after that:
+
+```sh
+ssh you@SERVER
+cd /srv/myapp/current && sudo -u myapp ./myapp users:create you@example.com --name "Your Name"
+```
+
+Open the link in the browser, set the password and sign in. First of all, the app asks for the second factor
+(authenticator app or passkey), as it does of everyone who manages others. Another super admin is made from an
+existing account with `./myapp super-admin other@example.com`.
+
+## 5. Back to the previous version
+
+```sh
+ssh deploy-myapp@SERVER rollback
+```
+
+The command switches `current` back to `previous` and restarts. A second call goes forward again.
+
+**Migrations run forward only.** The old version runs on the newer database as long as the newer migrations only added
+something: tables, columns that may be empty, indexes. If a migration renamed or removed something, the database has
+to go back too. For that there is the state the deploy saved before migrating:
+
+```sh
+sudo myapp-restore /var/backups/myapp/before-<commit>.dump
+```
+
+`<commit>` is the version that migrated, the one you are going back from. What was written to the database since the
+deploy is lost; the command keeps the present state next to it first.
+
+## 6. Backups
+
+The backup runs every night between 03:15 and 03:30 (the timer spreads the start, so several apps don't back up at
+once):
+
+- the database as a `pg_dump`,
+- `shared/storage` with the avatars,
+- `shared/.env` with `APP_KEY` and the credentials.
+
+The backups go to a Hetzner Storage Box with restic, encrypted. Kept are 7 daily, 4 weekly and 12 monthly states.
+After every run, `restic check` checks the repository and reads 1 % of the data. On Sundays, `restic prune` cleans up
+and checks everything.
+
+Each app backs up on its own, with its own password, into a repository of its own; they share the Storage Box and its
+key. To set it up, once per server (steps 1 and 2) and per app (from step 3):
+
+1. In the Hetzner Console, create a Storage Box, turn on **SSH access** and create a sub-account for this server. It
+   is called something like `uXXXXXX-sub1`, its host `uXXXXXX-sub1.your-storagebox.de`; below it is `uXXXXXX`.
+   Turn on the Storage Box's **automatic snapshots** (daily, 7 of them). Whoever is root on the server can delete the
+   backups over SFTP; the Storage Box's snapshots are out of reach from there.
+2. On the server as root (`sudo -i`), create a key and register it with the Storage Box:
+
+   ```sh
+   ssh-keygen -t ed25519 -N "" -f /root/.ssh/storagebox
+   cat /root/.ssh/storagebox.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
+   printf 'Host storagebox\n    HostName uXXXXXX.your-storagebox.de\n    Port 23\n    User uXXXXXX\n    IdentityFile /root/.ssh/storagebox\n' >> /root/.ssh/config
+   ```
+
+3. Set the password and the target, create the repository and turn the timer on:
+
+   ```sh
+   openssl rand -base64 32 > /etc/myapp/restic-password
+   chmod 600 /etc/myapp/restic-password
+   printf 'RESTIC_REPOSITORY=sftp:storagebox:myapp\nRESTIC_PASSWORD_FILE=/etc/myapp/restic-password\n' \
+       > /etc/myapp/backup.env
+   chmod 600 /etc/myapp/backup.env
+   (set -a; . /etc/myapp/backup.env; restic init)
+   systemctl enable --now myapp-backup.timer
+   ```
+
+4. **Put the restic password into your password manager.** Without it, the backup is worthless once the server is
+   gone.
+5. Back up once by hand and look at the result: `sudo myapp-backup`.
+
+**Only to try it out, without a Storage Box:** leave out steps 1 and 2 and take a folder as the target in step 3,
+`RESTIC_REPOSITORY=/var/backups/myapp/restic-test`; the backup service may write only under `/var/backups/<app>`.
+**This is no backup:** it sits on the same disk and goes down with the server. It only shows that backing up and
+restoring (section 7) work on this server. For real use, point `backup.env` to the Storage Box afterwards and run
+`restic init` there.
+
+A failed backup shows in the journal and in `systemctl --failed`; nothing reports it yet. See "Still open" at the end.
+
+A backup whose restore was never tried isn't one. Go through section 7 once a quarter, best on a fresh server.
+
+## 7. Restore
+
+```sh
+sudo myapp-restore            # the latest state
+sudo myapp-restore 4f2a9c1e   # a given one, from: sudo sh -c 'set -a; . /etc/myapp/backup.env; restic snapshots'
+sudo myapp-restore /var/backups/myapp/before-<commit>.dump   # the database only, from before a deploy
+```
+
+The command stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
+`shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: the nightly
+backup doesn't take them along. Then it empties the database and restores it in a single transaction, then the files.
+If a step fails, the app starts again with the old state. At the end it starts the app and shows when the newest user
+was created (UTC). That tells how old the content really is, whatever the snapshot's date.
+
+The `.env` from the backup lands as `shared/.env.restored-<time>` **next to** the running one: a new server has its
+own `.env`. On a **new server**, take the `APP_KEY` from that file into the `.env` and restart
+(`sudo systemctl restart myapp-web myapp-queue`); otherwise two-factor secrets and sessions can't be read.
+
+A whole new server: steps 1, 2 and 6 (with the same restic password and the same Storage Box, without `restic init`),
+deploy a version, then `myapp-restore`. Every further app the same, under its name.
+
+## 8. Logs
+
+Every service writes to the journal, which is capped at 1 GB and three months.
+
+```sh
+journalctl -u myapp-web -f            # the app's requests and errors
+journalctl -u myapp-queue -f          # jobs, mails sent
+journalctl -u myapp-schedule          # every scheduler run
+journalctl -u myapp-backup            # the backups
+journalctl -u caddy                   # access (JSON, with tokens, codes and secrets in URLs blanked) and certificates
+systemctl list-timers 'myapp-*'       # when the scheduler and the backup ran last and run next
+```
+
+`https://DOMAIN/up` answers 200 while the app runs.
+
+## 9. Updates
+
+| What | How |
+|---|---|
+| Ubuntu security updates | automatic, `unattended-upgrades` (daily) |
+| PostgreSQL minor, restic | security updates come automatically, the rest with `sudo apt upgrade` |
+| Caddy | comes from Caddy's repository, which `unattended-upgrades` doesn't update: `sudo apt upgrade` once a month |
+| Restart after a kernel update | automatic at 04:00 server time, only when an update asks for it (`/var/run/reboot-required`). Every app starts again by itself |
+| the app | build a new version and deploy it (sections 3 and 4) |
+| PostgreSQL major (18 → 19) | only with the next Ubuntu LTS, then `pg_upgradecluster` following Ubuntu's documentation, **back up first** |
+| the recipe itself | copy `deploy/` to the server again, run `setup-server.sh` and, for each app, `add-app.sh` again |
+
+## 10. When something doesn't work
+
+| Sign | Cause and way out |
+|---|---|
+| `myapp-deploy` ends at "does it start here?" | The package doesn't fit the server, mostly because of glibc. Build with `deploy/build-release.sh`, not with `cargo build` on your own machine. |
+| The deploy ends at "migrating" | The migration failed; the old version keeps running. The error is in the deploy's output: fix the migration, build a new version. |
+| `/up` doesn't answer after the deploy | `journalctl -u myapp-web -n 50`, then `myapp-rollback`. |
+| Caddy fetches no certificate | DNS doesn't point to the server yet, or port 80 is closed in the Hetzner firewall. `journalctl -u caddy`. |
+| Links in mails point to `http://` | Check `APP_URL` in the `.env`. |
+| All visitors share one sign-in limit | A second proxy stands in front of Caddy (a load balancer, say). Its address belongs in `TRUSTED_PROXIES`, and Caddy needs `trusted_proxies`. |
+| The backup fails | `journalctl -u myapp-backup`. Often the Storage Box is full or the SSH key is missing. |
+
+## The simulation
+
+`simulation/prove.sh` proves this recipe on your own machine, without a real server. It needs Docker and a clean
+working tree.
+
+```sh
+deploy/simulation/prove.sh             # builds three versions, sets up, proves everything, cleans up
+KEEP=1 deploy/simulation/prove.sh      # keeps the containers to look around
+```
+
+The simulation is five containers:
+
+- `vps`: a fresh Ubuntu 26.04 with systemd, snapd, sudo-rs and unattended-upgrades like Hetzner's image, set up with
+  `setup-server.sh` and two apps from `add-app.sh`: `myapp` and `second-app`, a second installation of the same
+  version under another name, domain and port.
+- `pebble`: Let's Encrypt's test ACME server. Caddy fetches its certificate from it the real way, over HTTP-01 on
+  port 80.
+- `storagebox`: an SFTP server in place of the Storage Box.
+- `mailpit`: an SMTP server in place of a real mail server. It shows the queue worker really sent the mail.
+- `client`: the machine that uploads and looks at the app.
+
+It builds three versions:
+
+- `v1` is the current commit.
+- `v2` adds a trial migration.
+- `broken` has a migration that fails.
+
+It proves: HTTPS with all of the app's security headers; a restart after `kill -9`; the restart planned at 04:00 after
+an update that asks for it (and none without), and both apps after it; the scheduler running from the first deploy on;
+migrating on deploy; every request answered during a deploy; a failed deploy without consequences; queue and scheduler;
+backup and a real restore including signing in; going back; root and X11 forwarding refused over SSH; and the narrow
+rights of the deploy logins: their key runs no command of its choice and copies nothing with `scp`. For the second app
+also: it reads neither the `.env` nor the files nor the database of the first; its deploy login may do nothing to the
+first, not even if it had a shell after all: neither hold its deploy lock nor have `/dev/zero` or someone else's files
+read through links in its own incoming folder nor change what its key may do. Deploying, going back and restoring one
+app run while the other answers without a single error. Adding an app reloads Caddy, whose process stays the same;
+running `add-app.sh` or `setup-server.sh` again, with nothing to change, leaves Caddy alone, and the other app answers
+without an error meanwhile. `add-app.sh` refuses a domain or port taken twice, an invalid or taken name and a Caddy site
+Caddy doesn't read, and then leaves nothing of the app behind; if it stops later, the new Caddy site goes again. Caddy's
+admin API has no port, and only root reaches its socket. The log is in `$SIM_WORK/proof.log`.
+
+Only in the simulation, unlike on the server:
+
+- Pebble's CA is installed in the system.
+- `ACME_CA` points to Pebble.
+- Mails go to Mailpit.
+- The Storage Box listens on port 2222.
+- The restart planned for 04:00 is cancelled and done at once (restarting the container) instead of waiting for 04:00.
+
+The `vps` container runs privileged, so systemd and the services' sandbox work in it.
+
+## Decisions and their reasons
+
+There is no server policy of its own. The recipe follows common practice and names the reason and the source for every
+decision: the German BSI IT-Grundschutz (modules SYS.1.3 "Linux servers", CON.3 "Backups", OPS.1.1.3 "Patch and change
+management") and the documentation of each tool.
+
+| Decision | Reason | Source |
+|---|---|---|
+| Ubuntu 26.04 LTS | Five years of security updates, PostgreSQL 18 and restic as packages, Caddy from its repository. snapd is removed. | ubuntu.com/about/release-cycle |
+| Several apps per server, each with its own user, database and deploy login | One server carries several small apps. They are kept apart by Unix users, database rights and the systemd sandbox rather than containers: the apps are single programs, an orchestrator would only add parts. A leaked CI key hits one app only. | BSI SYS.1.3, OWASP Least Privilege |
+| Built on Debian 12 | The older glibc runs on every newer server, not the other way round. The build script checks it. | glibc backward compatibility, `objdump -T` |
+| PostgreSQL on the same server, signed in over the Unix socket (peer) | One machine is enough for a small server. Peer authentication needs no password that could lie around and leak, and the database can't be reached from outside. | PostgreSQL docs "Peer Authentication", BSI SYS.1.3 |
+| Caddy from the official repository, certificates over HTTP-01 | Fetches and renews Let's Encrypt certificates itself, speaks HTTP/2 and HTTP/3. There is no Certbot cron to forget. | caddyserver.com/docs/install, …/automatic-https |
+| Caddy's admin API only on a Unix socket in `/run/caddy` (folder 0700, socket 0600, both Caddy's user's) | A new app joins with a reload of Caddy without the others losing a request: on a real server, a restart left every app unreachable for some 5 seconds, while a reload cost at most a request arriving at the very moment of the switch. Runs that change nothing don't reload at all: `caddy reload` without `--force` compares with the configuration Caddy runs, where `systemctl reload caddy` would force it. On a port the API would be open to every local user, who could reroute traffic with it; only Caddy and root reach the socket. | caddyserver.com/docs/caddyfile/options#admin, caddyserver.com/docs/command-line#caddy-reload, systemd.exec(5) `RuntimeDirectory` |
+| Security headers come from the app, not from Caddy | One place for CSP with nonce, HSTS and the rest, the same in development and production, with tests in the app. | OWASP Secure Headers Project |
+| Tokens blanked in the access log | Reset links and signed links are credentials and don't belong in logs. | OWASP Logging Cheat Sheet |
+| systemd services with a sandbox (`hardening.conf`) | Least privilege: the app may write only to `storage`, can't gain new rights and can't run anything it wrote itself. `systemd-analyze security` gives 1.2. | systemd.exec(5), BSI SYS.1.3 |
+| New versions as finished packages, switched with a symlink, `previous` for going back | No compiler runs on the server. Switching is atomic, going back takes seconds. The database is backed up before every migration. | BSI OPS.1.1.3 (fallback for changes) |
+| SSH with keys only, no root, no X11 forwarding, an admin login of your own | No password can be guessed. Root is never reachable directly, and every login belongs to a person. Nothing on the server draws windows, so X11 forwarding would only be one more channel. | BSI SYS.1.3, CIS Ubuntu Linux Benchmark (SSH) |
+| Admin `sudo` without a password | The login has no password, only the key. Whoever has the key is root: guard it like the root password, with a passphrase. | Deliberate trade-off, BSI SYS.1.3 |
+| `deploy-<app>` with `restrict,command=` and exactly two commands through sudo | The CI can upload, deploy and roll back this one app and nothing else: the key starts only `<app>-ssh`, no shell, no `scp`, no forwarding, no terminal. Uploads go through standard input with a size limit, and a crafted package is refused. Which app a command means is in its name, not in an argument. | sshd(8) `restrict`, sudoers(5), OWASP Least Privilege |
+| `ufw` next to the Hetzner firewall | Two layers: if the cloud firewall drops away, say through a server assigned wrongly, the one on the server still protects it. | BSI SYS.1.3, CIS Ubuntu Linux Benchmark (host firewall) |
+| No VPN (Netbird or the like) in front of SSH | With key sign-in and no root, SSH on 22 is common practice. A VPN would be one more dependency when deploying from the CI. It can be added later without changing the recipe. | Trade-off |
+| `unattended-upgrades` for security updates only | Security holes close without anyone acting. Bigger changes stay a deliberate decision. | Ubuntu Server Guide "Automatic updates", BSI OPS.1.1.3 |
+| Restart after kernel updates at night, automatically, only when needed | A patched kernel takes effect only after a restart, and nobody has to remember it. 04:00 is after the backup, the apps start again by themselves, and the simulation proves both. | Ubuntu Server Guide "Automatic updates" (`Automatic-Reboot-Time`), BSI OPS.1.1.3 |
+| restic to a Storage Box, plus the Storage Box's snapshots and Hetzner backups | Three independent ways back: encrypted, versioned backups off the server, snapshots that can't be deleted from the server, and an image of the whole machine. The restore is tried. | BSI CON.3 (3-2-1 rule, protecting backups, restore tests) |
+| Kept 7 days / 4 weeks / 12 months | A mistake noticed only after weeks can still be undone, without the storage growing without end. | restic docs `forget`, BSI CON.3 |
+| The journal instead of log files, 1 GB / 3 months | One place for every service, with a fixed limit. Three months are enough to look into an incident. | journald.conf(5), BSI OPS.1.1.5 |
+
+### Still open
+
+- A failed backup shows only in the journal. Where it should be reported, by mail or through a health report, is
+  still open.

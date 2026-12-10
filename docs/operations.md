@@ -48,6 +48,12 @@ resource policies.
 - `CSP_REPORT_ONLY=true` reports without blocking, to try a changed policy before enforcing it.
 - Sonner's stylesheet is allowed by its hash. If a Sonner update changes it, `sonner-csp.test.ts` fails.
 
+## Deploying to a server
+
+[`deploy/README.md`](../deploy/README.md) runs the app on a Hetzner Cloud server with Ubuntu, behind Caddy, next to
+other apps of this kind: setting up, building and deploying a release, going back, backups and restoring. A simulation
+in Docker (`deploy/simulation/prove.sh`) proves every step without a server.
+
 ## Console commands in production
 
 Console commands (`laravel …` or `cargo run -- …`) start the whole app, the sign-in package included. Outside `local`

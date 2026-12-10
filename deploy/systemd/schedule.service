@@ -1,0 +1,7 @@
+[Unit]
+Description=@APP@: tasks due this minute
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+ExecStart=/srv/@APP@/current/@BINARY@ schedule:run

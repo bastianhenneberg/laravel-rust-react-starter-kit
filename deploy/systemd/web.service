@@ -1,0 +1,16 @@
+[Unit]
+Description=@APP@: web server
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Restarts every two seconds for as long as it takes, such as while PostgreSQL is being upgraded.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/srv/@APP@/current/@BINARY@
+Restart=on-failure
+RestartSec=2
+# The server lets running requests finish for SERVER_SHUTDOWN_TIMEOUT (20 s) after SIGTERM.
+TimeoutStopSec=30
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,4 @@
+# The recipe installs nothing as a snap; this keeps apt from bringing snapd back as a dependency.
+Package: snapd
+Pin: release a=*
+Pin-Priority: -10

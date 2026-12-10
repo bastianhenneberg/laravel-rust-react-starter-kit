@@ -1,0 +1,49 @@
+# A throwaway copy of the production setup on one machine, for prove.sh:
+#   vps         Ubuntu 26.04 with systemd, set up by setup-server.sh and add-app.sh (two apps) as a Hetzner server
+#   pebble      Let's Encrypt's test ACME server: Caddy gets its certificate the real way, over HTTP-01 on port 80
+#   storagebox  an SFTP server in place of the Hetzner Storage Box, where restic keeps the backups
+#   mailpit     an SMTP server in place of the customer's, whose mails prove.sh reads
+#   client      the machine releases are uploaded from and the app is looked at with
+name: deploy-sim
+
+services:
+    vps:
+        build: { context: ., dockerfile: vps.Dockerfile }
+        hostname: vps
+        # systemd as PID 1 and the services' sandboxing (namespaces, seccomp) need it; the container is thrown away.
+        privileged: true
+        cgroup: private
+        tmpfs: [/run, /run/lock, /tmp]
+        volumes: ['${SIM_WORK:?}:/sim:ro']
+        networks:
+            sim:
+                aliases: [myapp.test, second.test]
+
+    pebble:
+        image: ghcr.io/letsencrypt/pebble:latest
+        command: -config /sim/pebble-config.json -dnsserver 127.0.0.11:53
+        environment:
+            PEBBLE_VA_NOSLEEP: '1'
+            PEBBLE_WS_NONCEREJECT: '0'
+        volumes: ['./pebble-config.json:/sim/pebble-config.json:ro']
+        networks: [sim]
+
+    storagebox:
+        image: lscr.io/linuxserver/openssh-server:latest
+        environment:
+            USER_NAME: backup
+            PUBLIC_KEY_FILE: /sim/backup.pub
+        volumes: ['${SIM_WORK:?}:/sim:ro']
+        networks: [sim]
+
+    mailpit:
+        image: axllent/mailpit:latest
+        networks: [sim]
+
+    client:
+        build: { context: ., dockerfile: client.Dockerfile }
+        volumes: ['${SIM_WORK:?}:/sim:ro', './browser.sh:/usr/local/bin/browser:ro']
+        networks: [sim]
+
+networks:
+    sim: {}

@@ -309,7 +309,8 @@ same password anew.
 ## Operations
 
 [`docs/operations.md`](docs/operations.md) covers the settings that matter in production: encrypted sessions, the
-proxy in front of the app, sign-in limits, caching and security headers.
+proxy in front of the app, sign-in limits, caching and security headers. [`deploy/`](deploy/README.md) sets up a
+fresh Ubuntu server for one or more apps (PostgreSQL, Caddy, backups) and rolls releases out and back from CI.
 
 ## Security vulnerabilities
 

@@ -1,0 +1,19 @@
+# Caddy terminates TLS and hands every request to its app. Each app adds a file to /etc/caddy/apps (add-app.sh, from
+# deploy/app.caddy). The security headers come from the apps themselves, so no file sets any. ACME_EMAIL and ACME_CA
+# come from /etc/caddy/acme.env, written by setup-server.sh.
+{
+	# The admin API listens only on a socket in /run/caddy, a folder for Caddy's user alone: `caddy reload`
+	# takes a new site without dropping a request to the others, and no other local user can reroute traffic.
+	admin unix//run/caddy/admin.sock|0600
+	email {$ACME_EMAIL}
+	acme_ca {$ACME_CA}
+	# A request Caddy couldn't hand to its app, as while the app restarts, goes to this log rather than the site's
+	# access log, with its URI in full: the same filter as in deploy/app.caddy keeps secrets out of it.
+	log default {
+		format filter {
+			request>uri regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;]|%3f|%26|%3b)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+		}
+	}
+}
+
+import /etc/caddy/apps/*.caddy

@@ -1,0 +1,19 @@
+# One app's site, written to /etc/caddy/apps/@APP@.caddy by add-app.sh.
+@DOMAIN@ {
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:@PORT@ {
+		# While the app restarts during a deploy, requests wait for it instead of failing with 502.
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
+
+	log {
+		# Reset links and signed links carry their secret in the path or the query, and a client that gets OAuth or
+		# token handling wrong puts its code, secret or token there too: in any case, after `;` as after `&`, and
+		# percent-encoded inside another parameter.
+		format filter {
+			request>uri regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;]|%3f|%26|%3b)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+		}
+	}
+}

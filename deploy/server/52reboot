@@ -1,0 +1,6 @@
+// A kernel or library update that needs a reboot gets it at 04:00 server time (setup-server.sh, TIMEZONE), after the
+// backups (03:15), and only when /var/run/reboot-required says so. The apps' services start again on their own; a
+// login open at the time does not hold the reboot back.
+Unattended-Upgrade::Automatic-Reboot "true";
+Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+Unattended-Upgrade::Automatic-Reboot-Time "04:00";

@@ -1,0 +1,16 @@
+[Unit]
+Description=@APP@: queue worker
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Restarts every two seconds for as long as it takes, such as while PostgreSQL is being upgraded.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart=/srv/@APP@/current/@BINARY@ queue:work
+Restart=on-failure
+RestartSec=2
+# After SIGTERM a job may run out its timeout (60 s by default) and its failed hook: twice that, as the queue docs ask.
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target

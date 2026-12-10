@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Brings back the database and the uploaded files from a backup, through sudo:
+#
+#   sudo myapp-restore            # the latest snapshot
+#   sudo myapp-restore 4f2a9c1e   # a snapshot from `restic snapshots`
+#   sudo myapp-restore /var/backups/myapp/before-1a2b3c4d5e6f.dump
+#                                           # only the database, as it was before that release migrated it
+#
+# What is there now is kept next to it (a dump in /var/backups/myapp, storage.before-<time>), so a restore
+# can itself be undone. The .env is restored next to the live one, not over it: a new server has its own.
+set -euo pipefail
+
+# Installed as /usr/local/sbin/<app>-restore by add-app.sh: the name says which app, so no argument can point a sudo rule
+# at another one.
+app=${0##*/}
+app=${app%-restore}
+[[ -f /etc/$app/app.env ]] || { echo "No app $app on this server (add-app.sh)." >&2; exit 1; }
+# shellcheck source=/dev/null
+source "/etc/$app/app.env"
+user=${app//-/_}
+source=${1:-latest}
+root=/srv/$app
+dumps=/var/backups/$app
+now=$(date +%Y%m%d-%H%M%S)
+work=$(mktemp -d -p /var/tmp)
+services=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
+trap 'rm -rf -- "${work:?}"' EXIT
+
+if [[ -f $source ]]; then
+    restored_dump=$source
+    restored_shared=
+else
+    set -a
+    # shellcheck source=/dev/null
+    source "/etc/$app/backup.env"
+    set +a
+
+    echo "== fetching $source"
+    restic restore "$source" --target "$work"
+    restored_dump=$work$dumps/$user.dump
+    restored_shared=$work$root/shared
+fi
+
+echo "== stopping the app"
+systemctl stop "${services[@]}"
+# Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
+trap 'systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
+
+echo "== keeping what is there now"
+install -d -m 700 "$dumps"
+runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-restore-$now.dump"
+
+echo "== database"
+# Emptying the schema first also drops what migrations newer than the backup added; --clean alone would leave it.
+{
+    echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+    pg_restore --no-owner --file=- "$restored_dump"
+} | runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" >/dev/null
+
+if [[ -n $restored_shared ]]; then
+    echo "== files"
+    mv "$root/shared/storage" "$root/shared/storage.before-$now"
+    cp -a "$restored_shared/storage" "$root/shared/storage"
+    # A new server may have given the app's user another uid than the one the backup recorded.
+    chown -R "$user:$user" "$root/shared/storage"
+    install -o root -g "$user" -m 640 "$restored_shared/.env" "$root/shared/.env.restored-$now"
+fi
+
+echo "== starting the app"
+systemctl start "${services[@]}"
+for _ in $(seq 30); do curl -fs -o /dev/null "http://127.0.0.1:$APP_PORT/up" && break; sleep 1; done
+
+echo "== newest content in the restored database"
+runuser -u "$user" -- psql -tA "$user" -c "SELECT 'users: ' || count(*) || ', newest ' ||
+    coalesce(to_char(max(created_at), 'YYYY-MM-DD HH24:MI') || ' UTC', '-') FROM users"
+echo "   What was there before: $dumps/before-restore-$now.dump${restored_shared:+ and $root/shared/storage.before-$now}."
+echo "   Once the restore is right, delete them: they are not part of the nightly backup."
+if [[ -n $restored_shared ]]; then
+    echo "   The backup's .env is $root/shared/.env.restored-$now; on a new server copy its APP_KEY into .env and restart."
+fi

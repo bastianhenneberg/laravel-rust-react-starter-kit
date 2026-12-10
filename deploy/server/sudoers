@@ -1,0 +1,3 @@
+# The deploy user of @APP@ uploads its releases and may run these two commands as root, nothing else, and nothing of
+# another app.
+deploy-@APP@ ALL=(root) NOPASSWD: /usr/local/sbin/@APP@-deploy, /usr/local/sbin/@APP@-rollback
