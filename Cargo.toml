@@ -75,7 +75,7 @@ laravel-rust-api-tokens = { version = "0.5.1", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
 laravel-rust-authentication = { version = "0.12.0", default-features = false, features = ["ui"] }
 laravel-rust-mcp-access = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
-laravel-rust-oauth = { version = "0.4.2", features = ["ui"], optional = true }
+laravel-rust-oauth = { version = "0.4.4", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
 laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
