@@ -1,0 +1,32 @@
+{
+    "modules": {
+        "notes": "Notizen"
+    },
+    "mcp": {
+        "areas": {
+            "notes": "Notizen"
+        }
+    },
+    "notes": {
+        "title": "Notizen",
+        "new": "Neue Notiz",
+        "note": "Notiz",
+        "note_hint": "Eine Notiz, die das ganze Team liest. Wer Notizen führen darf, ändert und löscht jede Notiz.",
+        "title_field": "Titel",
+        "body": "Text",
+        "author": "Geschrieben von",
+        "updated": "Zuletzt geändert",
+        "unknown_author": "Unbekannt",
+        "search": "Titel oder Text durchsuchen",
+        "empty": "Keine Notizen gefunden.",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "created": "Notiz angelegt.",
+        "saved": "Notiz gespeichert.",
+        "deleted": "Notiz gelöscht.",
+        "delete": "Notiz löschen",
+        "delete_title": "„:title“ löschen?",
+        "delete_hint": "Die Notiz ist für alle weg. Das Änderungsprotokoll behält, was darin stand.",
+        "delete_confirm": "Löschen"
+    }
+}

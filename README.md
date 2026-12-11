@@ -178,10 +178,11 @@ says the mail works, and the steps above take mail.
 
 ### Leaving out what you don't use
 
-Three parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
+Four parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
 
 | Feature | What it brings | Without it |
 |---|---|---|
+| `notes` | The example module: the team's notes, their pages, MCP tools and right, their table and their texts | No notes page, route, MCP tool or area, module switch or right, and no page of theirs in the frontend's bundle. A database that had them keeps the table and its rows untouched, and a later build with them finds it migrated already. Tokens with their MCP area keep working in their other areas, and the area keeps its switch. Saving a role or an account in such a build drops the right `notes.manage`, which the build doesn't know, as it drops any right no code declares: a later build with them needs it granted again. |
 | `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. Saving the sign-in settings in such a build forgets that passkeys were switched on: a later build with them starts with passkeys off, until the super admin switches them on again. |
 | `redis` | Redis for cache and queue (`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) | Cache and queue in the database, as `.env.example` sets them |
 | `sqs` | Amazon SQS and Laravel Cloud's queues, through the AWS SDK | The same |
@@ -189,6 +190,12 @@ Three parts are Cargo features, all on by default. A build without one has neith
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
 the same flags, `cargo test --no-default-features`.
+
+A module's table comes with the module: its migration lives in `database/migrations/<module>/`, and its service
+provider adds it with `app.migrations().add(...)`, so a build without the module doesn't create it. The frontend
+bundles the pages that `wayfinder:generate` finds in the program, in `resources/js/wayfinder/page-modules.ts`: the
+files in git are the default build's, and for another build, run `wayfinder:generate` with its features before
+`npm run build`. `npx tsc -p tsconfig.build.json --noEmit` checks what that build's frontend reaches.
 
 The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
 `lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load them.
@@ -216,20 +223,20 @@ A new theme also needs a variant in `Theme` (`src/theme.rs`), an `@import` in `r
 ## The example module
 
 The kit comes with one module, **Notes**: a list of notes the team shares, to create, edit and delete. It is small on
-purpose. It shows every piece a module of your own needs, each where it belongs, and the tests of the module system
-use it as their subject.
+purpose. It shows every piece a module of your own needs, each where it belongs.
 
 | Piece | Where |
 |---|---|
 | The module: name, menu, icon, its switch and its routes | `src/modules/notes/mod.rs`, its line in `ALL` in `src/modules/mod.rs` |
 | Pages and their handlers | `src/modules/notes/handlers/notes.rs`, `resources/js/pages/notes/` |
-| Table and record | `database/migrations/2026_12_08_100000_create_notes_table.rs`, `src/models/note.rs` |
+| Table and record | `database/migrations/notes/`, which the module's provider adds, and `src/models/note.rs` |
 | What it does, for the pages and MCP alike | `src/actions/notes.rs` |
 | Its permission | `MANAGE_NOTES` and the group `NOTES` in `src/permissions.rs` |
 | MCP tools | `src/mcp/notes.rs`, the area `Area::Notes` in `src/mcp/mod.rs` |
 | Audit log | `impl Auditable for Note` and `.audit::<Note>()` in `src/audit.rs` |
-| Texts | the keys named after notes in `lang/de/` and `lang/en/` |
-| Tests | `tests/notes.rs`, `tests/mcp_notes.rs`, `resources/js/tests/notes/` |
+| Texts | the text set `notes`, `lang/de/notes/` and `lang/en/notes/` |
+| Tests | `tests/notes.rs`, `tests/mcp_notes.rs`, `tests/without_notes.rs`, `resources/js/tests/notes/` |
+| Leaving it out of a build | the Cargo feature `notes`, behind which every piece above sits |
 
 A module is open to whoever holds its permission, and only while it is switched on: switched off, its routes answer
 404, its menu entry, MCP tools and permission disappear, and the administrator role no longer grants that permission.
@@ -238,20 +245,27 @@ Its data stays, and so do the permissions people were given: they count again on
 **Switching it off.** A super admin switches it under Super admin → Modules, for the whole installation. To start
 without it, let `enabled()` in `src/modules/notes/mod.rs` return `false`.
 
+**Leaving it out.** Build without the feature `notes` (`default` in `Cargo.toml`, see "Leaving out what you don't
+use"): nothing of it is in the program, its texts aren't loaded and its pages aren't bundled. A database that had it
+keeps the table, and its MCP area keeps its switch. Saving a role or an account in such a build drops the right
+`notes.manage`, which the build doesn't know, as it drops any right no code declares: a later build with the notes
+needs it granted again.
+
 **Removing it.**
 
 1. Delete `src/modules/notes/` and its line in `ALL`, `src/actions/notes.rs`, `src/models/note.rs` with its line in
    `src/models/mod.rs`, `src/mcp/notes.rs`, and `resources/js/pages/notes/`.
 2. Remove `Area::Notes` from `src/mcp/mod.rs`, `MANAGE_NOTES` and `NOTES` from `src/permissions.rs`, and the note
    from `src/audit.rs`. The compiler lists what still refers to them.
-3. The table: before your first deploy, delete the migration. After it, add a migration that drops `notes`; migrations
-   only go forward.
-4. Delete the texts listed above, the note tests (`tests/notes.rs`, `tests/mcp_notes.rs` and the note parts of
-   `tests/mcp_security.rs`, `tests/control_characters.rs`, `tests/query_budgets.rs` and `tests/audit.rs`) and
-   `with_notes()` and `note_keeper()` in `src/testing.rs`. Keep `src/modules/fixture.rs`: it is a module only the tests
-   build, and the module system's tests run on it whichever modules the app has.
-5. Run `cargo run -- wayfinder:generate`, `cargo test` and `npm test`. The translations test names any text no code
-   uses any more.
+3. The table: before your first deploy, delete `database/migrations/notes/`. After it, add a migration that drops
+   `notes`; migrations only go forward.
+4. Delete the text sets `lang/*/notes/` with `"notes"` in `TEXT_SETS` (`src/app.rs`) and in `tests/languages.rs`,
+   their imports in `resources/js/lib/i18n.ts`, the fixtures `tests/fixtures/*/en/notes/`, the feature `notes` in
+   `Cargo.toml`, the note tests, the parts of other tests behind `feature = "notes"`, and `with_notes()` and
+   `note_keeper()` in `src/testing.rs`. The module system's own tests use a module of the tests,
+   `src/modules/fixture.rs`, and stay.
+5. Run `cargo run -- wayfinder:generate`, `cargo test`, `npm test` and `npm run types:check`. The translations test
+   names any text no code uses any more.
 
 **A module of your own.** Copy the pattern:
 

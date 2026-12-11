@@ -13,11 +13,13 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::mcp::Area;
-use app::models::{Note, ServiceAccount, User};
+#[cfg(feature = "notes")]
+use app::models::Note;
+use app::models::{ServiceAccount, User};
 use app::modules::fixture;
-use app::permissions::{
-    MANAGE_MCP, MANAGE_NOTES, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT,
-};
+#[cfg(feature = "notes")]
+use app::permissions::MANAGE_NOTES;
+use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT};
 use app::testing::{count_queries, mcp, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -70,6 +72,17 @@ async fn guests(app: Application) -> laravel::Result<()> {
 
 #[laravel::test(app = app::testing::working)]
 async fn users(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    user.give_permission(&USE_MCP).await?;
+
+    assert_budgets(&app, Some(&user), &[("/profile", 5)]).await;
+
+    Ok(())
+}
+
+#[cfg(feature = "notes")]
+#[laravel::test(app = app::testing::working)]
+async fn note_keepers(app: Application) -> laravel::Result<()> {
     let user = app::testing::note_keeper().await?;
     user.give_permission(&USE_MCP).await?;
     let others = User::factory().count(3).create().await?;
@@ -92,7 +105,6 @@ async fn users(app: Application) -> laravel::Result<()> {
             ("/notes", 6),
             ("/notes/create", 3),
             (&format!("/notes/{}/edit", note.id), 4),
-            ("/profile", 5),
         ],
     )
     .await;
@@ -103,7 +115,9 @@ async fn users(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = app::testing::working)]
 async fn administrators(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
+    #[cfg(feature = "notes")]
     admin.give_permission(&MANAGE_NOTES).await?;
+    #[cfg(feature = "notes")]
     app::testing::with_notes().await?;
     let sales = create!(Role { name: "Vertrieb" }).await?;
     let bob = User::factory().create().await?;
@@ -121,6 +135,7 @@ async fn administrators(app: Application) -> laravel::Result<()> {
         Some(&admin),
         &[
             // An empty list of notes has no authors to read.
+            #[cfg(feature = "notes")]
             ("/notes", 5),
             ("/profile", 6),
             ("/administration/users", 9),
@@ -224,12 +239,14 @@ async fn monitor(app: Application) -> laravel::Result<()> {
 async fn super_admins(app: Application) -> laravel::Result<()> {
     let root = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&root).await?;
+    #[cfg(feature = "notes")]
     app::testing::with_notes().await?;
 
     assert_budgets(
         &app,
         Some(&root),
         &[
+            #[cfg(feature = "notes")]
             ("/notes", 4),
             ("/profile", 5),
             ("/administration/users", 8),

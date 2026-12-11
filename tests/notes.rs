@@ -1,3 +1,7 @@
+//! The example module, in a build with the feature `notes`.
+
+#![cfg(feature = "notes")]
+
 use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::{Note, User};
@@ -346,6 +350,19 @@ async fn an_unknown_note_is_not_found(app: Application) -> laravel::Result<()> {
         .await
         .assert_not_found();
     app.delete("/notes/999999").acting_as(&olga).await.assert_not_found();
+
+    Ok(())
+}
+
+// The table came with the app's migrations before the module brought it: under the same name, a database migrated
+// then runs nothing new.
+#[laravel::test]
+async fn the_module_brings_its_table_under_the_name_of_its_first_migration(app: Application) -> laravel::Result<()> {
+    app.assert_database_has(
+        "migrations",
+        json!({ "migration": "2026_12_08_100000_create_notes_table" }),
+    )
+    .await;
 
     Ok(())
 }

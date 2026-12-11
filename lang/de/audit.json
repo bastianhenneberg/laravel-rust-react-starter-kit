@@ -53,7 +53,6 @@
         "module": "Modul",
         "feature": "Funktion",
         "role": "Rolle",
-        "note": "Notiz",
         "address": "Adresse",
         "monitor_heartbeat": "Lebenszeichen"
     },
@@ -124,17 +123,11 @@
             "magic_link": "Anmelden mit Link per Mail",
             "magic_link_minutes": "Link gilt (Minuten)",
             "new_device_mail": "Mail bei Anmeldung auf neuem Gerät",
-            "passkeys": "Passkeys",
-            "area_notes": "Bereich Notizen"
+            "passkeys": "Passkeys"
         },
         "role": {
             "name": "Name",
             "permissions": "Rechte"
-        },
-        "note": {
-            "title": "Titel",
-            "body": "Text",
-            "created_by": "Geschrieben von"
         },
         "monitor_heartbeat": {
             "kind": "Art",

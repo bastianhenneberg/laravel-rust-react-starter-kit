@@ -1,0 +1,15 @@
+{
+    "kinds": {
+        "note": "Notiz"
+    },
+    "fields": {
+        "feature": {
+            "area_notes": "Bereich Notizen"
+        },
+        "note": {
+            "title": "Titel",
+            "body": "Text",
+            "created_by": "Geschrieben von"
+        }
+    }
+}

@@ -466,6 +466,7 @@ fn flatten(prefix: &str, value: &Value, texts: &mut Vec<(String, String)>) {
 /// Whether this build has the part a text set belongs to: each set is named after its feature.
 fn built_with(set: &str) -> bool {
     match set {
+        "notes" => cfg!(feature = "notes"),
         "passkeys" => cfg!(feature = "passkeys"),
         "testing" => cfg!(feature = "testing"),
         other => panic!("lang/en/{other} is a text set of no feature this test knows"),

@@ -42,6 +42,8 @@ pub const TOKEN_PREFIX: &str = "app";
 /// The text sets under `lang/<locale>/` this build loads: each the texts of a part a build may leave out, which a
 /// build without it doesn't have.
 pub const TEXT_SETS: &[&str] = &[
+    #[cfg(feature = "notes")]
+    "notes",
     #[cfg(feature = "passkeys")]
     "passkeys",
     #[cfg(feature = "testing")]

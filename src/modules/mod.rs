@@ -15,10 +15,12 @@ use crate::models::User;
 
 #[cfg(feature = "testing")]
 pub mod fixture;
+#[cfg(feature = "notes")]
 pub mod notes;
 
 /// Every module of the app, in the order menus list them. A module is its folder and its line here.
 pub static ALL: &[&Module] = &[
+    #[cfg(feature = "notes")]
     &notes::MODULE,
     #[cfg(feature = "testing")]
     &fixture::MODULE,

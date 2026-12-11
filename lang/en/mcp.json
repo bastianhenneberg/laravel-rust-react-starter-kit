@@ -45,12 +45,7 @@
         "monitoring_switch": "Switches the monitor's recording on or off for every server.",
         "agents_list": "The agents you connected in the browser, such as Claude Code: what each may do, when it last got a token and when you have to agree again.",
         "agents_disconnect": "Disconnects a connected agent (`agent`, the `id` from `agents_list`). Its tokens stop working at once; it connects again only in the browser.",
-        "users_delete": "Deletes an account with its tokens, connected agents and sign-ins; the logs keep its name. Not your own account, and not a super admin.",
-        "notes_list": "Notes a page at a time (25 per page), the latest change first, with ID, title, text and author. Filter: search in title and text.",
-        "notes_get": "One note by its ID, with title, text, author and when it was written and last changed.",
-        "notes_create": "Writes a note with a title and an optional text.",
-        "notes_update": "Changes a note's title and text; a text left out or empty is removed.",
-        "notes_delete": "Deletes a note for everyone."
+        "users_delete": "Deletes an account with its tokens, connected agents and sign-ins; the logs keep its name. Not your own account, and not a super admin."
     },
     "roles": {
         "created": "Role created.",

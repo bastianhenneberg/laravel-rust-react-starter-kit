@@ -3,16 +3,37 @@ import { usePage } from '@inertiajs/react';
 import { vi } from 'vite-plus/test';
 
 const files = import.meta.glob<Translations>('/lang/*/*.json', { eager: true, import: 'default' });
+const sets = import.meta.glob<Translations>('/lang/*/*/*.json', { eager: true, import: 'default' });
 
 export const locales = ['de', 'en'] as const;
 
-// The translations the server shares, read from the same lang/ files...
+function layOver(lower: Translations, upper: Translations): Translations {
+    const merged = { ...lower };
+    for (const [key, value] of Object.entries(upper)) {
+        const below = merged[key];
+        merged[key] = typeof value === 'object' && typeof below === 'object' ? layOver(below, value) : value;
+    }
+
+    return merged;
+}
+
+// The translations the server shares, read from the same lang/ files: each group with the same group of every text
+// set laid over it, as the default build, which has all its features, loads them...
 function translations(locale: string): Translations {
-    return Object.fromEntries(
-        Object.entries(files)
-            .filter(([path]) => path.startsWith(`/lang/${locale}/`))
-            .map(([path, messages]) => [path.slice(`/lang/${locale}/`.length, -'.json'.length), messages]),
-    );
+    const groups: Record<string, Translations> = {};
+    const name = (path: string) => path.slice(path.lastIndexOf('/') + 1, -'.json'.length);
+    for (const [path, messages] of Object.entries(files)) {
+        if (path.startsWith(`/lang/${locale}/`)) {
+            groups[name(path)] = messages;
+        }
+    }
+    for (const [path, messages] of Object.entries(sets)) {
+        if (path.startsWith(`/lang/${locale}/`)) {
+            groups[name(path)] = layOver(groups[name(path)] ?? {}, messages);
+        }
+    }
+
+    return groups;
 }
 
 export function text(locale: string, key: string, replace?: Record<string, string | number>) {

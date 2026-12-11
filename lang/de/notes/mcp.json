@@ -1,0 +1,9 @@
+{
+    "tools": {
+        "notes_list": "Notizen seitenweise (25 je Seite), die zuletzt geänderte zuerst, mit ID, Titel, Text und Verfasser. Filter: Suche in Titel und Text.",
+        "notes_get": "Eine Notiz nach ihrer ID, mit Titel, Text, Verfasser und wann sie geschrieben und zuletzt geändert wurde.",
+        "notes_create": "Schreibt eine Notiz mit Titel und optionalem Text.",
+        "notes_update": "Ändert Titel und Text einer Notiz; ein weggelassener oder leerer Text wird entfernt.",
+        "notes_delete": "Löscht eine Notiz für alle."
+    }
+}

@@ -2,9 +2,14 @@ mod common;
 
 use app::http::handlers::{profile, service_accounts, users};
 use app::mcp::Area;
-use app::models::{Note, ServiceAccount, StoredLocale, User};
+#[cfg(feature = "notes")]
+use app::models::Note;
+use app::models::{ServiceAccount, StoredLocale, User};
+#[cfg(feature = "notes")]
 use app::modules::notes::handlers::notes;
-use app::permissions::{MANAGE_MCP, MANAGE_NOTES, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+#[cfg(feature = "notes")]
+use app::permissions::MANAGE_NOTES;
+use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -107,12 +112,20 @@ async fn names_with_control_characters_are_refused_by_the_tools(app: Application
     Ok(())
 }
 
-/// Someone who keeps the notes and the service accounts and oversees MCP, in `locale`.
+/// Someone who keeps the service accounts, and the notes in a build with them, and oversees MCP, in `locale`.
 async fn note_and_account_manager(locale: &str) -> laravel::Result<User> {
+    #[cfg(feature = "notes")]
     app::testing::with_notes().await?;
     let olga =
         create!(User::factory() { name: "Olga", locale: StoredLocale::stored(locale), password: PASSWORD }).await?;
-    for permission in [USE_MCP, MANAGE_USERS, MANAGE_NOTES, MANAGE_SERVICE_ACCOUNTS, MANAGE_MCP] {
+    for permission in [
+        USE_MCP,
+        MANAGE_USERS,
+        #[cfg(feature = "notes")]
+        MANAGE_NOTES,
+        MANAGE_SERVICE_ACCOUNTS,
+        MANAGE_MCP,
+    ] {
         olga.give_permission(&permission).await?;
     }
     app::testing::with_second_factor(&olga).await?;
@@ -122,8 +135,9 @@ async fn note_and_account_manager(locale: &str) -> laravel::Result<User> {
 
 // A NUL in a note's text or an account's description used to reach the database, which refused it with an internal
 // error and an alarm mail to every super admin. Their lines, indents and joiners stay...
+#[cfg(feature = "notes")]
 #[laravel::test]
-async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: Application) -> laravel::Result<()> {
+async fn a_notes_text_keeps_its_lines_but_no_control_characters(app: Application) -> laravel::Result<()> {
     let olga = note_and_account_manager("en").await?;
     let refused = "The text field can't contain control or invisible characters.";
 
@@ -154,6 +168,11 @@ async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: 
         .assert_invalid_messages(&[("body", refused)]);
     assert_eq!(Note::find_or_fail(note.id).await?.body, note.body);
 
+    Ok(())
+}
+
+#[laravel::test]
+async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: Application) -> laravel::Result<()> {
     let erik = note_and_account_manager("de").await?;
     let sudo = common::with_sudo(&app, &erik, PASSWORD).await;
     let refused = "Das Feld Beschreibung darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.";
@@ -185,10 +204,12 @@ async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: 
 #[laravel::test]
 async fn a_search_with_control_characters_shows_the_whole_list(app: Application) -> laravel::Result<()> {
     let olga = note_and_account_manager("en").await?;
+    #[cfg(feature = "notes")]
     Note::factory().count(2).create().await?;
     ServiceAccount::factory().count(2).create().await?;
 
     for (list, component, prop, count) in [
+        #[cfg(feature = "notes")]
         (route!(notes::index)?, "notes/Index", "notes", 2),
         (route!(users::index)?, "users/Index", "users", 1),
         (
@@ -209,13 +230,18 @@ async fn a_search_with_control_characters_shows_the_whole_list(app: Application)
     Ok(())
 }
 
+fn refused(field: &str, name: &str) -> serde_json::Value {
+    json!({ field: [format!("Das Feld {name} darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.")] })
+}
+
+#[cfg(feature = "notes")]
 #[laravel::test]
-async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app: Application) -> laravel::Result<()> {
+async fn texts_and_searches_of_notes_with_control_characters_are_refused_by_the_tools(
+    app: Application,
+) -> laravel::Result<()> {
     let olga = note_and_account_manager("de").await?;
-    let token = mcp_token(&olga, &[Area::Notes, Area::ServiceAccounts, Area::Mcp], false).await?;
+    let token = mcp_token(&olga, &[Area::Notes], false).await?;
     let note = create!(Note::factory() { body: "Milch" }).await?;
-    let import = create!(ServiceAccount::factory() { description: "Liest" }).await?;
-    let refused = |field: &str, name: &str| json!({ field: [format!("Das Feld {name} darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.")] });
 
     for (tool, arguments, field, name) in [
         (
@@ -231,6 +257,28 @@ async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app
             "Text",
         ),
         ("notes_list", json!({ "search": "a\u{0}b" }), "search", "Suche"),
+    ] {
+        let answer = mcp_call(&app, &token, tool, arguments).await;
+        assert_eq!(
+            answer["structuredContent"]["errors"],
+            refused(field, name),
+            "{tool}: {answer}"
+        );
+    }
+
+    assert_eq!(Note::query().count().await?, 1);
+    assert_eq!(Note::find_or_fail(note.id).await?.body.as_deref(), Some("Milch"));
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app: Application) -> laravel::Result<()> {
+    let olga = note_and_account_manager("de").await?;
+    let token = mcp_token(&olga, &[Area::ServiceAccounts, Area::Mcp], false).await?;
+    let import = create!(ServiceAccount::factory() { description: "Liest" }).await?;
+
+    for (tool, arguments, field, name) in [
         (
             "service_accounts_create",
             json!({ "name": "Export", "description": "a\u{0}b" }),
@@ -265,8 +313,6 @@ async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app
         );
     }
 
-    assert_eq!(Note::query().count().await?, 1);
-    assert_eq!(Note::find_or_fail(note.id).await?.body.as_deref(), Some("Milch"));
     assert_eq!(ServiceAccount::query().count().await?, 1);
     assert_eq!(
         ServiceAccount::find_or_fail(import.id).await?.description.as_deref(),

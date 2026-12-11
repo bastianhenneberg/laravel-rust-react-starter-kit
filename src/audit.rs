@@ -16,7 +16,9 @@ use serde::Serialize;
 
 use crate::features::Theme;
 use crate::mcp::{Actor, Area};
-use crate::models::{Note, ServiceAccount, User};
+#[cfg(feature = "notes")]
+use crate::models::Note;
+use crate::models::{ServiceAccount, User};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
 
@@ -86,10 +88,13 @@ pub const ACTIONS: &[Action] = &[
 ];
 
 pub fn provider() -> AuditServiceProvider<User> {
-    AuditServiceProvider::<User>::new()
+    let provider = AuditServiceProvider::<User>::new()
         .audit::<User>()
-        .audit::<ServiceAccount>()
-        .audit::<Note>()
+        .audit::<ServiceAccount>();
+    #[cfg(feature = "notes")]
+    let provider = provider.audit::<Note>();
+
+    provider
         .actions(ACTIONS)
         // How many sessions ended is a number, not a session's secret...
         .secret_names(SecretNames::default().except(["ended_sessions"]))
@@ -117,6 +122,7 @@ impl Auditable for User {
     }
 }
 
+#[cfg(feature = "notes")]
 impl Auditable for Note {
     fn audit_label(&self) -> String {
         self.title.clone()

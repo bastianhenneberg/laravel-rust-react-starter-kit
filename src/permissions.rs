@@ -8,6 +8,7 @@ pub const MANAGE_SERVICE_ACCOUNTS: Permission = permission!("administration.serv
 pub const USE_MCP: Permission = permission!("mcp.use");
 pub const MANAGE_MCP: Permission = permission!("mcp.manage");
 pub const VIEW_AUDIT: Permission = permission!("audit.view");
+#[cfg(feature = "notes")]
 pub const MANAGE_NOTES: Permission = permission!("notes.manage");
 
 /// The names of `permissions`, as MCP answers list them.
@@ -25,6 +26,7 @@ const APP: [PermissionGroup; 3] = [
     PermissionGroup::new("permissions.groups.audit", &[VIEW_AUDIT]),
 ];
 
+#[cfg(feature = "notes")]
 pub const NOTES: PermissionGroup = PermissionGroup::new("permissions.groups.notes", &[MANAGE_NOTES]);
 
 /// Every permission the code declares, whether its module is on or not: no two may share a name, and the audit log

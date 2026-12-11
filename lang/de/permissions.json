@@ -2,8 +2,7 @@
     "groups": {
         "administration": "Administration",
         "mcp": "MCP",
-        "audit": "Änderungsprotokoll",
-        "notes": "Notizen"
+        "audit": "Änderungsprotokoll"
     },
     "administration": {
         "roles": "Rollen verwalten",
@@ -16,8 +15,5 @@
     },
     "audit": {
         "view": "Änderungsprotokoll lesen"
-    },
-    "notes": {
-        "manage": "Notizen führen"
     }
 }

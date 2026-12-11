@@ -10,6 +10,8 @@ import { type Message } from './choose';
 
 import type app from '../../../lang/en/app.json';
 import type auth from '../../../lang/en/auth.json';
+import type notesApp from '../../../lang/en/notes/app.json';
+import type notesPermissionLabels from '../../../lang/en/notes/permissions.json';
 import type permissionLabels from '../../../lang/en/permissions.json';
 
 export type Translations = { [key: string]: string | Translations };
@@ -39,12 +41,14 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
           : Keys<Group[Key], `${Prefix}.${Key}`, Leaf>;
 }[keyof Group & string];
 
-// The groups the server shares with every page (see `handle_inertia_requests.rs`) and the packages' own
-// wording; a misspelled key fails the type check...
+// The groups the server shares with every page (see `handle_inertia_requests.rs`), with what the text sets of the
+// features lay over them, and the packages' own wording; a misspelled key fails the type check...
 export type TranslationKey =
     | Keys<typeof app, 'app', 'text'>
+    | Keys<typeof notesApp, 'app', 'text'>
     | Keys<typeof auth, 'auth', 'text'>
     | Keys<typeof permissionLabels, 'permissions', 'text'>
+    | Keys<typeof notesPermissionLabels, 'permissions', 'text'>
     | PermissionsToast
     | McpToast
     | MonitorToast

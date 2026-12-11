@@ -11,6 +11,19 @@ use laravel_rust_permissions::HasPermissions;
 
 const PASSWORD: &str = "ein-langes-passwort";
 
+// The areas a token can be given, in their order: a renamed or moved one changes what tokens carry.
+const AREAS: &[&str] = &[
+    "profile",
+    "users",
+    "roles",
+    "service_accounts",
+    "mcp",
+    "super_admin",
+    "audit",
+    #[cfg(feature = "notes")]
+    "notes",
+];
+
 #[laravel::test]
 async fn only_the_super_admin_switches_mcp(app: Application) -> laravel::Result<()> {
     let switched = json!({ "enabled": false, "areas": {} });
@@ -49,7 +62,7 @@ async fn the_super_admin_switches_mcp_and_its_areas(app: Application) -> laravel
         .assert_inertia()
         .component("vendor/mcp-access/Settings")
         .equals("enabled", true)
-        .has_count("areas", 8)
+        .has_count("areas", AREAS.len())
         .equals(
             "areas.0",
             json!({ "name": "profile", "label": "app.mcp.areas.profile", "state": "on" }),
@@ -223,22 +236,14 @@ async fn only_a_super_admin_token_reads_the_switches(app: Application) -> larave
     }
 
     let read = app::testing::mcp_call(&app, &whole, "mcp_settings_get", json!({})).await;
-    assert_eq!(
-        read["structuredContent"],
-        json!({
-            "enabled": true,
-            "areas": [
-                { "name": "profile", "state": "on" },
-                { "name": "users", "state": "read_only" },
-                { "name": "roles", "state": "on" },
-                { "name": "service_accounts", "state": "on" },
-                { "name": "mcp", "state": "on" },
-                { "name": "super_admin", "state": "on" },
-                { "name": "audit", "state": "on" },
-                { "name": "notes", "state": "on" },
-            ],
+    let areas: Vec<serde_json::Value> = AREAS
+        .iter()
+        .map(|&name| {
+            let state = if name == "users" { "read_only" } else { "on" };
+            json!({ "name": name, "state": state })
         })
-    );
+        .collect();
+    assert_eq!(read["structuredContent"], json!({ "enabled": true, "areas": areas }));
 
     Ok(())
 }

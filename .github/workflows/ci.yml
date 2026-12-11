@@ -90,9 +90,10 @@ jobs:
               env:
                   APP_ENV: testing
 
-    # The app without the features a build may leave out (passkeys, redis, sqs; README, "Leaving out what you don't
-    # use"): it lints and passes its tests, and none of their crates is in its tree. Only passkeys has code of the app
-    # behind it, so this and the Rust job see both of its sides. scripts/like-ci.sh rust-minimum runs it locally.
+    # The app without the features a build may leave out (notes, passkeys, redis, sqs; README, "Leaving out what you
+    # don't use"): it lints and passes its tests, none of their crates is in its tree, and its frontend builds without
+    # their pages. Notes and passkeys have code of the app behind them, so this and the Rust job see both of their
+    # sides. scripts/like-ci.sh rust-minimum runs it locally.
     rust-minimum:
         name: Rust (minimum)
         runs-on: ubuntu-latest
@@ -148,6 +149,24 @@ jobs:
               run: |
                   tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
                   if grep -E '^(webauthn-rs|redis|aws-sdk-sqs) ' <<< "$tree"; then exit 1; fi
+
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+
+            # wayfinder writes the routes, page props and page modules of this program, so the pages of the features
+            # it leaves out drop out of what app.tsx reaches: that must type-check (tsconfig.build.json leaves the
+            # pages to page-modules.ts) and build. The files in git stay the default build's, which the Frontend job
+            # checks.
+            - name: The frontend of this build
+              env:
+                  APP_ENV: testing
+              run: |
+                  cargo run --quiet --no-default-features -- wayfinder:generate
+                  npm ci
+                  npx tsc -p tsconfig.build.json --noEmit
+                  npm run build
 
     # The newest stable, which .github/rust-version will be raised to: a new clippy lint or a changed test shows
     # up here as a warning before it matters, without turning main red.

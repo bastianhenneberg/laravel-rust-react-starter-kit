@@ -21,7 +21,10 @@ use crate::http::toast::INERTIA_FLASH;
 use crate::mcp::Area;
 use crate::models::User;
 use crate::modules::fixture::{self, USE_FIXTURE};
-use crate::modules::{self, Module, notes};
+#[cfg(feature = "notes")]
+use crate::modules::notes;
+use crate::modules::{self, Module};
+#[cfg(feature = "notes")]
 use crate::permissions::MANAGE_NOTES;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -128,6 +131,7 @@ pub async fn fresh(user: &User) -> laravel::Result<User> {
 
 /// Switches the example module on, where an app with modules of its own keeps it off, without a line in the audit
 /// log that would differ between the two.
+#[cfg(feature = "notes")]
 pub async fn with_notes() -> laravel::Result<()> {
     laravel::feature::activate(notes::MODULE.switch_flag()?).await?;
     // Writing once more for everyone stores the same and forgets what the test remembers of it, so a check after
@@ -138,6 +142,7 @@ pub async fn with_notes() -> laravel::Result<()> {
 }
 
 /// A user who keeps notes, with the notes switched on.
+#[cfg(feature = "notes")]
 pub async fn note_keeper() -> laravel::Result<User> {
     let user = User::factory().create().await?;
     user.give_permission(&MANAGE_NOTES).await?;
@@ -147,7 +152,7 @@ pub async fn note_keeper() -> laravel::Result<User> {
     Ok(user)
 }
 
-/// Switches the tests' own module on, as [`with_notes`] does the notes.
+/// Switches the tests' own module on, without a line in the audit log.
 pub async fn with_fixture() -> laravel::Result<()> {
     laravel::feature::activate(fixture::MODULE.switch_flag()?).await?;
     laravel::feature::everyone()

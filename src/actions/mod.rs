@@ -1,6 +1,7 @@
 pub mod current_password;
 pub mod email_change;
 pub mod mcp;
+#[cfg(feature = "notes")]
 pub mod notes;
 pub mod profile;
 pub mod registration;

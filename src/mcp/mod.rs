@@ -2,6 +2,7 @@
 
 mod actor;
 mod agents;
+#[cfg(feature = "notes")]
 mod notes;
 mod overview;
 #[cfg(feature = "passkeys")]
@@ -36,7 +37,7 @@ pub use self::actor::{Acting, Actor};
 use crate::actions::mcp::Oversight;
 use crate::app::translate_errors;
 use crate::models::{SERVICE_ACCOUNT, ServiceAccount, User, hidden_from};
-use crate::permissions::{MANAGE_MCP, MANAGE_NOTES, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 use laravel_rust_authentication::security_log::Reader;
 use laravel_rust_authentication::two_factor;
 
@@ -54,6 +55,7 @@ pub enum Area {
     /// Shows who changed what, everyone's changes, so a token for everyday work doesn't reach it unless ticked.
     Audit,
     /// The example module's notes, while the module is switched on.
+    #[cfg(feature = "notes")]
     Notes,
 }
 
@@ -66,6 +68,7 @@ impl McpArea for Area {
         Area::Mcp,
         Area::SuperAdmin,
         Area::Audit,
+        #[cfg(feature = "notes")]
         Area::Notes,
     ];
 
@@ -78,6 +81,7 @@ impl McpArea for Area {
         const MCP: Ability = Ability::new("mcp", "app.mcp.areas.mcp");
         const SUPER_ADMIN: Ability = Ability::new("super_admin", "app.mcp.areas.super_admin");
         const AUDIT: Ability = Ability::new("audit", "app.mcp.areas.audit");
+        #[cfg(feature = "notes")]
         const NOTES: Ability = Ability::new("notes", "app.mcp.areas.notes").preselected();
 
         match self {
@@ -88,14 +92,17 @@ impl McpArea for Area {
             Area::Mcp => MCP,
             Area::SuperAdmin => SUPER_ADMIN,
             Area::Audit => AUDIT,
+            #[cfg(feature = "notes")]
             Area::Notes => NOTES,
         }
     }
 }
 
 /// The notes are there for who holds their right, while their module is switched on, as in the browser.
+#[cfg(feature = "notes")]
 async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {
-    Ok(crate::modules::notes::MODULE.is_enabled().await? && holder.has_permission(&MANAGE_NOTES).await?)
+    Ok(crate::modules::notes::MODULE.is_enabled().await?
+        && holder.has_permission(&crate::permissions::MANAGE_NOTES).await?)
 }
 
 /// `actor` as the token may act. Without the opt-in area `super_admin`, a super admin works as a customer
@@ -202,10 +209,15 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(super_admin::McpSettingsGet),
         Arc::new(super_admin::MonitoringGet),
         Arc::new(super_admin::MonitoringSwitch),
+        #[cfg(feature = "notes")]
         Arc::new(notes::List),
+        #[cfg(feature = "notes")]
         Arc::new(notes::Get),
+        #[cfg(feature = "notes")]
         Arc::new(notes::Create),
+        #[cfg(feature = "notes")]
         Arc::new(notes::Update),
+        #[cfg(feature = "notes")]
         Arc::new(notes::Delete),
     ];
     tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
@@ -270,6 +282,7 @@ impl McpHolder for User {
             Area::Mcp => self.has_permission(&MANAGE_MCP).await?,
             Area::SuperAdmin => self.is_super_admin,
             Area::Audit => self.may_read_audit().await?,
+            #[cfg(feature = "notes")]
             Area::Notes => may_keep_notes(self).await?,
         })
     }
@@ -349,6 +362,7 @@ impl McpHolder for ServiceAccount {
             Area::ServiceAccounts => self.has_permission(&MANAGE_SERVICE_ACCOUNTS).await?,
             Area::Mcp => self.has_permission(&MANAGE_MCP).await?,
             Area::SuperAdmin => self.may_act_as_super_admin,
+            #[cfg(feature = "notes")]
             Area::Notes => may_keep_notes(self).await?,
         })
     }

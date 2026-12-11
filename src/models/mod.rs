@@ -1,7 +1,9 @@
+#[cfg(feature = "notes")]
 mod note;
 mod service_account;
 mod user;
 
+#[cfg(feature = "notes")]
 pub use note::{Note, NoteFactory};
 
 pub use service_account::{

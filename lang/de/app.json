@@ -1,7 +1,4 @@
 {
-    "modules": {
-        "notes": "Notizen"
-    },
     "nav": {
         "modules": "Module",
         "roles": "Rollen",
@@ -232,8 +229,7 @@
             "mcp": "MCP-Übersicht",
             "super_admin": "Super-Admin",
             "audit": "Änderungsprotokoll",
-            "service_accounts": "Dienstkonten",
-            "notes": "Notizen"
+            "service_accounts": "Dienstkonten"
         },
         "area_states": {
             "on": "An",
@@ -343,27 +339,5 @@
         "nothing_deleted": "Nichts gelöscht; :email bleibt.",
         "user_deleted": ":email ist gelöscht."
     },
-    "close": "Schließen",
-    "notes": {
-        "title": "Notizen",
-        "new": "Neue Notiz",
-        "note": "Notiz",
-        "note_hint": "Eine Notiz, die das ganze Team liest. Wer Notizen führen darf, ändert und löscht jede Notiz.",
-        "title_field": "Titel",
-        "body": "Text",
-        "author": "Geschrieben von",
-        "updated": "Zuletzt geändert",
-        "unknown_author": "Unbekannt",
-        "search": "Titel oder Text durchsuchen",
-        "empty": "Keine Notizen gefunden.",
-        "save": "Speichern",
-        "cancel": "Abbrechen",
-        "created": "Notiz angelegt.",
-        "saved": "Notiz gespeichert.",
-        "deleted": "Notiz gelöscht.",
-        "delete": "Notiz löschen",
-        "delete_title": "„:title“ löschen?",
-        "delete_hint": "Die Notiz ist für alle weg. Das Änderungsprotokoll behält, was darin stand.",
-        "delete_confirm": "Löschen"
-    }
+    "close": "Schließen"
 }

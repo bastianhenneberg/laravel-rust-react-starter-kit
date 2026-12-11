@@ -2,8 +2,7 @@
     "groups": {
         "administration": "Administration",
         "mcp": "MCP",
-        "audit": "Audit log",
-        "notes": "Notes"
+        "audit": "Audit log"
     },
     "administration": {
         "roles": "Manage roles",
@@ -16,8 +15,5 @@
     },
     "audit": {
         "view": "Read the audit log"
-    },
-    "notes": {
-        "manage": "Keep notes"
     }
 }

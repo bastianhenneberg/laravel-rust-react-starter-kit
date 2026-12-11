@@ -276,6 +276,7 @@ async fn no_mcp_tool_resets_a_factor(app: Application) -> laravel::Result<()> {
     let bob = mcp_user("Bob").await?;
     second_factor_on(&bob).await?;
     // Every module on, so every tool is there to be looked at.
+    #[cfg(feature = "notes")]
     app::testing::with_notes().await?;
     let token = mcp_token(&root, Area::ALL, false).await?;
 

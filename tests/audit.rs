@@ -6,7 +6,9 @@ use app::audit::{ACTIONS, MODULE_SWITCHED};
 use app::features::MailStatus;
 use app::http::handlers::{super_admin::modules, users};
 use app::mcp::Area;
-use app::models::{Note, ServiceAccount, StoredLocale, User};
+#[cfg(feature = "notes")]
+use app::models::Note;
+use app::models::{ServiceAccount, StoredLocale, User};
 use app::modules::fixture;
 use app::permissions::{MANAGE_USERS, USE_MCP, VIEW_AUDIT};
 use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, mcp_tools, with_second_factor};
@@ -353,6 +355,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
                 .collect(),
         ),
         ("role", owned(&["name", "permissions"])),
+        #[cfg(feature = "notes")]
         (Note::META.morph, owned(&Note::audited().names())),
         // A sign of life the monitor stops watching.
         ("monitor_heartbeat", owned(&["kind", "name"])),
@@ -401,14 +404,23 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     );
     wanted.sort();
 
+    // The group as this build loads it: `lang/<language>/audit.json` and the same group of each of its text sets.
     for language in ["de", "en"] {
-        let path = format!("{}/lang/{language}/audit.json", env!("CARGO_MANIFEST_DIR"));
-        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let lang = format!("{}/lang/{language}", env!("CARGO_MANIFEST_DIR"));
         let mut keys = Vec::new();
-        leaves(&texts, "audit", &mut keys);
+        for path in std::iter::once(format!("{lang}/audit.json"))
+            .chain(app::TEXT_SETS.iter().map(|set| format!("{lang}/{set}/audit.json")))
+        {
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let texts: serde_json::Value = serde_json::from_str(&text).unwrap();
+            leaves(&texts, "audit", &mut keys);
+        }
         keys.sort();
+        keys.dedup();
 
-        assert_eq!(keys, wanted, "lang/{language}/audit.json");
+        assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
     }
 }
 

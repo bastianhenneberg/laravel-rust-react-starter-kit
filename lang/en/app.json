@@ -1,7 +1,4 @@
 {
-    "modules": {
-        "notes": "Notes"
-    },
     "nav": {
         "modules": "Modules",
         "roles": "Roles",
@@ -232,8 +229,7 @@
             "mcp": "MCP overview",
             "super_admin": "Super admin",
             "audit": "Audit log",
-            "service_accounts": "Service accounts",
-            "notes": "Notes"
+            "service_accounts": "Service accounts"
         },
         "area_states": {
             "on": "On",
@@ -343,27 +339,5 @@
         "nothing_deleted": "Nothing deleted; :email stays.",
         "user_deleted": ":email is deleted."
     },
-    "close": "Close",
-    "notes": {
-        "title": "Notes",
-        "new": "New note",
-        "note": "Note",
-        "note_hint": "A note the whole team reads. Whoever may keep notes changes and deletes every note.",
-        "title_field": "Title",
-        "body": "Text",
-        "author": "Written by",
-        "updated": "Last changed",
-        "unknown_author": "Unknown",
-        "search": "Search title or text",
-        "empty": "No notes found.",
-        "save": "Save",
-        "cancel": "Cancel",
-        "created": "Note created.",
-        "saved": "Note saved.",
-        "deleted": "Note deleted.",
-        "delete": "Delete note",
-        "delete_title": "Delete “:title”?",
-        "delete_hint": "The note is gone for everyone. The audit log keeps what it said.",
-        "delete_confirm": "Delete"
-    }
+    "close": "Close"
 }

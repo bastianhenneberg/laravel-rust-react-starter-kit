@@ -7,7 +7,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.id();
             table.string("title");
             table.text("body").nullable();
-            table.foreign_id("created_by").nullable().references("users").null_on_delete();
+            table
+                .foreign_id("created_by")
+                .nullable()
+                .references("users")
+                .null_on_delete();
             table.timestamps();
 
             // The list shows the latest change first, its ties by id.

@@ -1,0 +1,9 @@
+{
+    "tools": {
+        "notes_list": "Notes a page at a time (25 per page), the latest change first, with ID, title, text and author. Filter: search in title and text.",
+        "notes_get": "One note by its ID, with title, text, author and when it was written and last changed.",
+        "notes_create": "Writes a note with a title and an optional text.",
+        "notes_update": "Changes a note's title and text; a text left out or empty is removed.",
+        "notes_delete": "Deletes a note for everyone."
+    }
+}

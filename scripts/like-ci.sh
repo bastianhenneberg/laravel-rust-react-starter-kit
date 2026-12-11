@@ -212,10 +212,17 @@ job_frontend() {
         '
 }
 
+# Node in an image of Rust, as a runner with setup-node has both.
+node_layers=(
+    'COPY --from=node /usr/local/bin/node /usr/local/bin/node'
+    'COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules'
+    'RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx'
+)
+
 # The steps of ci.yml's Rust job with the Rust $1, against the Postgres the job has as its service; $2 instead of the
-# Rust job's steps, for another job with the same tools.
+# Rust job's steps, for another job with the same tools, and $3 `node` for one that sets up Node as well.
 rust_job() {
-    local version=$1 image="$name:$1"
+    local version=$1 image="$name:$1${3:+-$3$node}"
     local checks=${2:-'
             step cargo fmt --all --check
             step cargo clippy --workspace --all-targets -- -D warnings
@@ -223,14 +230,17 @@ rust_job() {
             step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
         '}
     fresh_copy "$work/rust-$version"
-    printf 'FROM rust:%s\nRUN rustup component add rustfmt clippy\n' "$version" |
-        docker build -q -t "$image" - >/dev/null
+    if [[ ${3-} == node ]]; then
+        printf '%s\n' "FROM node:$node AS node" "FROM rust:$version" "${node_layers[@]}"
+    else
+        echo "FROM rust:$version"
+    fi | { cat; echo 'RUN rustup component add rustfmt clippy'; } | docker build -q -t "$image" - >/dev/null
     start_postgres "rust-$version" -e POSTGRES_PASSWORD=password -e POSTGRES_DB=laravel
     mkdir -p "$cache/$version/cargo" "$cache/$version/target"
     container --network "container:$run-postgres-rust-$version" -v "$work/rust-$version:/work" -w /work \
-        -v "$cache/$version/cargo:/cache/cargo" -v "$cache/$version/target:/cache/target" \
+        -v "$cache/$version/cargo:/cache/cargo" -v "$cache/$version/target:/cache/target" -v "$cache/npm:/cache/npm" \
         -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
-        -e CARGO_INCREMENTAL=0 -e CARGO_PROFILE_DEV_DEBUG=0 \
+        -e CARGO_INCREMENTAL=0 -e CARGO_PROFILE_DEV_DEBUG=0 -e npm_config_cache=/cache/npm \
         -e DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel "$image" \
         bash -euo pipefail -c "$steps"'
             rustc --version
@@ -241,8 +251,8 @@ job_rust() {
     rust_job "$rust_version"
 }
 
-# CI's Rust (minimum) job: the app without the features a build may leave out, linted and tested, and none of their
-# crates in its tree.
+# CI's Rust (minimum) job: the app without the features a build may leave out, linted and tested, none of their
+# crates in its tree, and its frontend type-checked and built without their pages.
 job_rust_minimum() {
     rust_job "$rust_version" '
             step cargo clippy --workspace --all-targets --no-default-features -- -D warnings
@@ -250,16 +260,18 @@ job_rust_minimum() {
             echo "== none of the crates the features bring"
             tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
             if grep -E "^(webauthn-rs|redis|aws-sdk-sqs) " <<< "$tree"; then exit 1; fi
-        '
+            echo "== the frontend of this build"
+            step env APP_ENV=testing cargo run --quiet --no-default-features -- wayfinder:generate
+            step npm ci
+            step npx tsc -p tsconfig.build.json --noEmit
+            step npm run build
+        ' node
 }
 
 # Rust and Node in one image, as the Setup job's runner has both.
 rust_node_image() {
     local image="$name-setup:$rust_version-node$node"
-    printf '%s\n' "FROM node:$node AS node" "FROM rust:$rust_version" \
-        'COPY --from=node /usr/local/bin/node /usr/local/bin/node' \
-        'COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules' \
-        'RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx' |
+    printf '%s\n' "FROM node:$node AS node" "FROM rust:$rust_version" "${node_layers[@]}" |
         docker build -q -t "$image" - >/dev/null
     echo "$image"
 }
@@ -367,7 +379,7 @@ note() {
 
 images=()
 for id in "${jobs[@]}"; do
-    case $id in dependencies | frontend | setup | drift) images+=("node:$node") ;; esac
+    case $id in dependencies | frontend | setup | drift | rust-minimum) images+=("node:$node") ;; esac
     case $id in rust | setup | rust-stable | rust-minimum) images+=("$postgres") ;; esac
 done
 echo "== like-ci: Rust $rust_version, Node $node, $postgres, cargo-shear $shear, cargo-deny-action@${deny_action:0:7}"
