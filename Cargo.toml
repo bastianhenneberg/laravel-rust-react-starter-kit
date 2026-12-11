@@ -65,7 +65,7 @@ laravel-rust-authentication = { version = "0.12.0", default-features = false, fe
 laravel-rust-mcp-access = { version = "0.6.0", features = ["ui", "typescript"] }
 laravel-rust-oauth = { version = "0.4.0", features = ["ui"] }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.6.0", features = ["ui", "typescript", "mcp"] }
+laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript", "mcp"] }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
 laravel-rust-audit = { version = "0.6.0", features = ["ui", "mcp"] }
 laravel-rust-permissions = { version = "0.6.0", features = ["ui", "typescript"] }
@@ -75,7 +75,7 @@ laravel-rust = { version = "0.3", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
 laravel-rust-devtools = "0.6.0"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
-laravel-rust-wayfinder = "0.3.2"
+laravel-rust-wayfinder = "0.3.3"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

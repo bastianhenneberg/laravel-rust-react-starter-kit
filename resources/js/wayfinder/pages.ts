@@ -785,7 +785,8 @@ status: MonitorIssueStatus,
 kind: MonitorIssueKind | null, };
 
 /**
- * The monitor's pages, for the tabs between them.
+ * The monitor's pages, for the tabs between them. A page sends them as `tabs`: an application shares `links`
+ * with every page for its layout, and a page's prop of the same name would take its place.
  */
 export type MonitorLinks = { 
 /**
@@ -1713,8 +1714,8 @@ export type VendorMcpAccessTokens = {
 export type VendorMonitorHeartbeats = {
     /** The scheduler first, then the queues and the tasks, each by name. */
     heartbeats: Array<MonitorListedHeartbeat>;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** One error group with its hourly history. */
@@ -1727,8 +1728,8 @@ export type VendorMonitorIssue = {
     hours: Array<MonitorIssueHour>;
     /** Where the group is resolved, with `POST`, and opened again, with `DELETE`. */
     resolution: string;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The error groups. */
@@ -1743,8 +1744,8 @@ export type VendorMonitorIssues = {
     statuses: [MonitorIssueStatus, MonitorIssueStatus, MonitorIssueStatus];
     /** The kinds to choose from. */
     kinds: [MonitorIssueKind, MonitorIssueKind, MonitorIssueKind];
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The jobs with their percentiles, and the groups of failed jobs. */
@@ -1755,16 +1756,16 @@ export type VendorMonitorJobs = {
     failing: Array<MonitorListedIssue>;
     /** What the report was asked for. */
     query: MonitorReportQuery;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The front page: the figures of a period. */
 export type VendorMonitorOverview = {
     /** The figures of the period asked for. */
     overview: MonitorOverview;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The slow queries. */
@@ -1773,8 +1774,8 @@ export type VendorMonitorQueries = {
     queries: Array<MonitorSlowQuery>;
     /** What the report was asked for. */
     query: MonitorReportQuery;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The routes with their percentiles. */
@@ -1783,8 +1784,8 @@ export type VendorMonitorRoutes = {
     routes: Array<MonitorTiming>;
     /** What the report was asked for. */
     query: MonitorReportQuery;
-    /** The tabs to the other pages. */
-    links: MonitorLinks;
+    /** The tabs to the monitor's pages. */
+    tabs: MonitorLinks;
 };
 
 /** The page of a request that can't go back to its client. */

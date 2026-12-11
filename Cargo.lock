@@ -3259,9 +3259,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "154b0c888b7cbca04fdc6702d52b4157a4cf7f997827cd5d9369852c6749e4c7"
+checksum = "8c5bbaa03f2f44f83853e1271b8ba2add3ab336923b9299bb44405a99ebc5b12"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3528,9 +3528,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-wayfinder"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "79ca5c5fd8b672eef567bc2fd0e365aeeecc9fb0127663477d60b8e9a55fb1b8"
+checksum = "781422a0881646cae4776b25c7747e59de829429b89c670b6cddb4e58aaf0b39"
 dependencies = [
  "icu_normalizer",
  "inventory",
