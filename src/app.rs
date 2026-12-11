@@ -44,6 +44,8 @@ pub const TOKEN_PREFIX: &str = "app";
 pub const TEXT_SETS: &[&str] = &[
     #[cfg(feature = "passkeys")]
     "passkeys",
+    #[cfg(feature = "testing")]
+    "testing",
 ];
 
 /// Every message translated under `validation.<name>`: the app's own and those the packages name themselves.

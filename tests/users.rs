@@ -16,7 +16,7 @@ use laravel::mail;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
-use laravel_rust_permissions::{HasPermissions, Role};
+use laravel_rust_permissions::{HasPermissions, PermissionGroup, Role};
 
 async fn administrator() -> laravel::Result<User> {
     let user = User::factory().create().await?;
@@ -1246,7 +1246,7 @@ async fn a_super_admin_is_marked_and_only_super_admins_get_the_switch(app: Appli
 
 #[laravel::test]
 async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Application) -> laravel::Result<()> {
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
     let administrators = create!(Role {
         name: "Administrator",
         is_system: true,
@@ -1282,24 +1282,26 @@ async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Ap
         .assert_inertia()
         .component("vendor/authentication/Security");
     app::testing::with_second_factor(&ada).await?;
+    let mut every = vec![
+        "administration.users",
+        "administration.roles",
+        "administration.service_accounts",
+        "mcp.use",
+        "mcp.manage",
+        "audit.view",
+    ];
+    for module in app.scope(app::modules::enabled).await? {
+        every.extend(names(
+            module.permission_group.iter().flat_map(PermissionGroup::permissions),
+        ));
+    }
     app.get(route!(users::edit, &ada)?)
         .acting_as(&ada)
         .await
         .assert_inertia()
         .equals("access.assigned", json!([administrators.id]))
         .equals("access.roles.0.name", "Administrator")
-        .equals(
-            "access.roles.0.permissions",
-            json!([
-                "administration.users",
-                "administration.roles",
-                "administration.service_accounts",
-                "mcp.use",
-                "mcp.manage",
-                "audit.view",
-                "notes.manage"
-            ]),
-        );
+        .equals("access.roles.0.permissions", json!(every));
 
     Ok(())
 }

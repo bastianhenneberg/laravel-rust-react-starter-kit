@@ -5,7 +5,7 @@ use app::http::handlers::profile;
 use app::http::handlers::super_admin::{modules, test_mail};
 use app::mail::SignInSettingOpened;
 use app::models::{StoredLocale, User};
-use app::modules::{self as app_modules, notes};
+use app::modules::{self as app_modules, fixture};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use laravel::db;
 use laravel::mail;
@@ -27,14 +27,14 @@ async fn guests_find_no_super_admin_area_and_switch_nothing(app: Application) ->
     ] {
         app.get(path).await.assert_not_found();
     }
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .json(json!({ "enabled": false }))
         .await
         .assert_not_found();
 
-    assert!(notes::MODULE.is_enabled().await?);
+    assert!(fixture::MODULE.is_enabled().await?);
 
     Ok(())
 }
@@ -97,7 +97,7 @@ async fn customer_administrators_neither_find_the_area_nor_switch(app: Applicati
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
     admin.give_permission(&MANAGE_ROLES).await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
     app.get(route!(profile::edit)?)
         .acting_as(&admin)
@@ -111,13 +111,13 @@ async fn customer_administrators_neither_find_the_area_nor_switch(app: Applicati
         .await
         .assert_not_found();
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&admin)
         .json(json!({ "enabled": false }))
         .await
         .assert_not_found();
 
-    assert!(notes::MODULE.is_enabled().await?);
+    assert!(fixture::MODULE.is_enabled().await?);
 
     Ok(())
 }
@@ -126,8 +126,8 @@ async fn customer_administrators_neither_find_the_area_nor_switch(app: Applicati
 async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::Result<()> {
     let user = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&user).await?;
-    app::testing::with_notes().await?;
-    let notes = position_of_notes();
+    app::testing::with_fixture().await?;
+    let fixture = position_of_fixture();
 
     app.get(route!(profile::edit)?)
         .acting_as(&user)
@@ -143,10 +143,10 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
         .assert_inertia()
         .component("super-admin/Modules")
         .has_count("modules", app_modules::ALL.len())
-        .equals(&format!("modules.{notes}.name"), "notes")
-        .equals(&format!("modules.{notes}.title"), "Notizen")
-        .equals(&format!("modules.{notes}.enabled"), true)
-        .equals(&format!("modules.{notes}.href"), route!(modules::update, "notes")?)
+        .equals(&format!("modules.{fixture}.name"), "fixture")
+        .equals(&format!("modules.{fixture}.title"), "Testmodul")
+        .equals(&format!("modules.{fixture}.enabled"), true)
+        .equals(&format!("modules.{fixture}.href"), route!(modules::update, "fixture")?)
         .equals("translations.app.super_admin.modules.title", "Module")
         .equals("translations.app.super_admin.modules.off", "ausgeschaltet");
 
@@ -158,15 +158,20 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
 async fn the_modules_page_leaves_the_module_bar_its_links(app: Application) -> laravel::Result<()> {
     let user = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&user).await?;
-    app::testing::with_notes().await?;
-    let notes = position_of_notes();
+    app::testing::with_fixture().await?;
+    let fixture = position_of_fixture();
+    let link = app::testing::module_bar(&app, &user)
+        .await?
+        .iter()
+        .position(|module| **module == fixture::MODULE)
+        .unwrap_or_default();
 
     app.get(route!(modules::index)?)
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals(&format!("modules.{notes}.href"), route!(modules::update, "notes")?)
-        .equals(&format!("module_links.{notes}.href"), "/notes");
+        .equals(&format!("modules.{fixture}.href"), route!(modules::update, "fixture")?)
+        .equals(&format!("module_links.{link}.href"), "/fixture");
 
     Ok(())
 }
@@ -204,51 +209,49 @@ async fn super_admins_find_the_switches_in_english(app: Application) -> laravel:
 async fn a_switched_off_module_is_gone_for_everyone_until_switched_on(app: Application) -> laravel::Result<()> {
     let super_admin = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&super_admin).await?;
-    let colleague = app::testing::note_keeper().await?;
-    let notes = position_of_notes();
+    let colleague = app::testing::fixture_user().await?;
+    let fixture = position_of_fixture();
+    let open = app::testing::module_bar(&app, &colleague).await?.len();
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&super_admin)
         .json(json!({ "enabled": false }))
         .follow_redirects()
         .await
         .assert_inertia()
         .component("super-admin/Modules")
-        .equals(&format!("modules.{notes}.enabled"), false)
+        .equals(&format!("modules.{fixture}.enabled"), false)
         .flash(
             "toast",
             json!({ "type": "success", "message": "app.super_admin.modules.disabled" }),
         );
 
-    assert!(!notes::MODULE.is_enabled().await?);
+    assert!(!fixture::MODULE.is_enabled().await?);
 
     app.get(route!(profile::edit)?)
         .acting_as(&colleague)
         .await
         .assert_inertia()
-        .has_count("module_links", app_modules::ALL.len() - 1);
+        .has_count("module_links", open - 1);
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&colleague)
         .await
         .assert_not_found();
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&super_admin)
         .json(json!({ "enabled": true }))
         .follow_redirects()
         .await
         .assert_inertia()
-        .equals(&format!("modules.{notes}.enabled"), true)
+        .equals(&format!("modules.{fixture}.enabled"), true)
         .flash(
             "toast",
             json!({ "type": "success", "message": "app.super_admin.modules.enabled" }),
         );
 
-    app.get(route!(notes::handlers::notes::index)?)
-        .acting_as(&colleague)
-        .await
-        .assert_ok();
+    app.get(route!(fixture::index)?).acting_as(&colleague).await.assert_ok();
 
     Ok(())
 }
@@ -257,7 +260,7 @@ async fn a_switched_off_module_is_gone_for_everyone_until_switched_on(app: Appli
 async fn a_switch_needs_a_known_module_and_a_clear_answer(app: Application) -> laravel::Result<()> {
     let user = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&user).await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
     app.put(route!(modules::update, "billing")?)
         .acting_as(&user)
@@ -265,19 +268,19 @@ async fn a_switch_needs_a_known_module_and_a_clear_answer(app: Application) -> l
         .await
         .assert_not_found();
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&user)
         .json(json!({}))
         .await
         .assert_invalid(&["enabled"]);
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&user)
         .json(json!({ "enabled": "maybe" }))
         .await
         .assert_invalid(&["enabled"]);
 
-    assert!(notes::MODULE.is_enabled().await?);
+    assert!(fixture::MODULE.is_enabled().await?);
 
     Ok(())
 }
@@ -535,9 +538,9 @@ async fn the_second_factor_goes_off_only_through_sudo_and_never_while_managers_n
     Ok(())
 }
 
-fn position_of_notes() -> usize {
+fn position_of_fixture() -> usize {
     app_modules::ALL
         .iter()
-        .position(|module| **module == notes::MODULE)
+        .position(|module| **module == fixture::MODULE)
         .unwrap_or_default()
 }

@@ -65,6 +65,7 @@ async fn guests_and_users_without_the_right_stay_out(app: Application) -> larave
 async fn a_switched_off_module_has_no_notes(app: Application) -> laravel::Result<()> {
     let olga = note_keeper().await?;
     let note = Note::factory().create().await?;
+    let open = app::testing::module_bar(&app, &olga).await?.len();
     app::modules::notes::MODULE.switch(false).await?;
 
     app.get(route!(notes::index)?).acting_as(&olga).await.assert_not_found();
@@ -78,7 +79,7 @@ async fn a_switched_off_module_has_no_notes(app: Application) -> laravel::Result
         .acting_as(&olga)
         .await
         .assert_inertia()
-        .has_count("module_links", app::modules::ALL.len() - 1);
+        .has_count("module_links", open - 1);
     assert_eq!(Note::find_or_fail(note.id).await?.title, note.title);
 
     Ok(())

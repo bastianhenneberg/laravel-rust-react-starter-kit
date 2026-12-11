@@ -2,7 +2,7 @@ mod common;
 
 use app::http::handlers::{profile, super_admin::modules, users};
 use app::models::User;
-use app::modules::notes;
+use app::modules::fixture;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -57,7 +57,7 @@ async fn the_system_role_brings_no_super_admin_powers(app: Application) -> larav
     let (admin, _) = administrator().await?;
     let operator = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&operator).await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
     assert!(admin.has_all_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?);
 
@@ -72,7 +72,7 @@ async fn the_system_role_brings_no_super_admin_powers(app: Application) -> larav
         .await
         .assert_not_found();
 
-    app.put(route!(modules::update, "notes")?)
+    app.put(route!(modules::update, "fixture")?)
         .acting_as(&admin)
         .json(json!({ "enabled": false }))
         .await
@@ -90,7 +90,7 @@ async fn the_system_role_brings_no_super_admin_powers(app: Application) -> larav
         .assert_dont_see("is_super_admin")
         .assert_dont_see(operator.email.as_str());
 
-    assert!(notes::MODULE.is_enabled().await?);
+    assert!(fixture::MODULE.is_enabled().await?);
 
     Ok(())
 }

@@ -246,9 +246,10 @@ without it, let `enabled()` in `src/modules/notes/mod.rs` return `false`.
    from `src/audit.rs`. The compiler lists what still refers to them.
 3. The table: before your first deploy, delete the migration. After it, add a migration that drops `notes`; migrations
    only go forward.
-4. Delete the texts listed above and the note tests. The module system's tests (`tests/home.rs`, `tests/modules.rs`,
-   `tests/navigation.rs`, `tests/super_admin.rs`, `tests/query_budgets.rs` and others) use Notes as their example:
-   point them at a module of your own. `with_notes()` and `note_keeper()` in `src/testing.rs` go as well.
+4. Delete the texts listed above, the note tests (`tests/notes.rs`, `tests/mcp_notes.rs` and the note parts of
+   `tests/mcp_security.rs`, `tests/control_characters.rs`, `tests/query_budgets.rs` and `tests/audit.rs`) and
+   `with_notes()` and `note_keeper()` in `src/testing.rs`. Keep `src/modules/fixture.rs`: it is a module only the tests
+   build, and the module system's tests run on it whichever modules the app has.
 5. Run `cargo run -- wayfinder:generate`, `cargo test` and `npm test`. The translations test names any text no code
    uses any more.
 

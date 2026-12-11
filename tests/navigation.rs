@@ -1,12 +1,12 @@
 use app::http::handlers::{profile, super_admin, users};
 use app::models::User;
-use app::modules::notes;
+use app::modules::fixture;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 
 async fn customer_administrator() -> laravel::Result<User> {
-    let user = app::testing::note_keeper().await?;
+    let user = app::testing::fixture_user().await?;
     user.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&user).await?;
     user.give_permission(&MANAGE_ROLES).await?;
@@ -49,15 +49,15 @@ async fn the_sidebar_stays_collapsed_when_the_user_collapsed_it(app: Application
 
 #[laravel::test]
 async fn users_only_see_the_menu_of_their_module(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
+    let user = app::testing::fixture_user().await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&user)
         .await
         .assert_dont_see("super_admin_menu")
         .assert_inertia()
         .has_count("navigation", 1)
-        .equals("navigation.0.href", "/notes")
+        .equals("navigation.0.href", "/fixture")
         .equals("administration", json!(null));
 
     // Pages outside of any module keep the menu of the module the user comes from...
@@ -66,7 +66,7 @@ async fn users_only_see_the_menu_of_their_module(app: Application) -> laravel::R
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals("navigation.0.href", "/notes");
+        .equals("navigation.0.href", "/fixture");
 
     for page in [route!(super_admin::modules::index)?, route!(super_admin::theme::edit)?] {
         app.get(&page).acting_as(&user).await.assert_not_found();
@@ -79,7 +79,7 @@ async fn users_only_see_the_menu_of_their_module(app: Application) -> laravel::R
 async fn customer_administrators_reach_their_own_area_from_the_sidebar(app: Application) -> laravel::Result<()> {
     let admin = customer_administrator().await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&admin)
         .await
         .assert_dont_see("super_admin_menu")
@@ -121,11 +121,11 @@ async fn customer_administrators_reach_their_own_area_from_the_sidebar(app: Appl
 async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Application) -> laravel::Result<()> {
     let super_admin = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&super_admin).await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
     laravel_rust_monitor::activate().await?;
 
     for page in [
-        route!(notes::handlers::notes::index)?,
+        route!(fixture::index)?,
         route!(profile::edit)?,
         route!(users::index)?,
         route!(super_admin::modules::index)?,
@@ -157,7 +157,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
         .equals("monitoring.monitor", json!(null));
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&super_admin)
         .await
         .assert_inertia()

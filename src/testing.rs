@@ -20,7 +20,8 @@ use totp_rs::{Builder, Secret};
 use crate::http::toast::INERTIA_FLASH;
 use crate::mcp::Area;
 use crate::models::User;
-use crate::modules::notes;
+use crate::modules::fixture::{self, USE_FIXTURE};
+use crate::modules::{self, Module, notes};
 use crate::permissions::MANAGE_NOTES;
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -144,6 +145,29 @@ pub async fn note_keeper() -> laravel::Result<User> {
     with_notes().await?;
 
     Ok(user)
+}
+
+/// Switches the tests' own module on, as [`with_notes`] does the notes.
+pub async fn with_fixture() -> laravel::Result<()> {
+    laravel::feature::activate(fixture::MODULE.switch_flag()?).await?;
+    laravel::feature::everyone()
+        .activate(fixture::MODULE.switch_flag()?)
+        .await
+}
+
+/// A user of the tests' own module, with the module switched on.
+pub async fn fixture_user() -> laravel::Result<User> {
+    let user = User::factory().create().await?;
+    user.give_permission(&USE_FIXTURE).await?;
+    with_fixture().await?;
+
+    Ok(user)
+}
+
+/// The modules in the module bar of `user`, as a request sees them: the test itself remembers which modules were on
+/// when it first asked, such as while granting.
+pub async fn module_bar(app: &Application, user: &User) -> laravel::Result<Vec<&'static Module>> {
+    app.scope(async || modules::open_to(user).await).await
 }
 
 /// Counts every query the application runs from now on, so a test can hold a page to its budget.

@@ -1,6 +1,6 @@
 use app::http::handlers::{home, users};
 use app::models::User;
-use app::modules::{self, notes};
+use app::modules::{self, fixture};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::sessions;
@@ -17,27 +17,24 @@ async fn guests_are_sent_on_to_the_login(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn users_come_home_to_the_module_they_used_last(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
+    let user = app::testing::fixture_user().await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
-        .acting_as(&user)
-        .await
-        .assert_ok();
+    app.get(route!(fixture::index)?).acting_as(&user).await.assert_ok();
 
     let user = User::find_or_fail(user.id).await?;
-    assert_eq!(user.last_used_module(), Some(&notes::MODULE));
+    assert_eq!(user.last_used_module(), Some(&fixture::MODULE));
 
     app.get(route!(home::show)?)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(notes::handlers::notes::index)?);
+        .assert_redirect_to(route!(fixture::index)?);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn logging_in_leads_to_the_module_used_last(app: Application) -> laravel::Result<()> {
-    let user = used_notes_last().await?;
+    let user = used_fixture_last().await?;
 
     let login = app
         .post(route!(sessions::store::<User>)?)
@@ -49,17 +46,17 @@ async fn logging_in_leads_to_the_module_used_last(app: Application) -> laravel::
     app.get(route!(home::show)?)
         .with_cookies_from(&login)
         .await
-        .assert_redirect_to(route!(notes::handlers::notes::index)?);
+        .assert_redirect_to(route!(fixture::index)?);
 
     Ok(())
 }
 
 #[laravel::test]
 async fn a_switched_off_module_is_not_remembered(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
-    notes::MODULE.switch(false).await?;
+    let user = app::testing::fixture_user().await?;
+    fixture::MODULE.switch(false).await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&user)
         .await
         .assert_not_found();
@@ -72,11 +69,11 @@ async fn a_switched_off_module_is_not_remembered(app: Application) -> laravel::R
 
 #[laravel::test]
 async fn a_module_stays_closed_to_whoever_lacks_its_right(app: Application) -> laravel::Result<()> {
-    app::testing::with_notes().await?;
-    only_notes().await?;
+    app::testing::with_fixture().await?;
+    only_fixture().await?;
     let user = User::factory().create().await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&user)
         .await
         .assert_not_found();
@@ -96,7 +93,7 @@ async fn a_module_stays_closed_to_whoever_lacks_its_right(app: Application) -> l
 
 #[laravel::test(app = app::testing::in_german)]
 async fn without_any_module_the_page_says_so_in_german_and_english(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
+    let user = app::testing::fixture_user().await?;
     switch_every_module_off().await?;
 
     app.get(route!(home::show)?)
@@ -148,9 +145,9 @@ async fn without_any_module_administrators_land_in_the_administration(app: Appli
 
 #[laravel::test]
 async fn hovering_a_module_link_does_not_count_as_using_it(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
+    let user = app::testing::fixture_user().await?;
 
-    app.get(route!(notes::handlers::notes::index)?)
+    app.get(route!(fixture::index)?)
         .acting_as(&user)
         .header("purpose", "prefetch")
         .await
@@ -163,8 +160,8 @@ async fn hovering_a_module_link_does_not_count_as_using_it(app: Application) -> 
 
 #[laravel::test]
 async fn a_last_module_that_is_gone_counts_as_none(app: Application) -> laravel::Result<()> {
-    let mut user = app::testing::note_keeper().await?;
-    only_notes().await?;
+    let mut user = app::testing::fixture_user().await?;
+    only_fixture().await?;
     laravel::model::update!(user {
         last_module: Some("lager")
     })
@@ -181,15 +178,15 @@ async fn a_last_module_that_is_gone_counts_as_none(app: Application) -> laravel:
     app.get(route!(home::show)?)
         .acting_as(&user)
         .await
-        .assert_redirect_to(route!(notes::handlers::notes::index)?);
+        .assert_redirect_to(route!(fixture::index)?);
 
     Ok(())
 }
 
-async fn used_notes_last() -> laravel::Result<User> {
-    let mut user = app::testing::note_keeper().await?;
+async fn used_fixture_last() -> laravel::Result<User> {
+    let mut user = app::testing::fixture_user().await?;
     laravel::model::update!(user {
-        last_module: Some("notes")
+        last_module: Some("fixture")
     })
     .await?;
 
@@ -204,9 +201,13 @@ async fn switch_every_module_off() -> laravel::Result<()> {
     Ok(())
 }
 
-// The app may have modules of its own beside the notes, open to everyone.
-async fn only_notes() -> laravel::Result<()> {
-    for module in modules::ALL.into_iter().filter(|module| **module != notes::MODULE) {
+// The app may have modules of its own beside the tests' own, open to everyone.
+async fn only_fixture() -> laravel::Result<()> {
+    for module in modules::ALL
+        .iter()
+        .copied()
+        .filter(|module| **module != fixture::MODULE)
+    {
         module.switch(false).await?;
     }
 

@@ -40,6 +40,7 @@ async fn only_note_keepers_see_the_tools_while_the_module_is_on(app: Application
     app::modules::notes::MODULE.switch(false).await?;
     assert_eq!(mcp_tools(&app, &token).await, Vec::<String>::new());
     app::modules::notes::MODULE.switch(true).await?;
+    assert_eq!(mcp_tools(&app, &token).await, TOOLS);
 
     ada.revoke_permission(&MANAGE_NOTES).await?;
     assert_eq!(mcp_tools(&app, &token).await, Vec::<String>::new());

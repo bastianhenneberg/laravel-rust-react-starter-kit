@@ -7,7 +7,7 @@ use app::features::MailStatus;
 use app::http::handlers::{super_admin::modules, users};
 use app::mcp::Area;
 use app::models::{Note, ServiceAccount, StoredLocale, User};
-use app::modules::notes;
+use app::modules::fixture;
 use app::permissions::{MANAGE_USERS, USE_MCP, VIEW_AUDIT};
 use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, mcp_tools, with_second_factor};
 use laravel::db;
@@ -142,21 +142,21 @@ async fn changing_a_user_is_written_down_with_who_did_it(app: Application) -> la
 #[laravel::test]
 async fn switching_a_module_is_written_down_once(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
     for _ in 0..2 {
-        app.put(route!(modules::update, "notes")?)
+        app.put(route!(modules::update, "fixture")?)
             .acting_as(&root)
             .json(json!({ "enabled": false }))
             .await
             .assert_redirect();
     }
-    assert!(!notes::MODULE.is_enabled().await?);
+    assert!(!fixture::MODULE.is_enabled().await?);
 
-    let entries = audit_trail(&root, "module", "notes").await?;
+    let entries = audit_trail(&root, "module", "fixture").await?;
     assert_eq!(entries.len(), 1, "{entries:?}");
     assert_eq!(entries[0].action, MODULE_SWITCHED.name());
-    assert_eq!(entries[0].subject.label, "Notes");
+    assert_eq!(entries[0].subject.label, "Test module");
     assert_eq!(entries[0].changes[0].field, "enabled");
     assert_eq!(entries[0].changes[0].old, Some(json!(true)));
     assert_eq!(entries[0].changes[0].new, Some(json!(false)));

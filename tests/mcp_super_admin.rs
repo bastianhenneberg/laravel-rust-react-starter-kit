@@ -2,7 +2,7 @@ use app::features::{Devtools, MailStatus, Theme};
 use app::mail::TestMail;
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::modules::{self, notes};
+use app::modules::{self, fixture};
 use app::permissions::{MANAGE_USERS, USE_MCP};
 use laravel_rust_authentication::{LinkLifetime, Methods};
 use std::sync::atomic::Ordering;
@@ -134,7 +134,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
 async fn modules_and_the_theme_are_switched_and_logged(app: Application) -> laravel::Result<()> {
     let sam = super_admin("de").await?;
     let token = whole(&sam).await?;
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
 
     let listed = mcp_call(&app, &token, "modules_list", json!({})).await;
     let listed = listed["structuredContent"]["modules"]
@@ -142,26 +142,26 @@ async fn modules_and_the_theme_are_switched_and_logged(app: Application) -> lara
         .cloned()
         .unwrap_or_default();
     assert_eq!(listed.len(), modules::ALL.len());
-    assert!(listed.contains(&json!({ "name": "notes", "title": "Notizen", "enabled": true })));
+    assert!(listed.contains(&json!({ "name": "fixture", "title": "Testmodul", "enabled": true })));
 
     let switched = mcp_call(
         &app,
         &token,
         "modules_switch",
-        json!({ "module": "notes", "enabled": false }),
+        json!({ "module": "fixture", "enabled": false }),
     )
     .await;
     assert_eq!(
         switched["structuredContent"],
-        json!({ "message": "Modul ausgeschaltet.", "module": "notes", "enabled": false })
+        json!({ "message": "Modul ausgeschaltet.", "module": "fixture", "enabled": false })
     );
-    assert!(!notes::MODULE.is_enabled().await?);
-    let missing = mcp_call(&app, &token, "modules_switch", json!({ "module": "notes" })).await;
+    assert!(!fixture::MODULE.is_enabled().await?);
+    let missing = mcp_call(&app, &token, "modules_switch", json!({ "module": "fixture" })).await;
     assert_eq!(
         missing["structuredContent"]["errors"],
         json!({ "arguments": ["Die Angaben passen nicht zum Schema des Werkzeugs."] })
     );
-    assert!(!notes::MODULE.is_enabled().await?);
+    assert!(!fixture::MODULE.is_enabled().await?);
 
     assert_eq!(
         mcp_call(&app, &token, "theme_get", json!({})).await["structuredContent"],
@@ -458,7 +458,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
     let token = whole(&sam).await?;
     MailStatus::passed_test().await?;
     let _mail = mail::fake();
-    app::testing::with_notes().await?;
+    app::testing::with_fixture().await?;
     // The first call stores each switch's default once, as many as the app and its packages define, and notes the
     // token's client; the budgets count what every later call does.
     mcp_call(&app, &token, "mcp_settings_get", json!({})).await;
@@ -467,7 +467,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
 
     for (tool, arguments) in [
         ("modules_list", json!({})),
-        ("modules_switch", json!({ "module": "notes", "enabled": false })),
+        ("modules_switch", json!({ "module": "fixture", "enabled": false })),
         ("theme_get", json!({})),
         ("theme_set", json!({ "theme": "warm" })),
         ("authentication_get", json!({})),

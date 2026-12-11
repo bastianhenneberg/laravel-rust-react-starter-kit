@@ -84,20 +84,21 @@ async fn a_german_installation_speaks_german_unless_the_browser_asks_for_english
 
 #[laravel::test]
 async fn the_menu_and_validation_messages_follow_the_language(app: Application) -> laravel::Result<()> {
-    let user = app::testing::note_keeper().await?;
-    let notes = app::modules::ALL
+    let user = app::testing::fixture_user().await?;
+    let fixture = app::testing::module_bar(&app, &user)
+        .await?
         .iter()
-        .position(|module| **module == app::modules::notes::MODULE)
+        .position(|module| **module == app::modules::fixture::MODULE)
         .unwrap_or_default();
 
-    app.get(route!(app::modules::notes::handlers::notes::index)?)
+    app.get(route!(app::modules::fixture::index)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals("navigation.0.title", "Notes")
+        .equals("navigation.0.title", "Test module")
         .equals("administration", json!(null))
-        .equals(&format!("module_links.{notes}.title"), "Notes");
+        .equals(&format!("module_links.{fixture}.title"), "Test module");
 
     app.post(route!(sessions::store::<User>)?)
         .header("accept-language", "en")
@@ -466,6 +467,7 @@ fn flatten(prefix: &str, value: &Value, texts: &mut Vec<(String, String)>) {
 fn built_with(set: &str) -> bool {
     match set {
         "passkeys" => cfg!(feature = "passkeys"),
+        "testing" => cfg!(feature = "testing"),
         other => panic!("lang/en/{other} is a text set of no feature this test knows"),
     }
 }

@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use app::mcp::Area;
 use app::models::{Note, ServiceAccount, User};
-use app::modules::notes;
+use app::modules::fixture;
 use app::permissions::{
     MANAGE_MCP, MANAGE_NOTES, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT,
 };
@@ -177,8 +177,8 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
 async fn audit_and_security_log_readers(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
     admin.give_permission(&VIEW_AUDIT).await?;
-    app::testing::with_notes().await?;
-    notes::MODULE.switch(false).await?;
+    app::testing::with_fixture().await?;
+    fixture::MODULE.switch(false).await?;
     let entry = laravel_rust_audit::list(&admin, &laravel_rust_audit::AuditFilter::default())
         .await?
         .into_items()

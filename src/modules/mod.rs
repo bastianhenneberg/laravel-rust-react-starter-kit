@@ -13,10 +13,16 @@ use ts_rs::TS;
 
 use crate::models::User;
 
+#[cfg(feature = "testing")]
+pub mod fixture;
 pub mod notes;
 
 /// Every module of the app, in the order menus list them. A module is its folder and its line here.
-pub static ALL: [&Module; 1] = [&notes::MODULE];
+pub static ALL: &[&Module] = &[
+    &notes::MODULE,
+    #[cfg(feature = "testing")]
+    &fixture::MODULE,
+];
 
 pub fn register(providers: &mut Providers) {
     for module in ALL {
@@ -28,7 +34,7 @@ pub fn register(providers: &mut Providers) {
 pub async fn enabled() -> laravel::Result<Vec<&'static Module>> {
     let mut enabled = Vec::new();
 
-    for module in ALL {
+    for &module in ALL {
         if module.is_enabled().await? {
             enabled.push(module);
         }
@@ -144,7 +150,7 @@ impl NavItem {
 impl Module {
     /// The module of this name; `None` for one that is gone.
     pub fn named(name: &str) -> Option<&'static Module> {
-        ALL.into_iter().find(|module| module.name == name)
+        ALL.iter().copied().find(|module| module.name == name)
     }
 
     /// Where the module's pages start, which its provider takes as the prefix of its routes.
@@ -189,7 +195,7 @@ impl Module {
     }
 
     pub fn owning(path: &str) -> Option<&'static Module> {
-        ALL.into_iter().find(|module| {
+        ALL.iter().copied().find(|module| {
             let home = module.home();
 
             path == home || path.starts_with(&format!("{home}/"))
@@ -233,7 +239,7 @@ mod tests {
 
     #[test]
     fn every_module_has_its_switch_and_is_found_by_its_name() {
-        for module in ALL {
+        for &module in ALL {
             assert!(
                 module.switch_flag().is_ok(),
                 "{module:?} has no flag module.{}",
