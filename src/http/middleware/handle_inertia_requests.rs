@@ -148,6 +148,13 @@ impl inertia::Middleware for HandleInertiaRequests {
     fn error_page(&self) -> Option<&str> {
         Some("Error")
     }
+
+    // The tests visit pages as a client without built assets, whether or not `npm run build` left a manifest in the
+    // tree: its hash would turn each of their Inertia visits into a 409 that asks for a full reload.
+    #[cfg(feature = "testing")]
+    fn version(&self) -> Option<String> {
+        Some(String::new())
+    }
 }
 
 fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {

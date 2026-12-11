@@ -156,9 +156,6 @@ async fn a_role_that_is_gone_leads_back_to_the_list(app: Application) -> laravel
     let gone = create!(Role { name: "Vertrieb" }).await?;
     Role::query().filter(Role::id.eq(gone.id)).delete().await?;
     let toast = json!({ "type": "error", "message": "app.roles.gone" });
-    // A client running other assets would get 409 and a full reload, as Inertia does after a deploy...
-    let list = app.get(route!(roles::index)?).acting_as(&admin).await.assert_inertia();
-    let version = list.page().version.clone();
 
     for request in [
         app.get(route!(roles::edit, &gone)?),
@@ -166,11 +163,7 @@ async fn a_role_that_is_gone_leads_back_to_the_list(app: Application) -> laravel
         app.delete(route!(roles::destroy, &gone)?)
             .form([("current_password", "password")]),
     ] {
-        let response = request
-            .acting_as(&admin)
-            .header("X-Inertia", "true")
-            .header("X-Inertia-Version", &version)
-            .await;
+        let response = request.acting_as(&admin).header("X-Inertia", "true").await;
         response.assert_redirect_to(route!(roles::index)?);
         assert_eq!(flashed(&response, "toast"), Some(toast.clone()));
     }

@@ -2,6 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use laravel::testing::prelude::*;
+use laravel_rust_authentication::sessions;
 
 const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 
@@ -73,6 +74,31 @@ async fn other_public_files_are_left_to_revalidate(app: Application) -> laravel:
         .await
         .assert_ok()
         .assert_header_missing("cache-control");
+
+    Ok(())
+}
+
+// A page opened before a deploy runs the assets of the build before: its next visit gets a 409, and Inertia loads the
+// page anew with the new assets...
+#[laravel::test]
+async fn a_visit_from_assets_of_an_earlier_build_reloads_the_page(app: Application) -> laravel::Result<()> {
+    let login = route!(sessions::create)?;
+    let page = app.get(&login).await.assert_inertia();
+
+    app.get(&login)
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", "an-earlier-build")
+        .await
+        .assert_status(409)
+        .assert_header("x-inertia-location", &login);
+
+    // ...while a visit with the current assets gets the page.
+    app.get(&login)
+        .header("X-Inertia", "true")
+        .header("X-Inertia-Version", &page.page().version)
+        .await
+        .assert_ok()
+        .assert_header("x-inertia", "true");
 
     Ok(())
 }
