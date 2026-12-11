@@ -6,6 +6,8 @@
 #   scripts/like-ci.sh                       every job
 #   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, rust-minimum,
 #                                            setup, rust-stable (and drift, see below)
+#   scripts/like-ci.sh rust-features         CI's Rust (each feature), which runs only when named: it adds a lint
+#                                            of the app for each feature a build may leave out
 #   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
 #
 # Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh
@@ -51,6 +53,7 @@ shear=$(pinned 'tool:\s*cargo-shear@\K\S+' 'a cargo-shear version')
 deny_action=$(pinned 'cargo-deny-action@\K[0-9a-f]{40}' 'a pinned cargo-deny-action')
 
 all=(cleanliness dependencies frontend rust rust-minimum setup rust-stable)
+named_only=(rust-features)
 drift=$root/.github/workflows/starter-drift.yml
 if [[ -f $drift ]]; then
     starter=$(grep -m1 -oP 'repository:\s*\K\S+' "$drift") || { echo "starter-drift.yml names no repository" >&2; exit 1; }
@@ -58,7 +61,10 @@ if [[ -f $drift ]]; then
 fi
 if (($#)); then jobs=("$@"); else jobs=("${all[@]}"); fi
 for id in "${jobs[@]}"; do
-    [[ " ${all[*]} " == *" $id "* ]] || { echo "unknown job $id; the jobs are: ${all[*]}" >&2; exit 2; }
+    [[ " ${all[*]} ${named_only[*]} " == *" $id "* ]] || {
+        echo "unknown job $id; the jobs are: ${all[*]} ${named_only[*]}" >&2
+        exit 2
+    }
 done
 
 # The repositories of the crates that a Cargo.toml finds by path outside the working tree, and theirs in turn.
@@ -268,6 +274,18 @@ job_rust_minimum() {
         ' node
 }
 
+# CI's Rust (each feature) job: the app with only one of the features of `default`, linted, for each of them.
+job_rust_features() {
+    rust_job "$rust_version" '
+            failed=()
+            for feature in $(cargo metadata --no-deps --format-version 1 | grep -oP "\"default\":\[\K[^\]]*" | tr -d "\"" | tr , " "); do
+                echo "== only $feature"
+                step cargo clippy --workspace --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
+            done
+            if ((${#failed[@]})); then echo "fails with only: ${failed[*]}"; exit 1; fi
+        '
+}
+
 # Rust and Node in one image, as the Setup job's runner has both.
 rust_node_image() {
     local image="$name-setup:$rust_version-node$node"
@@ -352,6 +370,7 @@ title() {
     setup) echo 'Setup from a fresh clone' ;;
     rust-stable) echo 'Rust (stable)' ;;
     rust-minimum) echo 'Rust (minimum)' ;;
+    rust-features) echo 'Rust (each feature)' ;;
     drift) echo 'Starter drift' ;;
     esac
 }

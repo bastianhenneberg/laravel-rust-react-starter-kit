@@ -168,6 +168,53 @@ jobs:
                   npx tsc -p tsconfig.build.json --noEmit
                   npm run build
 
+    # Each feature a build may leave out, alone: a build with just that one lints, so no import or `cfg` edge between
+    # features is missing where only some of them are on. The two builds people use, with all of them and with none,
+    # run their tests in the jobs above; every combination would cost 2^7 builds. scripts/like-ci.sh rust-features
+    # runs it locally.
+    rust-features:
+        name: Rust (each feature)
+        runs-on: ubuntu-latest
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            # As in the Rust job.
+            CARGO_PROFILE_DEV_DEBUG: 0
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # As in the Rust job.
+            - name: Free disk space
+              run: |
+                  df -h /
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  df -h /
+
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+                  components: clippy
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  cache-on-failure: true
+
+            # The features are those of `default` in Cargo.toml, so a new one is checked without a change here.
+            - name: Lint with one feature at a time
+              run: |
+                  features=$(cargo metadata --no-deps --format-version 1 | grep -oP '"default":\[\K[^\]]*' | tr -d '"' | tr , ' ')
+                  failed=()
+                  for feature in $features; do
+                      echo "::group::$feature"
+                      cargo clippy --workspace --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
+                      echo "::endgroup::"
+                  done
+                  if ((${#failed[@]})); then echo "fails with only: ${failed[*]}"; exit 1; fi
+
     # The newest stable, which .github/rust-version will be raised to: a new clippy lint or a changed test shows
     # up here as a warning before it matters, without turning main red.
     rust-stable:
