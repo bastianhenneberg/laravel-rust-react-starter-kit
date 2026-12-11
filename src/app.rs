@@ -39,6 +39,13 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 /// Changing it ends no token: each keeps the prefix it was issued with.
 pub const TOKEN_PREFIX: &str = "app";
 
+/// The text sets under `lang/<locale>/` this build loads: each the texts of a part a build may leave out, which a
+/// build without it doesn't have.
+pub const TEXT_SETS: &[&str] = &[
+    #[cfg(feature = "passkeys")]
+    "passkeys",
+];
+
 /// Every message translated under `validation.<name>`: the app's own and those the packages name themselves.
 pub fn validation_templates() -> impl Iterator<Item = (&'static str, &'static str)> {
     [("control_characters", CONTROL_CHARACTERS)]
@@ -72,6 +79,9 @@ pub fn configure() -> ApplicationBuilder {
         })
         // The default language is APP_LOCALE, so each customer's instance can choose its own...
         .with_localization_config(|localization| {
+            for set in TEXT_SETS {
+                localization.include(*set);
+            }
             for (name, english) in validation_templates() {
                 localization.add_validation_template(name, english);
             }
@@ -116,7 +126,7 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(crate::audit::provider());
             modules::register(providers);
             providers.add(DevtoolsServiceProvider::new().with_admitting_gate(Devtools));
-            providers.add(WayfinderServiceProvider::new());
+            providers.add(WayfinderServiceProvider::new().page_modules().page("Error"));
             providers.add(security_headers::provider());
         })
         .with_routing(|routing, _| {

@@ -1,0 +1,7 @@
+{
+    "tools": {
+        "security_status": "Der Stand deiner Anmeldung: Zwei-Faktor-Anmeldung (an, wartend, aus), übrige Ersatzcodes, wie viele Passkeys du hast und wie viele Browser angemeldet sind oder angemeldet bleiben. Nur lesen: Einrichten, Abschalten und neue Codes gehen im Browser.",
+        "passkeys_list": "Deine Passkeys mit Name, wann hinzugefügt, wann zuletzt verwendet und ob sie synchronisiert sind. Hinzufügen und Entfernen geht nur im Browser.",
+        "passkeys_rename": "Gibt einem deiner Passkeys einen neuen Namen mit höchstens 100 Zeichen."
+    }
+}

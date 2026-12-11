@@ -311,12 +311,9 @@ impl Tool<Actor> for SecurityStatus {
         Effect::Reads
     }
 
+    // The text set `passkeys` words it with the passkeys a build with them counts.
     fn description(&self, _: &Actor) -> String {
-        if cfg!(feature = "passkeys") {
-            trans("mcp.tools.security_status")
-        } else {
-            trans("mcp.tools.security_status_without_passkeys")
-        }
+        trans("mcp.tools.security_status")
     }
 
     fn input_schema(&self) -> Map<String, Value> {

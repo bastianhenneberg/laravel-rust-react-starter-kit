@@ -1,0 +1,7 @@
+{
+    "tools": {
+        "security_status": "Where your sign-in stands: two-factor sign-in (on, waiting, off), recovery codes left, how many passkeys you have and how many browsers are signed in or stay signed in. Read only: setting up, switching off and new codes happen in the browser.",
+        "passkeys_list": "Your passkeys, with name, when added, when last used and whether they are synced. Adding and removing them happens only in the browser.",
+        "passkeys_rename": "Gives one of your passkeys a new name of at most 100 characters."
+    }
+}

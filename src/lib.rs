@@ -21,4 +21,4 @@ pub mod support;
 #[cfg(feature = "testing")]
 pub mod testing;
 
-pub use app::{TOKEN_PREFIX, configure, create};
+pub use app::{TEXT_SETS, TOKEN_PREFIX, configure, create};

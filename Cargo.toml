@@ -58,24 +58,24 @@ totp-rs = { version = "6", default-features = false, features = ["std"], optiona
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 # Reads TRUSTED_PROXIES with the parser the framework itself uses (MIT/Apache-2.0, already in the tree through it).
 ipnet = "2.12"
-laravel-rust-localization = "0.3.0"
+laravel-rust-localization = "0.4.0"
 laravel-rust-api-tokens = "0.5.0"
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.10.0", default-features = false, features = ["ui", "mcp"] }
-laravel-rust-mcp-access = { version = "0.5.0", features = ["ui", "typescript"] }
-laravel-rust-oauth = { version = "0.3.1", features = ["ui"] }
+laravel-rust-authentication = { version = "0.12.0", default-features = false, features = ["ui", "mcp"] }
+laravel-rust-mcp-access = { version = "0.6.0", features = ["ui", "typescript"] }
+laravel-rust-oauth = { version = "0.4.0", features = ["ui"] }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.5.1", features = ["ui", "typescript", "mcp"] }
+laravel-rust-monitor = { version = "0.6.0", features = ["ui", "typescript", "mcp"] }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
-laravel-rust-audit = { version = "0.5.0", features = ["ui", "mcp"] }
-laravel-rust-permissions = { version = "0.5.3", features = ["ui", "typescript"] }
+laravel-rust-audit = { version = "0.6.0", features = ["ui", "mcp"] }
+laravel-rust-permissions = { version = "0.6.0", features = ["ui", "typescript"] }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
 laravel-rust-security-headers = "0.2.0"
 laravel-rust = { version = "0.3", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
 laravel-rust-devtools = "0.6.0"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
-laravel-rust-wayfinder = "0.3.1"
+laravel-rust-wayfinder = "0.3.2"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }

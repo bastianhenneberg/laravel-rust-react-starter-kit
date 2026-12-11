@@ -33,6 +33,125 @@ export type AdministrationEntry = { active: boolean, title: string, href: string
 export type Appearance = "light" | "dark" | "system";
 
 /**
+ * Who made a change.
+ *
+ * There is no "unknown". A request in the `web` group is someone signed in or a guest, one in the `api` group a
+ * guest until the code names a token's holder with [`act_as`], as `mcp::attributed` does for every MCP tool. A
+ * scheduled task is [`Schedule`](Actor::Schedule), a console command run by hand
+ * [`Console`](Actor::Console), and a job acts as the one who dispatched it. [`System`](Actor::System) is what is left:
+ * the server or a queue worker on its own, such as a job nobody dispatched from a request, command or task.
+ *
+ * Build the variants with fields through their functions, such as [`Actor::token`]: they may gain fields.
+ */
+export type AuditActor = { "type": "account", 
+/**
+ * What kind of account, such as `user`.
+ */
+kind: string, 
+/**
+ * Its key.
+ */
+id: number, 
+/**
+ * Its name at the time.
+ */
+name: string, } | { "type": "token", 
+/**
+ * What kind of account holds the token, such as `user` or `service_account`.
+ */
+kind: string, 
+/**
+ * The holder's key.
+ */
+id: number, 
+/**
+ * The holder's name at the time.
+ */
+name: string, 
+/**
+ * The token's key.
+ */
+token_id: number, 
+/**
+ * The token's name at the time.
+ */
+token_name: string, } | { "type": "guest" } | { "type": "console", 
+/**
+ * The command, such as `audit:disable`, where it is known: the framework doesn't tell which command runs,
+ * so a command names itself with [`Actor::console`].
+ */
+command: string | null, } | { "type": "schedule", 
+/**
+ * The task, as the scheduler names it, such as `audit:prune`.
+ */
+task: string, } | { "type": "system" };
+
+/**
+ * A change of many records at once: every entry it wrote has the same id.
+ */
+export type AuditBatch = { 
+/**
+ * Its id, a UUID, as the `batch` filter takes it.
+ */
+id: string, 
+/**
+ * How many records it changed, which is how many entries it wrote: one for each.
+ */
+records: number, };
+
+/**
+ * An action to filter by, in the reader's words.
+ */
+export type AuditChoice = { value: string, label: string, };
+
+/**
+ * The links to the page before and after, from the cursor.
+ */
+export type AuditPages = { 
+/**
+ * The page of newer entries; none on the first.
+ */
+previous: string | null, 
+/**
+ * The page of older entries; none on the last.
+ */
+next: string | null, };
+
+/**
+ * The filter as the page shows it.
+ */
+export type AuditQuery = { actor: string | null, subject: string | null, action: string | null, batch: string | null, from: string | null, to: string | null, };
+
+export type AuditShownChange = { field: string, label: string, old?: unknown, new?: unknown, masked: boolean, };
+
+/**
+ * An entry in the reader's words, as the pages and the MCP tools show it.
+ */
+export type AuditShownEntry = { id: number, occurred_at: string, action: string, action_label: string, subject: AuditShownSubject, actor: AuditActor, 
+/**
+ * The actor as `kind:id`, for the `actor` filter; none for a guest or the system.
+ */
+actor_reference: string | null, changes: Array<AuditShownChange>, context?: Record<string, unknown>, 
+/**
+ * What each name of the context is in the reader's words.
+ */
+context_labels?: Record<string, string>, request_id: string | null, ip: string | null, 
+/**
+ * The change of many records it is part of.
+ */
+batch: AuditBatch | null, 
+/**
+ * Where the entry is shown on its own; none outside a page.
+ */
+href: string | null, };
+
+export type AuditShownSubject = { kind: string, kind_label: string, key: string, label: string, 
+/**
+ * As `kind:key`, for the `subject` filter.
+ */
+reference: string, };
+
+/**
  * Confirming who one is, which the changes on a page ask for first: a prop for the `ConfirmAccess` component that
  * `authentication:ui` writes, on the application's own pages too.
  */
@@ -375,9 +494,17 @@ export type MailStatus = { "status": "missing" } | { "status": "untested" } | { 
 /**
  * An entry of the log as a page lists it: who did what with which token, and how it ended.
  */
-export type McpActionEntry = { id: number, created_at: string, holder: string, holder_href: string | null, 
+export type McpActionEntry = { id: number, created_at: string, 
 /**
- * What the holder is, when it isn't a user.
+ * Whose token it was, by the name they had then.
+ */
+holder: string, 
+/**
+ * Where to see them, while they are still there and whoever looks may.
+ */
+holder_href: string | null, 
+/**
+ * What the holder is, when it isn't a user, such as a service account.
  */
 holder_kind: string | null, 
 /**
@@ -393,6 +520,24 @@ by: string | null, token: string, tool: string, arguments: JsonValue, outcome: M
  * How a call ended.
  */
 export type McpActionOutcome = "done" | "invalid" | "denied" | "failed";
+
+/**
+ * What the log is narrowed to and sorted by.
+ */
+export type McpActionQuery = { holder: McpHolderKey | null, token: number | null, tool: string | null, outcome: McpActionOutcome | null, 
+/**
+ * The first day, such as `2026-12-01`.
+ */
+from: string | null, 
+/**
+ * The last day, the whole day included.
+ */
+to: string | null, sort: McpActionSort, direction: McpDirection, };
+
+/**
+ * What the log sorts by: only the time, which its indexes cover.
+ */
+export type McpActionSort = "created";
 
 /**
  * An area offered for a new token: one switched off, or all while MCP is, is shown but can't be chosen.
@@ -416,24 +561,521 @@ preselected: boolean,
 closed: boolean, };
 
 /**
+ * How far tokens reach into an [area](McpArea), as the installation's administrator switched it.
+ */
+export type McpAreaState = "on" | "read_only" | "off";
+
+/**
+ * Someone or something a filter may pick, by the name the person asking may read.
+ */
+export type McpChoice<Id> = { 
+/**
+ * What the filter sends, such as `user:5` for a holder.
+ */
+id: Id, name: string, };
+
+/**
+ * Which way a list is sorted, as `direction` in the URL.
+ */
+export type McpDirection = "asc" | "desc";
+
+/**
+ * A holder as a filter names it, `<kind>:<id>` such as `user:5`: the API tokens' `Holder`, which TypeScript sees as
+ * the text it is sent as.
+ */
+export type McpHolderKey = string;
+
+/**
+ * One page of a list, with the links to its neighbours keeping the filters and the sorting.
+ */
+export type McpPages = { 
+/**
+ * The page shown, from 1.
+ */
+current: number, last: number, 
+/**
+ * How many there are on every page together.
+ */
+total: number, previous: string | null, next: string | null, };
+
+/**
+ * An area with the state it is switched to.
+ */
+export type McpSwitchedArea = { 
+/**
+ * The name the application declared it with, such as `notes`.
+ */
+name: string, 
+/**
+ * What the page calls it.
+ */
+label: string, state: McpAreaState, };
+
+/**
  * A token as a page lists it, with the URL that revokes it.
  */
-export type McpToken = { id: number, name: string, areas: Array<McpTokenArea>, every_area: boolean, access: McpTokenAccess, created_at: string, last_used_at: string | null, last_client: string | null, connected: boolean, expires_at: string, expired: boolean, revoke: string | null, holder?: McpTokenHolder, };
+export type McpToken = { id: number, name: string, areas: Array<McpTokenArea>, 
+/**
+ * Given every ability, so every area its account may reach, also one added later.
+ */
+every_area: boolean, access: McpTokenAccess, created_at: string, last_used_at: string | null, 
+/**
+ * The client that used it last, as it introduced itself.
+ */
+last_client: string | null, 
+/**
+ * Used within the last ten minutes.
+ */
+connected: boolean, expires_at: string, expired: boolean, 
+/**
+ * Where to revoke it; none for whoever may only look.
+ */
+revoke: string | null, 
+/**
+ * Whose it is, among everyone's tokens, and where to see them.
+ */
+holder?: McpTokenHolder, };
 
 /**
  * How far a token may act within its areas.
  */
 export type McpTokenAccess = "read" | "read_write";
 
+/**
+ * An area a token reaches, as the application declares it.
+ */
 export type McpTokenArea = { name: string, label: string, };
 
-export type McpTokenHolder = { name: string, href: string | null, kind: string | null, };
+/**
+ * Whose a token is, among everyone's tokens.
+ */
+export type McpTokenHolder = { name: string, 
+/**
+ * Where to see them, if the person asking may.
+ */
+href: string | null, 
+/**
+ * What the holder is, when it isn't a user, such as a service account.
+ */
+kind: string | null, };
+
+/**
+ * What the list is narrowed to and sorted by.
+ */
+export type McpTokenQuery = { holder: McpHolderKey | null, status: McpTokenStatus | null, sort: McpTokenSort, direction: McpDirection, };
+
+/**
+ * What the list of tokens sorts by, as `sort` in the URL.
+ */
+export type McpTokenSort = "last_used" | "name" | "created";
+
+/**
+ * How a token stands, as the list filters by it.
+ */
+export type McpTokenStatus = "connected" | "idle" | "expired";
 
 export type ModuleLink = { title: string, href: string, icon: NavIcon, 
 /**
  * Whether the current page belongs to this module.
  */
 active: boolean, };
+
+/**
+ * Which way a list is sorted.
+ */
+export type MonitorDirection = "asc" | "desc";
+
+/**
+ * What gives a sign of life.
+ */
+export type MonitorHeartbeatKind = "scheduler" | "queue" | "task";
+
+/**
+ * One place in the code that fails, as the monitor shows it.
+ */
+export type MonitorIssue = { 
+/**
+ * Its key.
+ */
+id: number, 
+/**
+ * Where it fails.
+ */
+kind: MonitorIssueKind, 
+/**
+ * The error's type, such as `std::io::Error`.
+ */
+exception_type: string, 
+/**
+ * The place in the code, `path:line`, without the machine's paths; none when the error didn't say.
+ */
+code_location: string | null, 
+/**
+ * The latest message, with every value masked.
+ */
+message: string, 
+/**
+ * The method of the request it failed in last, for a request.
+ */
+method: string | null, 
+/**
+ * The route pattern, job or scheduled task it failed in last.
+ */
+origin: string, 
+/**
+ * How often it failed.
+ */
+occurrences: number, 
+/**
+ * When it failed first.
+ */
+first_seen_at: string, 
+/**
+ * When it failed last.
+ */
+last_seen_at: string, resolved_at: string | null, resolved_by: number | null, };
+
+/**
+ * How often a group failed in one hour.
+ */
+export type MonitorIssueHour = { 
+/**
+ * The start of the hour.
+ */
+hour: string, 
+/**
+ * How often.
+ */
+count: number, };
+
+/**
+ * Where an error group fails.
+ */
+export type MonitorIssueKind = "request" | "job" | "task";
+
+/**
+ * Whether an error group still needs someone.
+ */
+export type MonitorIssueState = { "status": "open" } | { "status": "resolved", 
+/**
+ * When.
+ */
+at: string, 
+/**
+ * Who, by their key; none when it was resolved on the console.
+ */
+by: number | null, };
+
+/**
+ * Which error groups a list shows.
+ */
+export type MonitorIssueStatus = "open" | "resolved" | "all";
+
+/**
+ * What the list of error groups was asked for.
+ */
+export type MonitorIssuesQuery = { 
+/**
+ * The status the groups are filtered by.
+ */
+status: MonitorIssueStatus, 
+/**
+ * The kind the groups are filtered by, none for all kinds.
+ */
+kind: MonitorIssueKind | null, };
+
+/**
+ * The monitor's pages, for the tabs between them.
+ */
+export type MonitorLinks = { 
+/**
+ * The front page with the figures of a period.
+ */
+overview: string, 
+/**
+ * The error groups.
+ */
+issues: string, 
+/**
+ * The routes with their percentiles.
+ */
+routes: string, 
+/**
+ * The slow queries.
+ */
+queries: string, 
+/**
+ * The jobs with their percentiles.
+ */
+jobs: string, 
+/**
+ * The signs of life.
+ */
+heartbeats: string, };
+
+/**
+ * A sign of life in the list, with where it is no longer watched, with `DELETE`, where that stops watching it.
+ */
+export type MonitorListedHeartbeat = { 
+/**
+ * Forgotten with `DELETE`; none for the scheduler and the watched queues, which come again within a minute.
+ */
+forget: string | null, 
+/**
+ * Its key.
+ */
+id: number, 
+/**
+ * What gives it.
+ */
+kind: MonitorHeartbeatKind, 
+/**
+ * `schedule:run`, the queue, or the task's name.
+ */
+name: string, 
+/**
+ * A task's five-field cron expression, in UTC.
+ */
+expression: string | null, 
+/**
+ * When it last gave a sign of life: the scheduler ran, a worker took the queue's job, or the scheduler started or
+ * skipped the task.
+ */
+last_seen_at: string | null, 
+/**
+ * When the scheduler last started the task, rather than skipping it.
+ */
+last_ran_at: string | null, 
+/**
+ * By when the next sign of life must come, grace period included; none while nothing is expected.
+ */
+due_at: string | null, 
+/**
+ * Since when it is late; none while it is on time.
+ */
+late_since: string | null, 
+/**
+ * Until when its outages are not mailed, as it flapped: it was mailed as often as an hour allows.
+ */
+mails_paused_until: string | null, 
+/**
+ * Whether two scheduled tasks seem to share its name: within a day the scheduler reported it with two expressions
+ * by turns. The monitor watches them as one, so that the run of one hides when the other's is missing.
+ */
+shares_name: boolean, 
+/**
+ * Whether forgetting it stops watching it: not the scheduler's or a watched queue's, which come again within a
+ * minute.
+ */
+forgettable: boolean, };
+
+/**
+ * A group in a list, with where it failed and the link to it.
+ */
+export type MonitorListedIssue = { 
+/**
+ * Where it failed, as the page names it: the route, job or task with the place in the code.
+ */
+place: string, 
+/**
+ * The group's page.
+ */
+href: string, 
+/**
+ * Its key.
+ */
+id: number, 
+/**
+ * Where it fails.
+ */
+kind: MonitorIssueKind, 
+/**
+ * The error's type, such as `std::io::Error`.
+ */
+exception_type: string, 
+/**
+ * The place in the code, `path:line`, without the machine's paths; none when the error didn't say.
+ */
+code_location: string | null, 
+/**
+ * The latest message, with every value masked.
+ */
+message: string, 
+/**
+ * The method of the request it failed in last, for a request.
+ */
+method: string | null, 
+/**
+ * The route pattern, job or scheduled task it failed in last.
+ */
+origin: string, 
+/**
+ * How often it failed.
+ */
+occurrences: number, 
+/**
+ * When it failed first.
+ */
+first_seen_at: string, 
+/**
+ * When it failed last.
+ */
+last_seen_at: string, resolved_at: string | null, resolved_by: number | null, };
+
+/**
+ * The monitor's front page.
+ */
+export type MonitorOverview = { 
+/**
+ * The period it covers.
+ */
+period: MonitorPeriod, 
+/**
+ * Error groups nobody resolved.
+ */
+open_issues: number, 
+/**
+ * Error groups that came up for the first time within the period.
+ */
+new_issues: number, 
+/**
+ * Requests within the period.
+ */
+requests: number, 
+/**
+ * Of them, how many answered with a server error.
+ */
+failures: number, 
+/**
+ * The 95th percentile of all requests, none without requests.
+ */
+p95_ms: number | null, 
+/**
+ * The routes with the highest 95th percentile.
+ */
+slowest: Array<MonitorTiming>, 
+/**
+ * Signs of life that are late now: the scheduler, a watched queue or a scheduled task.
+ */
+late_heartbeats: number, };
+
+/**
+ * One page of a list, with the links to its neighbours.
+ */
+export type MonitorPages = { 
+/**
+ * The page shown, counted from 1.
+ */
+current: number, 
+/**
+ * The last page, 1 for an empty list.
+ */
+last: number, 
+/**
+ * How many entries the list has on all its pages.
+ */
+total: number, 
+/**
+ * The page before, none on the first.
+ */
+previous: string | null, 
+/**
+ * The page after, none on the last.
+ */
+next: string | null, };
+
+/**
+ * How far back a report looks.
+ */
+export type MonitorPeriod = "hour" | "day" | "week";
+
+/**
+ * What a report was asked for, with the defaults filled in.
+ */
+export type MonitorReportQuery = { 
+/**
+ * The period the figures cover.
+ */
+period: MonitorPeriod, 
+/**
+ * The figure the list is sorted by.
+ */
+sort: MonitorTimingSort, 
+/**
+ * Which way it is sorted.
+ */
+direction: MonitorDirection, };
+
+/**
+ * A slow query over a period, by its shape.
+ */
+export type MonitorSlowQuery = { 
+/**
+ * The connection it ran on.
+ */
+connection: string, 
+/**
+ * The query, with placeholders instead of values.
+ */
+sql: string, 
+/**
+ * Where the application built it, last seen.
+ */
+code_location: string, 
+/**
+ * How often it was slow.
+ */
+count: number, 
+/**
+ * The time it took altogether.
+ */
+total_ms: number, 
+/**
+ * The longest.
+ */
+max_ms: number, };
+
+/**
+ * A route or a job over a period. Durations are in milliseconds, percentiles within 4.5 % of the exact value.
+ */
+export type MonitorTiming = { 
+/**
+ * The method and route pattern, such as `GET /users/{user}`, or the job's name.
+ */
+name: string, 
+/**
+ * How often it ran.
+ */
+count: number, 
+/**
+ * How often it failed: a server error, or a failed job.
+ */
+failures: number, 
+/**
+ * How often it took longer than its threshold.
+ */
+slow: number, 
+/**
+ * The median.
+ */
+p50_ms: number, 
+/**
+ * The 95th percentile.
+ */
+p95_ms: number, 
+/**
+ * The 99th percentile.
+ */
+p99_ms: number, 
+/**
+ * The longest.
+ */
+max_ms: number, };
+
+/**
+ * What a list of routes or jobs is sorted by.
+ */
+export type MonitorTimingSort = "p95" | "p99" | "count" | "failures";
 
 /**
  * The monitor's switch: whether every server records errors and times.
@@ -468,6 +1110,137 @@ export type NavIcon = "activity" | "bot" | "briefcase" | "contact" | "history" |
 export type NavItem = { title: string, href: string, icon: NavIcon, };
 
 /**
+ * What kind of client it is, which says how it proves itself.
+ */
+export type OauthClientKind = "public" | "document" | "confidential";
+
+/**
+ * What the consent page shows: who asks, where the browser goes afterwards, and for what.
+ */
+export type OauthConsent = { 
+/**
+ * The request's key, which the answer sends back.
+ */
+authorization: string, 
+/**
+ * The client that asks.
+ */
+client: OauthShownClient, 
+/**
+ * The host the browser goes back to.
+ */
+redirect_host: string, 
+/**
+ * Whether it goes back to an address on this device, as a local agent's `http://127.0.0.1`.
+ */
+redirects_to_this_device: boolean, 
+/**
+ * The scopes, in the order the application declared them.
+ */
+scopes: Array<OauthOfferedScope>, 
+/**
+ * Where approving posts to.
+ */
+approve: string, 
+/**
+ * Where denying sends `DELETE` to.
+ */
+deny: string, };
+
+/**
+ * A connection as the page lists it, with where to end it.
+ */
+export type OauthListedConnection = { 
+/**
+ * Where the button sends `DELETE` to end it.
+ */
+disconnect: string, 
+/**
+ * The grant's key, which [`disconnect`] takes.
+ */
+id: number, 
+/**
+ * The client's name.
+ */
+client: string, 
+/**
+ * For a client described by its metadata document, the host that published it.
+ */
+host: string | null, 
+/**
+ * What the holder allowed it.
+ */
+scopes: Array<OauthScope>, 
+/**
+ * When the holder agreed.
+ */
+created_at: string, 
+/**
+ * When the client last got a token.
+ */
+used_at: string, 
+/**
+ * When the holder has to agree again.
+ */
+expires_at: string, };
+
+/**
+ * A scope the agent asks for, ticked when the person may give it and the application ticks it for new tokens.
+ */
+export type OauthOfferedScope = { 
+/**
+ * The scope as a client asks for it, such as `profile`.
+ */
+name: string, 
+/**
+ * What people read, such as "Read notes", or the key of its translation.
+ */
+label: string, 
+/**
+ * Ticked when the page opens: asked for, the person may give it, and the application ticks it for new tokens.
+ */
+checked: boolean, 
+/**
+ * Whether the person may give it at all.
+ */
+available: boolean, };
+
+/**
+ * A scope of a connection, with the key of its label, as the provider's scopes name it.
+ */
+export type OauthScope = { 
+/**
+ * The scope as a client asks for it, such as `profile`.
+ */
+name: string, 
+/**
+ * The translation key of its label; none for a scope the application no longer offers.
+ */
+label: string | null, };
+
+/**
+ * The client that asks, as the consent page names it.
+ */
+export type OauthShownClient = { 
+/**
+ * The client's name, as it calls itself.
+ */
+name: string, 
+/**
+ * For a client described by its metadata document, the host that published it: what can be trusted about it.
+ */
+host: string | null, 
+/**
+ * How it proves itself.
+ */
+kind: OauthClientKind, };
+
+/**
+ * Why a request is answered here instead of going back to its client.
+ */
+export type OauthUntrusted = "malformed" | "unknown_client" | "redirect_uri" | "expired" | "refused";
+
+/**
  * The profile's tokens, what they did last, and what making one needs.
  */
 export type OwnTokens = { tokens: Array<McpToken>, 
@@ -493,6 +1266,28 @@ export type Permission = { name: string, label: string, };
 export type PermissionGroup = { label: string, permissions: Array<Permission>, };
 
 /**
+ * How the list of roles is sorted, with the defaults filled in.
+ */
+export type PermissionsRoleQuery = { 
+/**
+ * The column.
+ */
+sort: RoleSort, 
+/**
+ * The way.
+ */
+direction: RoleDirection, };
+
+/**
+ * A role in the list, with the link to its form.
+ */
+export type PermissionsRoleRow = { 
+/**
+ * The role's form.
+ */
+href: string, id: number, name: string, is_system: boolean, permissions: number, };
+
+/**
  * What the signed-in user may change about themselves.
  */
 export type Profile = { name: string, email: string, 
@@ -502,9 +1297,48 @@ export type Profile = { name: string, email: string,
 pending_email: string | null, locale: string | null, appearance: Appearance, avatar: string | null, };
 
 /**
+ * A named bundle of permissions, such as "Sales", that users are given.
+ */
+export type Role = { 
+/**
+ * The role's key.
+ */
+id: number, 
+/**
+ * The unique name people see.
+ */
+name: string, 
+/**
+ * A system role, such as an application's "Administrator", grants every permission of the
+ * [`Catalog`](crate::Catalog), read from the code on each request, so permissions of new modules
+ * come with it. The role pages show it locked: it can't be renamed, changed or deleted there,
+ * but is given to users like any other. Only the application marks a role as a system role,
+ * when it creates it; its own permission entries are ignored.
+ */
+is_system: boolean, 
+/**
+ * When the role was created.
+ */
+created_at: string, 
+/**
+ * When the role last changed.
+ */
+updated_at: string, };
+
+/**
  * A role the list may be narrowed to.
  */
 export type RoleChoice = { id: number, name: string, };
+
+/**
+ * Which way the role list runs, as `direction` in the URL.
+ */
+export type RoleDirection = "asc" | "desc";
+
+/**
+ * What the role list sorts by, as `sort` in the URL.
+ */
+export type RoleSort = "name" | "permissions";
 
 /**
  * What the list sorts by.
@@ -665,6 +1499,28 @@ export type UsersIndex = {
     create: string;
 };
 
+/** The entries, newest first, as the filters narrow them down. */
+export type VendorAuditIndex = {
+    /** The entries of this page, in the reader's words. */
+    entries: Array<AuditShownEntry>;
+    /** The links to the pages before and after. */
+    pages: AuditPages;
+    /** The filters as the server understood them. */
+    query: AuditQuery;
+    /** The actions to filter by, in the reader's words. */
+    actions: Array<AuditChoice>;
+    /** The list without filters. */
+    index: string;
+};
+
+/** One entry with the old and new value of each column. */
+export type VendorAuditShow = {
+    /** The entry, in the reader's words. */
+    entry: AuditShownEntry;
+    /** The list of all entries. */
+    index: string;
+};
+
 /**
  * The page the link in the mail opens. It reads the token from the fragment and sends it in the body, with the
  * password chosen at the sign-up.
@@ -803,6 +1659,180 @@ export type VendorAuthenticationAdminSettings = {
     passkeys_available: boolean;
 };
 
+/** The log, as the page and a JSON client get it. */
+export type VendorMcpAccessActions = {
+    /** The entries on this page, newest first unless asked otherwise. */
+    actions: Array<McpActionEntry>;
+    pages: McpPages;
+    /** What the log is narrowed to and sorted by. */
+    query: McpActionQuery;
+    /** Everyone in the log the person asking may see, by the name they had last, gone accounts included. */
+    holders: Array<McpChoice<McpHolderKey>>;
+    /** The tokens the holder filtered by still has. */
+    tokens: Array<McpChoice<number>>;
+    /** The tools the log may be narrowed to: those that write. */
+    tools: Array<string>;
+    /** The outcomes the log may be narrowed to. */
+    outcomes: Array<McpActionOutcome>;
+    /** Where the list of tokens is. */
+    token_list: string;
+};
+
+/** The settings page: the switch for the whole installation and the state of each area. */
+export type VendorMcpAccessSettings = {
+    /** Whether MCP answers at all. */
+    enabled: boolean;
+    /** Each area with its state, in the order the application declared them. */
+    areas: Array<McpSwitchedArea>;
+    /** The states an area may take, in the order the page offers them. */
+    states: Array<McpAreaState>;
+    /** Where `PUT` stores the switches. */
+    action: string;
+};
+
+/** The list, as the page and a JSON client get it. */
+export type VendorMcpAccessTokens = {
+    /** The tokens on this page, each with where to revoke it, if the person asking may. */
+    tokens: Array<McpToken>;
+    pages: McpPages;
+    /** What the list is narrowed to and sorted by. */
+    query: McpTokenQuery;
+    /** Everyone the person asking may see who holds a token, and the one filtered by. */
+    holders: Array<McpChoice<McpHolderKey>>;
+    /** The statuses the list may be narrowed to. */
+    statuses: Array<McpTokenStatus>;
+    /** Where to revoke every token of the holder filtered by, if the person asking may. */
+    revoke_all: string | null;
+    /** The name of the holder filtered by, if the person asking may read it. */
+    holder_name: string | null;
+    /** Where the log of what the tokens did is. */
+    log: string;
+};
+
+/** The signs of life of the scheduler, the watched queues and the scheduled tasks. */
+export type VendorMonitorHeartbeats = {
+    /** The scheduler first, then the queues and the tasks, each by name. */
+    heartbeats: Array<MonitorListedHeartbeat>;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** One error group with its hourly history. */
+export type VendorMonitorIssue = {
+    issue: MonitorIssue;
+    /** Where it failed, as the page names it. */
+    place: string;
+    state: MonitorIssueState;
+    /** Each hour it failed in, and how often. */
+    hours: Array<MonitorIssueHour>;
+    /** Where the group is resolved, with `POST`, and opened again, with `DELETE`. */
+    resolution: string;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The error groups. */
+export type VendorMonitorIssues = {
+    /** The groups on this page, those that failed last first. */
+    issues: Array<MonitorListedIssue>;
+    /** Where this page is in the list. */
+    pages: MonitorPages;
+    /** What the list was asked for, with the default filled in. */
+    query: MonitorIssuesQuery;
+    /** The statuses to choose from. */
+    statuses: [MonitorIssueStatus, MonitorIssueStatus, MonitorIssueStatus];
+    /** The kinds to choose from. */
+    kinds: [MonitorIssueKind, MonitorIssueKind, MonitorIssueKind];
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The jobs with their percentiles, and the groups of failed jobs. */
+export type VendorMonitorJobs = {
+    /** The jobs within the period, sorted as asked, at most 50. */
+    jobs: Array<MonitorTiming>;
+    /** Open error groups of jobs, those that failed last first. */
+    failing: Array<MonitorListedIssue>;
+    /** What the report was asked for. */
+    query: MonitorReportQuery;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The front page: the figures of a period. */
+export type VendorMonitorOverview = {
+    /** The figures of the period asked for. */
+    overview: MonitorOverview;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The slow queries. */
+export type VendorMonitorQueries = {
+    /** The slow queries within the period, those that took longest altogether first, at most 50. */
+    queries: Array<MonitorSlowQuery>;
+    /** What the report was asked for. */
+    query: MonitorReportQuery;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The routes with their percentiles. */
+export type VendorMonitorRoutes = {
+    /** The routes within the period, sorted as asked, at most 50. */
+    routes: Array<MonitorTiming>;
+    /** What the report was asked for. */
+    query: MonitorReportQuery;
+    /** The tabs to the other pages. */
+    links: MonitorLinks;
+};
+
+/** The page of a request that can't go back to its client. */
+export type VendorOauthAuthorizeError = {
+    /** Why the request is answered here. */
+    reason: OauthUntrusted;
+};
+
+/** The consent page. */
+export type VendorOauthAuthorizeShow = {
+    /** Who asks, where the browser goes afterwards, and for what. */
+    consent: OauthConsent;
+};
+
+/** The page of the agents the signed-in person connected. */
+export type VendorOauthConnectionsIndex = {
+    /** The connected agents, newest first. */
+    connections: Array<OauthListedConnection>;
+    /** How many agents one person may connect at a time. */
+    limit: number;
+};
+
+/** The form for a new role, or for one that exists. */
+export type VendorPermissionsRolesForm = {
+    /** The role being edited, none for a new one. */
+    role: Role | null;
+    /** Users hold the role: changing its permissions or deleting it needs the password. */
+    held: boolean;
+    /** The names of the permissions the role grants. */
+    granted: Array<string>;
+    /** Every permission the application declares, grouped as the form shows them. */
+    groups: Array<PermissionGroup>;
+    /** Where the form sends the role. */
+    action: string;
+    /** The list of roles. */
+    back: string;
+};
+
+/** The list of roles. */
+export type VendorPermissionsRolesIndex = {
+    /** Every role, sorted as asked. */
+    roles: Array<PermissionsRoleRow>;
+    /** How the list is sorted. */
+    query: PermissionsRoleQuery;
+    /** The form for a new role. */
+    create: string;
+};
+
 /** What every page receives, besides the translations that laravel-rust-localization adds. */
 export type SharedData = {
     name: string;
@@ -833,6 +1863,8 @@ export type PagePropsByComponent = {
     'super-admin/Theme': SuperAdminTheme;
     'users/Form': UsersForm;
     'users/Index': UsersIndex;
+    'vendor/audit/Index': VendorAuditIndex;
+    'vendor/audit/Show': VendorAuditShow;
     'vendor/authentication/ConfirmRegistration': VendorAuthenticationConfirmRegistration;
     'vendor/authentication/ForgotPassword': VendorAuthenticationForgotPassword;
     'vendor/authentication/Login': VendorAuthenticationLogin;
@@ -845,6 +1877,21 @@ export type PagePropsByComponent = {
     'vendor/authentication/TwoFactorChallenge': VendorAuthenticationTwoFactorChallenge;
     'vendor/authentication/admin/SecurityLog': VendorAuthenticationAdminSecurityLog;
     'vendor/authentication/admin/Settings': VendorAuthenticationAdminSettings;
+    'vendor/mcp-access/Actions': VendorMcpAccessActions;
+    'vendor/mcp-access/Settings': VendorMcpAccessSettings;
+    'vendor/mcp-access/Tokens': VendorMcpAccessTokens;
+    'vendor/monitor/Heartbeats': VendorMonitorHeartbeats;
+    'vendor/monitor/Issue': VendorMonitorIssue;
+    'vendor/monitor/Issues': VendorMonitorIssues;
+    'vendor/monitor/Jobs': VendorMonitorJobs;
+    'vendor/monitor/Overview': VendorMonitorOverview;
+    'vendor/monitor/Queries': VendorMonitorQueries;
+    'vendor/monitor/Routes': VendorMonitorRoutes;
+    'vendor/oauth/authorize/Error': VendorOauthAuthorizeError;
+    'vendor/oauth/authorize/Show': VendorOauthAuthorizeShow;
+    'vendor/oauth/connections/Index': VendorOauthConnectionsIndex;
+    'vendor/permissions/roles/Form': VendorPermissionsRolesForm;
+    'vendor/permissions/roles/Index': VendorPermissionsRolesIndex;
 };
 
 /** The props of the page `Component`, such as `PageProps<'users/Index'>`. */

@@ -1,5 +1,9 @@
 mod common;
 
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use app::TEXT_SETS;
 use app::http::handlers::users;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
@@ -8,8 +12,10 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
+use laravel_rust_localization::{Locale, Translator};
 use laravel_rust_mcp_access::Notice;
 use laravel_rust_permissions::HasPermissions;
+use serde_json::{Map, Value};
 
 /// An installation that names no language, as a fresh one from `.env.example` without the line.
 fn without_a_language() -> Application {
@@ -235,10 +241,9 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
 #[test]
 fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
     for language in ["de", "en"] {
-        let path = format!("{}/lang/{language}/monitor.json", env!("CARGO_MANIFEST_DIR"));
-        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let texts = group(language, "monitor");
         let mut keys = Vec::new();
-        for (group, entries) in texts.as_object().unwrap() {
+        for (group, entries) in &texts {
             for name in entries.as_object().unwrap().keys() {
                 keys.push(format!("monitor.{group}.{name}"));
             }
@@ -257,8 +262,7 @@ fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
 #[test]
 fn every_error_of_the_packages_speaks_german_and_english() {
     for language in ["de", "en"] {
-        let path = format!("{}/lang/{language}/validation.json", env!("CARGO_MANIFEST_DIR"));
-        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let texts = group(language, "validation");
 
         for (name, _) in laravel_rust_permissions::MESSAGES
             .iter()
@@ -267,7 +271,10 @@ fn every_error_of_the_packages_speaks_german_and_english() {
             .chain(laravel_rust_authentication::MESSAGES)
             .chain(laravel_rust_oauth::MESSAGES)
         {
-            assert!(texts[name].is_string(), "validation.{name} is missing in {language}");
+            assert!(
+                texts.get(*name).is_some_and(Value::is_string),
+                "validation.{name} is missing in {language}"
+            );
         }
     }
 }
@@ -275,12 +282,11 @@ fn every_error_of_the_packages_speaks_german_and_english() {
 #[test]
 fn every_notice_of_the_mcp_endpoint_speaks_german_and_english() {
     for language in ["de", "en"] {
-        let path = format!("{}/lang/{language}/mcp-access.json", env!("CARGO_MANIFEST_DIR"));
-        let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let texts = group(language, "mcp-access");
 
         for notice in Notice::ALL {
             let name = notice.key().trim_start_matches("mcp-access.");
-            assert!(!texts[name].is_null(), "{} is missing in {language}", notice.key());
+            assert!(texts.contains_key(name), "{} is missing in {language}", notice.key());
         }
     }
 }
@@ -382,6 +388,117 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
         let last_second = renew().await;
         last_second.assert_status(429);
         assert_eq!(last_second.json()["message"], one_second, "{locale}");
+    }
+
+    Ok(())
+}
+
+fn lang() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("lang")
+}
+
+fn read(path: &Path) -> Map<String, Value> {
+    match serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap() {
+        Value::Object(texts) => texts,
+        _ => panic!("{} is no group of texts", path.display()),
+    }
+}
+
+/// A group of texts as this build loads it: `lang/<language>/<name>.json`, and over it the same group of each text set
+/// the build loads, as the localization package lays them.
+fn group(language: &str, name: &str) -> Map<String, Value> {
+    let mut texts = read(&lang().join(language).join(format!("{name}.json")));
+    for set in TEXT_SETS {
+        let path = lang().join(language).join(set).join(format!("{name}.json"));
+        if path.is_file() {
+            lay_over(&mut texts, read(&path));
+        }
+    }
+
+    texts
+}
+
+fn lay_over(texts: &mut Map<String, Value>, upper: Map<String, Value>) {
+    for (key, value) in upper {
+        match (texts.get_mut(&key), value) {
+            (Some(Value::Object(lower)), Value::Object(upper)) => lay_over(lower, upper),
+            (_, value) => {
+                texts.insert(key, value);
+            }
+        }
+    }
+}
+
+/// Every text set under `lang/<language>/`, with each text it brings as `(key, text)`.
+fn text_sets(language: &str) -> Vec<(String, Vec<(String, String)>)> {
+    let mut sets = Vec::new();
+    for entry in fs::read_dir(lang().join(language)).unwrap() {
+        let folder = entry.unwrap().path();
+        if !folder.is_dir() {
+            continue;
+        }
+        let mut texts = Vec::new();
+        for file in fs::read_dir(&folder).unwrap() {
+            let file = file.unwrap().path();
+            let group = file.file_stem().unwrap().to_string_lossy().into_owned();
+            flatten(&group, &Value::Object(read(&file)), &mut texts);
+        }
+        let name = folder.file_name().unwrap().to_string_lossy().into_owned();
+        sets.push((name, texts));
+    }
+
+    sets
+}
+
+fn flatten(prefix: &str, value: &Value, texts: &mut Vec<(String, String)>) {
+    match value {
+        Value::Object(entries) => {
+            for (key, value) in entries {
+                flatten(&format!("{prefix}.{key}"), value, texts);
+            }
+        }
+        Value::String(text) => texts.push((prefix.to_owned(), text.clone())),
+        _ => {}
+    }
+}
+
+/// Whether this build has the part a text set belongs to: each set is named after its feature.
+fn built_with(set: &str) -> bool {
+    match set {
+        "passkeys" => cfg!(feature = "passkeys"),
+        other => panic!("lang/en/{other} is a text set of no feature this test knows"),
+    }
+}
+
+#[test]
+fn a_build_loads_the_text_set_of_each_feature_it_has() {
+    for (set, _) in text_sets("en") {
+        assert_eq!(
+            TEXT_SETS.contains(&set.as_str()),
+            built_with(&set),
+            "the text set {set}"
+        );
+    }
+}
+
+// A build without a feature has none of its texts, and one with it has them all, in either language.
+#[laravel::test]
+async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel::Result<()> {
+    let translator = app.scope(laravel::resolve::<Translator>).await?;
+    for language in ["de", "en"] {
+        let sets = text_sets(language);
+        assert!(
+            sets.iter().any(|(set, _)| set == "passkeys"),
+            "{language} has no text set"
+        );
+        for (set, texts) in sets {
+            let loaded = TEXT_SETS.contains(&set.as_str());
+            for (key, text) in texts {
+                let translated = translator.translate(&Locale::parse(language)?, &key, ());
+
+                assert_eq!(translated == text, loaded, "{key} of the text set {set} in {language}");
+            }
+        }
     }
 
     Ok(())

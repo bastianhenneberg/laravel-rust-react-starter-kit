@@ -12,6 +12,7 @@ const token = {
     id: 7,
     name: 'Laptop',
     areas: [{ name: 'profile', label: 'app.mcp.areas.profile' }],
+    every_area: false,
     access: 'read_write' as const,
     created_at: '2026-11-14T10:00:00Z',
     last_used_at: null,
@@ -20,7 +21,7 @@ const token = {
     expires_at: '2027-03-05T12:00:00Z',
     expired: false,
     revoke: '/administration/mcp/tokens/7',
-    holder: { name: 'Ada Lovelace', href: null },
+    holder: { name: 'Ada Lovelace', href: null, kind: null },
 };
 
 const remove = vi.spyOn(router, 'delete');
@@ -28,7 +29,7 @@ const remove = vi.spyOn(router, 'delete');
 const props = {
     tokens: [token],
     pages: { current: 1, last: 1, total: 1, previous: null, next: null },
-    query: { holder: null, status: null, sort: 'last_used', direction: 'desc' as const },
+    query: { holder: null, status: null, sort: 'last_used' as const, direction: 'desc' as const },
     holders: [{ id: 'user:2', name: 'Ada Lovelace' }],
     statuses: ['connected', 'idle', 'expired'] as const,
     revoke_all: null,

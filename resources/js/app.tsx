@@ -4,7 +4,9 @@ import FeedbackLayout from '@/layouts/feedback-layout';
 import PackageLayout from '@/layouts/package-layout';
 import { frameOf } from '@/layouts/frame';
 import { syncDocumentWithPage } from '@/lib/page';
+import { pageModules } from '@/wayfinder/page-modules';
 import { createInertiaApp, router } from '@inertiajs/react';
+import { type ComponentType } from 'react';
 import { setNonce } from 'get-nonce';
 
 // The Content Security Policy allows only styles with this request's nonce, so the libraries that add a <style> at
@@ -16,7 +18,19 @@ const nonce =
         : document.querySelector<HTMLMetaElement>('meta[property="csp-nonce"]')?.nonce;
 setNonce(nonce ?? '');
 
+// Every page comes from what this build renders, so a page a Cargo feature leaves out isn't bundled.
+const pages: Partial<Record<string, () => Promise<unknown>>> = pageModules;
+
 void createInertiaApp({
+    resolve: async (name) => {
+        const load = pages[name];
+        if (!load) {
+            throw new Error(`This build renders no page ${name}`);
+        }
+        const module = (await load()) as { default: ComponentType };
+
+        return module.default;
+    },
     serverHead: true,
     nonce,
     title: (title, page) => [title, String(page.props.name)].filter(Boolean).join(' · '),

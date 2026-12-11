@@ -182,7 +182,7 @@ Three parts are Cargo features, all on by default. A build without one has neith
 
 | Feature | What it brings | Without it |
 |---|---|---|
-| `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. |
+| `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. Saving the sign-in settings in such a build forgets that passkeys were switched on: a later build with them starts with passkeys off, until the super admin switches them on again. |
 | `redis` | Redis for cache and queue (`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) | Cache and queue in the database, as `.env.example` sets them |
 | `sqs` | Amazon SQS and Laravel Cloud's queues, through the AWS SDK | The same |
 
@@ -190,8 +190,11 @@ To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
 the same flags, `cargo test --no-default-features`.
 
-The texts under `lang/` stay the same in every build: the app loads every file there, whatever it was built with. The
-few that only a build with passkeys, or only one without, uses are named in `resources/js/tests/translations.test.ts`.
+The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
+`lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load them.
+`TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with its
+feature and only with it. A text a build without the feature words differently stays in the group, and the set words it
+anew under the same key, as `mcp.tools.security_status` does without passkeys and with them.
 
 ### Themes
 

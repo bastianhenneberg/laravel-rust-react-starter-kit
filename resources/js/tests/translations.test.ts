@@ -5,7 +5,10 @@ import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 
 // The pages' keys are checked by the type check; these are the texts it can't see...
-const files = import.meta.glob<Translations>('/lang/*/*.json', { eager: true, import: 'default' });
+const files = import.meta.glob<Translations>(['/lang/*/*.json', '/lang/*/*/*.json'], {
+    eager: true,
+    import: 'default',
+});
 
 // Read from disk, not through import.meta.glob, which knip would count as importing every file it names. The
 // tests are left out: they must not keep a text alive.
@@ -45,8 +48,14 @@ function emptyGroups(translations: Translations, prefix = ''): string[] {
     });
 }
 
+// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/mcp` for the group `mcp` of the text set
+// `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do.
 function group(locale: string, name: string) {
     return files[`/lang/${locale}/${name}.json`] ?? {};
+}
+
+function prefix(name: string) {
+    return `${name.split('/').at(-1)}.`;
 }
 
 // What the packages look up in the application's translations themselves: laravel-rust-mcp-access the answers of its
@@ -136,23 +145,7 @@ const lookedUpByMonitor = (key: string) => key.startsWith('monitor.');
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
 
-// Texts that only a build with the `passkeys` feature uses, or only one without: the app loads every file under
-// `lang/`, whatever it was built with, so they stay in both builds. The code that uses them sits behind
-// `#[cfg(feature = "passkeys")]` or its `not`; this list is where a reader learns which they are.
-const onlyWithPasskeys = [
-    'auth.passkeys.renamed',
-    'mcp.tools.passkeys_list',
-    'mcp.tools.passkeys_rename',
-    'mcp.tools.security_status',
-    'validation.authentication_passkey_failed',
-    'validation.authentication_passkey_expired',
-    'validation.authentication_too_many_passkeys',
-    'validation.authentication_invalid_passkey_name',
-    'validation.authentication_last_passkey',
-];
-const onlyWithoutPasskeys = ['mcp.tools.security_status_without_passkeys'];
-
-const groups = [...new Set(Object.keys(files).map((path) => path.split('/')[3].replace('.json', '')))];
+const groups = [...new Set(Object.keys(files).map((path) => path.split('/').slice(3).join('/').replace('.json', '')))];
 
 describe('translations', () => {
     it.each(groups)('has every text of %s in German and English', (name) => {
@@ -165,7 +158,7 @@ describe('translations', () => {
 
     it('knows every key the server names', () => {
         const known = new Set([
-            ...groups.flatMap((name) => keys(group('en', name), `${name}.`)),
+            ...groups.flatMap((name) => keys(group('en', name), prefix(name))),
             ...Object.keys(permissionsWording.en),
             ...Object.keys(mcpWording.en),
         ]);
@@ -183,12 +176,6 @@ describe('translations', () => {
 
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter((key) => !known.has(key) && !permissions.includes(key))).toEqual([]);
-    });
-
-    it('names only texts it has as those of one build', () => {
-        const known = new Set(groups.flatMap((name) => keys(group('en', name), `${name}.`)));
-
-        expect([...onlyWithPasskeys, ...onlyWithoutPasskeys].filter((key) => !known.has(key))).toEqual([]);
     });
 
     it('uses every text it has', () => {
@@ -212,7 +199,7 @@ describe('translations', () => {
             lookedUpByMonitor(key) ||
             lookedUpByAudit(key);
 
-        const unused = groups.flatMap((name) => keys(group('en', name), `${name}.`)).filter((key) => !used(key));
+        const unused = groups.flatMap((name) => keys(group('en', name), prefix(name))).filter((key) => !used(key));
 
         expect(spelled.length).toBeGreaterThan(0);
         expect(unused).toEqual([]);

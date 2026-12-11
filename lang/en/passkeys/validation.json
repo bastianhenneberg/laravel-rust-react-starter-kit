@@ -1,0 +1,7 @@
+{
+    "authentication_passkey_failed": "The passkey didn't work. Try again, or sign in another way.",
+    "authentication_passkey_expired": "That took too long. Try again.",
+    "authentication_too_many_passkeys": "An account has at most 20 passkeys. Remove one first.",
+    "authentication_invalid_passkey_name": "Give the passkey a name of at most 100 characters, without control or invisible characters.",
+    "authentication_last_passkey": "This account has to sign in with a second factor, and this passkey is its last one."
+}
