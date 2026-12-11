@@ -2,13 +2,17 @@ use laravel_rust_authentication::sessions;
 use std::time::{Duration, Instant};
 
 use app::http::handlers::profile;
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
+#[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
+#[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 use serde_json::json;
 
@@ -239,7 +243,6 @@ async fn the_settings_can_narrow_the_folders_down(app: Application) -> laravel::
 #[laravel::test(app = only_an_english_folder)]
 async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Application) -> laravel::Result<()> {
     let anna = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;
-    anna.give_permission(&USE_MCP).await?;
 
     app.get(route!(profile::edit)?)
         .acting_as(&anna)
@@ -256,6 +259,15 @@ async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Appl
         .assert_invalid(&["locale"]);
     app.assert_database_has("users", json!({ "id": anna.id, "locale": "de" }))
         .await;
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test(app = only_an_english_folder)]
+async fn a_token_offers_no_language_that_is_no_longer_offered(app: Application) -> laravel::Result<()> {
+    let anna = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;
+    anna.give_permission(&USE_MCP).await?;
 
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
     let tools = mcp(&app, &token, "tools/list", json!({})).await.json();
@@ -274,7 +286,6 @@ async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Appl
 #[laravel::test(app = a_french_folder_added)]
 async fn an_added_folder_is_a_language_to_choose(app: Application) -> laravel::Result<()> {
     let anna = User::factory().create().await?;
-    anna.give_permission(&USE_MCP).await?;
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "fr-FR,fr;q=0.9")
@@ -291,6 +302,15 @@ async fn an_added_folder_is_a_language_to_choose(app: Application) -> laravel::R
         .assert_valid(&["locale"]);
     app.assert_database_has("users", json!({ "id": anna.id, "locale": "fr" }))
         .await;
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test(app = a_french_folder_added)]
+async fn a_token_offers_an_added_folder(app: Application) -> laravel::Result<()> {
+    let anna = User::factory().create().await?;
+    anna.give_permission(&USE_MCP).await?;
 
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
     let tools = mcp(&app, &token, "tools/list", json!({})).await.json();

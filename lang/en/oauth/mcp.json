@@ -1,0 +1,7 @@
+{
+    "tools": {
+        "service_account_clients_delete": "Deletes a client of a service account, by its `client_id`. It stops getting tokens, and its token stops working at once. New clients and secrets are made in the browser only.",
+        "agents_list": "The agents you connected in the browser, such as Claude Code: what each may do, when it last got a token and when you have to agree again.",
+        "agents_disconnect": "Disconnects a connected agent (`agent`, the `id` from `agents_list`). Its tokens stop working at once; it connects again only in the browser."
+    }
+}

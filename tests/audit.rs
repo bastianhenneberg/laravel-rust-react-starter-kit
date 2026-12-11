@@ -5,30 +5,48 @@ use std::sync::atomic::Ordering;
 use app::audit::{ACTIONS, MODULE_SWITCHED};
 use app::features::MailStatus;
 use app::http::handlers::{super_admin::modules, users};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
 use app::models::Note;
-use app::models::{ServiceAccount, StoredLocale, User};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::{StoredLocale, User};
 use app::modules::fixture;
-use app::permissions::{MANAGE_USERS, USE_MCP, VIEW_AUDIT};
-use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, mcp_tools, with_second_factor};
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::permissions::{MANAGE_USERS, VIEW_AUDIT};
+use app::testing::{audit_trail, count_queries, with_second_factor};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor, Auditable, http};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
-use laravel_rust_permissions::HasPermissions;
+use laravel_rust_permissions::{HasPermissions, Permission};
 
+/// The log's tools, which come with MCP.
+#[cfg(feature = "mcp")]
 const TOOLS: [&str; 2] = ["audit_entries_list", "audit_entry_show"];
+
+/// What the reader holds: the log, and MCP in a build with it.
+const AUDITOR: &[Permission] = &[
+    VIEW_AUDIT,
+    #[cfg(feature = "mcp")]
+    USE_MCP,
+];
 
 async fn auditor() -> laravel::Result<User> {
     let olga = create!(User::factory() { name: "Olga", locale: StoredLocale::stored("de") }).await?;
-    olga.give_permission(&VIEW_AUDIT).await?;
-    olga.give_permission(&USE_MCP).await?;
+    for permission in AUDITOR {
+        olga.give_permission(permission).await?;
+    }
 
     Ok(olga)
 }
@@ -36,6 +54,7 @@ async fn auditor() -> laravel::Result<User> {
 async fn administrator() -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada" }).await?;
     ada.give_permission(&MANAGE_USERS).await?;
+    #[cfg(feature = "mcp")]
     ada.give_permission(&USE_MCP).await?;
     with_second_factor(&ada).await?;
 
@@ -192,8 +211,8 @@ async fn the_page_costs_the_same_however_many_entries(app: Application) -> larav
     // The first request also stores each switch's default once...
     app.get(&index).acting_as(&olga).await.assert_ok();
     let mut counted = Vec::new();
-    // Olga's account and her two permissions, then four more accounts; then a full page...
-    for (more, shown) in [(4, 7), (51, 50)] {
+    // Olga's account and her permissions, then four more accounts; then a full page...
+    for (more, shown) in [(4, 1 + AUDITOR.len() + 4), (51, 50)] {
         for _ in 0..more {
             User::factory().create().await?;
         }
@@ -212,6 +231,7 @@ async fn the_page_costs_the_same_however_many_entries(app: Application) -> larav
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn only_a_ticked_token_of_a_reader_sees_the_tools(app: Application) -> laravel::Result<()> {
     let olga = auditor().await?;
@@ -239,6 +259,7 @@ async fn only_a_ticked_token_of_a_reader_sees_the_tools(app: Application) -> lar
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Result<()> {
     let olga = auditor().await?;
@@ -263,6 +284,7 @@ async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Res
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn a_reader_works_with_the_log_through_mcp(app: Application) -> laravel::Result<()> {
     let olga = auditor().await?;
@@ -288,6 +310,7 @@ async fn a_reader_works_with_the_log_through_mcp(app: Application) -> laravel::R
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn a_change_through_mcp_names_the_token(app: Application) -> laravel::Result<()> {
     let ada = administrator().await?;
@@ -320,7 +343,9 @@ async fn a_change_through_mcp_names_the_token(app: Application) -> laravel::Resu
 
 #[test]
 fn the_log_has_its_words_in_german_and_english_and_no_others() {
-    let mut wanted: Vec<String> = TOOLS.iter().map(|tool| format!("audit.mcp.{tool}")).collect();
+    let mut wanted: Vec<String> = Vec::new();
+    #[cfg(feature = "mcp")]
+    wanted.extend(TOOLS.iter().map(|tool| format!("audit.mcp.{tool}")));
     wanted.extend(
         Action::BUILT_IN
             .iter()
@@ -328,7 +353,11 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
             .map(|action| format!("audit.actions.{action}")),
     );
     let owned = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect::<Vec<_>>();
-    let areas = Area::ALL.iter().map(|area| format!("area_{}", area.name()));
+    // MCP's areas, each with its switch.
+    #[cfg(feature = "mcp")]
+    let areas: Vec<String> = Area::ALL.iter().map(|area| format!("area_{}", area.name())).collect();
+    #[cfg(not(feature = "mcp"))]
+    let areas: Vec<String> = Vec::new();
     for (kind, fields) in [
         (
             User::META.morph,
@@ -341,6 +370,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
                 .concat(),
             ),
         ),
+        #[cfg(feature = "mcp")]
         (
             ServiceAccount::META.morph,
             owned(&[ServiceAccount::audited().names(), HOLDER_FIELDS.to_vec()].concat()),
@@ -366,16 +396,8 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
     }
     // ...the answers to whether a token or an agent may change, kept as `yes` and `no`, why an agent ended...
-    for kind in ["user", "service_account"] {
-        for field in ["mcp_access_may_write", "mcp_agent_may_write"] {
-            wanted.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.{field}.{answer}")));
-        }
-        wanted.extend(
-            AGENT_ENDINGS
-                .iter()
-                .map(|ending| format!("audit.values.{kind}.mcp_agent_ended_because.{ending}")),
-        );
-    }
+    #[cfg(feature = "mcp")]
+    wanted.extend(token_values());
     // ...the choices of the sign-in settings, kept by their names...
     let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
     wanted.extend(
@@ -397,9 +419,13 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     // ...and what the packages' entries note besides their changes.
     wanted.extend(
         [
+            #[cfg(feature = "mcp")]
             "mcp_access_id",
+            #[cfg(feature = "mcp")]
             "mcp_access_ids",
+            #[cfg(feature = "oauth")]
             "mcp_agent_id",
+            #[cfg(feature = "oauth")]
             "oauth_client_id",
             "ended_sessions",
         ]
@@ -443,23 +469,54 @@ const SIGN_IN_SETTINGS: &[&str] = &[
     "passkeys",
 ];
 
-/// What the packages' events write on an account: its roles and permissions, its tokens and its agents.
+/// What the packages' events write on an account: its roles and permissions, and with MCP its tokens and with OAuth its agents.
 const HOLDER_FIELDS: &[&str] = &[
     "roles",
     "direct_permissions",
+    #[cfg(feature = "mcp")]
     "mcp_access",
+    #[cfg(feature = "mcp")]
     "mcp_access_areas",
+    #[cfg(feature = "mcp")]
     "mcp_access_may_write",
+    #[cfg(feature = "mcp")]
     "mcp_access_expires_at",
+    #[cfg(feature = "oauth")]
     "mcp_agent",
+    #[cfg(feature = "oauth")]
     "mcp_agent_areas",
+    #[cfg(feature = "oauth")]
     "mcp_agent_may_write",
+    #[cfg(feature = "oauth")]
     "mcp_agent_ends_at",
+    #[cfg(feature = "oauth")]
     "mcp_agent_ended_because",
+    #[cfg(feature = "oauth")]
     "oauth_client",
 ];
 
+/// Whether a token or, with OAuth, an agent may change, kept as `yes` and `no`, and why an agent ended, on either kind
+/// of account.
+#[cfg(feature = "mcp")]
+fn token_values() -> Vec<String> {
+    let mut values = Vec::new();
+    for kind in ["user", "service_account"] {
+        values.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.mcp_access_may_write.{answer}")));
+        #[cfg(feature = "oauth")]
+        values.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.mcp_agent_may_write.{answer}")));
+        #[cfg(feature = "oauth")]
+        values.extend(
+            AGENT_ENDINGS
+                .iter()
+                .map(|ending| format!("audit.values.{kind}.mcp_agent_ended_because.{ending}")),
+        );
+    }
+
+    values
+}
+
 /// Why an agent was disconnected, kept by its name.
+#[cfg(feature = "oauth")]
 const AGENT_ENDINGS: &[&str] = &[
     "revoked",
     "client_asked",
@@ -468,6 +525,7 @@ const AGENT_ENDINGS: &[&str] = &[
     "client_removed",
     "secret_rotated",
     "holder_deleted",
+    "credentials_changed",
 ];
 
 fn leaves(value: &serde_json::Value, prefix: &str, keys: &mut Vec<String>) {
@@ -614,9 +672,11 @@ fn every_write_to_accounts_by_query_is_written_down() {
         by_sql || by_builder
     }
 
-    // The browser's language for mail changes on every sign-in and stays out of the log, like the remembered device...
+    // The browser's language for mail changes on every sign-in and stays out of the log, like the remembered device,
+    // and so does the mark of changed credentials: the new password, reset second factor or ended sessions it marks
+    // are in the sign-in log already...
     fn is_left_out(statement: &str) -> bool {
-        statement.contains("{ mail_locale }")
+        statement.contains("{ mail_locale }") || statement.contains("SET credentials_changed_at")
     }
 
     let mut files = Vec::new();

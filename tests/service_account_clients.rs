@@ -1,6 +1,8 @@
 //! A service account's clients get tokens with their secret and without a browser. Administrators make them and give
 //! them new secrets in the browser, with their access confirmed; a token deletes one, but makes none.
 
+#![cfg(feature = "oauth")]
+
 mod common;
 
 use app::http::handlers::service_accounts;
@@ -191,9 +193,9 @@ async fn a_client_is_made_with_confirmed_access_and_its_secret_shown_once(app: A
         .acting_as(&olga)
         .await
         .assert_inertia()
-        .has_count("account.clients.clients", 1)
-        .equals("account.clients.clients.0.name", "Nightly")
-        .equals("account.clients.clients.0.client_id", client.client_id.as_str());
+        .has_count("clients.clients", 1)
+        .equals("clients.clients.0.name", "Nightly")
+        .equals("clients.clients.0.client_id", client.client_id.as_str());
     assert_eq!(logged().await?, [("service_account_clients_create".to_owned(), true)]);
     assert!(
         McpAction::query()
@@ -221,9 +223,9 @@ async fn only_who_may_use_mcp_makes_a_client_or_a_secret(app: Application) -> la
         .acting_as(&olga)
         .await
         .assert_inertia()
-        .equals("account.clients.create", json!(null))
-        .equals("account.clients.clients.0.rotate", json!(null))
-        .satisfies("account.clients.clients.0.destroy", |href: String| {
+        .equals("clients.create", json!(null))
+        .equals("clients.clients.0.rotate", json!(null))
+        .satisfies("clients.clients.0.destroy", |href: String| {
             href.ends_with(&format!("/oauth-clients/{}", client.id))
         });
     // ...asked before the input, so an empty name is refused for the right, not for being empty...
@@ -399,9 +401,9 @@ async fn an_account_holding_more_than_its_administrator_keeps_its_clients(app: A
         .acting_as(&olga)
         .await
         .assert_inertia()
-        .equals("account.clients.create", json!(null))
-        .equals("account.clients.clients.0.rotate", json!(null))
-        .equals("account.clients.clients.0.destroy", json!(null));
+        .equals("clients.create", json!(null))
+        .equals("clients.clients.0.rotate", json!(null))
+        .equals("clients.clients.0.destroy", json!(null));
     app.post(route!(oauth_clients::store, &stronger)?)
         .with_cookies_from(&sudo)
         .acting_as(&olga)

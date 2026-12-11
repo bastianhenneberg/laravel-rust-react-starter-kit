@@ -1,17 +1,11 @@
 {
     "groups": {
         "administration": "Administration",
-        "mcp": "MCP",
         "audit": "Audit log"
     },
     "administration": {
         "roles": "Manage roles",
-        "users": "Manage users",
-        "service_accounts": "Manage service accounts"
-    },
-    "mcp": {
-        "use": "Use MCP",
-        "manage": "Manage MCP"
+        "users": "Manage users"
     },
     "audit": {
         "view": "Read the audit log"

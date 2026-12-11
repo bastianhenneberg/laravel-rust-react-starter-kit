@@ -133,6 +133,7 @@ impl inertia::Middleware for HandleInertiaRequests {
             "app",
             "auth",
             "permissions",
+            #[cfg(feature = "mcp")]
             "mcp-access",
         ]));
 
@@ -163,6 +164,7 @@ fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
             NavIcon::KeyRound,
         ),
         NavItem::new("app.nav.mail", route!(super_admin::mail::show)?, NavIcon::Mail),
+        #[cfg(feature = "mcp")]
         NavItem::new(
             "app.nav.mcp",
             route!(laravel_rust_mcp_access::administration::show)?,

@@ -1,0 +1,16 @@
+{
+    "mcp_access_areas_required": "Wähle mindestens einen Bereich.",
+    "mcp_access_area_closed": "Auf diesen Bereich hast du keinen Zugriff.",
+    "mcp_access_write_closed": "Du darfst einem Token nur Lesezugriff geben.",
+    "mcp_access_arguments_unreadable": "Die Angaben passen nicht zum Schema des Werkzeugs.",
+    "service_account_name_taken": "Ein Dienstkonto mit diesem Namen gibt es schon.",
+    "service_account_delete_self": "Ein Dienstkonto kann sich nicht selbst löschen.",
+    "api_tokens_unauthenticated": "Nicht angemeldet.",
+    "api_tokens_token_in_url": "Schick das Token im Authorization-Header, nicht in der URL.",
+    "api_tokens_several_tokens": "Schick genau einen Authorization-Header.",
+    "api_tokens_missing_ability": "Das darf dieses Token nicht.",
+    "api_tokens_too_many_tokens": "Es gibt schon so viele Tokens wie erlaubt. Widerrufe zuerst eines.",
+    "api_tokens_unknown_ability": "Diese Fähigkeit gibt es nicht.",
+    "api_tokens_ability_not_grantable": "Diese Fähigkeit darfst du keinem Token geben.",
+    "api_tokens_lifetime_out_of_range": "Wähle eine Laufzeit, die die Anwendung erlaubt."
+}

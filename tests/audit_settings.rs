@@ -7,13 +7,18 @@ use app::audit::{DEVTOOLS_SWITCHED, THEME_CHOSEN};
 #[cfg(feature = "monitor")]
 use app::http::handlers::super_admin::monitoring;
 use app::http::handlers::super_admin::{devtools, theme};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, mcp_call, mcp_token, with_second_factor};
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::{audit_trail, with_second_factor};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel_rust_audit::{Actor, AuditTerm, AuditViewer};
+use laravel_rust_audit::{Actor, AuditEntry, AuditTerm, AuditViewer};
 use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
@@ -23,6 +28,7 @@ struct Setting {
     field: &'static str,
     /// What the browser sends, then MCP: each a real change from the value before.
     browser: Value,
+    #[cfg(feature = "mcp")]
     mcp: (&'static str, Value),
     feature: &'static str,
     action: &'static str,
@@ -37,6 +43,7 @@ fn settings() -> laravel::Result<Vec<Setting>> {
             route: route!(theme::update)?,
             field: "theme",
             browser: json!({ "theme": "warm" }),
+            #[cfg(feature = "mcp")]
             mcp: ("theme_set", json!({ "theme": "blue" })),
             feature: "theme",
             action: THEME_CHOSEN.name(),
@@ -47,6 +54,7 @@ fn settings() -> laravel::Result<Vec<Setting>> {
             route: route!(devtools::update)?,
             field: "active",
             browser: json!({ "shown": false }),
+            #[cfg(feature = "mcp")]
             mcp: ("devtools_switch", json!({ "shown": true })),
             feature: "devtools",
             action: DEVTOOLS_SWITCHED.name(),
@@ -58,6 +66,7 @@ fn settings() -> laravel::Result<Vec<Setting>> {
             route: route!(monitoring::update)?,
             field: "active",
             browser: json!({ "recording": true }),
+            #[cfg(feature = "mcp")]
             mcp: ("monitoring_switch", json!({ "recording": false })),
             feature: "monitor",
             action: MONITORING_SWITCHED.name(),
@@ -71,6 +80,7 @@ fn settings() -> laravel::Result<Vec<Setting>> {
 async fn super_admin() -> laravel::Result<User> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
     with_second_factor(&sam).await?;
+    #[cfg(feature = "mcp")]
     sam.give_permission(&USE_MCP).await?;
 
     Ok(sam)
@@ -114,17 +124,26 @@ async fn whoever_may_not_change_a_setting_leaves_no_entry(app: Application) -> l
 #[laravel::test(app = app::testing::working_in_german)]
 async fn each_real_change_of_a_setting_is_written_down_once(app: Application) -> laravel::Result<()> {
     let sam = super_admin().await?;
+
+    for setting in settings()? {
+        change_twice_in_the_browser(&app, &sam, &setting).await;
+
+        let entries = audit_trail(&sam, "feature", setting.feature).await?;
+        assert_eq!(entries.len(), 1, "{}: {entries:?}", setting.feature);
+        assert_written_in_the_browser(&entries[0], &sam, &setting);
+    }
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test(app = app::testing::working_in_german)]
+async fn each_real_change_through_a_token_is_written_down_once(app: Application) -> laravel::Result<()> {
+    let sam = super_admin().await?;
     let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
 
     for setting in settings()? {
-        for _ in 0..2 {
-            app.put(&setting.route)
-                .acting_as(&sam)
-                .header("x-request-id", "req-setting-1")
-                .json(setting.browser.clone())
-                .await
-                .assert_redirect();
-        }
+        change_twice_in_the_browser(&app, &sam, &setting).await;
         for _ in 0..2 {
             let answer = mcp_call(&app, &token, setting.mcp.0, setting.mcp.1.clone()).await;
             assert_ne!(answer["isError"], json!(true), "{answer}");
@@ -133,21 +152,9 @@ async fn each_real_change_of_a_setting_is_written_down_once(app: Application) ->
         let entries = audit_trail(&sam, "feature", setting.feature).await?;
         assert_eq!(entries.len(), 2, "{}: {entries:?}", setting.feature);
         let [by_token, in_browser] = [&entries[0], &entries[1]];
-        let [before, browser, mcp] = &setting.values;
+        let [_, browser, mcp] = &setting.values;
 
-        assert_eq!(in_browser.action, setting.action);
-        assert_eq!(in_browser.subject.label, setting.label);
-        assert_eq!(in_browser.request_id.as_deref(), Some("req-setting-1"));
-        assert!(
-            matches!(&in_browser.actor, Actor::Account { id, .. } if *id == sam.id),
-            "{:?}",
-            in_browser.actor
-        );
-        assert_eq!(in_browser.changes.len(), 1);
-        assert_eq!(in_browser.changes[0].field, setting.field);
-        assert_eq!(in_browser.changes[0].old.as_ref(), Some(before));
-        assert_eq!(in_browser.changes[0].new.as_ref(), Some(browser));
-
+        assert_written_in_the_browser(in_browser, &sam, &setting);
         assert_eq!(by_token.action, setting.action);
         assert!(
             matches!(&by_token.actor, Actor::Token { id, .. } if *id == sam.id),
@@ -159,6 +166,35 @@ async fn each_real_change_of_a_setting_is_written_down_once(app: Application) ->
     }
 
     Ok(())
+}
+
+/// Changes `setting` in the browser, then sends the same again, which changes nothing.
+async fn change_twice_in_the_browser(app: &Application, sam: &User, setting: &Setting) {
+    for _ in 0..2 {
+        app.put(&setting.route)
+            .acting_as(sam)
+            .header("x-request-id", "req-setting-1")
+            .json(setting.browser.clone())
+            .await
+            .assert_redirect();
+    }
+}
+
+fn assert_written_in_the_browser(entry: &AuditEntry, sam: &User, setting: &Setting) {
+    let [before, browser, _] = &setting.values;
+
+    assert_eq!(entry.action, setting.action);
+    assert_eq!(entry.subject.label, setting.label);
+    assert_eq!(entry.request_id.as_deref(), Some("req-setting-1"));
+    assert!(
+        matches!(&entry.actor, Actor::Account { id, .. } if *id == sam.id),
+        "{:?}",
+        entry.actor
+    );
+    assert_eq!(entry.changes.len(), 1);
+    assert_eq!(entry.changes[0].field, setting.field);
+    assert_eq!(entry.changes[0].old.as_ref(), Some(before));
+    assert_eq!(entry.changes[0].new.as_ref(), Some(browser));
 }
 
 // The blue theme was stored as "blau" before it got its English name, and the log keeps what it wrote then: such an

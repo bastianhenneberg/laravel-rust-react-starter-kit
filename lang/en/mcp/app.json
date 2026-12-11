@@ -1,0 +1,80 @@
+{
+    "nav": {
+        "mcp": "MCP",
+        "mcp_tokens": "MCP access",
+        "mcp_actions": "MCP log",
+        "service_accounts": "Service accounts"
+    },
+    "users": {
+        "mcp_tokens": "MCP access",
+        "mcp_tokens_hint": "This account’s personal tokens for MCP clients. Revoking one ends its access right away.",
+        "mcp_log": "What this account’s tokens changed",
+        "created_link_by_a_person": "User created. A person who looks after users sends the link to the first password: in the browser or with their own token.",
+        "delete_hint": "The account, its tokens and sign-ins are gone at once. The logs keep its name."
+    },
+    "profile": {
+        "security_hint_mcp": "Password, two-factor sign-in, signed-in devices and your account's log. A new password ends your MCP access.",
+        "delete_hint": "Your account, your tokens and sign-ins are gone for good. The logs keep your name."
+    },
+    "mcp_tokens": {
+        "password_required": "Confirm with your password.",
+        "created": "Token created.",
+        "revoked": "Token revoked."
+    },
+    "mcp": {
+        "areas": {
+            "profile": "Profile",
+            "users": "Users",
+            "roles": "Roles",
+            "mcp": "MCP overview",
+            "super_admin": "Super admin",
+            "audit": "Audit log",
+            "service_accounts": "Service accounts"
+        },
+        "area_states": {
+            "on": "On",
+            "read_only": "Read only",
+            "off": "Off"
+        }
+    },
+    "service_accounts": {
+        "title": "Service accounts",
+        "new": "New service account",
+        "kind": "Service account",
+        "name": "Name",
+        "description": "Description",
+        "description_hint": "What the account is for, such as which program uses its tokens.",
+        "account": "Service account",
+        "account_hint": "An account for programs that work only through MCP tokens. It never signs in in the browser.",
+        "active": "Active",
+        "active_hint": "Switched off, none of its tokens works.",
+        "inactive": "Deactivated",
+        "super_admin": "May act as super admin",
+        "super_admin_hint": "Only a super admin sets this. Even then a token acts as one only when its Super admin area was ticked.",
+        "super_admin_badge": "Super admin",
+        "roles": "Roles",
+        "status": "Status",
+        "tokens": "Tokens",
+        "last_used": "Last used",
+        "never_used": "Never",
+        "search": "Search name or description",
+        "empty": "No service accounts found.",
+        "save": "Save",
+        "cancel": "Cancel",
+        "created": "Service account created. Now create a token.",
+        "saved": "Service account saved.",
+        "deleted": "Service account deleted.",
+        "delete": "Delete service account",
+        "delete_title": "Delete “:name”?",
+        "delete_hint": "Its tokens stop working at once. The log keeps its name.",
+        "delete_confirm": "Delete",
+        "tokens_title": "MCP tokens",
+        "tokens_hint": "This service account’s tokens. You confirm a new token with your own password, and it is shown only once.",
+        "tokens_hint_locked": "This service account’s tokens.",
+        "tokens_hint_without_mcp": "This service account’s tokens. Only someone who may use MCP themselves creates a new one.",
+        "log": "This service account’s log"
+    },
+    "console": {
+        "confirm_delete": "Delete the account :email with its tokens and sign-ins?"
+    }
+}

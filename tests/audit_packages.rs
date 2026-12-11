@@ -3,6 +3,8 @@
 //! through an MCP token; a refused one leaves none. Permissions, areas and their states are kept by their names and
 //! read in each reader's language.
 
+#![cfg(feature = "mcp")]
+
 mod common;
 
 use app::http::handlers::super_admin::theme;

@@ -2,8 +2,9 @@ use laravel::db;
 use laravel::event::{Event, listener};
 use laravel::mail;
 use laravel::prelude::*;
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::HasApiTokens;
-use laravel_rust_authentication::events::{PasswordChanged, SettingLoosened};
+use laravel_rust_authentication::events::{PasswordChanged, Sessions, SessionsEnded, SettingLoosened, TwoFactorReset};
 use laravel_rust_authentication::{Loosening, settings};
 use laravel_rust_localization::in_locale_of;
 
@@ -12,12 +13,49 @@ use crate::mail::SignInSettingOpened;
 
 use crate::models::User;
 
-/// A new password, changed in the profile or chosen through a link, ends the MCP tokens the old one let in: whoever
-/// knew it may have made one.
-///
-/// Keep this listener: it is the only bridge between the packages. Authentication ends sessions and links but knows
-/// no tokens, and OAuth ends an agent's grant only when its token is revoked. Without it, an agent connected with a
-/// stolen password stays connected after the owner changed it (`tests/oauth.rs` and `tests/mcp_tokens.rs` fail).
+/// A new password, changed in the profile or chosen through a link, marks the account's credentials as changed: its
+/// MCP tokens and OAuth grants from before no longer work, as whoever knew the old one may have made one.
+#[listener(at_dispatch)]
+pub async fn note_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
+    credentials_changed(Some(event.user_id)).await
+}
+
+/// A second factor reset by whoever looks after accounts, whose owner lost it, ends what came before as a new password
+/// does: the sessions go with it, and the tokens must too.
+#[listener(at_dispatch)]
+pub async fn note_a_reset_second_factor(event: Event<TwoFactorReset>) -> laravel::Result<()> {
+    credentials_changed(Some(event.user_id)).await
+}
+
+/// Sessions ended from the console, of one account or of all, end their tokens and grants with them.
+#[listener(at_dispatch)]
+pub async fn note_ended_sessions(event: Event<SessionsEnded>) -> laravel::Result<()> {
+    let one = if let Sessions::Account(user_id) = event.of {
+        Some(user_id)
+    } else {
+        None
+    };
+    credentials_changed(one).await
+}
+
+/// Sets `credentials_changed_at` of the account, or of every account, which `tokens_valid_since` reads on every token.
+/// These listeners run in every build, with or without MCP: a later build with it still refuses what came before.
+async fn credentials_changed(user_id: Option<i64>) -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    if let Some(id) = user_id {
+        db::query!("UPDATE users SET credentials_changed_at = {now} WHERE id = {id}")
+    } else {
+        db::query!("UPDATE users SET credentials_changed_at = {now}")
+    }
+    .statement()
+    .await?;
+
+    Ok(())
+}
+
+/// A new password ends the MCP tokens the old one let in at once, and with them the agents' grants. The check against
+/// `credentials_changed_at` would refuse them anyway; this tidies them away, so the profile lists none.
+#[cfg(feature = "mcp")]
 #[listener(at_dispatch)]
 pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
     if let Some(user) = User::query().find(event.user_id).await? {

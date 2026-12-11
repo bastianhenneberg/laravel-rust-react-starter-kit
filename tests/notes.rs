@@ -3,11 +3,16 @@
 #![cfg(feature = "notes")]
 
 use app::http::handlers::profile;
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{Note, User};
 use app::modules::notes::handlers::notes;
-use app::permissions::{MANAGE_NOTES, MANAGE_ROLES, MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, mcp_call, mcp_token, note_keeper};
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::permissions::{MANAGE_NOTES, MANAGE_ROLES, MANAGE_USERS};
+use app::testing::{audit_trail, note_keeper};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role, roles};
@@ -89,47 +94,59 @@ async fn a_switched_off_module_has_no_notes(app: Application) -> laravel::Result
     Ok(())
 }
 
-/// Who manages roles, by the role pages and over MCP, and what the administrator role grants there.
-async fn role_manager() -> laravel::Result<(User, String, Role)> {
+/// The groups of rights before the notes': the administration's, MCP's in a build with it, and the log's.
+const GROUPS_BEFORE_THE_NOTES: usize = if cfg!(feature = "mcp") { 3 } else { 2 };
+
+/// Who manages roles, by the role pages and over MCP.
+async fn role_manager() -> laravel::Result<User> {
     let ada = User::factory().create().await?;
     ada.give_permission(&MANAGE_ROLES).await?;
+    #[cfg(feature = "mcp")]
     ada.give_permission(&USE_MCP).await?;
     // Holding it, she could grant it, so only a missing module refuses it...
     ada.give_permission(&MANAGE_NOTES).await?;
     app::testing::with_second_factor(&ada).await?;
-    let token = mcp_token(&ada, &[Area::Roles], false).await?;
+
+    Ok(ada)
+}
+
+/// What a token of the role manager sees of the notes' right: whether the catalog offers it, and whether the
+/// administrator role holds it.
+#[cfg(feature = "mcp")]
+async fn the_notes_right_through_mcp(app: &Application, ada: &User) -> laravel::Result<(bool, bool)> {
     let administrator = create!(Role {
         name: "Administrator",
         is_system: true,
     })
     .await?;
+    let token = mcp_token(ada, &[Area::Roles], false).await?;
+    let catalog = mcp_call(app, &token, "permissions_list", json!({})).await;
+    let offered = catalog["structuredContent"]["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|group| group["permissions"].as_array().into_iter().flatten())
+        .any(|permission| permission["name"] == "notes.manage");
+    let role = mcp_call(app, &token, "roles_get", json!({ "role": administrator.id })).await;
+    let held = role["structuredContent"]["permissions"]
+        .as_array()
+        .is_some_and(|names| names.contains(&json!("notes.manage")));
 
-    Ok((ada, token, administrator))
+    Ok((offered, held))
 }
 
 #[laravel::test]
 async fn while_the_module_is_off_its_right_is_neither_offered_nor_granted(app: Application) -> laravel::Result<()> {
     app::modules::notes::MODULE.switch(false).await?;
-    let (ada, token, administrator) = role_manager().await?;
+    let ada = role_manager().await?;
 
     app.get(route!(roles::create)?)
         .acting_as(&ada)
         .await
         .assert_inertia()
-        .has_count("groups", 3);
-    let catalog = mcp_call(&app, &token, "permissions_list", json!({})).await;
-    assert_eq!(
-        catalog
-            .pointer("/structuredContent/groups")
-            .map(|groups| groups.as_array().map(Vec::len)),
-        Some(Some(3))
-    );
-    let role = mcp_call(&app, &token, "roles_get", json!({ "role": administrator.id })).await;
-    assert!(
-        !role["structuredContent"]["permissions"]
-            .as_array()
-            .is_some_and(|names| names.contains(&json!("notes.manage")))
-    );
+        .has_count("groups", GROUPS_BEFORE_THE_NOTES);
+    #[cfg(feature = "mcp")]
+    assert_eq!(the_notes_right_through_mcp(&app, &ada).await?, (false, false));
 
     app.post(route!(roles::store)?)
         .acting_as(&ada)
@@ -147,25 +164,19 @@ async fn while_the_module_is_on_its_right_is_offered_and_the_administrators_hold
     app: Application,
 ) -> laravel::Result<()> {
     app::testing::with_notes().await?;
-    let (ada, token, administrator) = role_manager().await?;
+    let ada = role_manager().await?;
 
     app.get(route!(roles::create)?)
         .acting_as(&ada)
         .await
         .assert_inertia()
-        .has_count("groups", 4)
-        .equals("groups.3.permissions.0.name", "notes.manage");
-    let catalog = mcp_call(&app, &token, "permissions_list", json!({})).await;
-    assert_eq!(
-        catalog.pointer("/structuredContent/groups/3/permissions/0/name"),
-        Some(&json!("notes.manage"))
-    );
-    let role = mcp_call(&app, &token, "roles_get", json!({ "role": administrator.id })).await;
-    assert!(
-        role["structuredContent"]["permissions"]
-            .as_array()
-            .is_some_and(|names| names.contains(&json!("notes.manage")))
-    );
+        .has_count("groups", GROUPS_BEFORE_THE_NOTES + 1)
+        .equals(
+            &format!("groups.{GROUPS_BEFORE_THE_NOTES}.permissions.0.name"),
+            "notes.manage",
+        );
+    #[cfg(feature = "mcp")]
+    assert_eq!(the_notes_right_through_mcp(&app, &ada).await?, (true, true));
 
     app.post(route!(roles::store)?)
         .acting_as(&ada)

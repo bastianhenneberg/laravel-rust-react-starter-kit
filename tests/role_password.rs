@@ -1,4 +1,6 @@
-use app::models::{ServiceAccount, StoredLocale, User};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::{StoredLocale, User};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -153,6 +155,7 @@ async fn wrong_passwords_on_the_role_page_count_against_the_same_limit_as_everyw
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::in_german)]
 async fn a_role_only_a_service_account_holds_changes_only_with_the_password(app: Application) -> laravel::Result<()> {
     let admin = admin().await?;

@@ -1,0 +1,16 @@
+{
+    "mcp_access_areas_required": "Choose at least one area.",
+    "mcp_access_area_closed": "You have no access to this area.",
+    "mcp_access_write_closed": "You may only give a token read access.",
+    "mcp_access_arguments_unreadable": "The arguments don't fit the tool's schema.",
+    "service_account_name_taken": "A service account with this name already exists.",
+    "service_account_delete_self": "A service account can’t delete itself.",
+    "api_tokens_unauthenticated": "Unauthenticated.",
+    "api_tokens_token_in_url": "Send the token in the Authorization header, not in the URL.",
+    "api_tokens_several_tokens": "Send one Authorization header.",
+    "api_tokens_missing_ability": "The token may not do this.",
+    "api_tokens_too_many_tokens": "There are as many tokens as allowed. Revoke one first.",
+    "api_tokens_unknown_ability": "This ability doesn't exist.",
+    "api_tokens_ability_not_grantable": "You may not give a token this ability.",
+    "api_tokens_lifetime_out_of_range": "Choose a lifetime the application allows."
+}

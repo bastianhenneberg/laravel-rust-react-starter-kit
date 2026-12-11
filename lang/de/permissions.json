@@ -1,17 +1,11 @@
 {
     "groups": {
         "administration": "Administration",
-        "mcp": "MCP",
         "audit": "Änderungsprotokoll"
     },
     "administration": {
         "roles": "Rollen verwalten",
-        "users": "Benutzer verwalten",
-        "service_accounts": "Dienstkonten verwalten"
-    },
-    "mcp": {
-        "use": "MCP nutzen",
-        "manage": "MCP verwalten"
+        "users": "Benutzer verwalten"
     },
     "audit": {
         "view": "Änderungsprotokoll lesen"

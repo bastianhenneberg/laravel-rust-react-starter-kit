@@ -1,0 +1,51 @@
+{
+    "profile": {
+        "agents": "Verbundene Agenten",
+        "agents_hint": "Agenten wie Claude Code, die du im Browser verbunden hast. Hier siehst du, was jeder darf, und trennst ihn.",
+        "agents_open": "Verbundene Agenten öffnen",
+        "agent_disconnected": "Agent getrennt.",
+        "delete_hint": "Dein Konto, deine Tokens, verbundene Agenten und Anmeldungen sind endgültig weg. Die Protokolle behalten deinen Namen."
+    },
+    "oauth_clients": {
+        "title": "Client-Zugänge",
+        "hint": "Programme, die mit einem Geheimnis Tokens bekommen, ohne Browser, über OAuths Client Credentials. Du bestätigst vorher deinen Zugang, und ein Geheimnis wird nur einmal gezeigt.",
+        "hint_locked": "Programme, die mit einem Geheimnis Tokens bekommen, ohne Browser.",
+        "hint_without_mcp": "Programme, die mit einem Geheimnis Tokens bekommen, ohne Browser. Nur wer selbst MCP nutzen darf, legt einen an oder gibt ihm ein neues Geheimnis.",
+        "columns": {
+            "name": "Name",
+            "client_id": "Client-ID",
+            "created_at": "Angelegt",
+            "actions": "Aktionen"
+        },
+        "empty": "Noch keine Client-Zugänge.",
+        "new": "Neuer Client-Zugang",
+        "create_title": "Neuer Client-Zugang",
+        "create_hint": "Das Programm holt seine Tokens mit Client-ID und Geheimnis am Token-Endpunkt. Jedes Token gilt eine Stunde, für das, was dieses Dienstkonto darf.",
+        "name": "Name",
+        "name_hint": "Welches Programm ihn nutzt, etwa „Nächtlicher Import“.",
+        "create": "Anlegen",
+        "cancel": "Abbrechen",
+        "shown_title": "Das Geheimnis von „:name“",
+        "shown_hint": "Kopiere es jetzt: Es wird nur dieses eine Mal gezeigt. Wer es hat, handelt als dieses Dienstkonto.",
+        "client_id": "Client-ID",
+        "secret": "Geheimnis",
+        "token_url": "Token-Endpunkt",
+        "copy_client_id": "Client-ID kopieren",
+        "copy_secret": "Geheimnis kopieren",
+        "done": "Fertig",
+        "rotate": "Neues Geheimnis",
+        "rotate_title": "Neues Geheimnis für „:name“?",
+        "rotate_hint": "Das alte Geheimnis und das Token, das es bekommen hat, hören sofort auf zu arbeiten.",
+        "rotate_confirm": "Neues Geheimnis erzeugen",
+        "delete": "Löschen",
+        "delete_title": "„:name“ löschen?",
+        "delete_hint": "Er bekommt keine Tokens mehr, und sein Token hört sofort auf zu arbeiten.",
+        "delete_confirm": "Löschen",
+        "created": "Client-Zugang angelegt. Kopiere jetzt sein Geheimnis.",
+        "rotated": "Neues Geheimnis erzeugt. Kopiere es jetzt.",
+        "deleted": "Client-Zugang gelöscht."
+    },
+    "users": {
+        "delete_hint": "Das Konto, seine Tokens, verbundene Agenten und Anmeldungen sind sofort weg. Die Protokolle behalten den Namen."
+    }
+}

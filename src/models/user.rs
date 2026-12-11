@@ -6,6 +6,7 @@ use laravel::mail::Address;
 use laravel::model::{Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::prelude::{Enum, Newtype};
 use laravel::time::Timestamp;
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::{AuthenticationUser, EmailAddress, Locale as AuthenticationLocale, SignUp};
 use laravel_rust_localization::{Locale, PrefersLocale, Scope, trans};
@@ -48,6 +49,11 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
+    /// When its password, second factor or sessions were last ended by a change: its MCP tokens and OAuth grants from
+    /// before no longer work. Written by `listeners`, in every build.
+    #[default]
+    #[serde(skip)]
+    pub credentials_changed_at: Option<Timestamp>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -163,8 +169,9 @@ impl User {
     }
 }
 
-// Before the row goes, while the tokens still find their holder by name for the log.
 impl Hooks for User {
+    // Before the row goes, while the tokens still find their holder by name for the log.
+    #[cfg(feature = "mcp")]
     async fn deleting(&self) -> laravel::Result<()> {
         Box::pin(self.forget_token_holder()).await?;
 

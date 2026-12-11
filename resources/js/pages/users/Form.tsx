@@ -1,8 +1,8 @@
 import { AccessConfirmation } from '@/components/access-confirmation';
+import { BuildPart } from '@/components/build-part';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { PageHeader } from '@/components/page-header';
-import TextLink from '@/components/text-link';
 import { LockedNotice } from '@/components/locked-notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -13,15 +13,12 @@ import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/user-avatar';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link, router, useForm, usePage } from '@inertiajs/react';
-import { McpTokenList } from '@/vendor/mcp-access/components/McpTokens';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
 import { type PageProps, type SuperAdmin, type UserTwoFactor } from '@/wayfinder/pages';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 
-// The packages' tables and filters, only on the page of an existing account, which lists its tokens.
-const PackageUi = lazy(() => import('@/components/package-ui'));
-
-export default function Form({ user, access, super_admin, confirmation, action, back }: PageProps<'users/Form'>) {
+export default function Form(props: PageProps<'users/Form'>) {
+    const { user, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
     const [removing, setRemoving] = useState(false);
 
@@ -148,20 +145,7 @@ export default function Form({ user, access, super_admin, confirmation, action, 
 
                         {user && <TwoFactorReset name={user.name} twoFactor={user.two_factor} />}
 
-                        {user && (
-                            <FormSection title={t('app.users.mcp_tokens')} description={t('app.users.mcp_tokens_hint')}>
-                                <Suspense>
-                                    <PackageUi>
-                                        <McpTokenList tokens={user.mcp_tokens} />
-                                    </PackageUi>
-                                </Suspense>
-                                {user.mcp_log && (
-                                    <TextLink href={user.mcp_log} className="w-fit text-sm">
-                                        {t('app.users.mcp_log')}
-                                    </TextLink>
-                                )}
-                            </FormSection>
-                        )}
+                        {'mcp_tokens' in props && <BuildPart name="parts/UserMcpTokens" props={props} />}
 
                         {user && super_admin && <SuperAdminSwitch name={user.name} switch={super_admin} />}
 

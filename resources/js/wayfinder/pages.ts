@@ -405,7 +405,7 @@ export type Direction = "asc" | "desc";
 /**
  * A service account as the form edits one.
  */
-export type EditedAccount = { name: string, description: string | null, is_active: boolean, may_act_as_super_admin: boolean, mcp: AccountTokens, clients: AccountClients, 
+export type EditedAccount = { name: string, description: string | null, is_active: boolean, may_act_as_super_admin: boolean, mcp: AccountTokens, 
 /**
  * The log of what the account did and what was done to it, for whoever manages MCP.
  */
@@ -431,11 +431,7 @@ export type EditedUser = { name: string, email: string, is_active: boolean, veri
 /**
  * Where to send a switched on account a new link to choose its first password, while it waits for one.
  */
-password_link: string | null, two_factor: UserTwoFactor, mcp_tokens: Array<McpToken>, 
-/**
- * The log of what the account's tokens did, for whoever manages MCP.
- */
-mcp_log: string | null, 
+password_link: string | null, two_factor: UserTwoFactor, 
 /**
  * It holds something the administrator looking at it lacks, who so may only look.
  */
@@ -1376,6 +1372,15 @@ export type Theme = "standard" | "blue" | "warm";
 export type UserAccess = { roles: Array<AccessRole>, assigned: Array<number>, direct: Array<string>, groups: Array<PermissionGroup>, };
 
 /**
+ * The tokens an account issued itself, as its form lists them for an administrator.
+ */
+export type UserMcpTokens = { tokens: Array<McpToken>, 
+/**
+ * The log of what they did, for whoever manages MCP.
+ */
+log: string | null, };
+
+/**
  * What the user list sorts by.
  */
 export type UserSort = "name" | "email";
@@ -1427,9 +1432,9 @@ export type ProfileEdit = {
     /** What changing the address asks for first. */
     confirmation: AuthenticationConfirmation;
     /** Only for those who may use MCP. */
-    mcp: OwnTokens | null;
+    mcp?: OwnTokens;
     /** The page of the agents connected in the browser, for those who may use MCP while the OAuth server is on. */
-    agents: string | null;
+    agents?: string;
 };
 
 /** A link that expired, was used, or isn't this account's. */
@@ -1446,6 +1451,8 @@ export type ServiceAccountsForm = {
     super_admin: boolean;
     /** What giving access asks for first. */
     confirmation: AuthenticationConfirmation;
+    /** The clients of an account that exists, in a build with OAuth. */
+    clients?: AccountClients;
     action: string;
     back: string;
 };
@@ -1487,6 +1494,8 @@ export type UsersForm = {
     super_admin: SuperAdmin | null;
     /** What giving access, a first password's link and the super admin right ask for first. */
     confirmation: AuthenticationConfirmation;
+    /** The tokens of an account that exists, in a build with MCP. */
+    mcp_tokens?: UserMcpTokens;
     action: string;
     back: string;
 };

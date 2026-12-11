@@ -1,6 +1,8 @@
 use app::http::handlers::{profile, users};
 use app::models::User;
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT, names};
+#[cfg(feature = "mcp")]
+use app::permissions::MANAGE_MCP;
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT, names};
 use app::testing::flashed;
 use laravel::feature;
 use laravel::model::create;
@@ -53,7 +55,13 @@ async fn everyone_else_neither_sees_nor_opens_them(app: Application) -> laravel:
 #[laravel::test(app = app::testing::in_german)]
 async fn a_package_switched_off_leaves_no_page_in_the_menu(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    for permission in [&MANAGE_USERS, &MANAGE_ROLES, &MANAGE_MCP, &VIEW_AUDIT] {
+    for permission in [
+        &MANAGE_USERS,
+        &MANAGE_ROLES,
+        #[cfg(feature = "mcp")]
+        &MANAGE_MCP,
+        &VIEW_AUDIT,
+    ] {
         user.give_permission(permission).await?;
     }
     app::testing::with_second_factor(&user).await?;
@@ -61,9 +69,11 @@ async fn a_package_switched_off_leaves_no_page_in_the_menu(app: Application) -> 
         .acting_as(&user)
         .await
         .assert_inertia()
-        .has_count("navigation", 5);
+        // Users, roles and the audit log, and with MCP its tokens and its log.
+        .has_count("navigation", if cfg!(feature = "mcp") { 5 } else { 3 });
 
     feature::deactivate(laravel_rust_permissions::administration).await?;
+    #[cfg(feature = "mcp")]
     feature::deactivate(laravel_rust_mcp_access::endpoint).await?;
     laravel_rust_audit::deactivate().await?;
 

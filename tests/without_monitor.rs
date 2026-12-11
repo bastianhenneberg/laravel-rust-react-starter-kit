@@ -4,15 +4,21 @@
 #![cfg(not(feature = "monitor"))]
 
 use app::http::handlers::{home, super_admin::modules};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::User;
+#[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
-use app::testing::{mcp_token, mcp_tools, with_second_factor};
+use app::testing::with_second_factor;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_token, mcp_tools};
 use laravel::db;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
 use laravel_rust_localization::{Locale, Translator};
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
@@ -24,6 +30,7 @@ const MIGRATIONS: [&str; 2] = [
 async fn super_admin() -> laravel::Result<User> {
     let root = User::factory().super_admin().create().await?;
     with_second_factor(&root).await?;
+    #[cfg(feature = "mcp")]
     root.give_permission(&USE_MCP).await?;
 
     Ok(root)
@@ -83,7 +90,7 @@ async fn no_page_route_or_menu_names_the_monitor(app: Application) -> laravel::R
         .assert_inertia()
         .component("super-admin/Modules")
         .missing("monitoring")
-        .has_count("super_admin_menu", 5)
+        .has_count("super_admin_menu", if cfg!(feature = "mcp") { 5 } else { 4 })
         .satisfies("super_admin_menu", |menu: Vec<Value>| {
             menu.iter().all(|entry| entry["href"] != "/super-admin/monitor")
         })
@@ -93,6 +100,7 @@ async fn no_page_route_or_menu_names_the_monitor(app: Application) -> laravel::R
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn no_mcp_tool_names_the_monitor(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
@@ -157,7 +165,7 @@ async fn what_a_build_with_the_monitor_left_changes_nothing(app: Application) ->
         .await
         .assert_inertia()
         .missing("monitoring")
-        .has_count("super_admin_menu", 5);
+        .has_count("super_admin_menu", if cfg!(feature = "mcp") { 5 } else { 4 });
     app.get("/super-admin/monitor")
         .acting_as(&root)
         .await

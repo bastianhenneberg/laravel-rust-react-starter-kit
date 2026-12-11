@@ -12,22 +12,44 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
 use app::models::Note;
-use app::models::{ServiceAccount, User};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::User;
 use app::modules::fixture;
 #[cfg(feature = "notes")]
 use app::permissions::MANAGE_NOTES;
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT};
-use app::testing::{count_queries, mcp, mcp_token};
+#[cfg(feature = "mcp")]
+use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
+use app::testing::count_queries;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role};
 
+// With MCP, the profile also reads one's own tokens and whether MCP is on, and an account's form its tokens and their
+// clients; a build without it asks neither.
+const PROFILE: usize = if cfg!(feature = "mcp") { 5 } else { 3 };
+const PROFILE_OF_ADMINISTRATOR: usize = if cfg!(feature = "mcp") { 6 } else { 4 };
+const USERS_EDIT: usize = if cfg!(feature = "mcp") { 13 } else { 11 };
+
 async fn administrator() -> laravel::Result<User> {
     let admin = User::factory().create().await?;
-    for permission in [MANAGE_USERS, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_MCP, USE_MCP] {
+    for permission in [
+        MANAGE_USERS,
+        MANAGE_ROLES,
+        #[cfg(feature = "mcp")]
+        MANAGE_SERVICE_ACCOUNTS,
+        #[cfg(feature = "mcp")]
+        MANAGE_MCP,
+        #[cfg(feature = "mcp")]
+        USE_MCP,
+    ] {
         admin.give_permission(&permission).await?;
     }
     app::testing::with_second_factor(&admin).await?;
@@ -73,9 +95,10 @@ async fn guests(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = app::testing::working)]
 async fn users(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
+    #[cfg(feature = "mcp")]
     user.give_permission(&USE_MCP).await?;
 
-    assert_budgets(&app, Some(&user), &[("/profile", 5)]).await;
+    assert_budgets(&app, Some(&user), &[("/profile", PROFILE)]).await;
 
     Ok(())
 }
@@ -84,6 +107,7 @@ async fn users(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = app::testing::working)]
 async fn note_keepers(app: Application) -> laravel::Result<()> {
     let user = app::testing::note_keeper().await?;
+    #[cfg(feature = "mcp")]
     user.give_permission(&USE_MCP).await?;
     let others = User::factory().count(3).create().await?;
     for author in &others {
@@ -122,6 +146,40 @@ async fn administrators(app: Application) -> laravel::Result<()> {
     let sales = create!(Role { name: "Vertrieb" }).await?;
     let bob = User::factory().create().await?;
     bob.assign_role(&sales).await?;
+    // So the token list has a holder to name, and several tokens, which cost no more than one...
+    #[cfg(feature = "mcp")]
+    for _ in 0..3 {
+        mcp_token(&bob, &[Area::Profile], false).await?;
+    }
+
+    assert_budgets(
+        &app,
+        Some(&admin),
+        &[
+            // An empty list of notes has no authors to read.
+            #[cfg(feature = "notes")]
+            ("/notes", 5),
+            ("/profile", PROFILE_OF_ADMINISTRATOR),
+            ("/administration/users", 9),
+            ("/administration/users/create", 6),
+            // With MCP, the eleventh reads the clients of all of Bob's tokens at once.
+            (&format!("/administration/users/{}/edit", bob.id), USERS_EDIT),
+            ("/administration/roles", 5),
+            ("/administration/roles/create", 3),
+            // The sixth asks whether people hold the role, so the page asks for the password only then.
+            (&format!("/administration/roles/{}/edit", sales.id), 6),
+        ],
+    )
+    .await;
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test(app = app::testing::working)]
+async fn administrators_of_mcp(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let bob = User::factory().create().await?;
     let robot = ServiceAccount::factory().create().await?;
     // So the token list has a holder to name, and several tokens, which cost no more than one...
     for _ in 0..3 {
@@ -134,22 +192,13 @@ async fn administrators(app: Application) -> laravel::Result<()> {
         &app,
         Some(&admin),
         &[
-            // An empty list of notes has no authors to read.
-            #[cfg(feature = "notes")]
-            ("/notes", 5),
-            ("/profile", 6),
-            ("/administration/users", 9),
-            ("/administration/users/create", 6),
-            // The eleventh reads the clients of all of Bob's tokens at once.
-            (&format!("/administration/users/{}/edit", bob.id), 13),
-            ("/administration/roles", 5),
-            ("/administration/roles/create", 3),
-            // The sixth asks whether people hold the role, so the page asks for the password only then.
-            (&format!("/administration/roles/{}/edit", sales.id), 6),
             ("/administration/service-accounts", 8),
-            // The twelfth asks whether the visitor's own second factor is on, as issuing tokens needs it; the
-            // thirteenth reads the account's clients.
-            (&format!("/administration/service-accounts/{}/edit", robot.id), 13),
+            // The twelfth asks whether the visitor's own second factor is on, as issuing tokens needs it; with OAuth,
+            // the thirteenth reads the account's clients.
+            (
+                &format!("/administration/service-accounts/{}/edit", robot.id),
+                if cfg!(feature = "oauth") { 13 } else { 12 },
+            ),
             // The ninth reads the clients of the whole page.
             ("/administration/mcp/tokens", 9),
             ("/administration/mcp/actions", 8),
@@ -167,6 +216,7 @@ async fn administrators(app: Application) -> laravel::Result<()> {
 #[laravel::test(app = app::testing::working)]
 async fn own_account_security(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
+    #[cfg(feature = "mcp")]
     user.give_permission(&USE_MCP).await?;
     app::testing::with_second_factor(&user).await?;
 
@@ -180,6 +230,7 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
             ("/profile/two-factor", 4),
             #[cfg(feature = "passkeys")]
             ("/profile/passkeys", 3),
+            #[cfg(feature = "oauth")]
             ("/oauth/connections", 4),
         ],
     )
@@ -249,13 +300,15 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
         &[
             #[cfg(feature = "notes")]
             ("/notes", 4),
-            ("/profile", 5),
+            ("/profile", PROFILE),
             ("/administration/users", 8),
+            #[cfg(feature = "mcp")]
             ("/administration/mcp/tokens", 4),
             ("/super-admin/modules", 2),
             ("/super-admin/theme", 2),
             ("/super-admin/authentication", 3),
             ("/super-admin/mail", 2),
+            #[cfg(feature = "mcp")]
             ("/super-admin/mcp/settings", 2),
         ],
     )
@@ -264,6 +317,7 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn mcp_calls(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;

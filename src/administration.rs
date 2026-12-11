@@ -1,13 +1,18 @@
 use laravel::feature;
 use laravel::prelude::*;
 use laravel_rust_audit::AuditViewer;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::oversight;
 use laravel_rust_permissions::HasPermissions;
 
-use crate::http::handlers::{service_accounts, users};
+#[cfg(feature = "mcp")]
+use crate::http::handlers::service_accounts;
+use crate::http::handlers::users;
 use crate::models::User;
 use crate::modules::{NavIcon, NavItem};
-use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS};
+#[cfg(feature = "mcp")]
+use crate::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS};
+use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
 // The pages of the administration this user may open, in menu order; a package switched off has none...
 pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
@@ -24,6 +29,25 @@ pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
             NavIcon::Shield,
         ));
     }
+
+    #[cfg(feature = "mcp")]
+    items.extend(mcp_pages(user).await?);
+
+    if user.may_read_audit().await? && laravel_rust_audit::is_active().await? {
+        items.push(NavItem::new(
+            "app.nav.audit",
+            route!(laravel_rust_audit::http::index::<User>)?,
+            NavIcon::History,
+        ));
+    }
+
+    Ok(items)
+}
+
+/// The service accounts, and everyone's MCP tokens with what they did while MCP is on.
+#[cfg(feature = "mcp")]
+async fn mcp_pages(user: &User) -> laravel::Result<Vec<NavItem>> {
+    let mut items = Vec::new();
 
     if user.has_permission(&MANAGE_SERVICE_ACCOUNTS).await? {
         items.push(NavItem::new(
@@ -43,14 +67,6 @@ pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
             "app.nav.mcp_actions",
             route!(oversight::actions::index)?,
             NavIcon::ScrollText,
-        ));
-    }
-
-    if user.may_read_audit().await? && laravel_rust_audit::is_active().await? {
-        items.push(NavItem::new(
-            "app.nav.audit",
-            route!(laravel_rust_audit::http::index::<User>)?,
-            NavIcon::History,
         ));
     }
 

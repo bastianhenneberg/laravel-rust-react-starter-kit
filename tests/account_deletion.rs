@@ -7,18 +7,28 @@ use std::sync::atomic::Ordering;
 
 use app::avatar::DeleteAvatar;
 use app::http::handlers::{profile, users};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{count_queries, mcp_call, mcp_call_in, mcp_token};
-use laravel::db::{self, Json};
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::count_queries;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_call_in, mcp_token};
+use laravel::db;
+#[cfg(feature = "mcp")]
+use laravel::db::Json;
 use laravel::model::create;
 use laravel::queue;
 use laravel::storage;
 use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::USER;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{McpAction, Outcome};
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 
@@ -27,6 +37,7 @@ const PASSWORD: &str = "password";
 async fn administrator(locale: &str) -> laravel::Result<User> {
     let olga = create!(User::factory() { name: "Olga", locale: StoredLocale::stored(locale) }).await?;
     olga.give_permission(&MANAGE_USERS).await?;
+    #[cfg(feature = "mcp")]
     olga.give_permission(&USE_MCP).await?;
     app::testing::with_second_factor(&olga).await?;
 
@@ -38,21 +49,9 @@ async fn administrator(locale: &str) -> laravel::Result<User> {
 async fn bob() -> laravel::Result<User> {
     let bob = create!(User::factory() { name: "Bob", avatar: Some("bob.webp".to_owned()) }).await?;
     bob.assign_role(&create!(Role { name: "Vertrieb" }).await?).await?;
-    bob.give_permission(&USE_MCP).await?;
     storage::put("avatars/bob.webp", b"webp".to_vec()).await?;
-    mcp_token(&bob, &[Area::Profile], false).await?;
-    create!(McpAction {
-        holder_type: USER.to_owned(),
-        holder_id: bob.id,
-        holder_name: "Bob".to_owned(),
-        token_name: "Laptop".to_owned(),
-        tool: "profile_get".to_owned(),
-        arguments: Json(json!({})),
-        outcome: Outcome::Done,
-        created_at: laravel::now().timestamp(),
-    })
-    .await?;
-    Client::acting_for(&bob, "Bobs Skript")?.await?;
+    #[cfg(feature = "mcp")]
+    used_mcp(&bob).await?;
     db::table("sessions")
         .insert(db::values! {
             id: "bobs-browser",
@@ -65,24 +64,54 @@ async fn bob() -> laravel::Result<User> {
     Ok(bob)
 }
 
+/// An MCP token Bob used, and in a build with OAuth an agent he connected.
+#[cfg(feature = "mcp")]
+async fn used_mcp(bob: &User) -> laravel::Result<()> {
+    bob.give_permission(&USE_MCP).await?;
+    mcp_token(bob, &[Area::Profile], false).await?;
+    create!(McpAction {
+        holder_type: USER.to_owned(),
+        holder_id: bob.id,
+        holder_name: "Bob".to_owned(),
+        token_name: "Laptop".to_owned(),
+        tool: "profile_get".to_owned(),
+        arguments: Json(json!({})),
+        outcome: Outcome::Done,
+        created_at: laravel::now().timestamp(),
+    })
+    .await?;
+    #[cfg(feature = "oauth")]
+    Client::acting_for(bob, "Bobs Skript")?.await?;
+
+    Ok(())
+}
+
 /// That nothing kept for the account outlived it.
 async fn assert_nothing_left_of(app: &Application, bob: &User) {
     app.assert_database_missing("users", json!({ "id": bob.id })).await;
     app.assert_database_missing("user_roles", json!({ "user_id": bob.id }))
         .await;
-    app.assert_database_missing("api_tokens", json!({ "holder_type": "user", "holder_id": bob.id }))
-        .await;
-    app.assert_database_missing("oauth_clients", json!({ "holder_type": "user", "holder_id": bob.id }))
-        .await;
+    #[cfg(feature = "mcp")]
+    assert_no_mcp_left_of(app, bob).await;
     app.assert_database_missing("sessions", json!({ "user_id": bob.id }))
-        .await;
-    app.assert_database_has("mcp_actions", json!({ "holder_id": bob.id, "holder_name": "Bob" }))
         .await;
     app.assert_database_has(
         "audit_entries",
         json!({ "action": "deleted", "subject_type": "user", "subject_id": bob.id.to_string(), "subject_label": "Bob" }),
     )
     .await;
+}
+
+/// That his tokens and agents went with the account, and the log of what they did keeps his name.
+#[cfg(feature = "mcp")]
+async fn assert_no_mcp_left_of(app: &Application, bob: &User) {
+    app.assert_database_missing("api_tokens", json!({ "holder_type": "user", "holder_id": bob.id }))
+        .await;
+    #[cfg(feature = "oauth")]
+    app.assert_database_missing("oauth_clients", json!({ "holder_type": "user", "holder_id": bob.id }))
+        .await;
+    app.assert_database_has("mcp_actions", json!({ "holder_id": bob.id, "holder_name": "Bob" }))
+        .await;
 }
 
 async fn pictures() -> laravel::Result<Vec<String>> {
@@ -113,8 +142,15 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     assert_nothing_left_of(&app, &bob).await;
     jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == "bob.webp");
     // One transaction: the same queries however many tokens there are; each OAuth client and grant ends with its own
-    // event, as Bob's one client does here.
-    assert_eq!(ran, 38, "queries");
+    // event, as Bob's one client does here. A build without OAuth has no client, and one without MCP no token either.
+    let expected = if cfg!(feature = "oauth") {
+        38
+    } else if cfg!(feature = "mcp") {
+        28
+    } else {
+        20
+    };
+    assert_eq!(ran, expected, "queries");
 
     Ok(())
 }
@@ -127,9 +163,8 @@ async fn guests_and_users_without_the_right_delete_nobody(app: Application) -> l
     let olga = administrator("de").await?;
     let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
     let stronger = User::factory().create().await?;
-    stronger.give_permission(&USE_MCP).await?;
+    stronger.give_permission(&MANAGE_ROLES).await?;
     stronger.give_permission(&MANAGE_USERS).await?;
-    olga.revoke_permission(&USE_MCP).await?;
 
     app.delete(route!(users::destroy, &bob)?)
         .await
@@ -314,6 +349,7 @@ async fn the_last_active_super_admin_stays(app: Application) -> laravel::Result<
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::with_sessions)]
 async fn a_token_deletes_accounts_but_not_its_own_nor_a_super_admin(app: Application) -> laravel::Result<()> {
     let olga = administrator("de").await?;
@@ -358,25 +394,24 @@ async fn a_token_deletes_accounts_but_not_its_own_nor_a_super_admin(app: Applica
 #[laravel::test(app = app::testing::with_sessions_in_german)]
 async fn the_console_asks_before_it_deletes(app: Application) -> laravel::Result<()> {
     let bob = bob().await?;
+    let asked = if cfg!(feature = "mcp") {
+        format!("Das Konto {} mit seinen Tokens und Anmeldungen löschen?", bob.email)
+    } else {
+        format!("Das Konto {} mit seinen Anmeldungen löschen?", bob.email)
+    };
 
     app.command_args(["users:delete", "niemand@example.com"])
         .await
         .assert_exit_code(1)
         .assert_error_output_contains("niemand@example.com");
     app.command_args(["users:delete", &bob.email])
-        .expects_confirmation(
-            format!("Das Konto {} mit seinen Tokens und Anmeldungen löschen?", bob.email),
-            false,
-        )
+        .expects_confirmation(&asked, false)
         .await
         .assert_exit_code(1);
     app.assert_database_has("users", json!({ "id": bob.id })).await;
 
     app.command_args(["users:delete", &bob.email])
-        .expects_confirmation(
-            format!("Das Konto {} mit seinen Tokens und Anmeldungen löschen?", bob.email),
-            true,
-        )
+        .expects_confirmation(&asked, true)
         .await
         .assert_successful()
         .assert_error_output_contains(&format!("{} ist gelöscht.", bob.email));
@@ -417,10 +452,15 @@ async fn a_refused_deletion_keeps_the_account_and_its_picture(app: Application) 
     app.command_args(["users:delete", &bob.email, "--force"]).await;
 
     app.assert_database_has("users", json!({ "id": bob.id })).await;
-    app.assert_database_has("api_tokens", json!({ "holder_type": "user", "holder_id": bob.id }))
-        .await;
-    app.assert_database_has("oauth_clients", json!({ "holder_type": "user", "holder_id": bob.id }))
-        .await;
+    #[cfg(feature = "mcp")]
+    for table in [
+        "api_tokens",
+        #[cfg(feature = "oauth")]
+        "oauth_clients",
+    ] {
+        app.assert_database_has(table, json!({ "holder_type": "user", "holder_id": bob.id }))
+            .await;
+    }
     jobs.assert_not_pushed::<DeleteAvatar>();
     assert_eq!(pictures().await?, ["avatars/bob.webp"]);
 

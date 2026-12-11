@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use std::sync::atomic::Ordering;
 
 use app::features::MailStatus;

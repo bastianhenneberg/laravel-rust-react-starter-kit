@@ -1,7 +1,7 @@
 //! Passkeys through MCP: a token reads its holder's passkeys and renames them, but adds and removes none, which needs
 //! the browser on this site and sudo there; and a passkey counts as the second factor a manager's token needs.
 
-#![cfg(feature = "passkeys")]
+#![cfg(all(feature = "mcp", feature = "passkeys"))]
 
 use std::sync::atomic::Ordering;
 

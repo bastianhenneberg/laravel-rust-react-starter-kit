@@ -1,11 +1,13 @@
 //! Service accounts, as their pages manage them. Their tokens stay in the browser, as everyone's do, and
 //! so do new secrets of their clients: a token deletes a client, but makes none.
 
+#[cfg(feature = "oauth")]
+mod clients;
+
 use laravel::validation::{Validate, invalid};
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
-use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -18,6 +20,8 @@ use crate::actions::through::Through;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, ServiceAccountPolicy};
 use crate::permissions;
 use crate::support::printable::Printable;
+#[cfg(feature = "oauth")]
+pub use clients::DeleteClient;
 
 /// Which service account a tool works on.
 #[derive(Deserialize, Validate)]
@@ -79,11 +83,10 @@ async fn described(account: &ServiceAccount) -> laravel::Result<Value> {
             })
         })
         .collect();
-    described["oauth_clients"] = Client::acting_for_holder(account)
-        .await?
-        .iter()
-        .map(|client| json!({ "client_id": client.client_id, "name": client.name, "created_at": client.created_at }))
-        .collect();
+    #[cfg(feature = "oauth")]
+    {
+        described["oauth_clients"] = clients::listed(account).await?;
+    }
 
     Ok(described)
 }
@@ -323,59 +326,6 @@ impl Tool<Actor> for Delete {
             service_accounts::delete(account).await?;
 
             Ok(json!({ "message": trans("app.service_accounts.deleted") }))
-        })
-    }
-}
-
-/// Which of the account's clients the tool deletes, by the `client_id` the account's listing shows.
-#[derive(Deserialize, Validate)]
-struct ChosenClient {
-    #[validate(required, max_length(255), Printable)]
-    client: Option<String>,
-}
-
-pub struct DeleteClient;
-
-impl Tool<Actor> for DeleteClient {
-    fn name(&self) -> &'static str {
-        Change::ClientDeleted.name()
-    }
-
-    fn area(&self) -> Area {
-        Area::ServiceAccounts
-    }
-
-    fn effect(&self) -> Effect {
-        Effect::Deletes
-    }
-
-    fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_account_clients_delete")
-    }
-
-    fn input_schema(&self) -> Map<String, Value> {
-        object(json!({
-            "type": "object",
-            "properties": {
-                "service_account": { "type": "integer" },
-                "client": { "type": "string", "maxLength": 255 },
-            },
-            "required": ["service_account", "client"],
-        }))
-    }
-
-    fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
-        Box::pin(async move {
-            let account = chosen(&acting(me, request), &input).await?;
-            let chosen: ChosenClient = arguments(input).await?;
-            let client = Client::query()
-                .filter(Client::client_id.eq(chosen.client.unwrap_or_default()))
-                .first()
-                .await?
-                .ok_or_else(|| laravel::abort(404))?;
-            service_accounts::remove_client(&account, client).await?;
-
-            Ok(json!({ "message": trans("app.oauth_clients.deleted") }))
         })
     }
 }

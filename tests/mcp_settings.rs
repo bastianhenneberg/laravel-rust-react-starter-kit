@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;

@@ -1,7 +1,7 @@
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
-use laravel_rust_api_tokens::{ApiToken, HasApiTokens, NewAccessToken};
+use laravel_rust_api_tokens::{ApiToken, NewAccessToken};
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{
     Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
@@ -171,13 +171,7 @@ pub async fn section(me: &User) -> laravel::Result<Option<OwnTokens>> {
     }
 
     // An agent's token is bound to the endpoint and lives an hour; the agent shows on the page of connected agents.
-    let own = me
-        .tokens()
-        .await?
-        .into_iter()
-        .filter(|token| token.resource.is_none())
-        .collect();
-    let tokens = ListedToken::all::<Area>(own, |token| route!(destroy, token)).await?;
+    let tokens = ListedToken::all::<Area>(me.listed_tokens().await?, |token| route!(destroy, token)).await?;
 
     Ok(Some(OwnTokens {
         tokens,

@@ -1,26 +1,42 @@
+#[cfg(feature = "mcp")]
 mod common;
 
-use app::http::handlers::{profile, service_accounts, users};
+#[cfg(feature = "mcp")]
+use app::http::handlers::service_accounts;
+use app::http::handlers::{profile, users};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
 use app::models::Note;
-use app::models::{ServiceAccount, StoredLocale, User};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::{StoredLocale, User};
 #[cfg(feature = "notes")]
 use app::modules::notes::handlers::notes;
 #[cfg(feature = "notes")]
 use app::permissions::MANAGE_NOTES;
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+#[cfg(feature = "mcp")]
+use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+#[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel_rust_permissions::{HasPermissions, Role};
+use laravel_rust_permissions::HasPermissions;
+#[cfg(feature = "mcp")]
+use laravel_rust_permissions::Role;
 
 const REFUSED_DE: &str = "Das Feld Name darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.";
 const PASSWORD: &str = "a-long-enough-password";
 
 async fn administrator(locale: &str) -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored(locale) }).await?;
-    for permission in [USE_MCP, MANAGE_USERS, MANAGE_ROLES] {
+    for permission in [
+        #[cfg(feature = "mcp")]
+        USE_MCP,
+        MANAGE_USERS,
+        MANAGE_ROLES,
+    ] {
         ada.give_permission(&permission).await?;
     }
     app::testing::with_second_factor(&ada).await?;
@@ -80,6 +96,7 @@ async fn names_with_control_characters_are_refused_on_the_pages(app: Application
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn names_with_control_characters_are_refused_by_the_tools(app: Application) -> laravel::Result<()> {
     let ada = administrator("de").await?;
@@ -119,11 +136,14 @@ async fn note_and_account_manager(locale: &str) -> laravel::Result<User> {
     let olga =
         create!(User::factory() { name: "Olga", locale: StoredLocale::stored(locale), password: PASSWORD }).await?;
     for permission in [
+        #[cfg(feature = "mcp")]
         USE_MCP,
         MANAGE_USERS,
         #[cfg(feature = "notes")]
         MANAGE_NOTES,
+        #[cfg(feature = "mcp")]
         MANAGE_SERVICE_ACCOUNTS,
+        #[cfg(feature = "mcp")]
         MANAGE_MCP,
     ] {
         olga.give_permission(&permission).await?;
@@ -171,6 +191,7 @@ async fn a_notes_text_keeps_its_lines_but_no_control_characters(app: Application
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: Application) -> laravel::Result<()> {
     let erik = note_and_account_manager("de").await?;
@@ -206,12 +227,14 @@ async fn a_search_with_control_characters_shows_the_whole_list(app: Application)
     let olga = note_and_account_manager("en").await?;
     #[cfg(feature = "notes")]
     Note::factory().count(2).create().await?;
+    #[cfg(feature = "mcp")]
     ServiceAccount::factory().count(2).create().await?;
 
     for (list, component, prop, count) in [
         #[cfg(feature = "notes")]
         (route!(notes::index)?, "notes/Index", "notes", 2),
         (route!(users::index)?, "users/Index", "users", 1),
+        #[cfg(feature = "mcp")]
         (
             route!(service_accounts::index)?,
             "service-accounts/Index",
@@ -230,11 +253,12 @@ async fn a_search_with_control_characters_shows_the_whole_list(app: Application)
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 fn refused(field: &str, name: &str) -> serde_json::Value {
     json!({ field: [format!("Das Feld {name} darf keine Steuerzeichen oder unsichtbaren Zeichen enthalten.")] })
 }
 
-#[cfg(feature = "notes")]
+#[cfg(all(feature = "mcp", feature = "notes"))]
 #[laravel::test]
 async fn texts_and_searches_of_notes_with_control_characters_are_refused_by_the_tools(
     app: Application,
@@ -272,6 +296,7 @@ async fn texts_and_searches_of_notes_with_control_characters_are_refused_by_the_
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app: Application) -> laravel::Result<()> {
     let olga = note_and_account_manager("de").await?;
@@ -297,6 +322,7 @@ async fn texts_and_searches_with_control_characters_are_refused_by_the_tools(app
             "search",
             "Suche",
         ),
+        #[cfg(feature = "oauth")]
         (
             "service_account_clients_delete",
             json!({ "service_account": import.id, "client": "a\u{0}b" }),

@@ -1,0 +1,80 @@
+{
+    "nav": {
+        "mcp": "MCP",
+        "mcp_tokens": "MCP-Zugänge",
+        "mcp_actions": "MCP-Protokoll",
+        "service_accounts": "Dienstkonten"
+    },
+    "users": {
+        "mcp_tokens": "MCP-Zugänge",
+        "mcp_tokens_hint": "Persönliche Tokens dieses Kontos für MCP-Clients. Widerrufen beendet den Zugang sofort.",
+        "mcp_log": "Was die Tokens dieses Kontos geändert haben",
+        "created_link_by_a_person": "Benutzer angelegt. Den Link zum ersten Passwort schickt ein Mensch, der Benutzer betreut: im Browser oder mit seinem eigenen Token.",
+        "delete_hint": "Das Konto, seine Tokens und Anmeldungen sind sofort weg. Die Protokolle behalten den Namen."
+    },
+    "profile": {
+        "security_hint_mcp": "Passwort, Zwei-Faktor-Anmeldung, angemeldete Geräte und das Protokoll deines Kontos. Ein neues Passwort beendet deine MCP-Zugänge.",
+        "delete_hint": "Dein Konto, deine Tokens und Anmeldungen sind endgültig weg. Die Protokolle behalten deinen Namen."
+    },
+    "mcp_tokens": {
+        "password_required": "Bestätige mit deinem Passwort.",
+        "created": "Token erstellt.",
+        "revoked": "Token widerrufen."
+    },
+    "mcp": {
+        "areas": {
+            "profile": "Profil",
+            "users": "Benutzer",
+            "roles": "Rollen",
+            "mcp": "MCP-Übersicht",
+            "super_admin": "Super-Admin",
+            "audit": "Änderungsprotokoll",
+            "service_accounts": "Dienstkonten"
+        },
+        "area_states": {
+            "on": "An",
+            "read_only": "Nur lesen",
+            "off": "Aus"
+        }
+    },
+    "service_accounts": {
+        "title": "Dienstkonten",
+        "new": "Neues Dienstkonto",
+        "kind": "Dienstkonto",
+        "name": "Name",
+        "description": "Beschreibung",
+        "description_hint": "Wofür das Konto da ist, etwa welches Programm seine Tokens benutzt.",
+        "account": "Dienstkonto",
+        "account_hint": "Ein Konto für Programme, die nur über MCP-Tokens arbeiten. Es meldet sich nie im Browser an.",
+        "active": "Aktiv",
+        "active_hint": "Ausgeschaltet arbeitet keines seiner Tokens.",
+        "inactive": "Deaktiviert",
+        "super_admin": "Darf als Super-Admin handeln",
+        "super_admin_hint": "Nur ein Super-Admin setzt das. Ein Token handelt auch dann nur als Super-Admin, wenn beim Anlegen der Bereich Super-Admin angekreuzt wurde.",
+        "super_admin_badge": "Super-Admin",
+        "roles": "Rollen",
+        "status": "Status",
+        "tokens": "Tokens",
+        "last_used": "Zuletzt benutzt",
+        "never_used": "Noch nie",
+        "search": "Name oder Beschreibung suchen",
+        "empty": "Keine Dienstkonten gefunden.",
+        "save": "Speichern",
+        "cancel": "Abbrechen",
+        "created": "Dienstkonto angelegt. Lege jetzt ein Token an.",
+        "saved": "Dienstkonto gespeichert.",
+        "deleted": "Dienstkonto gelöscht.",
+        "delete": "Dienstkonto löschen",
+        "delete_title": "„:name“ löschen?",
+        "delete_hint": "Seine Tokens hören sofort auf zu arbeiten. Das Protokoll behält seinen Namen.",
+        "delete_confirm": "Löschen",
+        "tokens_title": "MCP-Tokens",
+        "tokens_hint": "Die Tokens dieses Dienstkontos. Ein neues Token bestätigst du mit deinem eigenen Passwort, angezeigt wird es nur einmal.",
+        "tokens_hint_locked": "Die Tokens dieses Dienstkontos.",
+        "tokens_hint_without_mcp": "Die Tokens dieses Dienstkontos. Ein neues Token legt nur an, wer selbst MCP nutzen darf.",
+        "log": "Protokoll dieses Dienstkontos"
+    },
+    "console": {
+        "confirm_delete": "Das Konto :email mit seinen Tokens und Anmeldungen löschen?"
+    }
+}

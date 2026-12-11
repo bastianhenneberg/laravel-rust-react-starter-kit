@@ -1,6 +1,7 @@
 //! What MCP clients may do here: the areas a token may be limited to, who reaches them, and the tools in each.
 
 mod actor;
+#[cfg(feature = "oauth")]
 mod agents;
 #[cfg(feature = "notes")]
 mod notes;
@@ -22,6 +23,7 @@ use laravel::config::app::App;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::Request;
+use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use laravel_rust_api_tokens::{Ability, ApiToken, HasApiTokens, USER};
 use laravel_rust_audit::AuditViewer;
@@ -134,8 +136,13 @@ fn object(schema: Value) -> Map<String, Value> {
     }
 }
 
-/// The MCP endpoint with the application's tools. The developer tools' switch is among them only where the developer
-/// tools run, which only the final configuration tells, so this provider builds the package's from it.
+// The service accounts' tables come with MCP, under the names the app's migrations gave them before, so a database
+// migrated by then sees no new migration; a build without MCP leaves existing tables alone.
+laravel::db::migrations!(fn migrations = "database/migrations/mcp");
+
+/// The MCP endpoint with the application's tools, and the service accounts' tables. The developer tools' switch is
+/// among the tools only where the developer tools run, which only the final configuration tells, so this provider
+/// builds the package's from it.
 pub struct McpProvider;
 
 impl McpProvider {
@@ -150,6 +157,7 @@ impl McpProvider {
 
 impl ServiceProvider for McpProvider {
     fn register(&self, app: &mut Registrar) {
+        app.migrations().add(migrations());
         Self::package(app.config()).register(app);
     }
 
@@ -175,7 +183,9 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(passkeys::Rename),
         Arc::new(profile::DevicesList),
         Arc::new(profile::SecurityLogList),
+        #[cfg(feature = "oauth")]
         Arc::new(agents::List),
+        #[cfg(feature = "oauth")]
         Arc::new(agents::Disconnect),
         Arc::new(users::List),
         Arc::new(users::Get),
@@ -196,6 +206,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(service_accounts::Create),
         Arc::new(service_accounts::Update),
         Arc::new(service_accounts::Delete),
+        #[cfg(feature = "oauth")]
         Arc::new(service_accounts::DeleteClient),
         Arc::new(overview::TokensList),
         Arc::new(overview::ActionsList),
@@ -257,8 +268,39 @@ impl HasApiTokens for User {
         std::future::ready(Ok(self.is_active))
     }
 
+    // Read on every request, whatever build wrote it: a token or OAuth grant from before a new password, a reset
+    // second factor or sessions ended from the console no longer works.
+    fn tokens_valid_since(&self) -> impl Future<Output = laravel::Result<Option<Timestamp>>> + Send {
+        std::future::ready(Ok(self.credentials_changed_at))
+    }
+
     async fn may_grant(&self, ability: &Ability) -> laravel::Result<bool> {
         laravel_rust_mcp_access::may_grant(self, ability).await
+    }
+}
+
+impl User {
+    /// The tokens the user issued themselves, as their profile and their account's page list them: an agent's hourly
+    /// token is not one of them. One from before the credentials last changed works no more, so it shows as ended
+    /// then, whichever build left it.
+    pub async fn listed_tokens(&self) -> laravel::Result<Vec<ApiToken>> {
+        let since = self.credentials_changed_at;
+
+        Ok(self
+            .tokens()
+            .await?
+            .into_iter()
+            .filter(|token| token.resource.is_none())
+            .map(|mut token| {
+                if let Some(since) = since
+                    && token.created_at < since
+                    && since < token.expires_at
+                {
+                    token.expires_at = since;
+                }
+                token
+            })
+            .collect())
     }
 }
 
@@ -335,6 +377,12 @@ impl HasApiTokens for ServiceAccount {
     // endpoint would still hand it new ones.
     fn may_use_tokens(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
         std::future::ready(Ok(self.is_active))
+    }
+
+    // No password, second factor or session, so nothing of its own changes: its tokens are ended by revoking them,
+    // its OAuth clients by a new secret or by deleting them, and switching it off stops all of them at once.
+    fn tokens_valid_since(&self) -> impl Future<Output = laravel::Result<Option<Timestamp>>> + Send {
+        std::future::ready(Ok(None))
     }
 
     async fn may_grant(&self, ability: &Ability) -> laravel::Result<bool> {

@@ -8,6 +8,7 @@ use laravel::validation::{Sometimes, invalid};
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::record_from_browser;
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, ensure_may_grant, ensure_may_grant_to, is_same_holder};
 use serde::{Deserialize, Serialize};
@@ -268,8 +269,11 @@ pub enum Change {
     Deleted,
     TokenCreated,
     TokenDeleted,
+    #[cfg(feature = "oauth")]
     ClientCreated,
+    #[cfg(feature = "oauth")]
     ClientDeleted,
+    #[cfg(feature = "oauth")]
     ClientSecretRotated,
 }
 
@@ -281,8 +285,11 @@ impl Change {
             Self::Deleted => "service_accounts_delete",
             Self::TokenCreated => "service_account_tokens_create",
             Self::TokenDeleted => "service_account_tokens_delete",
+            #[cfg(feature = "oauth")]
             Self::ClientCreated => "service_account_clients_create",
+            #[cfg(feature = "oauth")]
             Self::ClientDeleted => "service_account_clients_delete",
+            #[cfg(feature = "oauth")]
             Self::ClientSecretRotated => "service_account_clients_rotate_secret",
         }
     }
@@ -301,6 +308,7 @@ pub async fn record(
 
 /// Deletes `client` of `account`: it gets no more tokens, and its token stops working. Someone else's client answers as
 /// one that doesn't exist.
+#[cfg(feature = "oauth")]
 pub async fn remove_client(account: &ServiceAccount, client: Client) -> laravel::Result<()> {
     laravel::abort_unless(client.is_acting_for(account), 404)?;
 

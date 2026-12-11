@@ -6,15 +6,37 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { useTranslation } from '@/lib/i18n';
 import { CopyButton } from '@/vendor/mcp-access/frame';
-import { type AccountClients, type ListedClient } from '@/wayfinder/pages';
+import { type AccountClients, type ListedClient, type PageProps } from '@/wayfinder/pages';
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
+
+// The clients of an account that exists, in a build with OAuth: loaded on its own, only on such a page.
+export default function ServiceAccountClientsPart({ account, clients }: PageProps<'service-accounts/Form'>) {
+    const { t } = useTranslation();
+
+    if (!account || !clients) {
+        return null;
+    }
+
+    return (
+        <ServiceAccountClients
+            section={clients}
+            description={t(
+                account.locked
+                    ? 'app.oauth_clients.hint_locked'
+                    : clients.create
+                      ? 'app.oauth_clients.hint'
+                      : 'app.oauth_clients.hint_without_mcp',
+            )}
+        />
+    );
+}
 
 /**
  * A service account's clients, which get tokens with their secret and without a browser. A new secret is shown once,
  * on the page its creation led to, until the administrator says they have it.
  */
-export function ServiceAccountClients({ section, description }: { section: AccountClients; description: string }) {
+function ServiceAccountClients({ section, description }: { section: AccountClients; description: string }) {
     const { t, locale } = useTranslation();
     const flashed = usePage().flash.client_secret;
     const [seen, setSeen] = useState<ListedClient[]>();

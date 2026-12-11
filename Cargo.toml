@@ -11,12 +11,21 @@ license = "MIT OR Apache-2.0"
 name = "app"
 
 [features]
-# What a build may leave out, every one of them on unless `--no-default-features` turns them off: `monitor` the
-# monitor package, `notes` the example module, passkeys bring webauthn-rs and its MPL-2.0 crates, `redis` the Redis
-# drivers for cache and queue, `sqs` the AWS SDK for queues.
-default = ["monitor", "notes", "passkeys", "redis", "sqs"]
+# What a build may leave out, every one of them on unless `--no-default-features` turns them off: `mcp` the MCP
+# endpoint with its tokens, tools and service accounts, `oauth` the agents' sign-in through OAuth on top of it,
+# `monitor` the monitor package, `notes` the example module, passkeys bring webauthn-rs and its MPL-2.0 crates,
+# `redis` the Redis drivers for cache and queue, `sqs` the AWS SDK for queues.
+default = ["mcp", "monitor", "notes", "oauth", "passkeys", "redis", "sqs"]
+mcp = [
+    "dep:laravel-rust-mcp-access",
+    "dep:laravel-rust-api-tokens",
+    "laravel-rust-authentication/mcp",
+    "laravel-rust-audit/mcp",
+    "laravel-rust-monitor?/mcp",
+]
 monitor = ["dep:laravel-rust-monitor"]
 notes = []
+oauth = ["mcp", "dep:laravel-rust-oauth"]
 passkeys = ["laravel-rust-authentication/passkeys"]
 redis = ["laravel-rust/redis"]
 sqs = ["laravel-rust/sqs"]
@@ -62,15 +71,15 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Reads TRUSTED_PROXIES with the parser the framework itself uses (MIT/Apache-2.0, already in the tree through it).
 ipnet = "2.12"
 laravel-rust-localization = "0.4.0"
-laravel-rust-api-tokens = "0.5.0"
+laravel-rust-api-tokens = { version = "0.5.1", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.12.0", default-features = false, features = ["ui", "mcp"] }
-laravel-rust-mcp-access = { version = "0.6.1", features = ["ui", "typescript"] }
-laravel-rust-oauth = { version = "0.4.0", features = ["ui"] }
+laravel-rust-authentication = { version = "0.12.0", default-features = false, features = ["ui"] }
+laravel-rust-mcp-access = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
+laravel-rust-oauth = { version = "0.4.1", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript", "mcp"], optional = true }
+laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
-laravel-rust-audit = { version = "0.6.0", features = ["ui", "mcp"] }
+laravel-rust-audit = { version = "0.6.0", features = ["ui"] }
 laravel-rust-permissions = { version = "0.6.0", features = ["ui", "typescript"] }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
 laravel-rust-security-headers = "0.2.0"

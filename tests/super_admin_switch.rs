@@ -2,9 +2,13 @@ mod common;
 
 use app::features::MailStatus;
 use app::http::handlers::{profile, users};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
+use app::permissions::MANAGE_USERS;
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+#[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::mail;
 use laravel::model::create;
@@ -225,6 +229,7 @@ async fn saving_a_super_admins_page_keeps_the_right(app: Application) -> laravel
 
 // A token can't grant the super admin right: no MCP tool reaches the switch, and the action refuses a token too. A
 // token comes only with a real MCP call, so the call is where to look...
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn no_token_makes_a_super_admin(app: Application) -> laravel::Result<()> {
     let sam = super_admin().await?;

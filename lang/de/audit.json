@@ -16,22 +16,6 @@
         "devtools": {
             "switched": "Einstellung umgeschaltet"
         },
-        "mcp_access": {
-            "switched": "Einstellungen geändert"
-        },
-        "mcp_tokens": {
-            "issued": "Token ausgestellt",
-            "revoked": "Token widerrufen"
-        },
-        "mcp_agents": {
-            "connected": "Agent verbunden",
-            "disconnected": "Agent getrennt"
-        },
-        "oauth_clients": {
-            "created": "Client-Zugang angelegt",
-            "secret_rotated": "Client-Geheimnis erneuert",
-            "deleted": "Client-Zugang gelöscht"
-        },
         "sign_in": {
             "settings_changed": "Einstellungen geändert",
             "second_factor_reset": "Zweiten Faktor zurückgesetzt",
@@ -45,7 +29,6 @@
     },
     "kinds": {
         "user": "Benutzer",
-        "service_account": "Dienstkonto",
         "module": "Modul",
         "feature": "Funktion",
         "role": "Rolle",
@@ -65,37 +48,8 @@
             "password": "Passwort",
             "roles": "Rollen",
             "direct_permissions": "Direkte Rechte",
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token-Bereiche",
-            "mcp_access_may_write": "Token darf ändern",
-            "mcp_access_expires_at": "Token läuft ab",
-            "mcp_agent": "Agent",
-            "mcp_agent_areas": "Agent-Bereiche",
-            "mcp_agent_may_write": "Agent darf ändern",
-            "mcp_agent_ends_at": "Agent-Zugang endet",
-            "mcp_agent_ended_because": "Getrennt, weil",
-            "oauth_client": "Client-Zugang",
             "authenticator_app": "Authenticator-App",
             "passkeys": "Passkeys"
-        },
-        "service_account": {
-            "name": "Name",
-            "description": "Beschreibung",
-            "is_active": "Aktiv",
-            "may_act_as_super_admin": "Darf als Super-Admin handeln",
-            "created_by": "Angelegt von",
-            "roles": "Rollen",
-            "direct_permissions": "Direkte Rechte",
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token-Bereiche",
-            "mcp_access_may_write": "Token darf ändern",
-            "mcp_access_expires_at": "Token läuft ab",
-            "mcp_agent": "Agent",
-            "mcp_agent_areas": "Agent-Bereiche",
-            "mcp_agent_may_write": "Agent darf ändern",
-            "mcp_agent_ends_at": "Agent-Zugang endet",
-            "mcp_agent_ended_because": "Getrennt, weil",
-            "oauth_client": "Client-Zugang"
         },
         "module": {
             "enabled": "Status"
@@ -103,13 +57,6 @@
         "feature": {
             "active": "Status",
             "theme": "Theme",
-            "area_profile": "Bereich Profil",
-            "area_users": "Bereich Benutzer",
-            "area_roles": "Bereich Rollen",
-            "area_service_accounts": "Bereich Dienstkonten",
-            "area_mcp": "Bereich MCP-Übersicht",
-            "area_super_admin": "Bereich Super-Admin",
-            "area_audit": "Bereich Änderungsprotokoll",
             "registration": "Jeder darf sich registrieren",
             "email_verification": "Neue Konten bestätigen ihre Adresse",
             "reset_by_mail": "Passwort per Mail zurücksetzen",
@@ -125,56 +72,10 @@
             "permissions": "Rechte"
         }
     },
-    "mcp": {
-        "audit_entries_list": "Das Änderungsprotokoll: wer was an welchem Datensatz wann geändert hat, neueste zuerst, 50 je Seite. Eingrenzen auf einen Datensatz (`subject`, als `art:schlüssel` wie `user:5`), auf das, was ein Konto getan hat (`actor`, als `art:id`, oder `guest`, `console`, `schedule` bzw. `system`), auf eine Aktion, auf eine Massenänderung (`batch`) oder auf Tage. `next` ist der `cursor` der nächsten Seite.",
-        "audit_entry_show": "Ein Eintrag des Änderungsprotokolls mit dem alten und neuen Wert jeder erfassten Spalte."
-    },
     "context": {
-        "mcp_access_id": "MCP-Zugang",
-        "mcp_access_ids": "MCP-Zugänge",
-        "mcp_agent_id": "Agent-Zugang",
-        "oauth_client_id": "Client-Zugang",
         "ended_sessions": "Beendete Sitzungen"
     },
     "values": {
-        "user": {
-            "mcp_access_may_write": {
-                "yes": "Ja",
-                "no": "Nein"
-            },
-            "mcp_agent_may_write": {
-                "yes": "Ja",
-                "no": "Nein"
-            },
-            "mcp_agent_ended_because": {
-                "revoked": "getrennt von Hand",
-                "client_asked": "der Agent es verlangte",
-                "token_revoked": "sein Token widerrufen wurde",
-                "reused": "ein Code oder Refresh-Token zweimal kam",
-                "client_removed": "der Client entfernt wurde",
-                "secret_rotated": "der Client ein neues Geheimnis bekam",
-                "holder_deleted": "das Konto gelöscht wurde"
-            }
-        },
-        "service_account": {
-            "mcp_access_may_write": {
-                "yes": "Ja",
-                "no": "Nein"
-            },
-            "mcp_agent_may_write": {
-                "yes": "Ja",
-                "no": "Nein"
-            },
-            "mcp_agent_ended_because": {
-                "revoked": "getrennt von Hand",
-                "client_asked": "der Agent es verlangte",
-                "token_revoked": "sein Token widerrufen wurde",
-                "reused": "ein Code oder Refresh-Token zweimal kam",
-                "client_removed": "der Client entfernt wurde",
-                "secret_rotated": "der Client ein neues Geheimnis bekam",
-                "holder_deleted": "das Konto gelöscht wurde"
-            }
-        },
         "feature": {
             "two_factor": {
                 "off": "Niemand kann ihn einrichten",

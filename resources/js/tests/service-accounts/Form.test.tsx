@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import Form from '@/pages/service-accounts/Form';
-import { type EditedAccount } from '@/wayfinder/pages';
+import { type AccountClients, type EditedAccount } from '@/wayfinder/pages';
 
 const account: EditedAccount = {
     name: 'Import',
@@ -22,22 +22,22 @@ const account: EditedAccount = {
         may_issue: true,
         action: '/administration/service-accounts/1/mcp-tokens',
     },
-    clients: {
-        clients: [
-            {
-                name: 'Nightly',
-                client_id: 'oauth_abc',
-                created_at: '2026-12-07T08:00:00Z',
-                rotate: '/administration/service-accounts/1/oauth-clients/3/secret',
-                destroy: '/administration/service-accounts/1/oauth-clients/3',
-            },
-        ],
-        create: '/administration/service-accounts/1/oauth-clients',
-    },
     mcp_log: '/administration/mcp/actions?holder=service_account:1',
     destroy: '/administration/service-accounts/1',
     locked: false,
     lacking: [],
+};
+const clients: AccountClients = {
+    clients: [
+        {
+            name: 'Nightly',
+            client_id: 'oauth_abc',
+            created_at: '2026-12-07T08:00:00Z',
+            rotate: '/administration/service-accounts/1/oauth-clients/3/secret',
+            destroy: '/administration/service-accounts/1/oauth-clients/3',
+        },
+    ],
+    create: '/administration/service-accounts/1/oauth-clients',
 };
 const access = { roles: [], assigned: [], direct: [], groups: [] };
 const confirmation = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
@@ -53,6 +53,7 @@ function renderForm(locale: string, props: Partial<Parameters<typeof Form>[0]> =
             confirmation={confirmation}
             action="/administration/service-accounts/1"
             back="/administration/service-accounts"
+            clients={clients}
             {...props}
         />,
     );
@@ -204,7 +205,7 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
     it('lists the clients and makes a new one with its name', async () => {
         renderForm(locale);
 
-        expect(screen.getByText(t('title'))).toBeTruthy();
+        expect(await screen.findByText(t('title'))).toBeTruthy();
         expect(screen.getByText(t('hint'))).toBeTruthy();
         expect(screen.getAllByText('oauth_abc').length).toBeGreaterThan(0);
 
@@ -215,7 +216,7 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
         await userEvent.click(create);
 
         expect(post).toHaveBeenLastCalledWith(
-            account.clients.create,
+            clients.create,
             { name: 'Backup' },
             expect.objectContaining({ preserveScroll: true }),
         );
@@ -224,24 +225,21 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
     it('gives a new secret only on confirmation', async () => {
         renderForm(locale);
 
-        await userEvent.click(screen.getByRole('button', { name: t('rotate') }));
+        await userEvent.click(await screen.findByRole('button', { name: t('rotate') }));
         expect(screen.getByRole('dialog', { name: t('rotate_title') })).toBeTruthy();
-        expect(visit).not.toHaveBeenCalledWith(account.clients.clients[0]?.rotate, expect.anything());
+        expect(visit).not.toHaveBeenCalledWith(clients.clients[0]?.rotate, expect.anything());
         await userEvent.click(screen.getByRole('button', { name: t('rotate_confirm') }));
-        expect(visit).toHaveBeenLastCalledWith(
-            account.clients.clients[0]?.rotate,
-            expect.objectContaining({ method: 'put' }),
-        );
+        expect(visit).toHaveBeenLastCalledWith(clients.clients[0]?.rotate, expect.objectContaining({ method: 'put' }));
     });
 
     it('deletes only on confirmation', async () => {
         renderForm(locale);
 
-        await userEvent.click(screen.getByRole('button', { name: t('delete') }));
+        await userEvent.click(await screen.findByRole('button', { name: t('delete') }));
         expect(screen.getByRole('dialog', { name: t('delete_title') })).toBeTruthy();
         await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
         expect(visit).toHaveBeenLastCalledWith(
-            account.clients.clients[0]?.destroy,
+            clients.clients[0]?.destroy,
             expect.objectContaining({ method: 'delete' }),
         );
     });
@@ -262,10 +260,11 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
                 confirmation={confirmation}
                 action="/administration/service-accounts/1"
                 back="/administration/service-accounts"
+                clients={clients}
             />,
         );
 
-        expect(screen.getByText(t('shown_title'))).toBeTruthy();
+        expect(await screen.findByText(t('shown_title'))).toBeTruthy();
         expect(screen.getByText('oauth_cs_geheim')).toBeTruthy();
         expect(screen.getByText('http://x/oauth/token')).toBeTruthy();
 
@@ -274,35 +273,34 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
         expect(screen.queryByText('oauth_cs_geheim')).toBeNull();
     });
 
-    it('offers nothing to change to whoever may not, saying why', () => {
+    it('offers nothing to change to whoever may not, saying why', async () => {
         renderForm(locale, {
-            account: {
-                ...account,
-                clients: {
-                    create: null,
-                    clients: account.clients.clients.map((client) => ({ ...client, rotate: null })),
-                },
-            },
+            clients: { create: null, clients: clients.clients.map((client) => ({ ...client, rotate: null })) },
         });
-        expect(screen.getByText(t('hint_without_mcp'))).toBeTruthy();
+        expect(await screen.findByText(t('hint_without_mcp'))).toBeTruthy();
         expect(screen.queryByRole('button', { name: t('new') })).toBeNull();
         expect(screen.queryByRole('button', { name: t('rotate') })).toBeNull();
         expect(screen.getByRole('button', { name: t('delete') })).toBeTruthy();
         cleanup();
 
         renderForm(locale, {
-            account: {
-                ...account,
-                locked: true,
-                lacking: ['MCP'],
-                clients: {
-                    create: null,
-                    clients: account.clients.clients.map((client) => ({ ...client, rotate: null, destroy: null })),
-                },
+            account: { ...account, locked: true, lacking: ['MCP'] },
+            clients: {
+                create: null,
+                clients: clients.clients.map((client) => ({ ...client, rotate: null, destroy: null })),
             },
         });
-        expect(screen.getByText(t('hint_locked'))).toBeTruthy();
+        expect(await screen.findByText(t('hint_locked'))).toBeTruthy();
         expect(screen.queryByRole('button', { name: t('rotate') })).toBeNull();
         expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
+    });
+});
+
+describe.each(locales)('service-accounts/Form without OAuth (%s)', (locale) => {
+    it('has no client section in a build without OAuth', async () => {
+        renderForm(locale, { clients: undefined });
+
+        expect(await screen.findByText(text(locale, 'app.service_accounts.tokens_title'))).toBeTruthy();
+        expect(screen.queryByText(text(locale, 'app.oauth_clients.title'))).toBeNull();
     });
 });

@@ -10,8 +10,10 @@ use laravel::session::Session;
 use laravel::validation::invalid;
 use laravel_rust_authentication::{ManageProof, Sudo};
 use laravel_rust_localization::trans;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpRequest;
 
+#[cfg(feature = "mcp")]
 use crate::mcp::{Actor, Area};
 use crate::models::User;
 
@@ -72,8 +74,15 @@ pub struct Through<'a>(Door<'a>);
 
 #[derive(Clone, Copy, Debug)]
 enum Door<'a> {
-    Browser { person: &'a User, session: &'a Session },
-    Token { request: &'a McpRequest, holder: &'a Actor },
+    Browser {
+        person: &'a User,
+        session: &'a Session,
+    },
+    #[cfg(feature = "mcp")]
+    Token {
+        request: &'a McpRequest,
+        holder: &'a Actor,
+    },
     Console,
 }
 
@@ -87,6 +96,7 @@ impl<'a> Through<'a> {
     }
 
     /// The MCP call `request`, with a token of `holder`.
+    #[cfg(feature = "mcp")]
     pub fn token(request: &'a McpRequest, holder: &'a Actor) -> Self {
         Self(Door::Token { request, holder })
     }
@@ -96,15 +106,16 @@ impl<'a> Through<'a> {
     }
 
     pub fn is_token(self) -> bool {
-        matches!(self.0, Door::Token { .. })
+        !matches!(self.0, Door::Browser { .. } | Door::Console)
     }
 
     /// The person in the browser, when the change comes through it.
     pub fn person(self) -> Option<&'a User> {
-        match self.0 {
-            Door::Browser { person, .. } => Some(person),
-            Door::Token { .. } | Door::Console => None,
-        }
+        let Door::Browser { person, .. } = self.0 else {
+            return None;
+        };
+
+        Some(person)
     }
 
     /// The proof that whoever acts may look after `target` and confirmed who they are: the person in the browser with
@@ -118,15 +129,9 @@ impl<'a> Through<'a> {
                 };
                 ManageProof::confirmed(&sudo, target).await?
             }
-            Door::Token {
-                request,
-                holder: Actor::User(person),
-            } => ManageProof::by_token(request, Area::Users, &**person, target).await?,
-            Door::Token {
-                holder: Actor::Service(_),
-                ..
-            }
-            | Door::Console => None,
+            #[cfg(feature = "mcp")]
+            Door::Token { request, holder } => token_proof(request, holder, target).await?,
+            Door::Console => None,
         };
 
         proof.ok_or_else(|| laravel::abort(403))
@@ -134,10 +139,11 @@ impl<'a> Through<'a> {
 
     /// The confirmation of the person in the browser, while it lasts.
     pub fn sudo(self) -> Option<Sudo<'a, User>> {
-        match self.0 {
-            Door::Browser { person, session } => Sudo::current(session, person),
-            Door::Token { .. } | Door::Console => None,
-        }
+        let Door::Browser { person, session } = self.0 else {
+            return None;
+        };
+
+        Sudo::current(session, person)
     }
 
     /// Asks the person in the browser to have confirmed who they are (sudo, with a code for an account with a second
@@ -151,5 +157,18 @@ impl<'a> Through<'a> {
         }
 
         Ok(())
+    }
+}
+
+/// A person's own token, if it may write among the users; a service account looks after nobody's sign-in.
+#[cfg(feature = "mcp")]
+async fn token_proof<'a>(
+    request: &'a McpRequest,
+    holder: &'a Actor,
+    target: &'a User,
+) -> laravel::Result<Option<ManageProof<'a, User>>> {
+    match holder {
+        Actor::User(person) => ManageProof::by_token(request, Area::Users, &**person, target).await,
+        Actor::Service(_) => Ok(None),
     }
 }

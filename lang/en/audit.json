@@ -16,22 +16,6 @@
         "devtools": {
             "switched": "Setting switched"
         },
-        "mcp_access": {
-            "switched": "Settings changed"
-        },
-        "mcp_tokens": {
-            "issued": "Token issued",
-            "revoked": "Tokens revoked"
-        },
-        "mcp_agents": {
-            "connected": "Agent connected",
-            "disconnected": "Agent disconnected"
-        },
-        "oauth_clients": {
-            "created": "Client created",
-            "secret_rotated": "Client secret renewed",
-            "deleted": "Client deleted"
-        },
         "sign_in": {
             "settings_changed": "Settings changed",
             "second_factor_reset": "Second factor reset",
@@ -45,7 +29,6 @@
     },
     "kinds": {
         "user": "User",
-        "service_account": "Service account",
         "module": "Module",
         "feature": "Feature",
         "role": "Role",
@@ -65,37 +48,8 @@
             "password": "Password",
             "roles": "Roles",
             "direct_permissions": "Direct permissions",
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token areas",
-            "mcp_access_may_write": "Token may change",
-            "mcp_access_expires_at": "Token expires",
-            "mcp_agent": "Agent",
-            "mcp_agent_areas": "Agent areas",
-            "mcp_agent_may_write": "Agent may change",
-            "mcp_agent_ends_at": "Agent access ends",
-            "mcp_agent_ended_because": "Disconnected because",
-            "oauth_client": "Client",
             "authenticator_app": "Authenticator app",
             "passkeys": "Passkeys"
-        },
-        "service_account": {
-            "name": "Name",
-            "description": "Description",
-            "is_active": "Active",
-            "may_act_as_super_admin": "May act as super admin",
-            "created_by": "Created by",
-            "roles": "Roles",
-            "direct_permissions": "Direct permissions",
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token areas",
-            "mcp_access_may_write": "Token may change",
-            "mcp_access_expires_at": "Token expires",
-            "mcp_agent": "Agent",
-            "mcp_agent_areas": "Agent areas",
-            "mcp_agent_may_write": "Agent may change",
-            "mcp_agent_ends_at": "Agent access ends",
-            "mcp_agent_ended_because": "Disconnected because",
-            "oauth_client": "Client"
         },
         "module": {
             "enabled": "Status"
@@ -103,13 +57,6 @@
         "feature": {
             "active": "Status",
             "theme": "Theme",
-            "area_profile": "Profile area",
-            "area_users": "Users area",
-            "area_roles": "Roles area",
-            "area_service_accounts": "Service accounts area",
-            "area_mcp": "MCP overview area",
-            "area_super_admin": "Super admin area",
-            "area_audit": "Audit log area",
             "registration": "Anyone may sign up",
             "email_verification": "New accounts confirm their address",
             "reset_by_mail": "Password reset by email",
@@ -125,56 +72,10 @@
             "permissions": "Permissions"
         }
     },
-    "mcp": {
-        "audit_entries_list": "The audit log: who changed what on which record and when, newest first, 50 to a page. Narrow it to one record (`subject`, as `kind:key` such as `user:5`), to what one account did (`actor`, as `kind:id`, or `guest`, `console`, `schedule` or `system`), to an action, to one change of many records (`batch`), or to days. `next` is the `cursor` of the following page.",
-        "audit_entry_show": "One entry of the audit log, with the old and new value of every column it recorded."
-    },
     "context": {
-        "mcp_access_id": "MCP access",
-        "mcp_access_ids": "MCP access",
-        "mcp_agent_id": "Agent access",
-        "oauth_client_id": "Client",
         "ended_sessions": "Sessions ended"
     },
     "values": {
-        "user": {
-            "mcp_access_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            },
-            "mcp_agent_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            },
-            "mcp_agent_ended_because": {
-                "revoked": "disconnected by hand",
-                "client_asked": "the agent asked for it",
-                "token_revoked": "its token was revoked",
-                "reused": "a code or refresh token came twice",
-                "client_removed": "the client was removed",
-                "secret_rotated": "the client got a new secret",
-                "holder_deleted": "the account was deleted"
-            }
-        },
-        "service_account": {
-            "mcp_access_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            },
-            "mcp_agent_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            },
-            "mcp_agent_ended_because": {
-                "revoked": "disconnected by hand",
-                "client_asked": "the agent asked for it",
-                "token_revoked": "its token was revoked",
-                "reused": "a code or refresh token came twice",
-                "client_removed": "the client was removed",
-                "secret_rotated": "the client got a new secret",
-                "holder_deleted": "the account was deleted"
-            }
-        },
         "feature": {
             "two_factor": {
                 "off": "Nobody can set one up",

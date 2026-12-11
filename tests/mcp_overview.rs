@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use std::sync::atomic::Ordering;
 
 use app::http::handlers::{profile, users};
@@ -595,14 +597,14 @@ async fn the_user_page_links_to_their_log_for_whoever_manages_mcp(app: Applicati
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("user.mcp_log", json!(null));
+        .equals("mcp_tokens.log", json!(null));
     admin.give_permission(&MANAGE_MCP).await?;
     let log = app
         .get(&page)
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .prop("user.mcp_log")
+        .prop("mcp_tokens.log")
         .and_then(serde_json::Value::as_str)
         .unwrap_or_default()
         .to_owned();

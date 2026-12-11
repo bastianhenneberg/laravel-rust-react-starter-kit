@@ -7,18 +7,27 @@
 #[path = "../database/migrations/notes/2026_12_08_100000_create_notes_table.rs"]
 mod create_notes_table;
 
-use app::http::handlers::{home, profile, super_admin::modules, users};
+use app::http::handlers::{home, super_admin::modules};
+#[cfg(feature = "mcp")]
+use app::http::handlers::{profile, users};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::User;
 use app::modules::fixture;
+#[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{mcp_call, mcp_token, mcp_tools, with_second_factor};
+use app::testing::with_second_factor;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
 use laravel_rust_localization::{Locale, Translator};
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::administration::{show, update};
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
@@ -27,6 +36,7 @@ const MIGRATION: &str = "2026_12_08_100000_create_notes_table";
 async fn super_admin() -> laravel::Result<User> {
     let root = User::factory().super_admin().create().await?;
     with_second_factor(&root).await?;
+    #[cfg(feature = "mcp")]
     root.give_permission(&USE_MCP).await?;
 
     Ok(root)
@@ -87,6 +97,7 @@ async fn no_page_or_menu_names_the_notes(app: Application) -> laravel::Result<()
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn no_mcp_tool_or_area_names_the_notes(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
@@ -150,6 +161,7 @@ async fn what_a_build_with_notes_left_changes_nothing(app: Application) -> larav
 
 // A token made by a build with the notes holds their area next to others: here it keeps working in the others,
 // `notes` grants nothing, and both token lists show it with the others only.
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn a_token_that_held_the_notes_keeps_its_other_areas(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
@@ -178,13 +190,14 @@ async fn a_token_that_held_the_notes_keeps_its_other_areas(app: Application) -> 
         .acting_as(&root)
         .await
         .assert_inertia()
-        .has_count("user.mcp_tokens", 1);
+        .has_count("mcp_tokens.tokens", 1);
 
     Ok(())
 }
 
 // The settings page shows the areas of this build, and saving it keeps the switch a build with notes stored for them,
 // so a later build with notes doesn't open the area the super admin had closed.
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn saving_the_mcp_settings_keeps_the_switch_of_the_notes(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;

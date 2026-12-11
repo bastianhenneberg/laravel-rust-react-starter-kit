@@ -178,15 +178,20 @@ says the mail works, and the steps above take mail.
 
 ### Leaving out what you don't use
 
-Five parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
+Seven parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
 
 | Feature | What it brings | Without it |
 |---|---|---|
-| `monitor` | The monitor, `laravel-rust-monitor`: errors, slow pages and queries, jobs and signs of life recorded on every server, a mail to the super admins on a new error, its pages, its switch on the modules page, its MCP tools and its texts | No monitor page, route, menu entry, switch or MCP tool, and no page of it in the frontend's bundle; an error is reported to the log only. A database that had it keeps its tables, rows and switch untouched, and a later build with it finds them migrated already. |
+| `mcp` | The MCP endpoint at `/mcp` with its tools, through `laravel-rust-mcp-access` and `laravel-rust-api-tokens`: personal tokens in the profile and on an account's page, service accounts with their tokens, the MCP overview and settings, the rights `mcp.use`, `mcp.manage` and `administration.service_accounts`, the service accounts' tables and the texts of all of it | No `/mcp`, no OAuth route, no token, agent, service account or MCP page, menu entry or right, and no page of them in the frontend's bundle; the profile and an account's page show no tokens. A new password, a reset second factor or ended sessions are still noted, so a later build with MCP refuses every token and agent from before them (see [A new password ends every agent](#a-new-password-ends-every-agent)). A build without `mcp` is one without `oauth` too. A database that had it keeps its tables and rows untouched (tokens, OAuth clients and grants, service accounts, the MCP switches, the audit entries about them, which stay readable), and a later build with it finds them migrated already. Deleting an account still works: its tokens stay behind unused. Saving a role or an account in such a build drops the rights `mcp.use`, `mcp.manage` and `administration.service_accounts`, which the build doesn't know, as it drops any right no code declares: a later build with MCP needs them granted again. |
+| `monitor` | The monitor, `laravel-rust-monitor`: errors, slow pages and queries, jobs and signs of life recorded on every server, a mail to the super admins on a new error, its pages, its switch on the modules page, its MCP tools and its texts | No monitor page, route, menu entry, switch or MCP tool, and no page of it in the frontend's bundle; an error is reported to the log only. A database that had it keeps its tables, rows and switch untouched, and a later build with it finds them migrated already. Coming back to a build with it after a while without, while it records, reports the scheduler as stopped once, with a mail, and settles that report with the scheduler's next sign of life. |
 | `notes` | The example module: the team's notes, their pages, MCP tools and right, their table and their texts | No notes page, route, MCP tool or area, module switch or right, and no page of theirs in the frontend's bundle. A database that had them keeps the table and its rows untouched, and a later build with them finds it migrated already. Tokens with their MCP area keep working in their other areas, and the area keeps its switch. Saving a role or an account in such a build drops the right `notes.manage`, which the build doesn't know, as it drops any right no code declares: a later build with them needs it granted again. |
+| `oauth` | Agents connecting to MCP in the browser and service accounts' clients getting tokens with their secret, through `laravel-rust-oauth` (needs `mcp`): the authorization server at `/oauth/*` and its metadata under `/.well-known/`, the connected agents in the profile, the clients on a service account's page, the MCP tools for both, its tables and its texts | No OAuth route, no agent or client on any page, no MCP tool of theirs, and no page of them in the frontend's bundle; MCP takes personal tokens and service accounts' tokens as before. A database that had it keeps its clients, grants, switch and audit entries untouched (the entries stay readable), and a later build with it finds them migrated already. An agent's last token works at `/mcp` until it ends, an hour after it was issued, and gets no successor; a later build with OAuth gives a grant from before a new password no new token. Deleting an account or a service account still works: its agents' grants and its clients stay behind unused. OAuth has no right or setting of its own, so saving a role, an account or the MCP settings in such a build changes nothing of it. |
 | `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. Saving the sign-in settings in such a build forgets that passkeys were switched on: a later build with them starts with passkeys off, until the super admin switches them on again. |
 | `redis` | Redis for cache and queue (`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) | Cache and queue in the database, as `.env.example` sets them |
 | `sqs` | Amazon SQS and Laravel Cloud's queues, through the AWS SDK | The same |
+
+Entries the audit log holds about a part a build leaves out, such as a switched monitor or a changed note, stay
+readable there: without that part's texts, they show the words the audit package makes of their names, in English.
 
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
@@ -201,8 +206,9 @@ files in git are the default build's, and for another build, run `wayfinder:gene
 The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
 `lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load them.
 `TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with its
-feature and only with it. A text a build without the feature words differently stays in the group, and the set words it
-anew under the same key, as `mcp.tools.security_status` does without passkeys and with them.
+feature and only with it. A text a build without the feature words differently stays where it is, and the set words it
+anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
+`mcp.tools.security_status` of the set `mcp` anew.
 
 ### Themes
 
@@ -322,25 +328,25 @@ no password and no sign-in, with roles, tokens and OAuth clients of their own.
 
 ### A new password ends every agent
 
-A changed or reset password must end the tokens and agents the old one let in. No package does this alone:
-`laravel-rust-authentication` ends sessions and links but knows no tokens, and `laravel-rust-oauth` ends an agent's
-grant only when its token is revoked. The bridge is the listener `revoke_mcp_tokens_after_a_new_password` in
-`src/listeners.rs`:
+A changed or reset password must end the tokens and agents the old one let in, and so must a second factor reset by
+whoever looks after accounts and sessions ended from the console. The app notes each of them in
+`users.credentials_changed_at`, with three listeners in `src/listeners.rs` that run in every build, with or without MCP.
+`User::tokens_valid_since` returns it, and `laravel-rust-api-tokens` refuses every token issued before it on every
+request, while `laravel-rust-oauth` gives a grant from before it no new token (`invalid_grant`, and the log says the
+sign-in changed). That is the security stamp of ASP.NET Identity, and RFC 9700 §4.14.2 asks it of OAuth: the check is
+made when a token is read, so it holds however the token survived the change, such as through a build without MCP or
+OAuth, whose listeners couldn't revoke what they didn't know. The profile and an account's page show such a token as
+ended. A token made right after the change, in the same moment, still works. A service account has no password, second
+factor or session of its own, so nothing of it changes: its tokens end by revoking them, its clients by a new secret,
+and switching it off stops all of it.
 
-```rust
-#[listener(at_dispatch)]
-pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
-    if let Some(user) = User::query().find(event.user_id).await? {
-        user.revoke_tokens().await?;
-    }
+The listener `revoke_mcp_tokens_after_a_new_password` still revokes the tokens at once on a new password, which ends
+the agents' grants with them, so the profile lists none; the check above would refuse them anyway.
 
-    Ok(())
-}
-```
-
-Keep it when you rework the listeners; `a_new_password_disconnects_the_agents` in `tests/oauth.rs` fails without it.
 `PasswordChanged` comes for exactly a new password, from the profile or a link, and not when signing in hashes the
-same password anew.
+same password anew. The migration that brought the column filled it from the security log, which keeps 90 days: a
+change before that, made by a build that left the tokens, isn't known, and those tokens work until they end or are
+revoked. Revoke them by hand after such an upgrade if a build without MCP ran for longer.
 
 ## Operations
 

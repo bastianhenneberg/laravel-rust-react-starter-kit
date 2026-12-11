@@ -1,13 +1,19 @@
 use app::features::Devtools;
 use app::http::handlers::super_admin::{devtools, modules};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP};
-use app::testing::{flashed, mcp_token, mcp_tools};
+#[cfg(feature = "mcp")]
+use app::permissions::{MANAGE_MCP, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::flashed;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_token, mcp_tools};
 use laravel::http::Request;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_devtools::DevtoolsGate;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::oversight::actions;
 use laravel_rust_permissions::HasPermissions;
 
@@ -136,13 +142,12 @@ fn without_the_developer_tools() -> Application {
     app::testing::working_with([("DEVTOOLS_ENABLED", "false")])
 }
 
-/// Where the developer tools don't run, nothing of the switch is offered: no section on the page, no route, no MCP
-/// tool and no filter for it in the MCP log, even for a super admin.
+/// Where the developer tools don't run, nothing of the switch is offered: no section on the page and no route, even
+/// for a super admin.
 #[laravel::test(app = without_the_developer_tools)]
 async fn where_they_don_t_run_there_is_no_switch(app: Application) -> laravel::Result<()> {
     let sam = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&sam).await?;
-    sam.give_permission(&USE_MCP).await?;
 
     app.get(route!(modules::index)?)
         .acting_as(&sam)
@@ -156,6 +161,18 @@ async fn where_they_don_t_run_there_is_no_switch(app: Application) -> laravel::R
         .assert_not_found();
     app.assert_database_missing("features", json!({ "name": "devtools", "value": "false" }))
         .await;
+
+    Ok(())
+}
+
+/// Nor is there an MCP tool for the switch where they don't run, nor a filter for it in the MCP log.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = without_the_developer_tools)]
+async fn where_they_don_t_run_no_tool_switches_them(app: Application) -> laravel::Result<()> {
+    let sam = User::factory().super_admin().create().await?;
+    app::testing::with_second_factor(&sam).await?;
+    sam.give_permission(&USE_MCP).await?;
+
     let token = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
     let tools = mcp_tools(&app, &token).await;
     assert!(tools.contains(&"modules_switch".to_owned()), "{tools:?}");

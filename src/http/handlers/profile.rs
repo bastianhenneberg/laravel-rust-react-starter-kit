@@ -2,10 +2,12 @@ pub mod appearance;
 pub mod avatar;
 pub mod email_confirmation;
 pub mod locale;
+#[cfg(feature = "mcp")]
 pub mod mcp_tokens;
 pub mod pending_email;
 
 use laravel::auth::Auth;
+#[cfg(feature = "oauth")]
 use laravel::feature;
 use laravel::inertia;
 use laravel::prelude::*;
@@ -33,8 +35,12 @@ struct Edit {
     /// What changing the address asks for first.
     confirmation: Confirmation,
     /// Only for those who may use MCP.
+    #[cfg(feature = "mcp")]
+    #[page(omit_if_none)]
     mcp: Option<mcp_tokens::OwnTokens>,
     /// The page of the agents connected in the browser, for those who may use MCP while the OAuth server is on.
+    #[cfg(feature = "oauth")]
+    #[page(omit_if_none)]
     agents: Option<String>,
 }
 
@@ -53,12 +59,10 @@ struct Profile {
 
 pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) -> laravel::Result<inertia::Page> {
     let confirmation = Confirmation::of(&user, &session).await?;
+    #[cfg(feature = "mcp")]
     let mcp = mcp_tokens::section(&user).await?;
-    let agents = if mcp.is_some() && feature::active(laravel_rust_oauth::authorization_server).await? {
-        Some(laravel::url::route(laravel_rust_oauth::connections::index, ())?)
-    } else {
-        None
-    };
+    #[cfg(feature = "oauth")]
+    let agents = agents(mcp.is_some()).await?;
 
     Ok(Edit {
         profile: Profile {
@@ -71,10 +75,22 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         },
         security: laravel::url::route(security::show::<User>, ())?,
         confirmation,
+        #[cfg(feature = "mcp")]
         mcp,
+        #[cfg(feature = "oauth")]
         agents,
     }
     .render())
+}
+
+/// The page of the agents connected in the browser, for who may use MCP while the OAuth server is on.
+#[cfg(feature = "oauth")]
+async fn agents(may_use_mcp: bool) -> laravel::Result<Option<String>> {
+    if !may_use_mcp || !feature::active(laravel_rust_oauth::authorization_server).await? {
+        return Ok(None);
+    }
+
+    Ok(Some(laravel::url::route(laravel_rust_oauth::connections::index, ())?))
 }
 
 /// Deletes the account of whoever is signed in and signs them out: the browser forgets the pages of the account.

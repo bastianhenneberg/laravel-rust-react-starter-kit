@@ -8,10 +8,17 @@ use app::actions::users::HiddenAddressTried;
 use app::features::MailStatus;
 use app::http::handlers::{profile, users};
 use app::mail::{AddressMoved, SetPassword};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
-use app::models::{ServiceAccount, StoredLocale, User};
-use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP, names};
-use app::testing::{audit_trail, mcp_call, mcp_token, reset_links};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::{StoredLocale, User};
+#[cfg(feature = "mcp")]
+use app::permissions::{MANAGE_MCP, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
+use app::testing::{audit_trail, reset_links};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
 use laravel::model::create;
 use laravel::rate_limit::TooManyAttempts;
@@ -620,8 +627,6 @@ async fn the_form_shows_what_the_user_holds(app: Application) -> laravel::Result
                 "avatar": null,
                 "password_link": null,
                 "two_factor": { "since": null, "reset": null },
-                "mcp_tokens": [],
-                "mcp_log": null,
                 "locked": false,
                 "lacking": [],
                 "destroy": route!(users::destroy, &bob)?,
@@ -631,6 +636,36 @@ async fn the_form_shows_what_the_user_holds(app: Application) -> laravel::Result
         .equals("access.direct", json!(["administration.users"]))
         .equals("access.roles.0.permissions", json!(["administration.roles"]))
         .equals("access.groups.0.permissions.0.name", "administration.users");
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test]
+async fn the_form_of_an_account_lists_its_tokens(app: Application) -> laravel::Result<()> {
+    let bob = User::factory().create().await?;
+    bob.give_permission(&USE_MCP).await?;
+    mcp_token(&bob, &[Area::Profile], false).await?;
+    let admin = administrator().await?;
+
+    app.get(route!(users::edit, &bob)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("mcp_tokens.tokens", 1)
+        .equals("mcp_tokens.tokens.0.name", "Laptop")
+        .equals("mcp_tokens.log", json!(null));
+    admin.give_permission(&MANAGE_MCP).await?;
+    app.get(route!(users::edit, &bob)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .satisfies("mcp_tokens.log", |log: Option<String>| log.is_some());
+    app.get(route!(users::create)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .missing("mcp_tokens");
 
     Ok(())
 }
@@ -1112,6 +1147,7 @@ async fn nobody_takes_the_role_management_from_themselves(app: Application) -> l
 }
 
 // Whoever oversees MCP keeps that too: without it, nobody might see or end tokens any more...
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::in_german)]
 async fn nobody_takes_the_mcp_management_from_themselves(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
@@ -1285,8 +1321,11 @@ async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Ap
     let mut every = vec![
         "administration.users",
         "administration.roles",
+        #[cfg(feature = "mcp")]
         "administration.service_accounts",
+        #[cfg(feature = "mcp")]
         "mcp.use",
+        #[cfg(feature = "mcp")]
         "mcp.manage",
         "audit.view",
     ];
@@ -1645,6 +1684,7 @@ async fn waiting_too_long_for_ones_own_checks_reads_as_throttled(app: Applicatio
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::in_german)]
 async fn a_service_account_counts_apart_from_the_person_with_its_number(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;

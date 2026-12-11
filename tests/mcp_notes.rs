@@ -1,6 +1,6 @@
 //! The example module, in a build with the feature `notes`.
 
-#![cfg(feature = "notes")]
+#![cfg(all(feature = "mcp", feature = "notes"))]
 
 use app::mcp::Area;
 use app::models::{Note, ServiceAccount, StoredLocale, User};

@@ -1,5 +1,6 @@
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
+import { messages } from '@/vendor/mcp-access/i18n';
 import { type OwnTokens } from '@/wayfinder/pages';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -27,8 +28,6 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
             }}
             security={security}
             confirmation={confirmation}
-            mcp={null}
-            agents={null}
         />
     );
     let rerender: (ui: React.ReactNode) => void;
@@ -132,7 +131,8 @@ const agents = '/oauth/connections';
 describe.each(locales)('profile/Edit security (%s)', (locale) => {
     const t = (key: string) => text(locale, `app.profile.${key}`);
 
-    function renderEdit(mcp: OwnTokens | null) {
+    // A build without MCP, or someone who may not use it, gets neither prop; a build without OAuth no `agents`.
+    function renderEdit(mcp?: OwnTokens, withAgents = true) {
         setPage(locale, { locales: ['de', 'en'] });
         render(
             <Edit
@@ -146,14 +146,14 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
                 }}
                 security={security}
                 confirmation={unconfirmed}
-                mcp={mcp}
-                agents={mcp && agents}
+                {...(mcp ? { mcp } : {})}
+                {...(mcp && withAgents ? { agents } : {})}
             />,
         );
     }
 
-    it('leads to the security page, saying that a new password ends MCP tokens only to those who may use MCP', () => {
-        renderEdit(null);
+    it('leads to the security page, saying that a new password ends MCP tokens only to those who may use MCP', async () => {
+        renderEdit();
         expect(screen.getByRole('link', { name: t('security_open') }).getAttribute('href')).toBe(security);
         expect(screen.getByText(t('security_hint'))).toBeTruthy();
         expect(screen.queryByText(t('security_hint_mcp'))).toBeNull();
@@ -170,8 +170,18 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
         });
         expect(screen.getByText(t('security_hint_mcp'))).toBeTruthy();
         expect(screen.queryByText(t('security_hint'))).toBeNull();
-        expect(screen.getByRole('link', { name: t('agents_open') }).getAttribute('href')).toBe(agents);
+        expect((await screen.findByRole('link', { name: t('agents_open') })).getAttribute('href')).toBe(agents);
         expect(screen.getByText(t('agents_hint'))).toBeTruthy();
+    });
+
+    it('offers no agents in a build without OAuth, and the tokens all the same', async () => {
+        renderEdit(
+            { tokens: [], actions: [], areas: [], lifetimes: [90], enabled: true, action: '/profile/mcp-tokens' },
+            false,
+        );
+        expect(screen.getByText(t('security_hint_mcp'))).toBeTruthy();
+        expect(await screen.findByRole('button', { name: messages[locale]['mcp-access.tokens.new'] })).toBeTruthy();
+        expect(screen.queryByRole('link', { name: t('agents_open') })).toBeNull();
     });
 });
 
@@ -192,8 +202,6 @@ describe.each(locales)('profile/Edit language (%s)', (locale) => {
                 }}
                 security={security}
                 confirmation={unconfirmed}
-                mcp={null}
-                agents={null}
             />,
         );
     }
@@ -241,8 +249,6 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
                 }}
                 security={security}
                 confirmation={confirmation}
-                mcp={null}
-                agents={null}
             />,
         );
 

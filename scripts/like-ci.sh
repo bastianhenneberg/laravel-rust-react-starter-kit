@@ -259,7 +259,7 @@ job_rust_minimum() {
             step cargo test --workspace --no-default-features
             echo "== none of the crates the features bring"
             tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
-            if grep -E "^(laravel-rust-monitor|webauthn-rs|redis|aws-sdk-sqs) " <<< "$tree"; then exit 1; fi
+            if grep -E "^(laravel-rust-api-tokens|laravel-rust-mcp-access|laravel-rust-monitor|laravel-rust-oauth|webauthn-rs|redis|aws-sdk-sqs) " <<< "$tree"; then exit 1; fi
             echo "== the frontend of this build"
             step env APP_ENV=testing cargo run --quiet --no-default-features -- wayfinder:generate
             step npm ci

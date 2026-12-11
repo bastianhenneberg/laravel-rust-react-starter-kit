@@ -3,20 +3,32 @@
 #![cfg(feature = "monitor")]
 
 use app::http::handlers::super_admin::{modules, monitoring};
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
-use app::models::{ServiceAccount, StoredLocale, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, flashed, mcp, mcp_call, mcp_token, mcp_tools};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::{StoredLocale, User};
+use app::permissions::MANAGE_USERS;
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::testing::{audit_trail, flashed};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db::{self, col, values};
-use laravel::model::{create, update};
+use laravel::model::create;
+#[cfg(feature = "mcp")]
+use laravel::model::update;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel_rust_audit::Actor;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_monitor::http;
 use laravel_rust_monitor::issue::IssueState;
 use laravel_rust_permissions::HasPermissions;
 
+/// The monitor's tools, which come with MCP.
+#[cfg(feature = "mcp")]
 const READING: [&str; 8] = [
     "monitoring_get",
     "monitor_overview",
@@ -27,6 +39,7 @@ const READING: [&str; 8] = [
     "monitor_jobs",
     "monitor_heartbeats",
 ];
+#[cfg(feature = "mcp")]
 const WRITING: [&str; 4] = [
     "monitoring_switch",
     "monitor_issue_resolve",
@@ -36,6 +49,7 @@ const WRITING: [&str; 4] = [
 
 async fn super_admin() -> laravel::Result<User> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("de") }).await?;
+    #[cfg(feature = "mcp")]
     sam.give_permission(&USE_MCP).await?;
     app::testing::with_second_factor(&sam).await?;
 
@@ -45,6 +59,7 @@ async fn super_admin() -> laravel::Result<User> {
 async fn customer_administrator() -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada" }).await?;
     ada.give_permission(&MANAGE_USERS).await?;
+    #[cfg(feature = "mcp")]
     ada.give_permission(&USE_MCP).await?;
     app::testing::with_second_factor(&ada).await?;
 
@@ -225,6 +240,7 @@ async fn the_super_admin_switches_the_recording(app: Application) -> laravel::Re
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> laravel::Result<()> {
     let sam = super_admin().await?;
@@ -255,6 +271,7 @@ async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> 
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::in_german)]
 async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Result<()> {
     recording().await?;
@@ -304,6 +321,7 @@ async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Res
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> laravel::Result<()> {
     let sam = super_admin().await?;
@@ -369,7 +387,6 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
     let sam = super_admin().await?;
     let ada = customer_administrator().await?;
     let gone = task_sign_of_life("export-alte-rechnungen").await?;
-    let renamed = task_sign_of_life("nachtbericht").await?;
     let page = route!(http::heartbeats::<User>)?;
     let forget = route!(http::forget_heartbeat::<User>, gone)?;
 
@@ -379,7 +396,7 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
         .acting_as(&sam)
         .await
         .assert_not_found();
-    assert!(is_watched(gone).await? && is_watched(renamed).await?);
+    assert!(is_watched(gone).await?);
 
     app.delete(&forget)
         .acting_as(&sam)
@@ -393,11 +410,6 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
             json!({ "type": "success", "message": "monitor.heartbeat.forgotten" }),
         );
     assert!(!is_watched(gone).await?);
-
-    let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
-    let forgotten = mcp_call(&app, &token, "monitor_heartbeat_forget", json!({ "id": renamed })).await;
-    assert_eq!(forgotten["isError"], json!(false), "{forgotten}");
-    assert!(!is_watched(renamed).await?);
 
     let on_the_page = audit_trail(&sam, "monitor_heartbeat", gone).await?;
     let [entry] = on_the_page.as_slice() else {
@@ -422,6 +434,22 @@ async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> larave
             ("name", Some(json!("export-alte-rechnungen")), None),
         ]
     );
+
+    Ok(())
+}
+
+#[cfg(feature = "mcp")]
+#[laravel::test(app = app::testing::working)]
+async fn a_super_admins_token_stops_watching_a_sign_of_life(app: Application) -> laravel::Result<()> {
+    recording().await?;
+    let sam = super_admin().await?;
+    let renamed = task_sign_of_life("nachtbericht").await?;
+
+    let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
+    let forgotten = mcp_call(&app, &token, "monitor_heartbeat_forget", json!({ "id": renamed })).await;
+    assert_eq!(forgotten["isError"], json!(false), "{forgotten}");
+    assert!(!is_watched(renamed).await?);
+
     let through_mcp = audit_trail(&sam, "monitor_heartbeat", renamed).await?;
     let [entry] = through_mcp.as_slice() else {
         panic!("{through_mcp:?}");

@@ -3,16 +3,23 @@
 //! list drops such a filter as one that doesn't parse.
 
 use app::features::MailStatus;
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
+#[cfg(feature = "mcp")]
 use app::models::User;
+#[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, USE_MCP, VIEW_AUDIT};
+#[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
+#[cfg(feature = "mcp")]
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
 use laravel_rust_authentication::Methods;
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 
+#[cfg(feature = "oauth")]
 #[laravel::test]
 async fn oauth_answers_a_client_id_with_a_nul_as_an_unknown_client(app: Application) -> laravel::Result<()> {
     for endpoint in ["/oauth/token", "/oauth/revoke"] {
@@ -41,6 +48,7 @@ async fn oauth_answers_a_client_id_with_a_nul_as_an_unknown_client(app: Applicat
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn the_mcp_lists_and_the_log_drop_a_filter_with_a_nul(app: Application) -> laravel::Result<()> {
     let olga = create!(User::factory() { name: "Olga" }).await?;

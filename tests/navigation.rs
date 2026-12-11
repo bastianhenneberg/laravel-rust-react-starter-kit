@@ -124,8 +124,17 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
     app::testing::with_fixture().await?;
     #[cfg(feature = "monitor")]
     laravel_rust_monitor::activate().await?;
-    // The monitor's pages come last, in a build with the monitor, while it records.
-    let entries = if cfg!(feature = "monitor") { 6 } else { 5 };
+    // MCP's settings in a build with MCP, and the monitor's pages last, in a build with the monitor, while it records.
+    let entries = [
+        ("/super-admin/modules", "toggle-right"),
+        ("/super-admin/theme", "palette"),
+        ("/super-admin/authentication", "key-round"),
+        ("/super-admin/mail", "mail"),
+        #[cfg(feature = "mcp")]
+        ("/super-admin/mcp/settings", "plug"),
+        #[cfg(feature = "monitor")]
+        ("/super-admin/monitor", "activity"),
+    ];
 
     for page in [
         route!(fixture::index)?,
@@ -135,18 +144,13 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
     ] {
         let response = app.get(&page).acting_as(&super_admin).await;
         let menu = response.assert_inertia();
-        menu.has_count("super_admin_menu", entries)
-            .equals("super_admin_menu.0.href", "/super-admin/modules")
-            .equals("super_admin_menu.1.href", "/super-admin/theme")
-            .equals("super_admin_menu.2.href", "/super-admin/authentication")
-            .equals("super_admin_menu.3.href", "/super-admin/mail")
-            .equals("super_admin_menu.3.icon", "mail")
-            .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
-            .equals("super_admin_menu.4.icon", "plug");
+        menu.has_count("super_admin_menu", entries.len());
+        for (index, (href, icon)) in entries.iter().enumerate() {
+            menu.equals(&format!("super_admin_menu.{index}.href"), *href)
+                .equals(&format!("super_admin_menu.{index}.icon"), *icon);
+        }
         if cfg!(feature = "monitor") {
-            menu.equals("super_admin_menu.5.title", "Monitor")
-                .equals("super_admin_menu.5.href", "/super-admin/monitor")
-                .equals("super_admin_menu.5.icon", "activity");
+            menu.equals(&format!("super_admin_menu.{}.title", entries.len() - 1), "Monitor");
         }
     }
 
@@ -158,8 +162,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
             .acting_as(&super_admin)
             .await
             .assert_inertia()
-            .has_count("super_admin_menu", 5)
-            .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
+            .has_count("super_admin_menu", entries.len() - 1)
             .equals("monitoring.monitor", json!(null));
     }
 

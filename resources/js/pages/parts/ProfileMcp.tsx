@@ -1,10 +1,15 @@
 import PackageUi from '@/components/package-ui';
-import { type OwnTokens } from '@/wayfinder/pages';
 import { McpActionsSection } from '@/vendor/mcp-access/components/McpActions';
 import { McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
+import { type PageProps } from '@/wayfinder/pages';
 
-// Loaded on its own, only for who may use MCP: the packages' tables would otherwise weigh on every profile.
-export default function ProfileMcp({ mcp }: { mcp: OwnTokens }) {
+// The profile's MCP tokens, for who may use MCP in a build with it: loaded on its own, as the packages' tables would
+// otherwise weigh on every profile.
+export default function ProfileMcp({ mcp }: PageProps<'profile/Edit'>) {
+    if (!mcp) {
+        return null;
+    }
+
     return (
         <PackageUi>
             <McpTokensSection mcp={mcp} />

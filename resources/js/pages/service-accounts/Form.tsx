@@ -1,7 +1,7 @@
+import { BuildPart } from '@/components/build-part';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { AccessConfirmation } from '@/components/access-confirmation';
 import { FormFooter, FormSection } from '@/components/form-section';
-import { ServiceAccountClients } from '@/components/service-account-clients';
 import { PageHeader } from '@/components/page-header';
 import TextLink from '@/components/text-link';
 import { LockedNotice } from '@/components/locked-notice';
@@ -20,14 +20,8 @@ import { lazy, Suspense, useState } from 'react';
 // The packages' tables and filters, only on the page of an existing account, which lists its tokens.
 const PackageUi = lazy(() => import('@/components/package-ui'));
 
-export default function Form({
-    account,
-    access,
-    super_admin,
-    confirmation,
-    action,
-    back,
-}: PageProps<'service-accounts/Form'>) {
+export default function Form(props: PageProps<'service-accounts/Form'>) {
+    const { account, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
 
     return (
@@ -176,19 +170,11 @@ export default function Form({
                                 description={t('app.service_accounts.tokens_hint')}
                             />
                         )}
-                        <ServiceAccountClients
-                            section={account.clients}
-                            description={t(
-                                account.locked
-                                    ? 'app.oauth_clients.hint_locked'
-                                    : account.clients.create
-                                      ? 'app.oauth_clients.hint'
-                                      : 'app.oauth_clients.hint_without_mcp',
-                            )}
-                        />
                     </PackageUi>
                 </Suspense>
             )}
+
+            {'clients' in props && <BuildPart name="parts/ServiceAccountClients" props={props} />}
 
             {account?.mcp_log && (
                 <TextLink href={account.mcp_log} className="w-fit text-sm">

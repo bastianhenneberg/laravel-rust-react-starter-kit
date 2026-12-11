@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use std::sync::atomic::Ordering;
 
 use app::mcp::Area;
@@ -10,12 +12,14 @@ use laravel_rust_mcp_access::{McpAction, Origin, Outcome};
 use laravel_rust_permissions::{HasPermissions, Role};
 use serde_json::Value;
 
-const TOOLS: [&str; 6] = [
+/// The tools of the area, the last one only in a build with OAuth, whose clients it deletes.
+const TOOLS: &[&str] = &[
     "service_accounts_list",
     "service_accounts_get",
     "service_accounts_create",
     "service_accounts_update",
     "service_accounts_delete",
+    #[cfg(feature = "oauth")]
     "service_account_clients_delete",
 ];
 

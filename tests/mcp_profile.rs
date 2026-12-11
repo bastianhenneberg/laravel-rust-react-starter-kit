@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -82,8 +84,10 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
             "passkeys_rename",
             "devices_list",
             "security_log_list",
+            #[cfg(feature = "oauth")]
             "agents_list",
-            "agents_disconnect"
+            #[cfg(feature = "oauth")]
+            "agents_disconnect",
         ])
     );
     let tools = mcp(&app, &token, "tools/list", json!({})).await.json();
@@ -139,7 +143,8 @@ async fn a_read_only_token_reads_and_changes_nothing(app: Application) -> larave
             "passkeys_list",
             "devices_list",
             "security_log_list",
-            "agents_list"
+            #[cfg(feature = "oauth")]
+            "agents_list",
         ])
     );
     mcp(

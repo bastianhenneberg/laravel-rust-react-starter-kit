@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 mod common;
 
 use app::http::handlers::{profile, users};
@@ -59,7 +61,7 @@ async fn guests_and_users_without_the_right_get_no_token(app: Application) -> la
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals("mcp", json!(null));
+        .missing("mcp");
 
     assert!(tokens_of(&user).await?.is_empty());
 
@@ -456,9 +458,9 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .has_count("user.mcp_tokens", 1)
-        .equals("user.mcp_tokens.0.name", "Anna")
-        .satisfies("user.mcp_tokens.0.revoke", |url: String| {
+        .has_count("mcp_tokens.tokens", 1)
+        .equals("mcp_tokens.tokens.0.name", "Anna")
+        .satisfies("mcp_tokens.tokens.0.revoke", |url: String| {
             url.ends_with(&format!("/administration/users/{}/mcp-tokens/{}", anna.id, annas.id))
         });
     let page_queries = queries.load(Ordering::SeqCst);

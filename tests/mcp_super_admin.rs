@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use app::features::{Devtools, MailStatus, Theme};
 use app::mail::TestMail;
 use app::mcp::Area;

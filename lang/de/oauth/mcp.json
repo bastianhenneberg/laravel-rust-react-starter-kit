@@ -1,0 +1,7 @@
+{
+    "tools": {
+        "service_account_clients_delete": "Löscht einen Client-Zugang eines Dienstkontos, nach seiner `client_id`. Er bekommt keine Tokens mehr, und sein Token hört sofort auf zu arbeiten. Neue Zugänge und Geheimnisse gibt es nur im Browser.",
+        "agents_list": "Die Agenten, die du im Browser verbunden hast, etwa Claude Code: was jeder darf, wann er zuletzt ein Token bekam und wann du erneut zustimmen musst.",
+        "agents_disconnect": "Trennt einen verbundenen Agenten (`agent`, die `id` aus `agents_list`). Seine Tokens hören sofort auf zu gelten; verbinden lässt er sich nur wieder im Browser."
+    }
+}

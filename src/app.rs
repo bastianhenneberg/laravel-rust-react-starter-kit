@@ -7,11 +7,13 @@ use laravel::http::middleware::TokenMismatch;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
 use laravel::{Application, inertia, model};
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
 use laravel_rust_devtools::DevtoolsServiceProvider;
 use laravel_rust_localization::{LocalizationExt, Scope, ValidationTranslator};
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::MonitorServiceProvider;
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::OAuthServiceProvider;
 use laravel_rust_permissions::{PermissionsServiceProvider, roles};
 use laravel_rust_wayfinder::WayfinderServiceProvider;
@@ -27,12 +29,18 @@ use crate::http::middleware::{
 };
 use crate::http::security_headers;
 use crate::http::toast::Toast;
-use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
-use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS};
+#[cfg(feature = "mcp")]
+use crate::mcp;
+#[cfg(feature = "mcp")]
+use crate::models::SERVICE_ACCOUNT_TABLES;
+#[cfg(feature = "oauth")]
+use crate::models::ServiceAccount;
+use crate::models::User;
+use crate::permissions::KEPT_FOR_SELF;
 use crate::routes;
 use crate::support::printable::CONTROL_CHARACTERS;
 use crate::support::smtp::{self, SmtpTransport};
-use crate::{mcp, modules, permissions};
+use crate::{modules, permissions};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
 
@@ -43,10 +51,14 @@ pub const TOKEN_PREFIX: &str = "app";
 /// The text sets under `lang/<locale>/` this build loads: each the texts of a part a build may leave out, which a
 /// build without it doesn't have.
 pub const TEXT_SETS: &[&str] = &[
+    #[cfg(feature = "mcp")]
+    "mcp",
     #[cfg(feature = "monitor")]
     "monitor",
     #[cfg(feature = "notes")]
     "notes",
+    #[cfg(feature = "oauth")]
+    "oauth",
     #[cfg(feature = "passkeys")]
     "passkeys",
     #[cfg(feature = "testing")]
@@ -58,10 +70,15 @@ pub fn validation_templates() -> impl Iterator<Item = (&'static str, &'static st
     [("control_characters", CONTROL_CHARACTERS)]
         .into_iter()
         .chain(laravel_rust_permissions::MESSAGES.iter().copied())
-        .chain(laravel_rust_mcp_access::MESSAGES.iter().copied())
-        .chain(laravel_rust_api_tokens::MESSAGES.iter().copied())
+        .chain(MCP_MESSAGES.iter().flat_map(|messages| messages.iter().copied()))
         .chain(laravel_rust_authentication::MESSAGES.iter().copied())
 }
+
+/// The messages of MCP's packages, which a build without MCP doesn't have.
+#[cfg(feature = "mcp")]
+const MCP_MESSAGES: &[&[(&str, &str)]] = &[laravel_rust_mcp_access::MESSAGES, laravel_rust_api_tokens::MESSAGES];
+#[cfg(not(feature = "mcp"))]
+const MCP_MESSAGES: &[&[(&str, &str)]] = &[];
 
 /// `errors` in the language of the current scope, where no request's middleware translates them: an MCP call or a
 /// console command.
@@ -112,40 +129,39 @@ pub fn configure() -> ApplicationBuilder {
             #[cfg(feature = "testing")]
             let authentication = authentication.fake_breach_service();
             providers.add(authentication);
-            providers.add(
-                PermissionsServiceProvider::new::<User>(permissions::declared())
-                    .keep_for_self([MANAGE_USERS, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_MCP])
-                    .confirm_passwords_with(RolePasswords)
-                    .other_holders([SERVICE_ACCOUNT_TABLES]),
-            );
-            providers.add(
-                ApiTokensServiceProvider::new::<User>()
-                    .prefix(TOKEN_PREFIX)
-                    .abilities(Abilities::new(laravel_rust_mcp_access::abilities::<mcp::Area>())),
-            );
-            providers.add(
-                OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
-                    .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
-                    .service_accounts::<ServiceAccount>(),
-            );
-            providers.add(mcp::McpProvider);
+            let permissions = PermissionsServiceProvider::new::<User>(permissions::declared())
+                .keep_for_self(KEPT_FOR_SELF.iter().copied())
+                .confirm_passwords_with(RolePasswords);
+            #[cfg(feature = "mcp")]
+            let permissions = permissions.other_holders([SERVICE_ACCOUNT_TABLES]);
+            providers.add(permissions);
+            #[cfg(feature = "mcp")]
+            add_mcp(providers);
             #[cfg(feature = "monitor")]
             providers.add(MonitorServiceProvider::<User>::new());
             providers.add(crate::audit::provider());
             modules::register(providers);
             providers.add(DevtoolsServiceProvider::new().with_admitting_gate(Devtools));
-            providers.add(WayfinderServiceProvider::new().page_modules().page("Error"));
+            let wayfinder = WayfinderServiceProvider::new().page_modules().page("Error");
+            // The parts of pages that come with MCP and OAuth, which `BuildPart` finds among the page modules.
+            #[cfg(feature = "mcp")]
+            let wayfinder = wayfinder.page("parts/ProfileMcp").page("parts/UserMcpTokens");
+            #[cfg(feature = "oauth")]
+            let wayfinder = wayfinder
+                .page("parts/ProfileAgents")
+                .page("parts/ServiceAccountClients");
+            providers.add(wayfinder);
             providers.add(security_headers::provider());
         })
         .with_routing(|routing, _| {
-            routing
-                .web(routes::web::routes)
-                .api(|route| {
-                    laravel_rust_mcp_access::routes::<mcp::Actor>(route);
-                    laravel_rust_oauth::client_routes(route);
-                })
-                .api_prefix("")
-                .health("/up");
+            // The packages' addresses for clients, `/mcp`, `/oauth/token` and `/csp-reports`, without `/api` before them.
+            routing.web(routes::web::routes).api_prefix("").health("/up");
+            #[cfg(feature = "mcp")]
+            routing.api(|route| {
+                laravel_rust_mcp_access::routes::<mcp::Actor>(route);
+                #[cfg(feature = "oauth")]
+                laravel_rust_oauth::client_routes(route);
+            });
         })
         .booted(async |_| ensure_key_works())
         .with_middleware(|middleware, config| {
@@ -161,6 +177,24 @@ pub fn configure() -> ApplicationBuilder {
                     .append(inertia::middleware(HandleInertiaRequests));
             });
         })
+}
+
+/// The MCP endpoint, the tokens it takes and, in a build with OAuth, the agents' sign-in, with the service accounts as
+/// holders of both, and the migrations of the service accounts' tables.
+#[cfg(feature = "mcp")]
+fn add_mcp(providers: &mut laravel::foundation::Providers) {
+    providers.add(
+        ApiTokensServiceProvider::new::<User>()
+            .prefix(TOKEN_PREFIX)
+            .abilities(Abilities::new(laravel_rust_mcp_access::abilities::<mcp::Area>())),
+    );
+    #[cfg(feature = "oauth")]
+    providers.add(
+        OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
+            .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
+            .service_accounts::<ServiceAccount>(),
+    );
+    providers.add(mcp::McpProvider);
 }
 
 /// How an error answers a visit from a page: where it can, the page stays, with a toast that says what happened.

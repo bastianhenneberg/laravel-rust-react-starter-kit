@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex, PoisonError};
 

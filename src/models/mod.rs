@@ -1,11 +1,13 @@
 #[cfg(feature = "notes")]
 mod note;
+#[cfg(feature = "mcp")]
 mod service_account;
 mod user;
 
 #[cfg(feature = "notes")]
 pub use note::{Note, NoteFactory};
 
+#[cfg(feature = "mcp")]
 pub use service_account::{
     SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount, ServiceAccountFactory, ServiceAccountPolicy,
 };

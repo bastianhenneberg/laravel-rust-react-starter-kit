@@ -21,6 +21,7 @@ async fn guests_find_no_super_admin_area_and_switch_nothing(app: Application) ->
         "/super-admin/modules",
         "/super-admin/theme",
         "/super-admin/authentication",
+        #[cfg(feature = "mcp")]
         "/super-admin/mcp/settings",
         "/super-admin/mail",
         "/super-admin/gibt-es-nicht",
@@ -48,6 +49,7 @@ async fn only_super_admins_reach_the_area(app: Application) -> laravel::Result<(
         "/super-admin/modules",
         "/super-admin/theme",
         "/super-admin/authentication",
+        #[cfg(feature = "mcp")]
         "/super-admin/mcp/settings",
         "/super-admin/mail",
     ];

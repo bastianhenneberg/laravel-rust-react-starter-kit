@@ -13,6 +13,7 @@ use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
 use laravel_rust_localization::{Locale, Translator};
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::Notice;
 use laravel_rust_permissions::HasPermissions;
 use serde_json::{Map, Value};
@@ -261,18 +262,24 @@ fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
     }
 }
 
+/// The errors of the packages this build has.
+const PACKAGE_MESSAGES: &[&[(&str, &str)]] = &[
+    laravel_rust_permissions::MESSAGES,
+    #[cfg(feature = "mcp")]
+    laravel_rust_mcp_access::MESSAGES,
+    #[cfg(feature = "mcp")]
+    laravel_rust_api_tokens::MESSAGES,
+    laravel_rust_authentication::MESSAGES,
+    #[cfg(feature = "oauth")]
+    laravel_rust_oauth::MESSAGES,
+];
+
 #[test]
 fn every_error_of_the_packages_speaks_german_and_english() {
     for language in ["de", "en"] {
         let texts = group(language, "validation");
 
-        for (name, _) in laravel_rust_permissions::MESSAGES
-            .iter()
-            .chain(laravel_rust_mcp_access::MESSAGES)
-            .chain(laravel_rust_api_tokens::MESSAGES)
-            .chain(laravel_rust_authentication::MESSAGES)
-            .chain(laravel_rust_oauth::MESSAGES)
-        {
+        for (name, _) in PACKAGE_MESSAGES.iter().copied().flatten() {
             assert!(
                 texts.get(*name).is_some_and(Value::is_string),
                 "validation.{name} is missing in {language}"
@@ -281,6 +288,7 @@ fn every_error_of_the_packages_speaks_german_and_english() {
     }
 }
 
+#[cfg(feature = "mcp")]
 #[test]
 fn every_notice_of_the_mcp_endpoint_speaks_german_and_english() {
     for language in ["de", "en"] {
@@ -478,8 +486,10 @@ const PLURAL_FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
 /// Whether this build has the part a text set belongs to: each set is named after its feature.
 fn built_with(set: &str) -> bool {
     match set {
+        "mcp" => cfg!(feature = "mcp"),
         "monitor" => cfg!(feature = "monitor"),
         "notes" => cfg!(feature = "notes"),
+        "oauth" => cfg!(feature = "oauth"),
         "passkeys" => cfg!(feature = "passkeys"),
         "testing" => cfg!(feature = "testing"),
         other => panic!("lang/en/{other} is a text set of no feature this test knows"),
@@ -507,13 +517,24 @@ async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel
             sets.iter().any(|(set, _)| set == "passkeys"),
             "{language} has no text set"
         );
-        for (set, texts) in sets {
+        // A set later in `TEXT_SETS` that this build loads words a key of an earlier one anew, as `passkeys` does a
+        // tool of `mcp`.
+        let worded_anew = |set: &str, key: &str| {
+            let later = TEXT_SETS.iter().skip_while(|loaded| **loaded != set).skip(1);
+            later
+                .filter_map(|later| sets.iter().find(|(name, _)| name == later))
+                .any(|(_, texts)| texts.iter().any(|(other, _)| other == key))
+        };
+        for (set, texts) in &sets {
             let loaded = TEXT_SETS.contains(&set.as_str());
             let locale = Locale::parse(language)?;
             for (key, text) in texts {
+                if loaded && worded_anew(set, key) {
+                    continue;
+                }
                 let found = match text {
-                    Some(text) => translator.translate(&locale, &key, ()) == text,
-                    None => translator.has(&locale, &key),
+                    Some(text) => translator.translate(&locale, key, ()) == *text,
+                    None => translator.has(&locale, key),
                 };
 
                 assert_eq!(found, loaded, "{key} of the text set {set} in {language}");

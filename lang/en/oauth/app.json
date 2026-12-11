@@ -1,0 +1,51 @@
+{
+    "profile": {
+        "agents": "Connected agents",
+        "agents_hint": "Agents such as Claude Code that you connected in the browser. See what each may do, and disconnect it.",
+        "agents_open": "Open connected agents",
+        "agent_disconnected": "Agent disconnected.",
+        "delete_hint": "Your account, your tokens, connected agents and sign-ins are gone for good. The logs keep your name."
+    },
+    "oauth_clients": {
+        "title": "Clients",
+        "hint": "Programs that get tokens with a secret, without a browser, through OAuth’s client credentials. You confirm your access first, and a secret is shown only once.",
+        "hint_locked": "Programs that get tokens with a secret, without a browser.",
+        "hint_without_mcp": "Programs that get tokens with a secret, without a browser. Only someone who may use MCP themselves creates one or gives it a new secret.",
+        "columns": {
+            "name": "Name",
+            "client_id": "Client ID",
+            "created_at": "Created",
+            "actions": "Actions"
+        },
+        "empty": "No clients yet.",
+        "new": "New client",
+        "create_title": "New client",
+        "create_hint": "The program asks for its tokens at the token endpoint with the client ID and the secret. Each token works for an hour, for what this service account may do.",
+        "name": "Name",
+        "name_hint": "Which program uses it, such as “Nightly import”.",
+        "create": "Create",
+        "cancel": "Cancel",
+        "shown_title": "The secret of “:name”",
+        "shown_hint": "Copy it now: it is shown only this once. Whoever holds it acts as this service account.",
+        "client_id": "Client ID",
+        "secret": "Secret",
+        "token_url": "Token endpoint",
+        "copy_client_id": "Copy client ID",
+        "copy_secret": "Copy secret",
+        "done": "Done",
+        "rotate": "New secret",
+        "rotate_title": "New secret for “:name”?",
+        "rotate_hint": "The old secret and the token it got stop working at once.",
+        "rotate_confirm": "Create new secret",
+        "delete": "Delete",
+        "delete_title": "Delete “:name”?",
+        "delete_hint": "It gets no more tokens, and its token stops working at once.",
+        "delete_confirm": "Delete",
+        "created": "Client created. Copy its secret now.",
+        "rotated": "New secret created. Copy it now.",
+        "deleted": "Client deleted."
+    },
+    "users": {
+        "delete_hint": "The account, its tokens, connected agents and sign-ins are gone at once. The logs keep its name."
+    }
+}

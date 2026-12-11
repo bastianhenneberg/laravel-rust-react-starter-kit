@@ -5,18 +5,23 @@
 //! whoever made it, through a token too.
 
 use laravel::event::{Event, listener};
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::USER;
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::events::{TokenIssued, TokensRevoked};
 use laravel_rust_audit::{Action, Subject, audit};
 use laravel_rust_authentication::events::{
     FirstPasswordLinkSent, FirstPasswordLinkShown, Sessions, SessionsEnded, SettingsChanged, TwoFactorReset,
 };
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::events::McpSettingsChanged;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{AreaState, McpArea, WRITE};
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::events::HeartbeatForgotten;
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::events::{
     AccessGranted, ClientDeleted, ClientRegistered, ClientSecretRotated, GrantRevoked, RevokedBecause,
 };
@@ -27,13 +32,19 @@ use serde_json::json;
 
 #[cfg(feature = "monitor")]
 use super::HEARTBEAT_FORGOTTEN;
+#[cfg(feature = "oauth")]
+use super::{AGENT_CONNECTED, AGENT_DISCONNECTED, CLIENT_CREATED, CLIENT_DELETED, CLIENT_SECRET_ROTATED};
 use super::{
-    AGENT_CONNECTED, AGENT_DISCONNECTED, CLIENT_CREATED, CLIENT_DELETED, CLIENT_SECRET_ROTATED,
-    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, MCP_SWITCHED, SECOND_FACTOR_RESET, SESSIONS_ENDED,
-    SIGN_IN_SETTINGS_CHANGED, TOKEN_ISSUED, TOKENS_REVOKED, in_installation_language,
+    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, SECOND_FACTOR_RESET, SESSIONS_ENDED, SIGN_IN_SETTINGS_CHANGED,
+    in_installation_language,
 };
+#[cfg(feature = "mcp")]
+use super::{MCP_SWITCHED, TOKEN_ISSUED, TOKENS_REVOKED};
+#[cfg(feature = "mcp")]
 use crate::mcp::Area;
-use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
+use crate::models::User;
+#[cfg(feature = "mcp")]
+use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount};
 
 #[listener(at_dispatch)]
 pub async fn role_created(event: Event<RoleCreated>) -> laravel::Result<()> {
@@ -83,6 +94,7 @@ pub async fn direct_permissions_changed(event: Event<DirectPermissionsChanged>) 
         .await
 }
 
+#[cfg(feature = "mcp")]
 #[listener(at_dispatch)]
 pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::Result<()> {
     let (before, after) = (&event.before, &event.after);
@@ -116,6 +128,7 @@ pub async fn heartbeat_forgotten(event: Event<HeartbeatForgotten>) -> laravel::R
 /// as `yes` or `no`, which read as an answer, where the log would show a switch's on or off.
 ///
 /// An agent's token, bound to the endpoint, is replaced every hour: the agent is written down once, when it connects.
+#[cfg(feature = "mcp")]
 #[listener(at_dispatch)]
 pub async fn token_issued(event: Event<TokenIssued>) -> laravel::Result<()> {
     if event.resource.is_some() {
@@ -133,6 +146,7 @@ pub async fn token_issued(event: Event<TokenIssued>) -> laravel::Result<()> {
         .await
 }
 
+#[cfg(feature = "mcp")]
 #[listener(at_dispatch)]
 pub async fn tokens_revoked(event: Event<TokensRevoked>) -> laravel::Result<()> {
     let own: Vec<_> = event.tokens.iter().filter(|token| token.resource.is_none()).collect();
@@ -150,6 +164,7 @@ pub async fn tokens_revoked(event: Event<TokensRevoked>) -> laravel::Result<()> 
 }
 
 /// Fields say `mcp_agent`, not `token`, for the same reason as [`token_issued`]'s.
+#[cfg(feature = "oauth")]
 #[listener(at_dispatch)]
 pub async fn agent_connected(event: Event<AccessGranted>) -> laravel::Result<()> {
     let (areas, may_write) = areas_of(&event.scopes);
@@ -164,6 +179,7 @@ pub async fn agent_connected(event: Event<AccessGranted>) -> laravel::Result<()>
         .await
 }
 
+#[cfg(feature = "oauth")]
 #[listener(at_dispatch)]
 pub async fn agent_disconnected(event: Event<GrantRevoked>) -> laravel::Result<()> {
     let because = match event.reason {
@@ -173,6 +189,7 @@ pub async fn agent_disconnected(event: Event<GrantRevoked>) -> laravel::Result<(
         RevokedBecause::ClientRemoved => "client_removed",
         RevokedBecause::SecretRotated => "secret_rotated",
         RevokedBecause::HolderDeleted => "holder_deleted",
+        RevokedBecause::CredentialsChanged => "credentials_changed",
         _ => "revoked",
     };
 
@@ -185,6 +202,7 @@ pub async fn agent_disconnected(event: Event<GrantRevoked>) -> laravel::Result<(
 }
 
 /// A client acting for an account, on the account; a public client, which acts for nobody, isn't an account's.
+#[cfg(feature = "oauth")]
 #[listener(at_dispatch)]
 pub async fn client_created(event: Event<ClientRegistered>) -> laravel::Result<()> {
     let (Some(kind), Some(id)) = (&event.holder_type, event.holder_id) else {
@@ -198,6 +216,7 @@ pub async fn client_created(event: Event<ClientRegistered>) -> laravel::Result<(
         .await
 }
 
+#[cfg(feature = "oauth")]
 #[listener(at_dispatch)]
 pub async fn client_secret_rotated(event: Event<ClientSecretRotated>) -> laravel::Result<()> {
     let (Some(kind), Some(id)) = (&event.holder_type, event.holder_id) else {
@@ -210,6 +229,7 @@ pub async fn client_secret_rotated(event: Event<ClientSecretRotated>) -> laravel
         .await
 }
 
+#[cfg(feature = "oauth")]
 #[listener(at_dispatch)]
 pub async fn client_deleted(event: Event<ClientDeleted>) -> laravel::Result<()> {
     let (Some(kind), Some(id)) = (&event.holder_type, event.holder_id) else {
@@ -326,6 +346,7 @@ async fn account(id: i64) -> laravel::Result<Subject> {
 }
 
 /// The areas among `abilities`, and whether they may change things, as `yes` or `no`.
+#[cfg(feature = "mcp")]
 fn areas_of(abilities: &[String]) -> (Vec<&'static str>, &'static str) {
     let areas = Area::ALL
         .iter()
@@ -350,6 +371,7 @@ fn names(permissions: &[Permission]) -> Vec<&'static str> {
     permissions.iter().map(Permission::name).collect()
 }
 
+#[cfg(feature = "mcp")]
 fn state_name(state: AreaState) -> &'static str {
     match state {
         AreaState::On => "on",
@@ -361,18 +383,21 @@ fn state_name(state: AreaState) -> &'static str {
 /// The account that holds roles or permissions in `tables`.
 async fn holder_of(tables: HolderTables, id: i64) -> laravel::Result<Subject> {
     if tables == HolderTables::USERS {
-        Ok(Subject::of(&User::find_or_fail(id).await?))
-    } else if tables == SERVICE_ACCOUNT_TABLES {
-        Ok(Subject::of(&ServiceAccount::find_or_fail(id).await?))
-    } else {
-        Err(laravel::abort_with(
-            500,
-            format!("the audit log knows no holder of roles in `{}`", tables.roles),
-        ))
+        return Ok(Subject::of(&User::find_or_fail(id).await?));
     }
+    #[cfg(feature = "mcp")]
+    if tables == SERVICE_ACCOUNT_TABLES {
+        return Ok(Subject::of(&ServiceAccount::find_or_fail(id).await?));
+    }
+
+    Err(laravel::abort_with(
+        500,
+        format!("the audit log knows no holder of roles in `{}`", tables.roles),
+    ))
 }
 
 /// The account that holds the tokens, or its key alone when the account is deleted with them.
+#[cfg(feature = "mcp")]
 async fn token_holder(kind: &str, id: i64) -> laravel::Result<Subject> {
     let found = match kind {
         USER => User::query().find(id).await?.map(|user| Subject::of(&user)),

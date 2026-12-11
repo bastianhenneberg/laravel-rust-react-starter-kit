@@ -1,5 +1,6 @@
 use laravel::auth::Access;
 use laravel::feature;
+use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use laravel_rust_api_tokens::{Ability, HasApiTokens};
 use laravel_rust_mcp_access::{McpHolder, Notice};
@@ -126,6 +127,13 @@ impl HasApiTokens for Actor {
         match self {
             Actor::User(user) => user.may_use_tokens().await,
             Actor::Service(account) => account.may_use_tokens().await,
+        }
+    }
+
+    async fn tokens_valid_since(&self) -> laravel::Result<Option<Timestamp>> {
+        match self {
+            Actor::User(user) => user.tokens_valid_since().await,
+            Actor::Service(account) => account.tokens_valid_since().await,
         }
     }
 

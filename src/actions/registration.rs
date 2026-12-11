@@ -34,6 +34,7 @@ pub async fn prune_unconfirmed() -> laravel::Result<u64> {
         )
         .select_as::<User>()
         .await?;
+        #[cfg(feature = "mcp")]
         laravel_rust_api_tokens::revoke_tokens_of(&deleted).await?;
         laravel_rust_audit::audit_deleted_many(&deleted).await?;
 

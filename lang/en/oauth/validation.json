@@ -1,0 +1,10 @@
+{
+    "attributes": {
+        "client": "client"
+    },
+    "oauth_client_name_invalid": "Choose a name of at most 100 visible characters.",
+    "oauth_redirect_uris_required": "A public client needs at least one redirect URI.",
+    "oauth_redirect_uri_invalid": "Redirect URIs must be HTTPS addresses, or HTTP addresses on localhost, without a fragment or parameters such as code or state.",
+    "oauth_scopes_required": "Choose at least one permission.",
+    "oauth_too_many_grants": "You have connected as many agents as allowed. Disconnect one first."
+}

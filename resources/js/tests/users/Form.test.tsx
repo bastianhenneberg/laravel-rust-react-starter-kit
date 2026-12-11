@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
 import Form from '@/pages/users/Form';
-import { type EditedUser } from '@/wayfinder/pages';
+import { type EditedUser, type UserMcpTokens } from '@/wayfinder/pages';
 
 const user: EditedUser = {
     name: 'Ada Lovelace',
@@ -15,8 +15,6 @@ const user: EditedUser = {
     avatar: null,
     password_link: null,
     two_factor: { since: null, reset: null },
-    mcp_tokens: [],
-    mcp_log: null,
     locked: false,
     lacking: [],
     destroy: null,
@@ -359,5 +357,39 @@ describe.each(locales)('users/Form deleting (%s)', (locale) => {
         await events.click(screen.getByRole('button', { name: t('delete_confirm') }));
 
         expect(remove).toHaveBeenCalledWith(destroy, expect.objectContaining({ data: {} }));
+    });
+});
+
+describe.each(locales)('users/Form MCP tokens (%s)', (locale) => {
+    const t = (key: string) => text(locale, `app.users.${key}`);
+    const log = '/administration/mcp/actions?holder=user%3A2';
+
+    function renderForm(mcpTokens?: UserMcpTokens) {
+        setPage(locale);
+        render(
+            <Form
+                user={user}
+                access={access}
+                confirmation={confirmation}
+                super_admin={null}
+                action="/administration/users/2"
+                back="/administration/users"
+                {...(mcpTokens ? { mcp_tokens: mcpTokens } : {})}
+            />,
+        );
+    }
+
+    it('lists the tokens and links their log in a build with MCP', async () => {
+        renderForm({ tokens: [], log });
+
+        expect(await screen.findByText(t('mcp_tokens_hint'))).toBeTruthy();
+        expect(screen.getByRole('link', { name: t('mcp_log') }).getAttribute('href')).toBe(log);
+    });
+
+    it('has no token section in a build without MCP', () => {
+        renderForm();
+
+        expect(screen.queryByText(t('mcp_tokens_hint'))).toBeNull();
+        expect(screen.queryByRole('link', { name: t('mcp_log') })).toBeNull();
     });
 });

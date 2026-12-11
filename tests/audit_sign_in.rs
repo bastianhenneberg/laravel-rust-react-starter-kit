@@ -5,12 +5,19 @@
 
 mod common;
 
+#[cfg(feature = "mcp")]
 use app::features::MailStatus;
+#[cfg(feature = "mcp")]
 use app::mail::SetPassword;
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, mcp, mcp_call, mcp_token, with_passkey, with_second_factor};
+use app::permissions::MANAGE_USERS;
+#[cfg(feature = "mcp")]
+use app::permissions::USE_MCP;
+use app::testing::{audit_trail, with_passkey, with_second_factor};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_call, mcp_token};
 use laravel::db;
 use laravel::mail;
 use laravel::model::create;
@@ -23,6 +30,7 @@ use serde_json::Value;
 async fn super_admin() -> laravel::Result<User> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
     with_second_factor(&sam).await?;
+    #[cfg(feature = "mcp")]
     sam.give_permission(&USE_MCP).await?;
 
     Ok(sam)
@@ -31,6 +39,7 @@ async fn super_admin() -> laravel::Result<User> {
 /// Who looks after users, in the browser and through MCP.
 async fn manager() -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
+    #[cfg(feature = "mcp")]
     ada.give_permission(&USE_MCP).await?;
     ada.give_permission(&MANAGE_USERS).await?;
     with_second_factor(&ada).await?;
@@ -50,6 +59,7 @@ fn is_account(actor: &Actor, user: &User) -> bool {
     matches!(actor, Actor::Account { id, .. } if *id == user.id)
 }
 
+#[cfg(feature = "mcp")]
 fn is_token_of(actor: &Actor, user: &User) -> bool {
     matches!(actor, Actor::Token { id, .. } if *id == user.id)
 }
@@ -100,6 +110,7 @@ async fn settings_as_sent(app: &Application) -> laravel::Result<Value> {
     Ok(serde_json::to_value(app.scope(Methods::current).await?)?)
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working_in_german)]
 async fn the_sign_in_settings_are_written_down_from_the_page_and_through_mcp(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -345,6 +356,7 @@ async fn sessions_ended_at_the_console_are_written_down(app: Application) -> lar
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn the_links_to_a_first_password_are_written_down_without_the_link(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -446,6 +458,7 @@ async fn ones_own_sign_in_is_not_written_down(app: Application) -> laravel::Resu
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn the_entries_read_in_each_readers_language(app: Application) -> laravel::Result<()> {
     // Owners and super admins are mailed, which is not what this is about...
@@ -523,6 +536,7 @@ async fn the_entries_read_in_each_readers_language(app: Application) -> laravel:
 }
 
 /// Whether a token's call was turned away: a tool it doesn't see, or an error from the tool.
+#[cfg(feature = "mcp")]
 async fn refused(app: &Application, token: &str, tool: &str, arguments: Value) -> bool {
     let answer = mcp(
         app,
@@ -536,6 +550,7 @@ async fn refused(app: &Application, token: &str, tool: &str, arguments: Value) -
     answer.get("error").is_some() || answer["result"]["isError"] == json!(true)
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn a_token_without_the_right_changes_nothing_and_writes_nothing(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;

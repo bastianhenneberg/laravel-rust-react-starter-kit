@@ -3,14 +3,22 @@ mod common;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use app::http::handlers::users;
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
-use app::models::{ServiceAccount, User};
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
+use app::models::User;
+#[cfg(feature = "mcp")]
 use app::permissions::MANAGE_USERS;
-use app::testing::{app_transaction, fresh, mcp, mcp_call, mcp_token};
+use app::testing::{app_transaction, fresh};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_call, mcp_token};
 use laravel::db;
 use laravel::task;
 use laravel::testing::prelude::*;
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
+#[cfg(feature = "mcp")]
 use serde_json::Value;
 
 async fn super_admin() -> laravel::Result<User> {
@@ -20,6 +28,7 @@ async fn super_admin() -> laravel::Result<User> {
     Ok(super_admin)
 }
 
+#[cfg(feature = "mcp")]
 fn switching_off(user: &User) -> Value {
     json!({ "user": user.id, "name": user.name, "is_active": false })
 }
@@ -32,6 +41,7 @@ async fn active_super_admins() -> laravel::Result<u64> {
         .await
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test]
 async fn without_a_token_or_the_super_admin_area_nobody_reaches_a_super_admin(app: Application) -> laravel::Result<()> {
     let ada = super_admin().await?;

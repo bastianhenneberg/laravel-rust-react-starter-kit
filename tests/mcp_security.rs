@@ -1,6 +1,8 @@
 //! The sign-in's tools for MCP: they read where an account's sign-in stands, and change nothing about its factors or
 //! its sessions, which need a person with sudo in the browser.
 
+#![cfg(feature = "mcp")]
+
 use std::sync::atomic::Ordering;
 
 use app::mcp::Area;

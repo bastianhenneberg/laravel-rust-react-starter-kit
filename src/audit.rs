@@ -3,22 +3,28 @@
 //! Whoever holds `audit.view` reads it, super admins always, and sees everything in it, the super admins' own
 //! changes included.
 
+#[cfg(feature = "mcp")]
 use std::sync::Arc;
 
+#[cfg(feature = "mcp")]
 use laravel_rust_audit::mcp::AuditHolder;
 use laravel_rust_audit::{
     Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, SecretNames, Subject, audit,
 };
 use laravel_rust_localization::{Translator, trans};
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
 use laravel_rust_permissions::{HasPermissions, PermissionGroup};
 use serde::Serialize;
 
 use crate::features::Theme;
+#[cfg(feature = "mcp")]
 use crate::mcp::{Actor, Area};
 #[cfg(feature = "notes")]
 use crate::models::Note;
-use crate::models::{ServiceAccount, User};
+#[cfg(feature = "mcp")]
+use crate::models::ServiceAccount;
+use crate::models::User;
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
 
@@ -37,20 +43,28 @@ pub const MONITORING_SWITCHED: Action = Action::new("monitoring.switched");
 #[cfg(feature = "monitor")]
 pub const HEARTBEAT_FORGOTTEN: Action = Action::new("monitoring.heartbeat_forgotten");
 /// MCP as a whole or one of its areas was switched.
+#[cfg(feature = "mcp")]
 pub const MCP_SWITCHED: Action = Action::new("mcp_access.switched");
 /// An account was issued a token for MCP clients.
+#[cfg(feature = "mcp")]
 pub const TOKEN_ISSUED: Action = Action::new("mcp_tokens.issued");
 /// Tokens of an account were revoked.
+#[cfg(feature = "mcp")]
 pub const TOKENS_REVOKED: Action = Action::new("mcp_tokens.revoked");
 /// An agent was connected to an account in the browser, or a service account's client got its first token.
+#[cfg(feature = "oauth")]
 pub const AGENT_CONNECTED: Action = Action::new("mcp_agents.connected");
 /// An agent lost the access an account gave it.
+#[cfg(feature = "oauth")]
 pub const AGENT_DISCONNECTED: Action = Action::new("mcp_agents.disconnected");
 /// A service account got a client that gets tokens with its secret.
+#[cfg(feature = "oauth")]
 pub const CLIENT_CREATED: Action = Action::new("oauth_clients.created");
 /// A service account's client got a new secret.
+#[cfg(feature = "oauth")]
 pub const CLIENT_SECRET_ROTATED: Action = Action::new("oauth_clients.secret_rotated");
 /// A service account's client was deleted.
+#[cfg(feature = "oauth")]
 pub const CLIENT_DELETED: Action = Action::new("oauth_clients.deleted");
 /// The installation's sign-in settings were changed.
 pub const SIGN_IN_SETTINGS_CHANGED: Action = Action::new("sign_in.settings_changed");
@@ -76,13 +90,21 @@ pub const ACTIONS: &[Action] = &[
     MONITORING_SWITCHED,
     #[cfg(feature = "monitor")]
     HEARTBEAT_FORGOTTEN,
+    #[cfg(feature = "mcp")]
     MCP_SWITCHED,
+    #[cfg(feature = "mcp")]
     TOKEN_ISSUED,
+    #[cfg(feature = "mcp")]
     TOKENS_REVOKED,
+    #[cfg(feature = "oauth")]
     AGENT_CONNECTED,
+    #[cfg(feature = "oauth")]
     AGENT_DISCONNECTED,
+    #[cfg(feature = "oauth")]
     CLIENT_CREATED,
+    #[cfg(feature = "oauth")]
     CLIENT_SECRET_ROTATED,
+    #[cfg(feature = "oauth")]
     CLIENT_DELETED,
     SIGN_IN_SETTINGS_CHANGED,
     SECOND_FACTOR_RESET,
@@ -92,9 +114,9 @@ pub const ACTIONS: &[Action] = &[
 ];
 
 pub fn provider() -> AuditServiceProvider<User> {
-    let provider = AuditServiceProvider::<User>::new()
-        .audit::<User>()
-        .audit::<ServiceAccount>();
+    let provider = AuditServiceProvider::<User>::new().audit::<User>();
+    #[cfg(feature = "mcp")]
+    let provider = provider.audit::<ServiceAccount>();
     #[cfg(feature = "notes")]
     let provider = provider.audit::<Note>();
 
@@ -140,6 +162,7 @@ impl Auditable for Note {
     }
 }
 
+#[cfg(feature = "mcp")]
 impl Auditable for ServiceAccount {
     fn audit_label(&self) -> String {
         self.name.clone()
@@ -166,6 +189,7 @@ impl AuditViewer for User {
 }
 
 /// A service account reads nothing: the log names people, and only a person holds `audit.view` here.
+#[cfg(feature = "mcp")]
 impl AuditHolder for Actor {
     type Viewer = User;
 
@@ -211,10 +235,12 @@ fn value_key(field: &str, value: &str) -> Option<String> {
             .flat_map(PermissionGroup::permissions)
             .find(|permission| permission.name() == value)
             .map(|permission| permission.label().to_owned()),
+        #[cfg(feature = "mcp")]
         "mcp_access_areas" | "mcp_agent_areas" => Area::ALL
             .iter()
             .find(|area| area.name() == value)
             .map(|area| area.ability().label().to_owned()),
+        #[cfg(feature = "mcp")]
         area if area.starts_with("area_") => serde_json::from_value::<AreaState>(serde_json::Value::from(value))
             .ok()
             .map(|state| area_state_label(state).to_owned()),
@@ -222,6 +248,7 @@ fn value_key(field: &str, value: &str) -> Option<String> {
     }
 }
 
+#[cfg(feature = "mcp")]
 fn area_state_label(state: AreaState) -> &'static str {
     match state {
         AreaState::On => "app.mcp.area_states.on",
@@ -273,6 +300,7 @@ async fn in_installation_language(key: &str) -> laravel::Result<String> {
 }
 
 /// The log's tools for MCP clients, in their own area.
+#[cfg(feature = "mcp")]
 pub fn tools() -> Vec<Arc<dyn Tool<Actor>>> {
     laravel_rust_audit::mcp::tools::<Actor>(Area::Audit)
 }

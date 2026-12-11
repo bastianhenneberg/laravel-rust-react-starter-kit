@@ -1,5 +1,7 @@
 pub mod mcp_tokens;
+#[cfg(feature = "oauth")]
 pub mod oauth_client_secrets;
+#[cfg(feature = "oauth")]
 pub mod oauth_clients;
 
 use laravel::container::Inject;
@@ -12,6 +14,7 @@ use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::security::Confirmation;
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{ListedAction, ListedToken, McpHolder, McpSettings, OfferedArea, offered_to};
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{Access, Catalog, HasPermissions, Role, held_beyond, may_change};
 use laravel_rust_wayfinder::Page;
@@ -75,6 +78,10 @@ struct Form {
     super_admin: bool,
     /// What giving access asks for first.
     confirmation: Confirmation,
+    /// The clients of an account that exists, in a build with OAuth.
+    #[cfg(feature = "oauth")]
+    #[page(omit_if_none)]
+    clients: Option<AccountClients>,
     action: String,
     back: String,
 }
@@ -87,7 +94,6 @@ struct EditedAccount {
     is_active: bool,
     may_act_as_super_admin: bool,
     mcp: AccountTokens,
-    clients: AccountClients,
     /// The log of what the account did and what was done to it, for whoever manages MCP.
     mcp_log: Option<String>,
     destroy: String,
@@ -113,6 +119,7 @@ struct AccountTokens {
 }
 
 /// The account's clients, which get tokens with their secret and without a browser.
+#[cfg(feature = "oauth")]
 #[derive(Serialize, TS)]
 struct AccountClients {
     clients: Vec<ListedClient>,
@@ -120,6 +127,7 @@ struct AccountClients {
     create: Option<String>,
 }
 
+#[cfg(feature = "oauth")]
 #[laravel_rust_wayfinder::typescript]
 #[derive(Serialize)]
 struct ListedClient {
@@ -188,6 +196,8 @@ pub async fn create(
         access,
         super_admin: me.is_super_admin,
         confirmation: Confirmation::of(&me, &session).await?,
+        #[cfg(feature = "oauth")]
+        clients: None,
         action: route!(store)?,
         back: route!(index)?,
     }
@@ -229,7 +239,6 @@ pub async fn edit(
             .map(|permission| trans(permission.label()))
             .collect(),
         mcp: token_section(&account, locked, may_make).await?,
-        clients: client_section(&account, locked, may_make).await?,
         mcp_log: users::mcp_log(&me, &account).await?,
         destroy: route!(destroy, &account)?,
         locked,
@@ -244,6 +253,8 @@ pub async fn edit(
         access,
         super_admin: me.is_super_admin,
         confirmation: Confirmation::of(&me, &session).await?,
+        #[cfg(feature = "oauth")]
+        clients: Some(client_section(&account, locked, may_make).await?),
         action: route!(update, &account)?,
         back: route!(index)?,
     }
@@ -317,6 +328,7 @@ async fn token_section(account: &ServiceAccount, locked: bool, may_make: bool) -
 
 /// The clients of `account`, with nothing to delete when `locked` for whoever looks, and no secret to make unless
 /// they `may_make` one.
+#[cfg(feature = "oauth")]
 async fn client_section(account: &ServiceAccount, locked: bool, may_make: bool) -> laravel::Result<AccountClients> {
     let mut clients = Vec::new();
     for client in Client::acting_for_holder(account).await? {

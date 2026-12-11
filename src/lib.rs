@@ -9,6 +9,7 @@ pub mod features;
 pub mod http;
 pub mod listeners;
 pub mod mail;
+#[cfg(feature = "mcp")]
 pub mod mcp;
 pub mod models;
 pub mod modules;

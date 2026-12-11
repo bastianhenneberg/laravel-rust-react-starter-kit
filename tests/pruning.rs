@@ -26,8 +26,11 @@ async fn the_packages_prune_their_data_every_day_on_one_runner(app: Application)
     let tasks = scheduled(&app).await?;
 
     for command in [
+        #[cfg(feature = "mcp")]
         "mcp-access:prune",
+        #[cfg(feature = "mcp")]
         "api-tokens:prune-expired",
+        #[cfg(feature = "oauth")]
         "oauth:prune",
         "authentication:prune",
         "audit:prune",

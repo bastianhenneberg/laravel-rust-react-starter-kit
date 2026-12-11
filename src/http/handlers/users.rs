@@ -1,4 +1,5 @@
 pub mod avatar;
+#[cfg(feature = "mcp")]
 pub mod mcp_tokens;
 pub mod password_link;
 pub mod super_admin;
@@ -10,12 +11,16 @@ use laravel::prelude::*;
 use laravel::session::Session;
 use laravel::time::Timestamp;
 use laravel::validation::ValidRequest;
+#[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::security::Confirmation;
 use laravel_rust_authentication::two_factor;
 use laravel_rust_localization::trans;
+#[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{Holder, ListedToken};
-use laravel_rust_permissions::{Access, Catalog, HasPermissions, HolderTables, Role, held_beyond, may_change};
+#[cfg(feature = "mcp")]
+use laravel_rust_permissions::HasPermissions;
+use laravel_rust_permissions::{Access, Catalog, HolderTables, Role, held_beyond, may_change};
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -24,8 +29,10 @@ use crate::actions::through::{Browser, Through};
 use crate::actions::users::{self, ChangedUser, NewUser, Saved, UserFilter, UserSort, UserStatus};
 use crate::http::listing::{Direction, Pages};
 use crate::http::toast::Toast;
+#[cfg(feature = "mcp")]
 use crate::mcp::Area;
 use crate::models::{AccountState, User, UserPolicy};
+#[cfg(feature = "mcp")]
 use crate::permissions::MANAGE_MCP;
 
 /// The users the administrator may see, one page of them.
@@ -86,8 +93,21 @@ struct Form {
     super_admin: Option<SuperAdmin>,
     /// What giving access, a first password's link and the super admin right ask for first.
     confirmation: Confirmation,
+    /// The tokens of an account that exists, in a build with MCP.
+    #[cfg(feature = "mcp")]
+    #[page(omit_if_none)]
+    mcp_tokens: Option<UserMcpTokens>,
     action: String,
     back: String,
+}
+
+/// The tokens an account issued itself, as its form lists them for an administrator.
+#[cfg(feature = "mcp")]
+#[derive(Serialize, TS)]
+struct UserMcpTokens {
+    tokens: Vec<ListedToken>,
+    /// The log of what they did, for whoever manages MCP.
+    log: Option<String>,
 }
 
 /// A user as the form edits one.
@@ -101,9 +121,6 @@ struct EditedUser {
     /// Where to send a switched on account a new link to choose its first password, while it waits for one.
     password_link: Option<String>,
     two_factor: UserTwoFactor,
-    mcp_tokens: Vec<ListedToken>,
-    /// The log of what the account's tokens did, for whoever manages MCP.
-    mcp_log: Option<String>,
     /// It holds something the administrator looking at it lacks, who so may only look.
     locked: bool,
     /// What that is, by the names people read.
@@ -284,6 +301,11 @@ async fn form(
     super_admin: Option<SuperAdmin>,
 ) -> laravel::Result<inertia::Page> {
     let access = Access::of(user.as_ref(), catalog).await?;
+    #[cfg(feature = "mcp")]
+    let mcp_tokens = match &user {
+        Some(user) => Some(UserMcpTokens::of(me, user).await?),
+        None => None,
+    };
     let user = match user {
         Some(user) => Some({
             let changeable = may_change(me, &user).await?;
@@ -299,8 +321,6 @@ async fn form(
                     .into_iter()
                     .map(|permission| trans(permission.label()))
                     .collect(),
-                mcp_tokens: listed_tokens(&user).await?,
-                mcp_log: mcp_log(me, &user).await?,
                 avatar: match &user.avatar {
                     Some(name) => Some(Avatar {
                         url: crate::avatar::url(name)?,
@@ -338,13 +358,26 @@ async fn form(
         access,
         super_admin,
         confirmation: Confirmation::of(me, session).await?,
+        #[cfg(feature = "mcp")]
+        mcp_tokens,
         action,
         back: route!(index)?,
     }
     .render())
 }
 
+#[cfg(feature = "mcp")]
+impl UserMcpTokens {
+    async fn of(me: &User, user: &User) -> laravel::Result<Self> {
+        Ok(Self {
+            tokens: listed_tokens(user).await?,
+            log: mcp_log(me, user).await?,
+        })
+    }
+}
+
 /// The MCP log narrowed to what `holder` did, for those who may read it.
+#[cfg(feature = "mcp")]
 pub(crate) async fn mcp_log(me: &User, holder: &impl HasApiTokens) -> laravel::Result<Option<String>> {
     if !me.has_permission(&MANAGE_MCP).await? {
         return Ok(None);
@@ -357,13 +390,10 @@ pub(crate) async fn mcp_log(me: &User, holder: &impl HasApiTokens) -> laravel::R
 }
 
 /// The tokens `user` issued themselves, as their profile lists them: an agent's hourly token is not one of them.
+#[cfg(feature = "mcp")]
 async fn listed_tokens(user: &User) -> laravel::Result<Vec<ListedToken>> {
-    let own = user
-        .tokens()
-        .await?
-        .into_iter()
-        .filter(|token| token.resource.is_none())
-        .collect();
-
-    ListedToken::all::<Area>(own, |token| route!(mcp_tokens::destroy, user, token)).await
+    ListedToken::all::<Area>(user.listed_tokens().await?, |token| {
+        route!(mcp_tokens::destroy, user, token)
+    })
+    .await
 }

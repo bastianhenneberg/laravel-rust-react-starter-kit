@@ -4,11 +4,13 @@
 use laravel::db;
 use laravel::mail::Address;
 use laravel_rust_localization::{in_locale_of, trans_choice, trans_with};
+#[cfg(feature = "mcp")]
 use laravel_rust_monitor::mcp::MonitorHolder;
 use laravel_rust_monitor::{MonitorText, MonitorViewer};
 
 use crate::actions::super_admin;
 use crate::audit;
+#[cfg(feature = "mcp")]
 use crate::mcp::Actor;
 use crate::models::User;
 
@@ -61,6 +63,7 @@ impl MonitorViewer for User {
     }
 }
 
+#[cfg(feature = "mcp")]
 impl MonitorHolder for Actor {
     type Viewer = User;
 

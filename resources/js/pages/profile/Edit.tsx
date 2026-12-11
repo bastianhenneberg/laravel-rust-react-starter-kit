@@ -6,6 +6,7 @@ import {
     destroy as destroyPendingEmail,
     store as storePendingEmail,
 } from '@/actions/app/http/handlers/profile/pending_email';
+import { BuildPart } from '@/components/build-part';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormActions, FormSection } from '@/components/form-section';
 import { PageHeader } from '@/components/page-header';
@@ -22,7 +23,6 @@ import { Form, Link, router, useForm, usePage } from '@inertiajs/react';
 import { type ChangeEvent, lazy, Suspense, useRef, useState } from 'react';
 
 // Each only for whom it concerns, and only once needed: together they weighed more than the rest of the page.
-const ProfileMcp = lazy(() => import('@/components/profile-mcp'));
 const AvatarCropDialog = lazy(() => import('@/components/avatar-crop-dialog'));
 const AccessConfirmation = lazy(() =>
     import('@/components/access-confirmation').then(({ AccessConfirmation }) => ({ default: AccessConfirmation })),
@@ -48,7 +48,10 @@ const APPEARANCE_NAMES: Record<Appearance, TranslationKey> = {
 // Every appearance Rust knows, in this order: the record above names each one.
 const APPEARANCES = Object.keys(APPEARANCE_NAMES) as Appearance[];
 
-export default function Edit({ profile, security, confirmation, mcp, agents }: PageProps<'profile/Edit'>) {
+export default function Edit(props: PageProps<'profile/Edit'>) {
+    const { profile, security, confirmation } = props;
+    // Only a build with MCP sends these, and only for who may use it.
+    const usesMcp = 'mcp' in props && props.mcp !== undefined;
     const { t } = useTranslation();
     const { locales, localeSwitcher } = usePage().props;
 
@@ -66,7 +69,7 @@ export default function Edit({ profile, security, confirmation, mcp, agents }: P
 
             <FormSection
                 title={t('app.profile.security')}
-                description={t(mcp ? 'app.profile.security_hint_mcp' : 'app.profile.security_hint')}
+                description={t(usesMcp ? 'app.profile.security_hint_mcp' : 'app.profile.security_hint')}
             >
                 <div>
                     <Button variant="outline" asChild>
@@ -75,21 +78,9 @@ export default function Edit({ profile, security, confirmation, mcp, agents }: P
                 </div>
             </FormSection>
 
-            {mcp && (
-                <Suspense>
-                    <ProfileMcp mcp={mcp} />
-                </Suspense>
-            )}
+            {usesMcp && <BuildPart name="parts/ProfileMcp" props={props} />}
 
-            {agents && (
-                <FormSection title={t('app.profile.agents')} description={t('app.profile.agents_hint')}>
-                    <div>
-                        <Button variant="outline" asChild>
-                            <Link href={agents}>{t('app.profile.agents_open')}</Link>
-                        </Button>
-                    </div>
-                </FormSection>
-            )}
+            {'agents' in props && <BuildPart name="parts/ProfileAgents" props={props} />}
 
             {localeSwitcher && (
                 <Form action={updateLocale()} options={{ preserveScroll: true }}>

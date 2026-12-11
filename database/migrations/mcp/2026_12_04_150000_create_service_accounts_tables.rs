@@ -10,7 +10,11 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.text("description").nullable();
             table.boolean("is_active").default(true);
             table.boolean("may_act_as_super_admin").default(false);
-            table.foreign_id("created_by").nullable().references("users").null_on_delete();
+            table
+                .foreign_id("created_by")
+                .nullable()
+                .references("users")
+                .null_on_delete();
             table.timestamps();
         })
         .await?;

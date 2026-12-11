@@ -1,3 +1,5 @@
+#![cfg(feature = "mcp")]
+
 mod common;
 
 use app::features::MailStatus;

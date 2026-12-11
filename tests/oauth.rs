@@ -2,6 +2,8 @@
 //! endpoint alone, and it acts there with what the person allowed and may still do. The log keeps the connection and
 //! its end, not every hourly token.
 
+#![cfg(feature = "oauth")]
+
 mod common;
 
 use app::features::MailStatus;
@@ -194,7 +196,7 @@ async fn with_the_oauth_server_off_the_profile_points_to_no_agents(app: Applicat
         .await
         .assert_inertia()
         .has_count("mcp.tokens", 0)
-        .equals("agents", Value::Null);
+        .missing("agents");
     app.get("/oauth/connections").acting_as(&ada).await.assert_not_found();
 
     Ok(())
@@ -476,8 +478,8 @@ async fn the_user_form_lists_the_tokens_a_person_issued_not_their_agents(app: Ap
         .await
         .assert_inertia()
         .component("users/Form")
-        .has_count("user.mcp_tokens", 1)
-        .equals("user.mcp_tokens.0.name", "Laptop");
+        .has_count("mcp_tokens.tokens", 1)
+        .equals("mcp_tokens.tokens.0.name", "Laptop");
 
     Ok(())
 }
@@ -509,6 +511,51 @@ async fn a_deactivated_person_gets_no_new_token_for_their_agent(app: Application
     )
     .await;
     profile.assert_status(401);
+
+    Ok(())
+}
+
+// A build without OAuth that saw a new password left the grant; the mark it left ends the grant here (RFC 9700
+// §4.14.2), and the log says why.
+#[laravel::test(app = app::testing::working)]
+async fn a_grant_from_before_a_change_another_build_saw_gives_no_new_token(app: Application) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let reader = create!(User::factory().super_admin() { name: "Rita" }).await?;
+    let client = agent().await?;
+    let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
+    let now = laravel::now().timestamp();
+    laravel::db::query!("UPDATE users SET credentials_changed_at = {now} WHERE id = {ada.id}")
+        .update()
+        .await?;
+    laravel::db::query!("DELETE FROM api_tokens WHERE holder_type = 'user' AND holder_id = {ada.id}")
+        .update()
+        .await?;
+
+    let refused = app
+        .post("/oauth/token")
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens["refresh_token"].as_str().unwrap_or_default()),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await;
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
+    assert_eq!(Grant::query().count().await?, 0);
+
+    let [ended, _] = audit_trail(&reader, "user", ada.id)
+        .await?
+        .into_iter()
+        .filter(|entry| entry.action.starts_with("mcp_agents."))
+        .collect::<Vec<_>>()
+        .try_into()
+        .map_err(|_| laravel::Error::msg("connected and disconnected"))?;
+    assert_eq!(ended.action, "mcp_agents.disconnected");
+    assert!(
+        serde_json::to_string(&ended.changes)?.contains("credentials_changed"),
+        "{:?}",
+        ended.changes
+    );
 
     Ok(())
 }

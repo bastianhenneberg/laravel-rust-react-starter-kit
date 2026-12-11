@@ -1,0 +1,12 @@
+{
+    "groups": {
+        "mcp": "MCP"
+    },
+    "administration": {
+        "service_accounts": "Dienstkonten verwalten"
+    },
+    "mcp": {
+        "use": "MCP nutzen",
+        "manage": "MCP verwalten"
+    }
+}

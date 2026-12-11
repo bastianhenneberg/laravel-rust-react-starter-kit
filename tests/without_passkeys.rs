@@ -3,15 +3,22 @@
 
 #![cfg(not(feature = "passkeys"))]
 
+#[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
+#[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
-use app::testing::{mcp, mcp_call, mcp_token, with_second_factor};
+use app::testing::with_second_factor;
+#[cfg(feature = "mcp")]
+use app::testing::{mcp, mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::{Methods, sessions};
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
-use serde_json::{Value, json};
+use serde_json::Value;
+#[cfg(feature = "mcp")]
+use serde_json::json;
 
 /// The settings with passkeys on, as a build with them or the migration that switches them on leaves them.
 async fn stored_as_on(app: &Application) -> laravel::Result<()> {
@@ -54,6 +61,7 @@ async fn no_page_offers_a_passkey(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
+#[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::with_sessions)]
 async fn no_mcp_tool_offers_a_passkey(app: Application) -> laravel::Result<()> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
