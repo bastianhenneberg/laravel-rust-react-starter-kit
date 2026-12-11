@@ -1,0 +1,15 @@
+{
+    "nav": {
+        "monitor": "Monitor"
+    },
+    "super_admin": {
+        "monitoring": {
+            "section": "Monitor",
+            "hint": "Zeichnet auf jedem Server Fehler, langsame Seiten, langsame Abfragen und Jobs auf und schreibt Super-Admins bei einem neuen Fehler eine Mail. Ausgeschaltet wird nichts aufgezeichnet und nichts gemailt; Aufgezeichnetes bleibt.",
+            "label": "Aufzeichnen",
+            "open": "Monitor öffnen",
+            "on": "Monitor eingeschaltet.",
+            "off": "Monitor ausgeschaltet."
+        }
+    }
+}

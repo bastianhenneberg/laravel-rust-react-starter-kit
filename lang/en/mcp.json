@@ -41,8 +41,6 @@
         "service_accounts_update": "Changes a service account. Fields left out stay as they are; null empties roles or permissions. Only a super admin changes whether it may act as one.",
         "service_accounts_delete": "Deletes a service account. Its tokens stop working at once; the log keeps its name.",
         "service_account_clients_delete": "Deletes a client of a service account, by its `client_id`. It stops getting tokens, and its token stops working at once. New clients and secrets are made in the browser only.",
-        "monitoring_get": "Whether the monitor records errors, slow pages, slow queries and jobs.",
-        "monitoring_switch": "Switches the monitor's recording on or off for every server.",
         "agents_list": "The agents you connected in the browser, such as Claude Code: what each may do, when it last got a token and when you have to agree again.",
         "agents_disconnect": "Disconnects a connected agent (`agent`, the `id` from `agents_list`). Its tokens stop working at once; it connects again only in the browser.",
         "users_delete": "Deletes an account with its tokens, connected agents and sign-ins; the logs keep its name. Not your own account, and not a super admin."

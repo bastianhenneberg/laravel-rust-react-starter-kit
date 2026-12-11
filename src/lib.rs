@@ -12,6 +12,7 @@ pub mod mail;
 pub mod mcp;
 pub mod models;
 pub mod modules;
+#[cfg(feature = "monitor")]
 pub mod monitor;
 pub mod permissions;
 pub mod routes;

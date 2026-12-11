@@ -51,10 +51,12 @@ pub fn routes(route: &mut Router) {
         .prefix("/super-admin")
         .middleware(ensure_super_admin)
         .group(|route| {
+            #[cfg(feature = "monitor")]
             laravel_rust_monitor::routes::<User>(route);
             route.get("/modules", super_admin::modules::index);
             route.put("/modules/{module}", super_admin::modules::update);
             route.put("/devtools", super_admin::devtools::update);
+            #[cfg(feature = "monitor")]
             route.put("/monitoring", super_admin::monitoring::update);
             route.get("/theme", super_admin::theme::edit);
             route.put("/theme", super_admin::theme::update);

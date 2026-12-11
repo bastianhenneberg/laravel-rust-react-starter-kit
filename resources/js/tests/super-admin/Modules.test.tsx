@@ -73,6 +73,15 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
         expect(screen.queryByRole('link', { name: m('open') })).toBeNull();
     });
 
+    it('has no monitor in a build without it', () => {
+        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        setPage(locale);
+        render(<Modules modules={modules} devtools={null} />);
+
+        expect(screen.queryByRole('region', { name: m('section') })).toBeNull();
+        expect(screen.getAllByRole('switch')).toHaveLength(1);
+    });
+
     it('says the state of every switch in a word right beside it', () => {
         const state = (key: string) => text(locale, `app.super_admin.modules.${key}`);
         const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);

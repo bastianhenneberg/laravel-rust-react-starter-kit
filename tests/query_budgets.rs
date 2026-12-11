@@ -213,6 +213,7 @@ async fn audit_and_security_log_readers(app: Application) -> laravel::Result<()>
     Ok(())
 }
 
+#[cfg(feature = "monitor")]
 #[laravel::test(app = app::testing::working)]
 async fn monitor(app: Application) -> laravel::Result<()> {
     let root = User::factory().super_admin().create().await?;

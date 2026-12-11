@@ -239,6 +239,7 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
     Ok(())
 }
 
+#[cfg(feature = "monitor")]
 #[test]
 fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
     for language in ["de", "en"] {
@@ -256,7 +257,7 @@ fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
             .collect();
         wanted.sort();
 
-        assert_eq!(keys, wanted, "lang/{language}/monitor.json");
+        assert_eq!(keys, wanted, "lang/{language}/monitor/monitor.json");
     }
 }
 
@@ -406,9 +407,11 @@ fn read(path: &Path) -> Map<String, Value> {
 }
 
 /// A group of texts as this build loads it: `lang/<language>/<name>.json`, and over it the same group of each text set
-/// the build loads, as the localization package lays them.
+/// the build loads, as the localization package lays them. A group a text set brings alone, such as `monitor`, has no
+/// file of its own.
 fn group(language: &str, name: &str) -> Map<String, Value> {
-    let mut texts = read(&lang().join(language).join(format!("{name}.json")));
+    let own = lang().join(language).join(format!("{name}.json"));
+    let mut texts = if own.is_file() { read(&own) } else { Map::new() };
     for set in TEXT_SETS {
         let path = lang().join(language).join(set).join(format!("{name}.json"));
         if path.is_file() {
@@ -430,8 +433,12 @@ fn lay_over(texts: &mut Map<String, Value>, upper: Map<String, Value>) {
     }
 }
 
-/// Every text set under `lang/<language>/`, with each text it brings as `(key, text)`.
-fn text_sets(language: &str) -> Vec<(String, Vec<(String, String)>)> {
+/// The texts of a set as `(key, text)`; a plural message, whose forms the translator chooses by a count, as
+/// `(key, None)`.
+type Texts = Vec<(String, Option<String>)>;
+
+/// Every text set under `lang/<language>/`, with each text it brings.
+fn text_sets(language: &str) -> Vec<(String, Texts)> {
     let mut sets = Vec::new();
     for entry in fs::read_dir(lang().join(language)).unwrap() {
         let folder = entry.unwrap().path();
@@ -451,21 +458,27 @@ fn text_sets(language: &str) -> Vec<(String, Vec<(String, String)>)> {
     sets
 }
 
-fn flatten(prefix: &str, value: &Value, texts: &mut Vec<(String, String)>) {
+fn flatten(prefix: &str, value: &Value, texts: &mut Texts) {
     match value {
+        Value::Object(forms) if forms.keys().all(|form| PLURAL_FORMS.contains(&form.as_str())) => {
+            texts.push((prefix.to_owned(), None));
+        }
         Value::Object(entries) => {
             for (key, value) in entries {
                 flatten(&format!("{prefix}.{key}"), value, texts);
             }
         }
-        Value::String(text) => texts.push((prefix.to_owned(), text.clone())),
+        Value::String(text) => texts.push((prefix.to_owned(), Some(text.clone()))),
         _ => {}
     }
 }
 
+const PLURAL_FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
+
 /// Whether this build has the part a text set belongs to: each set is named after its feature.
 fn built_with(set: &str) -> bool {
     match set {
+        "monitor" => cfg!(feature = "monitor"),
         "notes" => cfg!(feature = "notes"),
         "passkeys" => cfg!(feature = "passkeys"),
         "testing" => cfg!(feature = "testing"),
@@ -496,10 +509,14 @@ async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel
         );
         for (set, texts) in sets {
             let loaded = TEXT_SETS.contains(&set.as_str());
+            let locale = Locale::parse(language)?;
             for (key, text) in texts {
-                let translated = translator.translate(&Locale::parse(language)?, &key, ());
+                let found = match text {
+                    Some(text) => translator.translate(&locale, &key, ()) == text,
+                    None => translator.has(&locale, &key),
+                };
 
-                assert_eq!(translated == text, loaded, "{key} of the text set {set} in {language}");
+                assert_eq!(found, loaded, "{key} of the text set {set} in {language}");
             }
         }
     }

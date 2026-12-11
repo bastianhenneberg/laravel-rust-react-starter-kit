@@ -118,7 +118,10 @@ impl inertia::Middleware for HandleInertiaRequests {
             navigation,
             administration: entry,
             super_admin_menu: if is_super_admin {
-                Some(super_admin_menu().await?)
+                let menu = super_admin_menu()?;
+                #[cfg(feature = "monitor")]
+                let menu = with_monitor(menu).await?;
+                Some(menu)
             } else {
                 None
             },
@@ -146,8 +149,8 @@ impl inertia::Middleware for HandleInertiaRequests {
     }
 }
 
-async fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
-    let mut menu = vec![
+fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
+    Ok(vec![
         NavItem::new(
             "app.nav.modules",
             route!(super_admin::modules::index)?,
@@ -165,7 +168,12 @@ async fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
             route!(laravel_rust_mcp_access::administration::show)?,
             NavIcon::Plug,
         ),
-    ];
+    ])
+}
+
+/// The monitor's pages at the end of the menu, while it records.
+#[cfg(feature = "monitor")]
+async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
     if laravel_rust_monitor::is_active().await? {
         menu.push(NavItem::new(
             "app.nav.monitor",

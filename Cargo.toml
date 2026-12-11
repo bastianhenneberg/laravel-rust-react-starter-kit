@@ -11,10 +11,11 @@ license = "MIT OR Apache-2.0"
 name = "app"
 
 [features]
-# What a build may leave out, every one of them on unless `--no-default-features` turns them off: `notes` the example
-# module, passkeys bring webauthn-rs and its MPL-2.0 crates, `redis` the Redis drivers for cache and queue, `sqs` the
-# AWS SDK for queues.
-default = ["notes", "passkeys", "redis", "sqs"]
+# What a build may leave out, every one of them on unless `--no-default-features` turns them off: `monitor` the
+# monitor package, `notes` the example module, passkeys bring webauthn-rs and its MPL-2.0 crates, `redis` the Redis
+# drivers for cache and queue, `sqs` the AWS SDK for queues.
+default = ["monitor", "notes", "passkeys", "redis", "sqs"]
+monitor = ["dep:laravel-rust-monitor"]
 notes = []
 passkeys = ["laravel-rust-authentication/passkeys"]
 redis = ["laravel-rust/redis"]
@@ -67,7 +68,7 @@ laravel-rust-authentication = { version = "0.12.0", default-features = false, fe
 laravel-rust-mcp-access = { version = "0.6.1", features = ["ui", "typescript"] }
 laravel-rust-oauth = { version = "0.4.0", features = ["ui"] }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript", "mcp"] }
+laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript", "mcp"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
 laravel-rust-audit = { version = "0.6.0", features = ["ui", "mcp"] }
 laravel-rust-permissions = { version = "0.6.0", features = ["ui", "typescript"] }

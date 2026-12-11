@@ -10,6 +10,7 @@ import { type Message } from './choose';
 
 import type app from '../../../lang/en/app.json';
 import type auth from '../../../lang/en/auth.json';
+import type monitorApp from '../../../lang/en/monitor/app.json';
 import type notesApp from '../../../lang/en/notes/app.json';
 import type notesPermissionLabels from '../../../lang/en/notes/permissions.json';
 import type permissionLabels from '../../../lang/en/permissions.json';
@@ -45,6 +46,7 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
 // features lay over them, and the packages' own wording; a misspelled key fails the type check...
 export type TranslationKey =
     | Keys<typeof app, 'app', 'text'>
+    | Keys<typeof monitorApp, 'app', 'text'>
     | Keys<typeof notesApp, 'app', 'text'>
     | Keys<typeof auth, 'auth', 'text'>
     | Keys<typeof permissionLabels, 'permissions', 'text'>

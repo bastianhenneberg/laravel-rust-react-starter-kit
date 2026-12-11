@@ -178,10 +178,11 @@ says the mail works, and the steps above take mail.
 
 ### Leaving out what you don't use
 
-Four parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
+Five parts are Cargo features, all on by default. A build without one has neither its code nor its crates:
 
 | Feature | What it brings | Without it |
 |---|---|---|
+| `monitor` | The monitor, `laravel-rust-monitor`: errors, slow pages and queries, jobs and signs of life recorded on every server, a mail to the super admins on a new error, its pages, its switch on the modules page, its MCP tools and its texts | No monitor page, route, menu entry, switch or MCP tool, and no page of it in the frontend's bundle; an error is reported to the log only. A database that had it keeps its tables, rows and switch untouched, and a later build with it finds them migrated already. |
 | `notes` | The example module: the team's notes, their pages, MCP tools and right, their table and their texts | No notes page, route, MCP tool or area, module switch or right, and no page of theirs in the frontend's bundle. A database that had them keeps the table and its rows untouched, and a later build with them finds it migrated already. Tokens with their MCP area keep working in their other areas, and the area keeps its switch. Saving a role or an account in such a build drops the right `notes.manage`, which the build doesn't know, as it drops any right no code declares: a later build with them needs it granted again. |
 | `passkeys` | Signing in with passkeys, through `webauthn-rs` and its crates under MPL-2.0 | No passkey on any page, no passkey route or MCP tool. Passkeys added before still go with a reset of the second factor. Saving the sign-in settings in such a build forgets that passkeys were switched on: a later build with them starts with passkeys off, until the super admin switches them on again. |
 | `redis` | Redis for cache and queue (`CACHE_STORE=redis`, `QUEUE_CONNECTION=redis`) | Cache and queue in the database, as `.env.example` sets them |

@@ -207,7 +207,9 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(super_admin::AuthenticationUpdate),
         Arc::new(super_admin::TestMailSend),
         Arc::new(super_admin::McpSettingsGet),
+        #[cfg(feature = "monitor")]
         Arc::new(super_admin::MonitoringGet),
+        #[cfg(feature = "monitor")]
         Arc::new(super_admin::MonitoringSwitch),
         #[cfg(feature = "notes")]
         Arc::new(notes::List),
@@ -220,6 +222,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         #[cfg(feature = "notes")]
         Arc::new(notes::Delete),
     ];
+    #[cfg(feature = "monitor")]
     tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
     tools.extend(crate::audit::tools());
     if devtools {

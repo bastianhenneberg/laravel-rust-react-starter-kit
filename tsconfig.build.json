@@ -1,7 +1,8 @@
 {
-    // What a build's frontend reaches from app.tsx: the pages only through resources/js/wayfinder/page-modules.ts, so a
-    // page of a feature the build leaves out, whose props and routes `wayfinder:generate` no longer writes, isn't
-    // checked. CI's Rust (minimum) job checks the minimum build with it; `npm run types:check` checks everything.
+    // What a build's frontend reaches from app.tsx: the pages only through resources/js/wayfinder/page-modules.ts, and
+    // the packages' helpers in resources/js/vendor only where something imports them, so a page of a feature the build
+    // leaves out, whose props and routes `wayfinder:generate` no longer writes, isn't checked, nor what only its pages
+    // use. CI's Rust (minimum) job checks the minimum build with it; `npm run types:check` checks everything.
     "extends": "./tsconfig.json",
-    "exclude": ["resources/js/pages/**", "resources/js/tests/**"]
+    "exclude": ["resources/js/pages/**", "resources/js/vendor/**", "resources/js/tests/**"]
 }

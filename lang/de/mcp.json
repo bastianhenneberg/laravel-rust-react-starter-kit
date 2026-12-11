@@ -41,8 +41,6 @@
         "service_accounts_update": "Ändert ein Dienstkonto. Weggelassene Felder bleiben, null leert Rollen oder Rechte. Darf als Super-Admin handeln ändert nur ein Super-Admin.",
         "service_accounts_delete": "Löscht ein Dienstkonto. Seine Tokens hören sofort auf zu arbeiten; das Protokoll behält seinen Namen.",
         "service_account_clients_delete": "Löscht einen Client-Zugang eines Dienstkontos, nach seiner `client_id`. Er bekommt keine Tokens mehr, und sein Token hört sofort auf zu arbeiten. Neue Zugänge und Geheimnisse gibt es nur im Browser.",
-        "monitoring_get": "Ob der Monitor Fehler, langsame Seiten, langsame Abfragen und Jobs aufzeichnet.",
-        "monitoring_switch": "Schaltet die Aufzeichnung des Monitors für alle Server ein oder aus.",
         "agents_list": "Die Agenten, die du im Browser verbunden hast, etwa Claude Code: was jeder darf, wann er zuletzt ein Token bekam und wann du erneut zustimmen musst.",
         "agents_disconnect": "Trennt einen verbundenen Agenten (`agent`, die `id` aus `agents_list`). Seine Tokens hören sofort auf zu gelten; verbinden lässt er sich nur wieder im Browser.",
         "users_delete": "Löscht ein Konto mit seinen Tokens, verbundenen Agenten und Anmeldungen; die Protokolle behalten den Namen. Nicht das eigene Konto und keinen Super-Admin."

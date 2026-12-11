@@ -16,10 +16,6 @@
         "devtools": {
             "switched": "Einstellung umgeschaltet"
         },
-        "monitoring": {
-            "switched": "Einstellung umgeschaltet",
-            "heartbeat_forgotten": "Lebenszeichen nicht mehr überwacht"
-        },
         "mcp_access": {
             "switched": "Einstellungen geändert"
         },
@@ -53,8 +49,7 @@
         "module": "Modul",
         "feature": "Funktion",
         "role": "Rolle",
-        "address": "Adresse",
-        "monitor_heartbeat": "Lebenszeichen"
+        "address": "Adresse"
     },
     "fields": {
         "user": {
@@ -128,10 +123,6 @@
         "role": {
             "name": "Name",
             "permissions": "Rechte"
-        },
-        "monitor_heartbeat": {
-            "kind": "Art",
-            "name": "Name"
         }
     },
     "mcp": {
@@ -194,13 +185,6 @@
                 "off": "Niemand",
                 "with_second_factor": "Konten mit zweitem Faktor",
                 "everyone": "Jedes Konto"
-            }
-        },
-        "monitor_heartbeat": {
-            "kind": {
-                "scheduler": "Scheduler",
-                "queue": "Warteschlange",
-                "task": "Geplante Aufgabe"
             }
         }
     },

@@ -1,0 +1,26 @@
+{
+    "actions": {
+        "monitoring": {
+            "switched": "Einstellung umgeschaltet",
+            "heartbeat_forgotten": "Lebenszeichen nicht mehr überwacht"
+        }
+    },
+    "kinds": {
+        "monitor_heartbeat": "Lebenszeichen"
+    },
+    "fields": {
+        "monitor_heartbeat": {
+            "kind": "Art",
+            "name": "Name"
+        }
+    },
+    "values": {
+        "monitor_heartbeat": {
+            "kind": {
+                "scheduler": "Scheduler",
+                "queue": "Warteschlange",
+                "task": "Geplante Aufgabe"
+            }
+        }
+    }
+}

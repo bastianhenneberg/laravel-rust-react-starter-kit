@@ -31,6 +31,7 @@ async fn the_packages_prune_their_data_every_day_on_one_runner(app: Application)
         "oauth:prune",
         "authentication:prune",
         "audit:prune",
+        #[cfg(feature = "monitor")]
         "monitor:prune",
     ] {
         let found = tasks.iter().find(|(line, _, _)| line.ends_with(command));

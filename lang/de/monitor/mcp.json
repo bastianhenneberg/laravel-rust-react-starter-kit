@@ -1,0 +1,6 @@
+{
+    "tools": {
+        "monitoring_get": "Ob der Monitor Fehler, langsame Seiten, langsame Abfragen und Jobs aufzeichnet.",
+        "monitoring_switch": "Schaltet die Aufzeichnung des Monitors für alle Server ein oder aus."
+    }
+}

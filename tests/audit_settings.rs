@@ -1,8 +1,12 @@
 //! The installation's settings in the audit log: whoever changes the theme, the developer tools or the monitor's
 //! recording, in the browser or through MCP, leaves one entry per real change; whoever may not leaves none.
 
-use app::audit::{DEVTOOLS_SWITCHED, MONITORING_SWITCHED, THEME_CHOSEN};
-use app::http::handlers::super_admin::{devtools, monitoring, theme};
+#[cfg(feature = "monitor")]
+use app::audit::MONITORING_SWITCHED;
+use app::audit::{DEVTOOLS_SWITCHED, THEME_CHOSEN};
+#[cfg(feature = "monitor")]
+use app::http::handlers::super_admin::monitoring;
+use app::http::handlers::super_admin::{devtools, theme};
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
@@ -27,8 +31,8 @@ struct Setting {
     values: [Value; 3],
 }
 
-fn settings() -> laravel::Result<[Setting; 3]> {
-    Ok([
+fn settings() -> laravel::Result<Vec<Setting>> {
+    Ok(vec![
         Setting {
             route: route!(theme::update)?,
             field: "theme",
@@ -49,6 +53,7 @@ fn settings() -> laravel::Result<[Setting; 3]> {
             label: "Entwickler-Werkzeuge",
             values: [json!(true), json!(false), json!(true)],
         },
+        #[cfg(feature = "monitor")]
         Setting {
             route: route!(monitoring::update)?,
             field: "active",

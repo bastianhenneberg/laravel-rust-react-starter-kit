@@ -1,0 +1,26 @@
+{
+    "actions": {
+        "monitoring": {
+            "switched": "Setting switched",
+            "heartbeat_forgotten": "Sign of life no longer watched"
+        }
+    },
+    "kinds": {
+        "monitor_heartbeat": "Sign of life"
+    },
+    "fields": {
+        "monitor_heartbeat": {
+            "kind": "Kind",
+            "name": "Name"
+        }
+    },
+    "values": {
+        "monitor_heartbeat": {
+            "kind": {
+                "scheduler": "Scheduler",
+                "queue": "Queue",
+                "task": "Scheduled task"
+            }
+        }
+    }
+}

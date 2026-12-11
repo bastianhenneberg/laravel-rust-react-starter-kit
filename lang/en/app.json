@@ -7,7 +7,6 @@
         "administration": "Administration",
         "super_admin": "Super admin",
         "mcp": "MCP",
-        "monitor": "Monitor",
         "audit": "Audit log",
         "mcp_tokens": "MCP access",
         "mcp_actions": "MCP log",
@@ -173,14 +172,6 @@
             "warm": "Warm",
             "saved": "Theme saved.",
             "section": "Look and feel"
-        },
-        "monitoring": {
-            "section": "Monitor",
-            "hint": "Records errors, slow pages, slow queries and jobs on every server, and mails super admins about a new error. Switched off, nothing is recorded and nothing is mailed; what was recorded stays.",
-            "label": "Record",
-            "open": "Open the monitor",
-            "on": "Monitor switched on.",
-            "off": "Monitor switched off."
         }
     },
     "sidebar": {

@@ -31,8 +31,10 @@ pub const THEME_CHOSEN: Action = Action::new("theme.chosen");
 /// The developer tools were shown or hidden for the super admins.
 pub const DEVTOOLS_SWITCHED: Action = Action::new("devtools.switched");
 /// The monitor's recording was switched on or off for every server.
+#[cfg(feature = "monitor")]
 pub const MONITORING_SWITCHED: Action = Action::new("monitoring.switched");
 /// The monitor stopped watching a sign of life, such as of a task the schedule no longer has.
+#[cfg(feature = "monitor")]
 pub const HEARTBEAT_FORGOTTEN: Action = Action::new("monitoring.heartbeat_forgotten");
 /// MCP as a whole or one of its areas was switched.
 pub const MCP_SWITCHED: Action = Action::new("mcp_access.switched");
@@ -70,7 +72,9 @@ pub const ACTIONS: &[Action] = &[
     HIDDEN_ADDRESS_TRIED,
     THEME_CHOSEN,
     DEVTOOLS_SWITCHED,
+    #[cfg(feature = "monitor")]
     MONITORING_SWITCHED,
+    #[cfg(feature = "monitor")]
     HEARTBEAT_FORGOTTEN,
     MCP_SWITCHED,
     TOKEN_ISSUED,

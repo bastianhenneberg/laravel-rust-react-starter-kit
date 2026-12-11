@@ -1,5 +1,7 @@
 //! The monitor in the super admin's area: its pages, its switch, its tools for MCP clients.
 
+#![cfg(feature = "monitor")]
+
 use app::http::handlers::super_admin::{modules, monitoring};
 use app::mcp::Area;
 use app::models::{ServiceAccount, StoredLocale, User};

@@ -90,10 +90,10 @@ jobs:
               env:
                   APP_ENV: testing
 
-    # The app without the features a build may leave out (notes, passkeys, redis, sqs; README, "Leaving out what you
-    # don't use"): it lints and passes its tests, none of their crates is in its tree, and its frontend builds without
-    # their pages. Notes and passkeys have code of the app behind them, so this and the Rust job see both of their
-    # sides. scripts/like-ci.sh rust-minimum runs it locally.
+    # The app without the features a build may leave out (monitor, notes, passkeys, redis, sqs; README, "Leaving out
+    # what you don't use"): it lints and passes its tests, none of their crates is in its tree, and its frontend builds
+    # without their pages. Monitor, notes and passkeys have code of the app behind them, so this and the Rust job see
+    # both of their sides. scripts/like-ci.sh rust-minimum runs it locally.
     rust-minimum:
         name: Rust (minimum)
         runs-on: ubuntu-latest
@@ -148,7 +148,7 @@ jobs:
             - name: None of the crates the features bring
               run: |
                   tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
-                  if grep -E '^(webauthn-rs|redis|aws-sdk-sqs) ' <<< "$tree"; then exit 1; fi
+                  if grep -E '^(laravel-rust-monitor|webauthn-rs|redis|aws-sdk-sqs) ' <<< "$tree"; then exit 1; fi
 
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
               with:

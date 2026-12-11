@@ -5,9 +5,12 @@ use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
 
-use super::{devtools, monitoring};
+use super::devtools;
+#[cfg(feature = "monitor")]
+use super::monitoring;
 use crate::features::Devtools;
 use crate::http::toast::Toast;
+#[cfg(feature = "monitor")]
 use crate::models::User;
 use crate::modules::{self, Module, NavIcon};
 
@@ -24,7 +27,9 @@ struct Index {
     modules: Vec<ListedModule>,
     /// Only a build with the developer tools has their switch.
     devtools: Option<Switched>,
-    monitoring: Monitoring,
+    /// Only a build with the monitor has its switch.
+    #[page(omit_if_none)]
+    monitoring: Option<Monitoring>,
 }
 
 #[derive(Serialize, TS)]
@@ -74,14 +79,10 @@ pub async fn index() -> laravel::Result<inertia::Page> {
         None
     };
 
-    let recording = laravel_rust_monitor::is_active().await?;
-    let monitoring = Monitoring {
-        recording,
-        href: route!(monitoring::update)?,
-        monitor: recording
-            .then(|| route!(laravel_rust_monitor::http::overview::<User>))
-            .transpose()?,
-    };
+    #[cfg(feature = "monitor")]
+    let monitoring = Some(Monitoring::current().await?);
+    #[cfg(not(feature = "monitor"))]
+    let monitoring = None;
 
     Ok(Index {
         modules: listed,
@@ -89,6 +90,21 @@ pub async fn index() -> laravel::Result<inertia::Page> {
         monitoring,
     }
     .render())
+}
+
+#[cfg(feature = "monitor")]
+impl Monitoring {
+    async fn current() -> laravel::Result<Self> {
+        let recording = laravel_rust_monitor::is_active().await?;
+
+        Ok(Self {
+            recording,
+            href: route!(monitoring::update)?,
+            monitor: recording
+                .then(|| route!(laravel_rust_monitor::http::overview::<User>))
+                .transpose()?,
+        })
+    }
 }
 
 pub async fn update(Params(module): Params<&'static Module>, Valid(input): Valid<Switch>) -> laravel::Result<Redirect> {

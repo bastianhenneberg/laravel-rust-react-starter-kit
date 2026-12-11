@@ -480,8 +480,9 @@ fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
 /// is a token bucket. A guessing administrator gets through ten addresses an hour, not a few thousand.
 const TAKEN_ADDRESSES: Limit = Limit::per_hour(10);
 
-/// Reported to the monitor, and so to the super admins, when an administrator ran into the address of an account
-/// hidden from them. Every such try lands in the same group, which sends its mail once.
+/// Reported when an administrator ran into the address of an account hidden from them: to the monitor, and so to the
+/// super admins, where the build has it, every such try in the same group, which sends its mail once; to the log alone
+/// in a build without it.
 #[derive(Debug)]
 pub struct HiddenAddressTried;
 

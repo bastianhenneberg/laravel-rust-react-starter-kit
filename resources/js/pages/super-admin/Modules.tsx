@@ -43,24 +43,26 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                 ))}
             </ItemGroup>
 
-            <FormSection
-                title={t('app.super_admin.monitoring.section')}
-                description={t('app.super_admin.monitoring.hint')}
-            >
-                <Field orientation="horizontal">
-                    <FieldLabel htmlFor="monitoring">{t('app.super_admin.monitoring.label')}</FieldLabel>
-                    <StateSwitch
-                        id="monitoring"
-                        checked={monitoring.recording}
-                        onCheckedChange={(recording) =>
-                            router.put(monitoring.href, { recording }, { preserveScroll: true })
-                        }
-                    />
-                </Field>
-                {monitoring.monitor && (
-                    <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
-                )}
-            </FormSection>
+            {monitoring && (
+                <FormSection
+                    title={t('app.super_admin.monitoring.section')}
+                    description={t('app.super_admin.monitoring.hint')}
+                >
+                    <Field orientation="horizontal">
+                        <FieldLabel htmlFor="monitoring">{t('app.super_admin.monitoring.label')}</FieldLabel>
+                        <StateSwitch
+                            id="monitoring"
+                            checked={monitoring.recording}
+                            onCheckedChange={(recording) =>
+                                router.put(monitoring.href, { recording }, { preserveScroll: true })
+                            }
+                        />
+                    </Field>
+                    {monitoring.monitor && (
+                        <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
+                    )}
+                </FormSection>
+            )}
 
             {devtools && (
                 <FormSection

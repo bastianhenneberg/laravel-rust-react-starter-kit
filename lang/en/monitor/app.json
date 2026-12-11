@@ -1,0 +1,15 @@
+{
+    "nav": {
+        "monitor": "Monitor"
+    },
+    "super_admin": {
+        "monitoring": {
+            "section": "Monitor",
+            "hint": "Records errors, slow pages, slow queries and jobs on every server, and mails super admins about a new error. Switched off, nothing is recorded and nothing is mailed; what was recorded stays.",
+            "label": "Record",
+            "open": "Open the monitor",
+            "on": "Monitor switched on.",
+            "off": "Monitor switched off."
+        }
+    }
+}

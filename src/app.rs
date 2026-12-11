@@ -10,6 +10,7 @@ use laravel::{Application, inertia, model};
 use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
 use laravel_rust_devtools::DevtoolsServiceProvider;
 use laravel_rust_localization::{LocalizationExt, Scope, ValidationTranslator};
+#[cfg(feature = "monitor")]
 use laravel_rust_monitor::MonitorServiceProvider;
 use laravel_rust_oauth::OAuthServiceProvider;
 use laravel_rust_permissions::{PermissionsServiceProvider, roles};
@@ -42,6 +43,8 @@ pub const TOKEN_PREFIX: &str = "app";
 /// The text sets under `lang/<locale>/` this build loads: each the texts of a part a build may leave out, which a
 /// build without it doesn't have.
 pub const TEXT_SETS: &[&str] = &[
+    #[cfg(feature = "monitor")]
+    "monitor",
     #[cfg(feature = "notes")]
     "notes",
     #[cfg(feature = "passkeys")]
@@ -126,6 +129,7 @@ pub fn configure() -> ApplicationBuilder {
                     .service_accounts::<ServiceAccount>(),
             );
             providers.add(mcp::McpProvider);
+            #[cfg(feature = "monitor")]
             providers.add(MonitorServiceProvider::<User>::new());
             providers.add(crate::audit::provider());
             modules::register(providers);

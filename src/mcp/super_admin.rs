@@ -11,6 +11,7 @@ use laravel_rust_authentication::{LinkLifetime, MagicLink, Methods, TwoFactor};
 
 use crate::features::{Devtools, MailStatus, Theme};
 use crate::modules::{self, Module};
+#[cfg(feature = "monitor")]
 use crate::monitor;
 
 /// A tool of the super admin's area, which a token reaches only when ticked and only while its holder is one.
@@ -177,8 +178,10 @@ impl DevtoolsSwitch {
     }
 }
 
+#[cfg(feature = "monitor")]
 super_admin_tool!(MonitoringGet, "monitoring_get", "mcp.tools.monitoring_get", effect: Reads);
 
+#[cfg(feature = "monitor")]
 impl MonitoringGet {
     fn schema() -> Value {
         no_input()
@@ -189,14 +192,17 @@ impl MonitoringGet {
     }
 }
 
+#[cfg(feature = "monitor")]
 #[laravel::input]
 struct Recording {
     #[validate(required)]
     recording: Option<bool>,
 }
 
+#[cfg(feature = "monitor")]
 super_admin_tool!(MonitoringSwitch, "monitoring_switch", "mcp.tools.monitoring_switch", effect: Updates);
 
+#[cfg(feature = "monitor")]
 impl MonitoringSwitch {
     fn schema() -> Value {
         json!({

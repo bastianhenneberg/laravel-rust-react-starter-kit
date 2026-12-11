@@ -19,6 +19,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor, Auditable, http};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
 use laravel_rust_mcp_access::McpArea;
+#[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
 use laravel_rust_permissions::HasPermissions;
 
@@ -358,6 +359,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         #[cfg(feature = "notes")]
         (Note::META.morph, owned(&Note::audited().names())),
         // A sign of life the monitor stops watching.
+        #[cfg(feature = "monitor")]
         ("monitor_heartbeat", owned(&["kind", "name"])),
     ] {
         wanted.push(format!("audit.kinds.{kind}"));
@@ -385,6 +387,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
             .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
     );
     // ...what gave a sign of life the monitor stops watching...
+    #[cfg(feature = "monitor")]
     wanted.extend(
         [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
             .map(|kind| format!("audit.values.monitor_heartbeat.kind.{}", named(json!(kind)))),

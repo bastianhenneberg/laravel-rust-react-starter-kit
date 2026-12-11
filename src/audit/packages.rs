@@ -13,7 +13,9 @@ use laravel_rust_authentication::events::{
 };
 use laravel_rust_mcp_access::events::McpSettingsChanged;
 use laravel_rust_mcp_access::{AreaState, McpArea, WRITE};
+#[cfg(feature = "monitor")]
 use laravel_rust_monitor::events::HeartbeatForgotten;
+#[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
 use laravel_rust_oauth::events::{
     AccessGranted, ClientDeleted, ClientRegistered, ClientSecretRotated, GrantRevoked, RevokedBecause,
@@ -23,10 +25,12 @@ use laravel_rust_permissions::{HolderTables, Permission};
 
 use serde_json::json;
 
+#[cfg(feature = "monitor")]
+use super::HEARTBEAT_FORGOTTEN;
 use super::{
     AGENT_CONNECTED, AGENT_DISCONNECTED, CLIENT_CREATED, CLIENT_DELETED, CLIENT_SECRET_ROTATED,
-    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, HEARTBEAT_FORGOTTEN, MCP_SWITCHED, SECOND_FACTOR_RESET,
-    SESSIONS_ENDED, SIGN_IN_SETTINGS_CHANGED, TOKEN_ISSUED, TOKENS_REVOKED, in_installation_language,
+    FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, MCP_SWITCHED, SECOND_FACTOR_RESET, SESSIONS_ENDED,
+    SIGN_IN_SETTINGS_CHANGED, TOKEN_ISSUED, TOKENS_REVOKED, in_installation_language,
 };
 use crate::mcp::Area;
 use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount, User};
@@ -97,6 +101,7 @@ pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::
     entry.await
 }
 
+#[cfg(feature = "monitor")]
 #[listener(at_dispatch)]
 pub async fn heartbeat_forgotten(event: Event<HeartbeatForgotten>) -> laravel::Result<()> {
     audit(HEARTBEAT_FORGOTTEN)

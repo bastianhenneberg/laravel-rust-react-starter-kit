@@ -16,10 +16,6 @@
         "devtools": {
             "switched": "Setting switched"
         },
-        "monitoring": {
-            "switched": "Setting switched",
-            "heartbeat_forgotten": "Sign of life no longer watched"
-        },
         "mcp_access": {
             "switched": "Settings changed"
         },
@@ -53,8 +49,7 @@
         "module": "Module",
         "feature": "Feature",
         "role": "Role",
-        "address": "Address",
-        "monitor_heartbeat": "Sign of life"
+        "address": "Address"
     },
     "fields": {
         "user": {
@@ -128,10 +123,6 @@
         "role": {
             "name": "Name",
             "permissions": "Permissions"
-        },
-        "monitor_heartbeat": {
-            "kind": "Kind",
-            "name": "Name"
         }
     },
     "mcp": {
@@ -194,13 +185,6 @@
                 "off": "Nobody",
                 "with_second_factor": "Accounts with a second factor",
                 "everyone": "Every account"
-            }
-        },
-        "monitor_heartbeat": {
-            "kind": {
-                "scheduler": "Scheduler",
-                "queue": "Queue",
-                "task": "Scheduled task"
             }
         }
     },

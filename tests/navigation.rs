@@ -122,7 +122,10 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
     let super_admin = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&super_admin).await?;
     app::testing::with_fixture().await?;
+    #[cfg(feature = "monitor")]
     laravel_rust_monitor::activate().await?;
+    // The monitor's pages come last, in a build with the monitor, while it records.
+    let entries = if cfg!(feature = "monitor") { 6 } else { 5 };
 
     for page in [
         route!(fixture::index)?,
@@ -130,32 +133,35 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         route!(users::index)?,
         route!(super_admin::modules::index)?,
     ] {
-        app.get(&page)
-            .acting_as(&super_admin)
-            .await
-            .assert_inertia()
-            .has_count("super_admin_menu", 6)
+        let response = app.get(&page).acting_as(&super_admin).await;
+        let menu = response.assert_inertia();
+        menu.has_count("super_admin_menu", entries)
             .equals("super_admin_menu.0.href", "/super-admin/modules")
             .equals("super_admin_menu.1.href", "/super-admin/theme")
             .equals("super_admin_menu.2.href", "/super-admin/authentication")
             .equals("super_admin_menu.3.href", "/super-admin/mail")
             .equals("super_admin_menu.3.icon", "mail")
             .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
-            .equals("super_admin_menu.4.icon", "plug")
-            .equals("super_admin_menu.5.title", "Monitor")
-            .equals("super_admin_menu.5.href", "/super-admin/monitor")
-            .equals("super_admin_menu.5.icon", "activity");
+            .equals("super_admin_menu.4.icon", "plug");
+        if cfg!(feature = "monitor") {
+            menu.equals("super_admin_menu.5.title", "Monitor")
+                .equals("super_admin_menu.5.href", "/super-admin/monitor")
+                .equals("super_admin_menu.5.icon", "activity");
+        }
     }
 
     // Switched off, the monitor is gone from the menu, as its pages are...
-    laravel_rust_monitor::deactivate().await?;
-    app.get(route!(super_admin::modules::index)?)
-        .acting_as(&super_admin)
-        .await
-        .assert_inertia()
-        .has_count("super_admin_menu", 5)
-        .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
-        .equals("monitoring.monitor", json!(null));
+    #[cfg(feature = "monitor")]
+    {
+        laravel_rust_monitor::deactivate().await?;
+        app.get(route!(super_admin::modules::index)?)
+            .acting_as(&super_admin)
+            .await
+            .assert_inertia()
+            .has_count("super_admin_menu", 5)
+            .equals("super_admin_menu.4.href", "/super-admin/mcp/settings")
+            .equals("monitoring.monitor", json!(null));
+    }
 
     app.get(route!(fixture::index)?)
         .acting_as(&super_admin)

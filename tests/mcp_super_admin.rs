@@ -52,6 +52,7 @@ async fn log() -> laravel::Result<Vec<McpAction>> {
 
 #[laravel::test]
 async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> laravel::Result<()> {
+    #[cfg(feature = "monitor")]
     laravel_rust_monitor::activate().await?;
     let sam = super_admin("de").await?;
     let everyday = mcp_token(&sam, &[Area::Profile], false).await?;
@@ -74,13 +75,21 @@ async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> la
             "theme_get",
             "authentication_get",
             "mcp_settings_get",
+            #[cfg(feature = "monitor")]
             "monitoring_get",
+            #[cfg(feature = "monitor")]
             "monitor_overview",
+            #[cfg(feature = "monitor")]
             "monitor_issues_list",
+            #[cfg(feature = "monitor")]
             "monitor_issue_show",
+            #[cfg(feature = "monitor")]
             "monitor_slow_routes",
+            #[cfg(feature = "monitor")]
             "monitor_slow_queries",
+            #[cfg(feature = "monitor")]
             "monitor_jobs",
+            #[cfg(feature = "monitor")]
             "monitor_heartbeats",
             "devtools_get"
         ]
@@ -476,13 +485,21 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
         ("mcp_settings_get", json!({})),
         ("devtools_get", json!({})),
         ("devtools_switch", json!({ "shown": false })),
+        #[cfg(feature = "monitor")]
         ("monitoring_get", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitoring_switch", json!({ "recording": true })),
+        #[cfg(feature = "monitor")]
         ("monitor_overview", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitor_issues_list", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitor_slow_routes", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitor_slow_queries", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitor_jobs", json!({})),
+        #[cfg(feature = "monitor")]
         ("monitor_heartbeats", json!({})),
     ] {
         queries.store(0, Ordering::SeqCst);
@@ -506,13 +523,21 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
             ("mcp_settings_get", 5),
             ("devtools_get", 5),
             ("devtools_switch", 12),
+            #[cfg(feature = "monitor")]
             ("monitoring_get", 5),
+            #[cfg(feature = "monitor")]
             ("monitoring_switch", 13),
+            #[cfg(feature = "monitor")]
             ("monitor_overview", 7),
+            #[cfg(feature = "monitor")]
             ("monitor_issues_list", 6),
+            #[cfg(feature = "monitor")]
             ("monitor_slow_routes", 6),
+            #[cfg(feature = "monitor")]
             ("monitor_slow_queries", 6),
+            #[cfg(feature = "monitor")]
             ("monitor_jobs", 7),
+            #[cfg(feature = "monitor")]
             ("monitor_heartbeats", 6),
         ]
     );

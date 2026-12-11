@@ -1470,7 +1470,8 @@ export type SuperAdminModules = {
     modules: Array<ListedModule>;
     /** Only a build with the developer tools has their switch. */
     devtools: Switched | null;
-    monitoring: Monitoring;
+    /** Only a build with the monitor has its switch. */
+    monitoring?: Monitoring;
 };
 
 /** The installation's colour scheme; the one that is on comes with every page as the shared `theme`. */

@@ -7,7 +7,6 @@
         "administration": "Administration",
         "super_admin": "Super-Admin",
         "mcp": "MCP",
-        "monitor": "Monitor",
         "audit": "Änderungsprotokoll",
         "mcp_tokens": "MCP-Zugänge",
         "mcp_actions": "MCP-Protokoll",
@@ -173,14 +172,6 @@
             "warm": "Warm",
             "saved": "Theme gespeichert.",
             "section": "Erscheinungsbild"
-        },
-        "monitoring": {
-            "section": "Monitor",
-            "hint": "Zeichnet auf jedem Server Fehler, langsame Seiten, langsame Abfragen und Jobs auf und schreibt Super-Admins bei einem neuen Fehler eine Mail. Ausgeschaltet wird nichts aufgezeichnet und nichts gemailt; Aufgezeichnetes bleibt.",
-            "label": "Aufzeichnen",
-            "open": "Monitor öffnen",
-            "on": "Monitor eingeschaltet.",
-            "off": "Monitor ausgeschaltet."
         }
     },
     "sidebar": {
