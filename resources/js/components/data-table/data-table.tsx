@@ -68,7 +68,7 @@ export function DataTableRowLink({ href, children }: { href: string; children: R
     return (
         <Link
             href={href}
-            className="font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50"
+            className="font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-[3px] focus-visible:after:ring-ring focus-visible:after:ring-inset"
         >
             {children}
         </Link>
@@ -319,7 +319,7 @@ export function DataTable<T extends object>({
                                 <TableRow className="hover:bg-transparent">
                                     <TableCell
                                         colSpan={table.getVisibleLeafColumns().length}
-                                        className="h-24 px-4 text-center text-muted-foreground"
+                                        className="h-24 px-4 text-center whitespace-normal text-muted-foreground"
                                     >
                                         {empty}
                                     </TableCell>

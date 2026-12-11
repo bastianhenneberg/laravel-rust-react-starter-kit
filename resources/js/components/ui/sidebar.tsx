@@ -301,7 +301,7 @@ function SidebarInput({ className, ...props }: React.ComponentProps<typeof Input
         <Input
             data-slot="sidebar-input"
             data-sidebar="input"
-            className={cn('h-8 w-full bg-input/50 shadow-none', className)}
+            className={cn('h-8 w-full shadow-none', className)}
             {...props}
         />
     );
