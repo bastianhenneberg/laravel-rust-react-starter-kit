@@ -17,10 +17,10 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
         <>
             <PageHeader title={t('app.super_admin.modules.title')} description={t('app.super_admin.modules.hint')} />
 
-            <ItemGroup className="rounded-xl border">
+            <ItemGroup className="rounded-xl border has-data-[size=sm]:gap-0">
                 {modules.map((module, index) => (
                     <Fragment key={module.name}>
-                        {index > 0 && <ItemSeparator />}
+                        {index > 0 && <ItemSeparator className="my-0" />}
                         <Item asChild size="sm" role="listitem" className="rounded-none">
                             <label>
                                 <ItemMedia>

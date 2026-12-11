@@ -433,24 +433,57 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     );
     wanted.sort();
 
-    // The group as this build loads it: `lang/<language>/audit.json` and the same group of each of its text sets.
     for language in ["de", "en"] {
-        let lang = format!("{}/lang/{language}", env!("CARGO_MANIFEST_DIR"));
-        let mut keys = Vec::new();
-        for path in std::iter::once(format!("{lang}/audit.json"))
-            .chain(app::TEXT_SETS.iter().map(|set| format!("{lang}/{set}/audit.json")))
+        let keys = audit_group(language);
+        let missing: Vec<&String> = wanted.iter().filter(|key| !keys.contains(key)).collect();
+        assert!(
+            missing.is_empty(),
+            "lang/{language}/audit.json and its text sets lack {missing:?}"
+        );
+        // Every build has the words of every part, for the entries a build with more of them wrote: only a build with
+        // all of them can tell a word nothing writes.
+        #[cfg(all(feature = "mcp", feature = "monitor", feature = "notes", feature = "oauth"))]
         {
-            let Ok(text) = std::fs::read_to_string(&path) else {
-                continue;
-            };
-            let texts: serde_json::Value = serde_json::from_str(&text).unwrap();
-            leaves(&texts, "audit", &mut keys);
+            assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
+            all_in_the_file_every_build_loads(language, &wanted);
         }
-        keys.sort();
-        keys.dedup();
-
-        assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
     }
+}
+
+/// Only the MCP tools' descriptions are in their text set: every other word is in the file every build loads.
+#[cfg(all(feature = "mcp", feature = "monitor", feature = "notes", feature = "oauth"))]
+fn all_in_the_file_every_build_loads(language: &str, wanted: &[String]) {
+    let path = format!("{}/lang/{language}/audit.json", env!("CARGO_MANIFEST_DIR"));
+    let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let mut keys = Vec::new();
+    leaves(&texts, "audit", &mut keys);
+    keys.sort();
+    let in_every_build: Vec<&String> = wanted.iter().filter(|key| !key.starts_with("audit.mcp.")).collect();
+
+    assert_eq!(
+        keys.iter().collect::<Vec<_>>(),
+        in_every_build,
+        "lang/{language}/audit.json"
+    );
+}
+
+/// The group as this build loads it: `lang/<language>/audit.json` and the same group of each of its text sets.
+fn audit_group(language: &str) -> Vec<String> {
+    let lang = format!("{}/lang/{language}", env!("CARGO_MANIFEST_DIR"));
+    let mut keys = Vec::new();
+    for path in std::iter::once(format!("{lang}/audit.json"))
+        .chain(app::TEXT_SETS.iter().map(|set| format!("{lang}/{set}/audit.json")))
+    {
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let texts: serde_json::Value = serde_json::from_str(&text).unwrap();
+        leaves(&texts, "audit", &mut keys);
+    }
+    keys.sort();
+    keys.dedup();
+
+    keys
 }
 
 /// What a reset of an account's second factor took away.

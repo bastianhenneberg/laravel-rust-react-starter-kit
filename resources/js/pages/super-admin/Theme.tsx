@@ -31,7 +31,7 @@ export default function Theme({ choices, action }: PageProps<'super-admin/Theme'
                 >
                     {choices.map((choice, index) => (
                         <Fragment key={choice}>
-                            {index > 0 && <ItemSeparator />}
+                            {index > 0 && <ItemSeparator className="my-0" />}
                             <Item asChild size="sm" className="rounded-none">
                                 <Label>
                                     <RadioGroupItem value={choice} />

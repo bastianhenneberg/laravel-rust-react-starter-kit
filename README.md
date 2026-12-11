@@ -191,7 +191,9 @@ Seven parts are Cargo features, all on by default. A build without one has neith
 | `sqs` | Amazon SQS and Laravel Cloud's queues, through the AWS SDK | The same |
 
 Entries the audit log holds about a part a build leaves out, such as a switched monitor or a changed note, stay
-readable there: without that part's texts, they show the words the audit package makes of their names, in English.
+readable there in the language of the reader: the log's words for every part, its actions, kinds, fields and values,
+are in `lang/<locale>/audit.json`, which every build loads. Only its MCP tools' descriptions stay in the text set
+`mcp`.
 
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take

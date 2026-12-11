@@ -242,7 +242,7 @@ async fn saving_the_mcp_settings_keeps_the_switch_of_the_notes(app: Application)
     Ok(())
 }
 
-// An entry about a note stays readable, with the words the audit package makes of its names.
+// An entry about a note stays readable in the words of a build with the notes: the audit log's are in every build.
 #[laravel::test]
 async fn an_entry_about_a_note_stays_readable(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
@@ -265,10 +265,11 @@ async fn an_entry_about_a_note_stays_readable(app: Application) -> laravel::Resu
         .assert_ok();
     app.get(route!(http::show::<User>, entry[0])?)
         .acting_as(&root)
+        .header("accept-language", "de")
         .await
         .assert_inertia()
-        .equals("entry.subject.kind_label", "Note")
-        .equals("entry.changes.0.label", "Title");
+        .equals("entry.subject.kind_label", "Notiz")
+        .equals("entry.changes.0.label", "Titel");
 
     Ok(())
 }

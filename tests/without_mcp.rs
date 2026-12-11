@@ -213,8 +213,6 @@ async fn the_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()
             "permissions.administration.service_accounts",
             "validation.api_tokens_unauthenticated",
             "validation.service_account_name_taken",
-            "audit.kinds.service_account",
-            "audit.actions.mcp_tokens.issued",
         ] {
             assert_eq!(
                 translator.translate(&Locale::parse(language)?, key, ()),
@@ -303,10 +301,22 @@ async fn what_a_build_with_mcp_left_changes_nothing(app: Application) -> laravel
         .await?;
     app.get(route!(http::show::<User>, entries[0])?)
         .acting_as(&ada)
+        .header("accept-language", "de")
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("entry.subject.label", "Wartung");
+        .equals("entry.subject.label", "Wartung")
+        .equals("entry.subject.kind_label", "Dienstkonto");
+    let issued: Vec<i64> = db::table("audit_entries")
+        .filter(db::col("action").eq("mcp_tokens.issued"))
+        .pluck::<i64>("id")
+        .await?;
+    app.get(route!(http::show::<User>, issued[0])?)
+        .acting_as(&ada)
+        .header("accept-language", "de")
+        .await
+        .assert_inertia()
+        .equals("entry.action_label", "Token ausgestellt");
 
     // Deleting the account that made the service account sets its creator to null, as the table's key says, and leaves
     // its token, which nothing reads any more.

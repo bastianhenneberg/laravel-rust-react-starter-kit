@@ -25,6 +25,26 @@
         },
         "users": {
             "hidden_address_tried": "Tried the address of a hidden account"
+        },
+        "mcp_access": {
+            "switched": "Settings changed"
+        },
+        "mcp_tokens": {
+            "issued": "Token issued",
+            "revoked": "Tokens revoked"
+        },
+        "monitoring": {
+            "switched": "Setting switched",
+            "heartbeat_forgotten": "Sign of life no longer watched"
+        },
+        "mcp_agents": {
+            "connected": "Agent connected",
+            "disconnected": "Agent disconnected"
+        },
+        "oauth_clients": {
+            "created": "Client created",
+            "secret_rotated": "Client secret renewed",
+            "deleted": "Client deleted"
         }
     },
     "kinds": {
@@ -32,7 +52,10 @@
         "module": "Module",
         "feature": "Feature",
         "role": "Role",
-        "address": "Address"
+        "address": "Address",
+        "service_account": "Service account",
+        "monitor_heartbeat": "Sign of life",
+        "note": "Note"
     },
     "fields": {
         "user": {
@@ -49,7 +72,17 @@
             "roles": "Roles",
             "direct_permissions": "Direct permissions",
             "authenticator_app": "Authenticator app",
-            "passkeys": "Passkeys"
+            "passkeys": "Passkeys",
+            "mcp_access": "Token",
+            "mcp_access_areas": "Token areas",
+            "mcp_access_may_write": "Token may change",
+            "mcp_access_expires_at": "Token expires",
+            "mcp_agent": "Agent",
+            "mcp_agent_areas": "Agent areas",
+            "mcp_agent_may_write": "Agent may change",
+            "mcp_agent_ends_at": "Agent access ends",
+            "mcp_agent_ended_because": "Disconnected because",
+            "oauth_client": "Client"
         },
         "module": {
             "enabled": "Status"
@@ -65,15 +98,55 @@
             "magic_link": "Sign-in with a link by email",
             "magic_link_minutes": "Link works (minutes)",
             "new_device_mail": "Email on a sign-in from a new device",
-            "passkeys": "Passkeys"
+            "passkeys": "Passkeys",
+            "area_profile": "Profile area",
+            "area_users": "Users area",
+            "area_roles": "Roles area",
+            "area_service_accounts": "Service accounts area",
+            "area_mcp": "MCP overview area",
+            "area_super_admin": "Super admin area",
+            "area_audit": "Audit log area",
+            "area_notes": "Notes area"
         },
         "role": {
             "name": "Name",
             "permissions": "Permissions"
+        },
+        "service_account": {
+            "name": "Name",
+            "description": "Description",
+            "is_active": "Active",
+            "may_act_as_super_admin": "May act as super admin",
+            "created_by": "Created by",
+            "roles": "Roles",
+            "direct_permissions": "Direct permissions",
+            "mcp_access": "Token",
+            "mcp_access_areas": "Token areas",
+            "mcp_access_may_write": "Token may change",
+            "mcp_access_expires_at": "Token expires",
+            "mcp_agent": "Agent",
+            "mcp_agent_areas": "Agent areas",
+            "mcp_agent_may_write": "Agent may change",
+            "mcp_agent_ends_at": "Agent access ends",
+            "mcp_agent_ended_because": "Disconnected because",
+            "oauth_client": "Client"
+        },
+        "monitor_heartbeat": {
+            "kind": "Kind",
+            "name": "Name"
+        },
+        "note": {
+            "title": "Title",
+            "body": "Text",
+            "created_by": "Written by"
         }
     },
     "context": {
-        "ended_sessions": "Sessions ended"
+        "ended_sessions": "Sessions ended",
+        "mcp_access_id": "MCP access",
+        "mcp_access_ids": "MCP access",
+        "mcp_agent_id": "Agent access",
+        "oauth_client_id": "Client"
     },
     "values": {
         "feature": {
@@ -86,6 +159,53 @@
                 "off": "Nobody",
                 "with_second_factor": "Accounts with a second factor",
                 "everyone": "Every account"
+            }
+        },
+        "user": {
+            "mcp_access_may_write": {
+                "yes": "Yes",
+                "no": "No"
+            },
+            "mcp_agent_may_write": {
+                "yes": "Yes",
+                "no": "No"
+            },
+            "mcp_agent_ended_because": {
+                "revoked": "disconnected by hand",
+                "client_asked": "the agent asked for it",
+                "token_revoked": "its token was revoked",
+                "reused": "a code or refresh token came twice",
+                "client_removed": "the client was removed",
+                "secret_rotated": "the client got a new secret",
+                "holder_deleted": "the account was deleted",
+                "credentials_changed": "the password or sign-in changed since"
+            }
+        },
+        "service_account": {
+            "mcp_access_may_write": {
+                "yes": "Yes",
+                "no": "No"
+            },
+            "mcp_agent_may_write": {
+                "yes": "Yes",
+                "no": "No"
+            },
+            "mcp_agent_ended_because": {
+                "revoked": "disconnected by hand",
+                "client_asked": "the agent asked for it",
+                "token_revoked": "its token was revoked",
+                "reused": "a code or refresh token came twice",
+                "client_removed": "the client was removed",
+                "secret_rotated": "the client got a new secret",
+                "holder_deleted": "the account was deleted",
+                "credentials_changed": "the password or sign-in changed since"
+            }
+        },
+        "monitor_heartbeat": {
+            "kind": {
+                "scheduler": "Scheduler",
+                "queue": "Queue",
+                "task": "Scheduled task"
             }
         }
     },

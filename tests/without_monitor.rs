@@ -122,8 +122,6 @@ async fn the_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::R
             "app.nav.monitor",
             "app.super_admin.monitoring.section",
             "mcp.tools.monitoring_get",
-            "audit.actions.monitoring.switched",
-            "audit.kinds.monitor_heartbeat",
         ] {
             assert_eq!(
                 translator.translate(&Locale::parse(language)?, key, ()),
@@ -175,10 +173,12 @@ async fn what_a_build_with_the_monitor_left_changes_nothing(app: Application) ->
     app.get(route!(http::index::<User>)?).acting_as(&root).await.assert_ok();
     app.get(route!(http::show::<User>, entry)?)
         .acting_as(&root)
+        .header("accept-language", "de")
         .await
         .assert_ok()
         .assert_inertia()
-        .component("vendor/audit/Show");
+        .component("vendor/audit/Show")
+        .equals("entry.action_label", "Einstellung umgeschaltet");
 
     app.assert_database_has("monitor_issues", json!({ "message": "division by zero" }))
         .await;

@@ -446,15 +446,16 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
     app.get("/oauth/connections").acting_as(&ada).await.assert_ok();
     measure("connections");
 
-    // The token is one transaction: the code under a lock, the holder's agents counted, the holder, the access token,
-    // the grant, the log's entry naming the holder, the code marked used and the refresh token, besides the switch and
-    // the client before it, and the application's other switches, read together once the holder is found.
+    // The token is one transaction: the code under a lock, the holder with when their credentials changed, the agents
+    // they gave since counted, the holder, the access token, the grant, the log's entry naming the holder, the code
+    // marked used and the refresh token, besides the switch and the client before it, and the application's other
+    // switches, read together once the holder is found.
     assert_eq!(
         used,
         [
             ("consent page", 3),
             ("approve", 5),
-            ("token", 16),
+            ("token", 17),
             ("mcp call", 7),
             ("connections", 4)
         ]
@@ -516,7 +517,7 @@ async fn a_deactivated_person_gets_no_new_token_for_their_agent(app: Application
 }
 
 // A build without OAuth that saw a new password left the grant; the mark it left ends the grant here (RFC 9700
-// §4.14.2), and the log says why.
+// §4.14.2), and the log says why. Until then the agent is no longer listed as connected.
 #[laravel::test(app = app::testing::working)]
 async fn a_grant_from_before_a_change_another_build_saw_gives_no_new_token(app: Application) -> laravel::Result<()> {
     let ada = mcp_user("Ada").await?;
@@ -530,6 +531,18 @@ async fn a_grant_from_before_a_change_another_build_saw_gives_no_new_token(app: 
     laravel::db::query!("DELETE FROM api_tokens WHERE holder_type = 'user' AND holder_id = {ada.id}")
         .update()
         .await?;
+    let ada = User::query()
+        .find(ada.id)
+        .await?
+        .unwrap_or_else(|| unreachable!("Ada is there"));
+    let listed = app
+        .get("/oauth/connections")
+        .acting_as(&ada)
+        .header("accept", "application/json")
+        .await;
+    listed.assert_ok();
+    assert_eq!(listed.json(), json!([]));
+    assert_eq!(Grant::query().count().await?, 1);
 
     let refused = app
         .post("/oauth/token")

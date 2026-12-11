@@ -1,66 +1,6 @@
 {
-    "actions": {
-        "mcp_access": {
-            "switched": "Settings changed"
-        },
-        "mcp_tokens": {
-            "issued": "Token issued",
-            "revoked": "Tokens revoked"
-        }
-    },
-    "kinds": {
-        "service_account": "Service account"
-    },
-    "fields": {
-        "user": {
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token areas",
-            "mcp_access_may_write": "Token may change",
-            "mcp_access_expires_at": "Token expires"
-        },
-        "service_account": {
-            "name": "Name",
-            "description": "Description",
-            "is_active": "Active",
-            "may_act_as_super_admin": "May act as super admin",
-            "created_by": "Created by",
-            "roles": "Roles",
-            "direct_permissions": "Direct permissions",
-            "mcp_access": "Token",
-            "mcp_access_areas": "Token areas",
-            "mcp_access_may_write": "Token may change",
-            "mcp_access_expires_at": "Token expires"
-        },
-        "feature": {
-            "area_profile": "Profile area",
-            "area_users": "Users area",
-            "area_roles": "Roles area",
-            "area_service_accounts": "Service accounts area",
-            "area_mcp": "MCP overview area",
-            "area_super_admin": "Super admin area",
-            "area_audit": "Audit log area"
-        }
-    },
     "mcp": {
         "audit_entries_list": "The audit log: who changed what on which record and when, newest first, 50 to a page. Narrow it to one record (`subject`, as `kind:key` such as `user:5`), to what one account did (`actor`, as `kind:id`, or `guest`, `console`, `schedule` or `system`), to an action, to one change of many records (`batch`), or to days. `next` is the `cursor` of the following page.",
         "audit_entry_show": "One entry of the audit log, with the old and new value of every column it recorded."
-    },
-    "context": {
-        "mcp_access_id": "MCP access",
-        "mcp_access_ids": "MCP access"
-    },
-    "values": {
-        "user": {
-            "mcp_access_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            }
-        },
-        "service_account": {
-            "mcp_access_may_write": {
-                "yes": "Yes",
-                "no": "No"
-            }
-        }
     }
 }

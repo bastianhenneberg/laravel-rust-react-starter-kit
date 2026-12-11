@@ -197,8 +197,6 @@ async fn the_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<
             "app.oauth_clients.title",
             "mcp.tools.agents_list",
             "validation.oauth_scopes_required",
-            "audit.actions.mcp_agents.connected",
-            "audit.fields.user.mcp_agent",
         ] {
             assert_eq!(
                 translator.translate(&Locale::parse(language)?, key, ()),
@@ -300,10 +298,12 @@ async fn what_a_build_with_oauth_left_changes_nothing(app: Application) -> larav
         .await?;
     app.get(route!(http::show::<User>, entries[0])?)
         .acting_as(&ada)
+        .header("accept-language", "de")
         .await
         .assert_ok()
         .assert_inertia()
-        .equals("entry.subject.label", "Bob");
+        .equals("entry.subject.label", "Bob")
+        .equals("entry.action_label", "Agent verbunden");
 
     // Deleting the account and the service account leaves their agent's grant and client, which nothing reads any more.
     app.delete(route!(users::destroy, &bob)?)

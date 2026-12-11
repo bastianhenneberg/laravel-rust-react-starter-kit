@@ -11,8 +11,7 @@
 #   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
 #
 # Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh
-# against a fresh clone of the repository that workflow compares with. The copy has no history, so it names the files
-# that differ but not which side changed: drift.sh in the checkout itself tells that.
+# against a fresh clone of the repository that workflow compares with, and names the files that differ.
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
