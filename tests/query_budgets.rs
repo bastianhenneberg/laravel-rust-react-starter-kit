@@ -9,9 +9,6 @@
 //! stay in memory: their queries are the framework's, the same on every request, and the lottery that prunes them would
 //! make the counts vary.
 
-use std::sync::Arc;
-use std::sync::atomic::{AtomicUsize, Ordering};
-
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
@@ -25,9 +22,9 @@ use app::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::count_queries;
+use app::testing::assert_budgets;
 #[cfg(feature = "mcp")]
-use app::testing::{mcp, mcp_token};
+use app::testing::{assert_mcp_budgets, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role};
@@ -55,34 +52,6 @@ async fn administrator() -> laravel::Result<User> {
     app::testing::with_second_factor(&admin).await?;
 
     Ok(admin)
-}
-
-/// The queries of a second visit: the first stores what a first visit stores, such as a switch's default.
-async fn queries_of(app: &Application, queries: &Arc<AtomicUsize>, me: Option<&User>, path: &str) -> usize {
-    for _ in 0..2 {
-        queries.swap(0, Ordering::SeqCst);
-        let request = app.get(path);
-        let response = match me {
-            Some(me) => request.acting_as(me).await,
-            None => request.await,
-        };
-        assert!(response.status().is_success(), "{path}: {}", response.status());
-    }
-
-    queries.swap(0, Ordering::SeqCst)
-}
-
-async fn assert_budgets(app: &Application, me: Option<&User>, budgets: &[(&str, usize)]) {
-    let queries = count_queries();
-    let mut off = Vec::new();
-    for &(path, budget) in budgets {
-        let used = queries_of(app, &queries, me, path).await;
-        if used != budget {
-            off.push(format!("{path}: {used} queries, budget {budget}"));
-        }
-    }
-
-    assert!(off.is_empty(), "\n{}", off.join("\n"));
 }
 
 #[laravel::test(app = app::testing::working)]
@@ -354,25 +323,7 @@ async fn mcp_calls(app: Application) -> laravel::Result<()> {
         ("tools/call", json!({ "name": "mcp_actions_list", "arguments": {} }), 7),
     ];
 
-    let queries = count_queries();
-    let mut off = Vec::new();
-    for (method, params, budget) in budgets {
-        let mut used = 0;
-        for _ in 0..2 {
-            queries.swap(0, Ordering::SeqCst);
-            let answer = mcp(&app, &token, method, params.clone()).await.json();
-            assert!(
-                answer.get("error").is_none() && answer["result"]["isError"] != true,
-                "{params}: {answer}"
-            );
-            used = queries.swap(0, Ordering::SeqCst);
-        }
-        if used != budget {
-            off.push(format!("{method} {params}: {used} queries, budget {budget}"));
-        }
-    }
-
-    assert!(off.is_empty(), "\n{}", off.join("\n"));
+    assert_mcp_budgets(&app, &token, budgets).await;
 
     Ok(())
 }

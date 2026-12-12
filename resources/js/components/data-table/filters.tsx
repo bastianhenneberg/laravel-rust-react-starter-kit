@@ -7,6 +7,7 @@ import { Input } from '../ui/input';
 import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useDataTable } from './data-table';
+import { fromIso, toIso } from './days';
 import { useDataTableLanguage, useDataTableText } from './i18n';
 
 const ALL = 'all';
@@ -103,19 +104,6 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
             </Popover>
         </Field>
     );
-}
-
-// The query names a day as `YYYY-MM-DD`, which is that day where the browser is, not midnight in London...
-function fromIso(value: unknown): Date | undefined {
-    const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
-
-    return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : undefined;
-}
-
-function toIso(day: Date): string {
-    const pad = (part: number) => String(part).padStart(2, '0');
-
-    return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
 }
 
 /** Searches as one types, asking the server once the typing pauses. */

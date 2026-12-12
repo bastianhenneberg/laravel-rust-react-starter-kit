@@ -25,8 +25,12 @@ use crate::modules::{self, Module};
 #[cfg(feature = "notes")]
 use crate::permissions::MANAGE_NOTES;
 
+mod budgets;
 #[cfg(feature = "mcp")]
 mod mcp;
+pub use budgets::assert_budgets;
+#[cfg(feature = "mcp")]
+pub use budgets::assert_mcp_budgets;
 #[cfg(feature = "mcp")]
 pub use mcp::{mcp, mcp_at, mcp_call, mcp_call_in, mcp_token, mcp_tools};
 
