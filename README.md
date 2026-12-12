@@ -292,17 +292,17 @@ needs it granted again.
 
 | Package | Version | In one sentence |
 |---|---|---|
-| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.5 | Sign-in with second factor, passkeys and magic links, devices and security log |
-| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.3 | Roles and permissions, with permissions as types |
-| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.3 | Bearer tokens with abilities and an expiry |
-| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.3 | An MCP server that acts with its holder's permissions |
-| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.1 | OAuth 2.1 for agents and service accounts |
-| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.2 | Audit log of every change |
-| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.2 | Monitoring in production: errors, slow pages and queries, failed jobs |
-| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.2 | Languages, from the profile, a link or the browser |
-| [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.2 | Typed routes and page props for TypeScript |
-| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.1 | CSP with nonces, HSTS and the other security headers |
-| [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.4 | Developer toolbar with a request debugger |
+| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.13 | Sign-in with second factor, passkeys and magic links, devices and security log |
+| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.6 | Roles and permissions, with permissions as types |
+| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.5 | Bearer tokens with abilities and an expiry |
+| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.7 | An MCP server that acts with its holder's permissions |
+| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.4 | OAuth 2.1 for agents and service accounts |
+| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.7 | Audit log of every change |
+| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.7 | Monitoring in production: errors, slow pages and queries, failed jobs |
+| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.4 | Languages, from the profile, a link or the browser |
+| [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.3 | Typed routes and page props for TypeScript |
+| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.2 | CSP with nonces, HSTS and the other security headers |
+| [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.6 | Developer toolbar with a request debugger |
 
 ## Connecting over MCP
 
@@ -323,9 +323,9 @@ Programs such as Claude Code work with the app over MCP, with the same permissio
 
      Other clients need the same two things: the address `/mcp` and the header `Authorization: Bearer <token>`.
 
-   `<host>` is the host in `APP_URL`: the endpoint answers only there and on `localhost`, and refuses every other
-   name with `403`, so a page elsewhere can't point its own name at the server. If clients reach it under another
-   name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/app.rs`.
+   `<host>` is the host in `APP_URL`: the endpoint answers only there and on `localhost`, `127.0.0.1` and `::1`, and
+   refuses every other name with `403`, so a page elsewhere can't point its own name at the server. If clients reach
+   it under another name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/app.rs`.
 3. A token never does more than its holder, and only in the chosen areas. Whoever loses the permission or is
    deactivated, their tokens stop working at once. Each person has at most 20 valid tokens.
 4. What a token changes is listed under Administration → MCP log; entries older than 365 days are deleted daily.

@@ -19,11 +19,11 @@ export default function ConfirmEmail({ email, action }: PageProps<'profile/Confi
             <Form action={action} method="put">
                 {({ errors, processing }) => (
                     <FormSection
-                        title={t('app.email_change.confirm_title')}
+                        title={t('app.email_change.confirm_email')}
                         description={t('app.email_change.confirm_description')}
                     >
                         <Field data-invalid={errors.email ? true : undefined}>
-                            <FieldLabel htmlFor="email">{t('app.email_change.confirm_email')}</FieldLabel>
+                            <FieldLabel htmlFor="email">{t('auth.login.email')}</FieldLabel>
                             <Input id="email" type="email" value={email} readOnly />
                             <FieldError>{errors.email}</FieldError>
                         </Field>
