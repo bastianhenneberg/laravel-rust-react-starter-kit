@@ -155,7 +155,7 @@
         },
         "theme": {
             "title": "Theme",
-            "hint": "Colours, font and corners of the whole installation. Applies to everyone.",
+            "hint": "Colors, font and corners of the whole installation. Applies to everyone.",
             "standard": "Standard",
             "blue": "Blue",
             "warm": "Warm",

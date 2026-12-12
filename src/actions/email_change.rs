@@ -209,7 +209,7 @@ async fn send_link(user: &User, email: &str) -> laravel::Result<()> {
     .await
 }
 
-/// `anna@example.com` as `a…@example.com`: enough to recognise one's own address, too little to learn a new one.
+/// `anna@example.com` as `a…@example.com`: enough to recognize one's own address, too little to learn a new one.
 /// `email` with only the first letter and the domain shown, for a mail to another address.
 pub(crate) fn masked(email: &str) -> String {
     let (local, domain) = email.split_once('@').unwrap_or((email, ""));

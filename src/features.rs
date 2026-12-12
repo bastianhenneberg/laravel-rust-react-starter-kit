@@ -75,7 +75,7 @@ fn tested() -> Option<Test> {
     None
 }
 
-/// The colour scheme of the whole installation, each a shadcn preset in `resources/css/themes/`.
+/// The color scheme of the whole installation, each a shadcn preset in `resources/css/themes/`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
 #[serde(rename_all = "snake_case")]
 pub enum Theme {
@@ -101,7 +101,7 @@ impl Theme {
         Ok(feature::value(chosen).await?.unwrap_or_default())
     }
 
-    /// Makes this the installation's colour scheme, and writes the change to the audit log in the same transaction.
+    /// Makes this the installation's color scheme, and writes the change to the audit log in the same transaction.
     pub async fn choose(self) -> laravel::Result<()> {
         db::transaction(async |_| {
             let was = Self::current().await?;

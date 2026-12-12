@@ -32,7 +32,7 @@ mod packages;
 
 /// A module was switched on or off for the whole installation.
 pub const MODULE_SWITCHED: Action = Action::new("modules.switched");
-/// The installation's colour scheme was changed.
+/// The installation's color scheme was changed.
 pub const THEME_CHOSEN: Action = Action::new("theme.chosen");
 /// The developer tools were shown or hidden for the super admins.
 pub const DEVTOOLS_SWITCHED: Action = Action::new("devtools.switched");

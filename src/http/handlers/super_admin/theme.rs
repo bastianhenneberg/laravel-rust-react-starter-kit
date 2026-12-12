@@ -11,7 +11,7 @@ pub struct ChosenTheme {
     theme: Theme,
 }
 
-/// The installation's colour scheme; the one that is on comes with every page as the shared `theme`.
+/// The installation's color scheme; the one that is on comes with every page as the shared `theme`.
 #[derive(Page)]
 #[page("super-admin/Theme")]
 struct Edit {

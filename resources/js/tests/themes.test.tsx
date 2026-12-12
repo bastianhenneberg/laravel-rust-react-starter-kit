@@ -22,7 +22,7 @@ const boundaries = {
 const surfaces = ['background', 'card', 'popover', 'sidebar'];
 
 // A focus indicator drawn half transparent stays below 3:1; it may only add to a solid border beside it. A source line
-// is checked as it stands where it rings in --ring; a variant that recolours the focus leaves the border's width to
+// is checked as it stands where it rings in --ring; a variant that recolors the focus leaves the border's width to
 // its component, so the components are checked with their classes merged.
 const focusSources = globSync(['resources/js/**/*.tsx', 'resources/css/*.css', 'packages/*/js/**/*.tsx'])
     .filter((path) => !path.includes('/tests/'))
@@ -72,7 +72,7 @@ function oklch(value: string): Color {
     const match = /oklch\(([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+)%)?\)/.exec(value);
 
     if (!match) {
-        throw new Error(`not an oklch colour: ${value}`);
+        throw new Error(`not an oklch color: ${value}`);
     }
 
     const [lightness, chroma, hue] = [1, 2, 3].map((group) => Number(match[group]));
@@ -95,7 +95,7 @@ function oklch(value: string): Color {
     return { rgb: linear.map(encode) as Rgb, alpha: match[4] === undefined ? 1 : Number(match[4]) / 100 };
 }
 
-// The browser blends a translucent colour over the surface in sRGB.
+// The browser blends a translucent color over the surface in sRGB.
 function over(color: Color, opacity: number, surface: Rgb): Rgb {
     const alpha = color.alpha * opacity;
 

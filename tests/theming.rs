@@ -240,7 +240,7 @@ async fn appearance_and_theme_speak_german_and_english(app: Application) -> lara
         .assert_inertia()
         .equals(
             "translations.app.super_admin.theme.hint",
-            "Colours, font and corners of the whole installation. Applies to everyone.",
+            "Colors, font and corners of the whole installation. Applies to everyone.",
         )
         .equals("translations.app.super_admin.theme.blue", "Blue")
         .equals("translations.app.super_admin.theme.saved", "Theme saved.");

@@ -28,7 +28,7 @@ impl Direction {
     }
 }
 
-/// One page of a list, with the links to its neighbours keeping the filters and the sorting.
+/// One page of a list, with the links to its neighbors keeping the filters and the sorting.
 #[derive(Serialize, TS)]
 pub struct Pages {
     pub current: u64,

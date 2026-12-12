@@ -1247,7 +1247,7 @@ export type OwnTokens = { tokens: Array<McpToken>,
 actions: Array<McpActionEntry>, areas: Array<McpArea>, lifetimes: Array<number>, enabled: boolean, action: string, };
 
 /**
- * One page of a list, with the links to its neighbours keeping the filters and the sorting.
+ * One page of a list, with the links to its neighbors keeping the filters and the sorting.
  */
 export type Pages = { current: number, last: number, total: number, previous: string | null, next: string | null, };
 
@@ -1362,7 +1362,7 @@ export type SuperAdmin = { granted: boolean, own: boolean, action: string, };
 export type Switched = { shown: boolean, href: string, };
 
 /**
- * The colour scheme of the whole installation, each a shadcn preset in `resources/css/themes/`.
+ * The color scheme of the whole installation, each a shadcn preset in `resources/css/themes/`.
  */
 export type Theme = "standard" | "blue" | "warm";
 
@@ -1481,7 +1481,7 @@ export type SuperAdminModules = {
     monitoring?: Monitoring;
 };
 
-/** The installation's colour scheme; the one that is on comes with every page as the shared `theme`. */
+/** The installation's color scheme; the one that is on comes with every page as the shared `theme`. */
 export type SuperAdminTheme = {
     choices: Array<Theme>;
     action: string;

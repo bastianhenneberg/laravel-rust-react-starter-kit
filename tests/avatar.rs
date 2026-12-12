@@ -83,8 +83,8 @@ fn exif(orientation: u16) -> Vec<u8> {
     tiff
 }
 
-/// The colour a stored picture shows at a point, which a JPEG may shift a little.
-fn colour_at(picture: &image::RgbImage, x: u32, y: u32) -> &'static str {
+/// The color a stored picture shows at a point, which a JPEG may shift a little.
+fn color_at(picture: &image::RgbImage, x: u32, y: u32) -> &'static str {
     let Rgb([red, green, blue]) = *picture.get_pixel(x, y);
     match (red > 150, green > 150, blue > 150) {
         (true, false, false) => "red",
@@ -272,10 +272,10 @@ async fn a_photo_taken_upright_is_kept_upright(app: Application) -> laravel::Res
         let picture = image::load_from_memory(&stored_picture(&disk, &user).await?)?.to_rgb8();
         assert_eq!(
             [
-                colour_at(&picture, 64, 64),
-                colour_at(&picture, 192, 64),
-                colour_at(&picture, 64, 192),
-                colour_at(&picture, 192, 192)
+                color_at(&picture, 64, 64),
+                color_at(&picture, 192, 64),
+                color_at(&picture, 64, 192),
+                color_at(&picture, 192, 192)
             ],
             corners,
             "the corners of a photo with orientation {orientation}"
