@@ -80,7 +80,7 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
         expect(remove).toHaveBeenCalledWith(action, expect.objectContaining({ data: {} }));
     });
 
-    it('changes nothing when cancelled', async () => {
+    it('changes nothing when canceled', async () => {
         renderForm(false);
 
         await userEvent.click(superAdmin());

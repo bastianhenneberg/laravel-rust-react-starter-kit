@@ -390,7 +390,7 @@ Only in the simulation, unlike on the server:
 - `ACME_CA` points to Pebble.
 - Mails go to Mailpit.
 - The Storage Box listens on port 2222.
-- The restart planned for 04:00 is cancelled and done at once (restarting the container) instead of waiting for 04:00.
+- The restart planned for 04:00 is canceled and done at once (restarting the container) instead of waiting for 04:00.
 
 The `vps` container runs privileged, so systemd and the services' sandbox work in it.
 
