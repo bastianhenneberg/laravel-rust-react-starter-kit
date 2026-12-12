@@ -87,7 +87,7 @@ async fn pages_with_secrets_are_no_store(app: Application) -> laravel::Result<()
     Ok(())
 }
 
-/// The code of the newest mail with a sign-in link, a line of six digits. The mail goes out after the answer, so this
+/// The code of the newest mail with a sign-in link, a line of eight digits. The mail goes out after the answer, so this
 /// waits for it, ten seconds at most: on a busy machine the work before it can take a while.
 async fn code_in(mail: &mail::MailFake) -> Option<String> {
     for _ in 0..500 {
@@ -95,7 +95,7 @@ async fn code_in(mail: &mail::MailFake) -> Option<String> {
         if let Some(text) = sent.last().and_then(|mail| mail.text()) {
             return text
                 .lines()
-                .find(|line| line.len() == 6 && line.bytes().all(|byte| byte.is_ascii_digit()))
+                .find(|line| line.len() == 8 && line.bytes().all(|byte| byte.is_ascii_digit()))
                 .map(str::to_owned);
         }
         laravel::task::sleep(20.milliseconds()).await;

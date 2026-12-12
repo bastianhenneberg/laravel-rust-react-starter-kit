@@ -6,7 +6,7 @@ use app::http::handlers::{profile, users};
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{count_queries, flashed, mcp, mcp_call, mcp_token};
+use app::testing::{count_queries, flashed, mcp, mcp_at, mcp_call, mcp_token};
 use laravel::hash::PasswordHash;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -14,6 +14,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::{ApiToken, HasApiTokens};
 use laravel_rust_authentication::sessions;
 use laravel_rust_permissions::HasPermissions;
+use serde_json::json;
 use std::sync::atomic::Ordering;
 
 const PASSWORD: &str = "mein-langes-passwort";
@@ -698,6 +699,22 @@ async fn a_token_name_holds_no_invisible_characters(app: Application) -> laravel
         .await
         .assert_invalid_messages(&[("name", "The name field can't contain control or invisible characters.")]);
     assert!(tokens_of(&user).await?.is_empty());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_token_works_only_under_the_applications_own_name(app: Application) -> laravel::Result<()> {
+    let user = mcp_user().await?;
+    let token = mcp_token(&user, &[Area::Profile], true).await?;
+
+    mcp_at(&app, "localhost", &token, "tools/list", json!({}))
+        .await
+        .assert_ok();
+    // A page elsewhere that points its own name at this server sends that name.
+    mcp_at(&app, "rebound.example", &token, "tools/list", json!({}))
+        .await
+        .assert_forbidden();
 
     Ok(())
 }

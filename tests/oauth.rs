@@ -11,7 +11,7 @@ use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, reset_token};
+use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, reset_token, with_second_factor};
 use laravel::feature;
 use laravel::mail;
 use laravel::model::{create, update};
@@ -97,12 +97,20 @@ async fn an_agent_finds_the_server_from_the_mcp_endpoint(app: Application) -> la
         header.contains(r#"resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp""#),
         "{header}"
     );
+    // An agent asks for the everyday areas and writing to begin with, never for the opt-in ones on its own.
+    let everyday = if cfg!(feature = "notes") {
+        "profile users roles service_accounts notes mcp:write"
+    } else {
+        "profile users roles service_accounts mcp:write"
+    };
+    assert!(header.ends_with(&format!(r#"scope="{everyday}""#)), "{header}");
 
     app.get("/.well-known/oauth-protected-resource/mcp")
         .await
         .assert_ok()
         .assert_json_path("authorization_servers.0", "http://localhost")
-        .assert_json_path("resource", "http://localhost/mcp");
+        .assert_json_path("resource", "http://localhost/mcp")
+        .assert_json_path("scopes_supported", everyday.split(' ').collect::<Vec<_>>());
     app.get("/.well-known/oauth-authorization-server")
         .await
         .assert_ok()
@@ -392,6 +400,62 @@ async fn the_consent_page_offers_only_the_areas_the_person_reaches(app: Applicat
             ("mcp:write".to_owned(), true)
         ]
     );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn an_agent_gets_the_administration_only_when_it_asks_and_from_who_may_give_it(
+    app: Application,
+) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let rita = create!(User::factory().super_admin() { name: "Rita" }).await?;
+    with_second_factor(&rita).await?;
+    let client = agent().await?;
+    let offered = |page: &TestResponse| -> Vec<(String, bool, bool)> {
+        page.json()["scopes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|scope| {
+                (
+                    scope["name"].as_str().unwrap_or_default().to_owned(),
+                    scope["available"] == true,
+                    scope["checked"] == true,
+                )
+            })
+            .collect()
+    };
+
+    let unasked = ask(&app, &rita, &client, "profile mcp:write").await;
+    assert_eq!(
+        offered(&unasked),
+        [
+            ("profile".to_owned(), true, true),
+            ("mcp:write".to_owned(), true, false)
+        ]
+    );
+    let to_rita = ask(&app, &rita, &client, "profile super_admin").await;
+    assert_eq!(
+        offered(&to_rita),
+        [
+            ("profile".to_owned(), true, true),
+            ("super_admin".to_owned(), true, false)
+        ]
+    );
+    let to_ada = ask(&app, &ada, &client, "profile super_admin").await;
+    assert_eq!(
+        offered(&to_ada),
+        [
+            ("profile".to_owned(), true, true),
+            ("super_admin".to_owned(), false, false)
+        ]
+    );
+
+    let ada_tokens = connect(&app, &ada, &client, "profile super_admin", &["profile", "super_admin"]).await;
+    assert_eq!(ada_tokens["scope"], "profile");
+    let rita_tokens = connect(&app, &rita, &client, "profile super_admin", &["profile", "super_admin"]).await;
+    assert_eq!(rita_tokens["scope"], "profile super_admin");
 
     Ok(())
 }

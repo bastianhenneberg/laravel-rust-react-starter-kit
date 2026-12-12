@@ -28,7 +28,7 @@ use crate::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 mod mcp;
 #[cfg(feature = "mcp")]
-pub use mcp::{mcp, mcp_call, mcp_call_in, mcp_token, mcp_tools};
+pub use mcp::{mcp, mcp_at, mcp_call, mcp_call_in, mcp_token, mcp_tools};
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 pub fn create() -> Application {

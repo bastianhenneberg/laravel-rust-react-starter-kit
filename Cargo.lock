@@ -2829,9 +2829,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5bbbad8b7067280ef392a18cb94636ef67c8bde32896924342e0e17c22c50610"
+checksum = "82fba939be5a80203662107de9b987aada78abc1870a1ef7bfd2c2d8b42887b8"
 dependencies = [
  "laravel-rust",
  "laravel-rust-mcp-access",
@@ -2845,9 +2845,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.12.1"
+version = "0.13.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f99ab717f0a2c593214a2c56a09d9b5ab2fd9e060313bf40267ecc4fb0614160"
+checksum = "59b0736947a4b6654480d1c268447236b5287f138775682bb8a4bf1a05d3cace"
 dependencies = [
  "base64 0.23.1",
  "email_address",
@@ -3225,9 +3225,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-mcp-access"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "67c7c20c70c9f74093ae12dc322a7103b143939b7efa29e5885c5dc39e8d0262"
+checksum = "1ee70fe080f1d0f6131a03321ad41737fded91eca0dffe15e0074f589fe9d8bb"
 dependencies = [
  "base64 0.23.1",
  "laravel-rust",
@@ -3259,9 +3259,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.6.1"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c5bbaa03f2f44f83853e1271b8ba2add3ab336923b9299bb44405a99ebc5b12"
+checksum = "c5acabbb3909b2cf34af209c6e8c068c81faba369ec3315463fbbeb343ac7779"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3491,10 +3491,11 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-security-headers"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8142627478c230eacf2701499c6b9c9e604b7cc8e059dac914d5e4be2bb2d308"
+checksum = "feb5eee42c3e4bfb20b802ac24ad0853e6fa3c41406c8e7ff7b06304ba8519c5"
 dependencies = [
+ "getrandom 0.4.4",
  "laravel-rust",
  "serde_json",
  "tokio",

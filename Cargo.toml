@@ -73,16 +73,16 @@ ipnet = "2.12"
 laravel-rust-localization = "0.4.0"
 laravel-rust-api-tokens = { version = "0.5.1", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.12.1", default-features = false, features = ["ui"] }
-laravel-rust-mcp-access = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
+laravel-rust-authentication = { version = "0.13.0", default-features = false, features = ["ui"] }
+laravel-rust-mcp-access = { version = "0.7.0", features = ["ui", "typescript"], optional = true }
 laravel-rust-oauth = { version = "0.4.5", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.6.1", features = ["ui", "typescript"], optional = true }
+laravel-rust-monitor = { version = "0.7.0", features = ["ui", "typescript"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
-laravel-rust-audit = { version = "0.6.0", features = ["ui"] }
+laravel-rust-audit = { version = "0.7.0", features = ["ui"] }
 laravel-rust-permissions = { version = "0.6.0", features = ["ui", "typescript"] }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
-laravel-rust-security-headers = "0.2.0"
+laravel-rust-security-headers = "0.2.1"
 laravel-rust = { version = "0.3", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
 laravel-rust-devtools = "0.6.0"

@@ -322,6 +322,10 @@ Programs such as Claude Code work with the app over MCP, with the same permissio
      ```
 
      Other clients need the same two things: the address `/mcp` and the header `Authorization: Bearer <token>`.
+
+   `<host>` is the host in `APP_URL`: the endpoint answers only there and on `localhost`, and refuses every other
+   name with `403`, so a page elsewhere can't point its own name at the server. If clients reach it under another
+   name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/app.rs`.
 3. A token never does more than its holder, and only in the chosen areas. Whoever loses the permission or is
    deactivated, their tokens stop working at once. Each person has at most 20 valid tokens.
 4. What a token changes is listed under Administration → MCP log; entries older than 365 days are deleted daily.

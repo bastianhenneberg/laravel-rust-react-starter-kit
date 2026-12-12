@@ -26,7 +26,16 @@ pub async fn mcp_token(
 /// A JSON-RPC request to `/mcp` with the token, as a client of MCP 2026-07-28 sends it: its version and capabilities
 /// in `_meta`, the version, method and tool mirrored in headers.
 pub async fn mcp(app: &Application, token: &str, method: &str, params: Value) -> TestResponse {
-    request(app, token, None, method, params).await
+    request(app, token, Headers::default(), method, params).await
+}
+
+/// [`mcp`] with `host` as the name the client reached the server under.
+pub async fn mcp_at(app: &Application, host: &str, token: &str, method: &str, params: Value) -> TestResponse {
+    let headers = Headers {
+        host: Some(host),
+        ..Headers::default()
+    };
+    request(app, token, headers, method, params).await
 }
 
 /// What the tool answers with these arguments: its `result`, such as `structuredContent` and `isError`.
@@ -35,7 +44,7 @@ pub async fn mcp(app: &Application, token: &str, method: &str, params: Value) ->
 ///
 /// When the request itself fails, such as for an unknown tool.
 pub async fn mcp_call(app: &Application, token: &str, tool: &str, arguments: Value) -> Value {
-    call(app, token, None, tool, arguments).await
+    call(app, token, Headers::default(), tool, arguments).await
 }
 
 /// [`mcp_call`] from a client that asks for this language, as a service account, which has none of its own, gets
@@ -45,14 +54,25 @@ pub async fn mcp_call(app: &Application, token: &str, tool: &str, arguments: Val
 ///
 /// When the request itself fails, such as for an unknown tool.
 pub async fn mcp_call_in(app: &Application, token: &str, language: &str, tool: &str, arguments: Value) -> Value {
-    call(app, token, Some(language), tool, arguments).await
+    let headers = Headers {
+        language: Some(language),
+        ..Headers::default()
+    };
+    call(app, token, headers, tool, arguments).await
 }
 
-async fn call(app: &Application, token: &str, language: Option<&str>, tool: &str, arguments: Value) -> Value {
+/// What a client sends beyond its token, when it sends it.
+#[derive(Clone, Copy, Default)]
+struct Headers<'a> {
+    host: Option<&'a str>,
+    language: Option<&'a str>,
+}
+
+async fn call(app: &Application, token: &str, headers: Headers<'_>, tool: &str, arguments: Value) -> Value {
     let response = request(
         app,
         token,
-        language,
+        headers,
         "tools/call",
         json!({ "name": tool, "arguments": arguments }),
     )
@@ -67,7 +87,7 @@ async fn call(app: &Application, token: &str, language: Option<&str>, tool: &str
 async fn request(
     app: &Application,
     token: &str,
-    language: Option<&str>,
+    headers: Headers<'_>,
     method: &str,
     mut params: Value,
 ) -> TestResponse {
@@ -83,7 +103,10 @@ async fn request(
     if let Some(tool) = params["name"].as_str() {
         request = request.header("mcp-name", tool);
     }
-    if let Some(language) = language {
+    if let Some(host) = headers.host {
+        request = request.header("host", host);
+    }
+    if let Some(language) = headers.language {
         request = request.header("accept-language", language);
     }
 
