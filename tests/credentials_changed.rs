@@ -2,8 +2,6 @@
 //! account's credentials as changed, in every build: MCP tokens and OAuth grants from before no longer work, even when
 //! the build that saw the change had neither and so revoked nothing.
 
-#[path = "../database/migrations/2026_12_11_100000_add_credentials_changed_at_to_users_table.rs"]
-mod add_credentials_changed_at;
 mod common;
 
 #[cfg(feature = "mcp")]
@@ -14,6 +12,7 @@ use app::permissions::USE_MCP;
 use app::testing::with_second_factor;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_token};
+#[cfg(feature = "mcp")]
 use laravel::db;
 use laravel::mail;
 use laravel::model::create;
@@ -132,39 +131,6 @@ async fn a_token_made_right_after_a_new_password_works(app: Application) -> lara
 
     mcp(&app, &before, "ping", json!({})).await.assert_unauthorized();
     mcp(&app, &after, "ping", json!({})).await.assert_ok();
-
-    Ok(())
-}
-
-// Only what the security log still holds, its last 90 days: the latest change of each account, nothing else it notes.
-#[laravel::test]
-async fn the_migration_fills_in_the_last_change_the_security_log_still_holds(_app: Application) -> laravel::Result<()> {
-    let bob = create!(User::factory() { name: "Bob" }).await?;
-    let carl = create!(User::factory() { name: "Carl" }).await?;
-    let dora = create!(User::factory() { name: "Dora" }).await?;
-    db::query!("ALTER TABLE users DROP COLUMN credentials_changed_at")
-        .update()
-        .await?;
-    for (user, kind, at) in [
-        (bob.id, "password_changed", "2026-11-01 10:00:00"),
-        (bob.id, "two_factor_reset", "2026-11-20 08:30:00.123456"),
-        (bob.id, "signed_in", "2026-12-01 09:00:00"),
-        (carl.id, "sessions_ended", "2026-11-05 12:00:00"),
-        (dora.id, "signed_in", "2026-11-05 12:00:00"),
-    ] {
-        db::query!(
-            "INSERT INTO authentication_events (user_id, kind, created_at) VALUES ({user}, {kind}, {at}::timestamp)"
-        )
-        .update()
-        .await?;
-    }
-
-    db::transaction(async |tx| add_credentials_changed_at::migrate(tx).await).await?;
-
-    let at = |text: &str| text.parse::<Timestamp>().ok();
-    assert_eq!(changed_at(&bob).await?, at("2026-11-20T08:30:00.123456Z"));
-    assert_eq!(changed_at(&carl).await?, at("2026-11-05T12:00:00Z"));
-    assert_eq!(changed_at(&dora).await?, None);
 
     Ok(())
 }

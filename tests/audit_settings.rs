@@ -18,7 +18,7 @@ use app::testing::{audit_trail, with_second_factor};
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel_rust_audit::{Actor, AuditEntry, AuditTerm, AuditViewer};
+use laravel_rust_audit::{Actor, AuditEntry};
 use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
@@ -195,23 +195,4 @@ fn assert_written_in_the_browser(entry: &AuditEntry, sam: &User, setting: &Setti
     assert_eq!(entry.changes[0].field, setting.field);
     assert_eq!(entry.changes[0].old.as_ref(), Some(before));
     assert_eq!(entry.changes[0].new.as_ref(), Some(browser));
-}
-
-// The blue theme was stored as "blau" before it got its English name, and the log keeps what it wrote then: such an
-// entry still reads as the blue theme, not as the raw word.
-#[laravel::test]
-async fn an_entry_from_before_the_rename_reads_as_the_blue_theme(_app: Application) -> laravel::Result<()> {
-    let reader = User::factory().create().await?;
-    let read = |value| {
-        reader.translate(AuditTerm::Value {
-            kind: "feature",
-            field: "theme",
-            value,
-        })
-    };
-
-    assert_eq!(read("blau"), read("blue"));
-    assert_ne!(read("blue"), "blue");
-
-    Ok(())
 }

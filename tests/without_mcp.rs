@@ -8,8 +8,6 @@ mod common;
 
 #[path = "../database/migrations/mcp/2026_12_04_150000_create_service_accounts_tables.rs"]
 mod create_service_accounts_tables;
-#[path = "../database/migrations/mcp/2026_12_07_110000_index_service_accounts_created_by.rs"]
-mod index_service_accounts_created_by;
 
 use app::http::handlers::{profile, users};
 use app::models::User;
@@ -23,10 +21,7 @@ use laravel_rust_localization::{Locale, Translator};
 use laravel_rust_permissions::{HasPermissions, Role, roles};
 use serde_json::Value;
 
-const MIGRATIONS: [&str; 2] = [
-    "2026_12_04_150000_create_service_accounts_tables",
-    "2026_12_07_110000_index_service_accounts_created_by",
-];
+const MIGRATION: &str = "2026_12_04_150000_create_service_accounts_tables";
 
 /// The rights a build with MCP declares, which this one doesn't know.
 const MCP_RIGHTS: [&str; 3] = ["mcp.use", "mcp.manage", "administration.service_accounts"];
@@ -49,21 +44,15 @@ async fn administrator() -> laravel::Result<User> {
     Ok(ada)
 }
 
-/// What a build with MCP left behind: the service accounts' tables with an account `user` created and its migrations,
+/// What a build with MCP left behind: the service accounts' tables with an account `user` created and its migration,
 /// a token of `user` in the token table, MCP's switches, its rights granted to `user` and to a role, and the entries
 /// the log wrote about the account and the token. The token table is as laravel-rust-api-tokens creates it, in the
 /// columns that name its holder.
 async fn left_by_a_build_with_mcp(user: &User) -> laravel::Result<Role> {
-    db::transaction(async |tx| {
-        create_service_accounts_tables::migrate(tx).await?;
-        index_service_accounts_created_by::migrate(tx).await
-    })
-    .await?;
-    for migration in MIGRATIONS {
-        db::query!("INSERT INTO migrations (migration, batch) VALUES ({migration}, 1)")
-            .update()
-            .await?;
-    }
+    db::transaction(async |tx| create_service_accounts_tables::migrate(tx).await).await?;
+    db::query!("INSERT INTO migrations (migration, batch) VALUES ({MIGRATION}, 1)")
+        .update()
+        .await?;
     db::query!(
         "INSERT INTO service_accounts (name, created_by, created_at, updated_at) VALUES ('Wartung', {user.id}, now(), now())"
     )
@@ -249,10 +238,8 @@ async fn deleting_an_account_speaks_of_no_tokens(app: Application) -> laravel::R
 
 #[laravel::test]
 async fn mcp_brings_no_table_or_migration(app: Application) -> laravel::Result<()> {
-    for migration in MIGRATIONS {
-        app.assert_database_missing("migrations", json!({ "migration": migration }))
-            .await;
-    }
+    app.assert_database_missing("migrations", json!({ "migration": MIGRATION }))
+        .await;
     for table in ["service_accounts", "api_tokens", "oauth_clients"] {
         assert!(
             !db::transaction(async |tx| tx.schema().has_table(table).await).await?,

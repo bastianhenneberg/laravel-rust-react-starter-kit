@@ -136,8 +136,7 @@ fn object(schema: Value) -> Map<String, Value> {
     }
 }
 
-// The service accounts' tables come with MCP, under the names the app's migrations gave them before, so a database
-// migrated by then sees no new migration; a build without MCP leaves existing tables alone.
+// The service accounts' tables come with MCP: a build without it creates none and leaves existing ones alone.
 laravel::db::migrations!(fn migrations = "database/migrations/mcp");
 
 /// The MCP endpoint with the application's tools, and the service accounts' tables. The developer tools' switch is

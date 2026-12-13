@@ -4,6 +4,8 @@ use app::models::User;
 use laravel::crypt::{Cipher, Encrypter};
 use laravel::db;
 use laravel::testing::prelude::*;
+#[cfg(feature = "passkeys")]
+use laravel_rust_authentication::Methods;
 use laravel_rust_permissions::Role;
 
 #[laravel::test]
@@ -14,6 +16,20 @@ async fn migrating_alone_brings_the_administrator_role(app: Application) -> lara
     assert_eq!(roles[0].name, "Administrator");
     assert!(roles[0].is_system);
     app.assert_database_count("role_permissions", 0).await;
+
+    Ok(())
+}
+
+// Two differ from the authentication package's defaults: passkeys on, and addresses unconfirmed until mail works.
+#[cfg(feature = "passkeys")]
+#[laravel::test]
+async fn migrating_alone_stores_the_installations_sign_in_settings(_app: Application) -> laravel::Result<()> {
+    let settings = serde_json::to_value(Methods::current().await?)?;
+
+    assert_eq!(settings["passkeys"], true);
+    assert_eq!(settings["email_verification"], false);
+    assert_eq!(settings["registration"], false);
+    assert_eq!(settings["managers_need_second_factor"], true);
 
     Ok(())
 }

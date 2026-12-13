@@ -222,13 +222,9 @@ fn translate(term: AuditTerm<'_>) -> String {
 /// or a theme. Stored as names, they read in each reader's language, and as the words are today.
 fn value_key(field: &str, value: &str) -> Option<String> {
     match field {
-        "theme" => {
-            // The blue theme was stored as "blau" before it got its English name; the log keeps what it wrote then.
-            let name = if value == "blau" { "blue" } else { value };
-            serde_json::from_value::<Theme>(serde_json::Value::from(name))
-                .ok()
-                .map(|theme| theme.label().to_owned())
-        }
+        "theme" => serde_json::from_value::<Theme>(serde_json::Value::from(value))
+            .ok()
+            .map(|theme| theme.label().to_owned()),
         "permissions" | "direct_permissions" => permissions::declared()
             .groups()
             .iter()

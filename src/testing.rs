@@ -55,8 +55,8 @@ pub fn configure() -> ApplicationBuilder {
             ("CACHE_STORE", "memory"),
             // The tests reach the developer tools' switch as development does, where they run; they never run here.
             ("DEVTOOLS_ENABLED", "true"),
-            // In the database as in production, where moving to the authentication package stored the sign-in
-            // settings the installation had: in memory, the package's own defaults would apply...
+            // In the database as in production, where a migration stores the installation's sign-in settings: in
+            // memory, the package's own defaults would apply.
             ("FEATURE_STORE", "database"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),

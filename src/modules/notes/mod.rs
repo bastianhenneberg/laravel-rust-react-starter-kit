@@ -32,8 +32,7 @@ fn enabled() -> bool {
     true
 }
 
-// Its table comes with the module, under the name the app's migrations gave it before, so a database migrated by
-// then sees no new migration; a build without the module leaves an existing table alone.
+// Its table comes with the module: a build without it creates none and leaves an existing one alone.
 laravel::db::migrations!(fn migrations = "database/migrations/notes");
 
 pub struct Provider;

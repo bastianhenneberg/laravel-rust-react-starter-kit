@@ -16,6 +16,10 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
                 .references("users")
                 .null_on_delete();
             table.timestamps();
+
+            // Deleting a user sets `created_by` of their service accounts to null: without the index, every
+            // deletion reads the whole table to find them.
+            table.index(["created_by"]);
         })
         .await?;
 
