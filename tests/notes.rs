@@ -114,11 +114,7 @@ async fn role_manager() -> laravel::Result<User> {
 /// administrator role holds it.
 #[cfg(feature = "mcp")]
 async fn the_notes_right_through_mcp(app: &Application, ada: &User) -> laravel::Result<(bool, bool)> {
-    let administrator = create!(Role {
-        name: "Administrator",
-        is_system: true,
-    })
-    .await?;
+    let administrator = app::testing::administrator_role().await?;
     let token = mcp_token(ada, &[Area::Roles], false).await?;
     let catalog = mcp_call(app, &token, "permissions_list", json!({})).await;
     let offered = catalog["structuredContent"]["groups"]

@@ -9,11 +9,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role};
 
 async fn administrator() -> laravel::Result<(User, Role)> {
-    let role = create!(Role {
-        name: "Administrator",
-        is_system: true,
-    })
-    .await?;
+    let role = app::testing::administrator_role().await?;
     let user = User::factory().create().await?;
     user.assign_role(&role).await?;
     app::testing::with_second_factor(&user).await?;

@@ -12,7 +12,7 @@ use laravel::routing::Router;
 use laravel::testing::TestResponse;
 use laravel_rust_audit::{AuditEntry, AuditFilter};
 use laravel_rust_authentication::ResetPasswordLink;
-use laravel_rust_permissions::HasPermissions;
+use laravel_rust_permissions::{HasPermissions, Role};
 use serde_json::Value;
 use totp_rs::{Builder, Secret};
 
@@ -157,6 +157,14 @@ pub async fn note_keeper() -> laravel::Result<User> {
     with_notes().await?;
 
     Ok(user)
+}
+
+/// The administrator role, which a migration gives every installation.
+pub async fn administrator_role() -> laravel::Result<Role> {
+    Role::query()
+        .filter(Role::name.eq("Administrator"))
+        .first_or_fail()
+        .await
 }
 
 /// Switches the tests' own module on, without a line in the audit log.

@@ -634,7 +634,8 @@ async fn the_form_shows_what_the_user_holds(app: Application) -> laravel::Result
         )
         .equals("access.assigned", json!([sales.id]))
         .equals("access.direct", json!(["administration.users"]))
-        .equals("access.roles.0.permissions", json!(["administration.roles"]))
+        .equals("access.roles.0.name", "Administrator")
+        .equals("access.roles.1.permissions", json!(["administration.roles"]))
         .equals("access.groups.0.permissions.0.name", "administration.users");
 
     Ok(())
@@ -826,7 +827,8 @@ async fn the_form_for_a_new_user_starts_empty(app: Application) -> laravel::Resu
         .equals("user", json!(null))
         .equals("action", route!(users::store)?)
         .equals("back", route!(users::index)?)
-        .equals("access.roles.0.name", "Vertrieb")
+        .equals("access.roles.0.name", "Administrator")
+        .equals("access.roles.1.name", "Vertrieb")
         .equals("access.assigned", json!([]))
         .equals("access.direct", json!([]));
 
@@ -1283,11 +1285,7 @@ async fn a_super_admin_is_marked_and_only_super_admins_get_the_switch(app: Appli
 #[laravel::test]
 async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Application) -> laravel::Result<()> {
     app::testing::with_fixture().await?;
-    let administrators = create!(Role {
-        name: "Administrator",
-        is_system: true,
-    })
-    .await?;
+    let administrators = app::testing::administrator_role().await?;
     let ada = User::factory().create().await?;
     // Only who holds everything hands out the role that brings everything...
     let root = create!(User::factory() { is_super_admin: true }).await?;
@@ -1369,11 +1367,7 @@ async fn nobody_grants_more_than_they_hold_on_the_page(app: Application) -> lara
     MailStatus::passed_test().await?;
     let _mail = mail::fake();
     let admin = administrator().await?;
-    let administrators = create!(Role {
-        name: "Administrator",
-        is_system: true
-    })
-    .await?;
+    let administrators = app::testing::administrator_role().await?;
     let sales = create!(Role { name: "Vertrieb" }).await?;
     sales.grant(&MANAGE_USERS).await?;
 

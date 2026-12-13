@@ -52,7 +52,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Feature | What it means for you | Delivered by |
 |---|---|---|
 | Users | Create, edit, deactivate, delete; remove a picture, send a password link, reset the second factor | app, `laravel-rust-authentication` |
-| Roles and permissions | Roles are yours to create, permissions are fixed in code; nobody grants more than they have; Administrator as a system role | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) |
+| Roles and permissions | Roles are yours to create, permissions are fixed in code; nobody grants more than they have; the Administrator system role comes with the migrations | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) |
 | Service accounts | Accounts for machines and agents, with their own permissions, tokens and OAuth clients (secret can be rotated) | app, `laravel-rust-oauth`, `laravel-rust-api-tokens` |
 | MCP overview | See and revoke every token; log of every MCP action that changed something | `laravel-rust-mcp-access` |
 | Audit log | Who changed what and when, with old and new value, also through MCP; secrets are never stored | [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) |
@@ -123,6 +123,10 @@ the application key, creates and migrates the database, builds the assets and as
 with the link where that person chooses their password; open it once `npm run dev` runs at `http://localhost:8000`.
 Running the script again changes nothing that is in place. `scripts/setup.sh --no-interaction` asks nothing and takes
 the first super admin from `SETUP_ADMIN_EMAIL` and `SETUP_ADMIN_NAME`.
+
+Super admins come only from `users:create`, never with a password set in advance. `laravel db:seed` adds sample data
+for your own machine, an ordinary account `test@example.com` without any role, and refuses outside `local` and
+`testing`, `--force` included.
 
 The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; it can't start from this repository
 (`--using` is for PHP applications only), so clone it as above.
