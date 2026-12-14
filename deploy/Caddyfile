@@ -12,6 +12,9 @@
 	servers {
 		strict_sni_host on
 	}
+	# Options an app adds: an app with tenants names where Caddy asks before it fetches a certificate for a host
+	# (add-app.sh --tenancy, deploy/tenancy-options.caddy).
+	import /etc/caddy/global/*.caddy
 	# A request Caddy couldn't hand to its app, as while the app restarts, goes to this log rather than the site's
 	# access log, with its URI in full: the same filter as in deploy/app.caddy keeps secrets out of it.
 	log default {
@@ -23,9 +26,6 @@
 
 import /etc/caddy/apps/*.caddy
 
-# A request for a host no app serves gets 421 Misdirected Request (RFC 9110, 15.5.20) instead of an empty 200. Sites
-# with a hostname come first, so this one only takes what none of them takes. It has no hostname of its own, so
-# Caddy fetches no certificate for it: a name no app has still fails at the TLS handshake.
-https://, http:// {
-	respond 421
-}
+# What no app's own domain takes: 421 (deploy/fallback.caddy), or on a server with an app with tenants, that app for
+# its tenants' hosts.
+import /etc/caddy/fallback/*.caddy

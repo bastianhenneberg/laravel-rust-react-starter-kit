@@ -1,0 +1,17 @@
+[Unit]
+Description=@APP@: the tenants' schedulers
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Restarts every two seconds for as long as it takes, such as while PostgreSQL is being upgraded.
+StartLimitIntervalSec=0
+
+[Service]
+# Runs `schedule:run` for each active tenant once a minute, spread over the minute; the app's own scheduler stays
+# @APP@-schedule.timer.
+ExecStart=/srv/@APP@/current/@BINARY@ tenants:schedule
+Restart=on-failure
+RestartSec=2
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target

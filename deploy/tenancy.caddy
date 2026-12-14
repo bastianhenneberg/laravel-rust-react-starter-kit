@@ -1,0 +1,43 @@
+# The site of an app with tenants, written to /etc/caddy/apps/@APP@.caddy by add-app.sh --tenancy in place of
+# deploy/app.caddy: its own domain, and every other host for its tenants, in place of deploy/fallback.caddy.
+(@APP@-app) {
+	# Where Caddy asks the app whether a host is a tenant's (deploy/tenancy-options.caddy): only on the app's own port.
+	# From outside, the question gets no answer, and the app would refuse it as well.
+	@ask path /tenancy/tls-ask /tenancy/tls-ask/*
+	respond @ask 404
+
+	encode zstd gzip
+
+	reverse_proxy 127.0.0.1:@PORT@ {
+		# While the app restarts during a deploy, requests wait for it instead of failing with 502.
+		lb_try_duration 20s
+		lb_try_interval 250ms
+	}
+
+	log {
+		# Reset links and signed links carry their secret in the path or the query, and a client that gets OAuth or
+		# token handling wrong puts its code, secret or token there too: in any case, after `;` as after `&`, and
+		# percent-encoded inside another parameter.
+		format filter {
+			request>uri regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;]|%3f|%26|%3b)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+		}
+	}
+}
+
+@DOMAIN@ {
+	import @APP@-app
+}
+
+# Every other host: a tenant's subdomain of @DOMAIN@ or a domain of its own. Caddy fetches its certificate at the first
+# handshake for it, once the app says it is a tenant's; for any other name the handshake fails.
+https:// {
+	tls {
+		on_demand
+	}
+	import @APP@-app
+}
+
+# A tenant's host over HTTP goes to HTTPS, as Caddy does for the sites it knows by name.
+http:// {
+	redir https://{host}{uri} 308
+}

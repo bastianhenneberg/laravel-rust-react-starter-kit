@@ -4,6 +4,8 @@
 #   storagebox  an SFTP server in place of the Hetzner Storage Box, where restic keeps the backups
 #   mailpit     an SMTP server in place of the installation's, whose mails prove.sh reads
 #   client      the machine releases are uploaded from and the app is looked at with
+#   dns         CoreDNS with the zones prove.sh writes: tenants.test, whose every name is the vps as a wildcard record
+#               makes it, and kunde.test, a customer's domain with its TXT record; every other name from Docker
 name: deploy-sim
 
 services:
@@ -21,7 +23,8 @@ services:
 
     pebble:
         image: ghcr.io/letsencrypt/pebble:latest
-        command: -config /sim/pebble-config.json -dnsserver 127.0.0.11:53
+        # Through CoreDNS, which knows the tenants' names and asks Docker for the rest.
+        command: -config /sim/pebble-config.json -dnsserver dns:53
         environment:
             PEBBLE_VA_NOSLEEP: '1'
             PEBBLE_WS_NONCEREJECT: '0'
@@ -38,6 +41,12 @@ services:
 
     mailpit:
         image: axllent/mailpit:latest
+        networks: [sim]
+
+    dns:
+        image: coredns/coredns:latest
+        command: -conf /etc/coredns/Corefile
+        volumes: ['./Corefile:/etc/coredns/Corefile:ro', '${SIM_WORK:?}/dns:/zones:ro']
         networks: [sim]
 
     client:

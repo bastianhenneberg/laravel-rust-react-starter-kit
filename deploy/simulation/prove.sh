@@ -3,7 +3,8 @@
 # 26.04 up with setup-server.sh, adds two apps with add-app.sh, rolls releases out the way the README says, and checks
 # every promise: HTTPS with the app's security headers, restarts after a crash and after the nightly reboot an update
 # asks for, migrations on deploy, a failed deploy leaving the app alone, queue and scheduler, a real backup and restore,
-# going back a release, and two apps that neither see nor stop each other.
+# going back a release, and two apps that neither see nor stop each other. A third app serves tenants: certificates on
+# demand for their subdomains and their own domains once DNS proves them, a database and a role each.
 #
 #   deploy/simulation/prove.sh            # everything is removed at the end
 #   KEEP=1 deploy/simulation/prove.sh     # keeps the containers to look around, and says how to remove them
@@ -23,6 +24,9 @@ domain=myapp.test
 # The second app is a second installation of the same release, under its own name, domain and port.
 second="second-app"
 second_domain=second.test
+# The app with tenants, built with RELEASE_FEATURES=tenancy under its own name; its tenants live under its domain.
+tenants=tenants
+tenants_domain=tenants.test
 # Every release is built in a throwaway worktree; keyed by that worktree, its cache would start cold on each build
 # and stay behind. They share the cache of this checkout instead, which build-release.sh locks per build.
 export RELEASE_CACHE=${RELEASE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/myapp-release/simulation-$(printf %s "$root" | sha256sum | cut -c 1-8)}
@@ -53,9 +57,10 @@ teardown() {
     fi
 }
 
-# A release of HEAD, or of HEAD plus one migration, built in a throwaway worktree and copied to $SIM_WORK/releases.
+# A release of HEAD, or of HEAD plus one migration, built in a throwaway worktree and copied to $SIM_WORK/releases;
+# under the name $BINARY, myapp unless set, with the Cargo features of RELEASE_FEATURES.
 build_release() {
-    local label=$1 migration=${2:-}
+    local label=$1 migration=${2:-} binary=${BINARY:-myapp}
     local tree
     tree=$(mktemp -d)
     git -C "$root" worktree add --quiet --detach "$tree" HEAD
@@ -64,13 +69,13 @@ build_release() {
         git -C "$tree" add database/migrations
         git -C "$tree" -c user.name=simulation -c user.email=simulation@localhost commit --quiet -m "$label probe"
     fi
-    if ! "$tree/deploy/build-release.sh" myapp > "$SIM_WORK/build-$label.log" 2>&1; then
+    if ! "$tree/deploy/build-release.sh" "$binary" > "$SIM_WORK/build-$label.log" 2>&1; then
         git -C "$root" worktree remove --force "$tree"
         fail "building $label, see $SIM_WORK/build-$label.log"
     fi
     install -d "$SIM_WORK/releases"
-    cp "$tree"/dist/myapp-*.tar.zst* "$SIM_WORK/releases/"
-    basename "$tree"/dist/myapp-*.tar.zst > "$SIM_WORK/releases/$label"
+    cp "$tree"/dist/"$binary"-*.tar.zst* "$SIM_WORK/releases/"
+    basename "$tree"/dist/"$binary"-*.tar.zst > "$SIM_WORK/releases/$label"
     git -C "$root" worktree remove --force "$tree"
 }
 
@@ -148,6 +153,144 @@ check_misdirected_refused() {
         fail "the apps' own hosts no longer answer as before"
     echo "   a foreign host over HTTP and over an app's TLS connection, the other app's host over it: 421;"
     echo "   a name no app has: no TLS handshake; the apps' own hosts: 308 to HTTPS, 200"
+}
+
+# The zones of the simulation's DNS (Corefile): tenants.test with every name at the vps, and the customer's kunde.test
+# with shop.kunde.test there too, plus the records given. A higher serial each time, so CoreDNS reads them again.
+zone_serial=0
+write_zones() {
+    local address=$1 records
+    shift
+    records=("$@")
+    zone_serial=$((zone_serial + 1))
+    install -d "$SIM_WORK/dns"
+    printf '%s\n' '$ORIGIN tenants.test.' "@ 60 IN SOA ns admin $zone_serial 60 60 600 60" "@ 60 IN NS ns" \
+        "@ 60 IN A $address" "* 60 IN A $address" > "$SIM_WORK/dns/tenants.test.zone"
+    printf '%s\n' '$ORIGIN kunde.test.' "@ 60 IN SOA ns admin $zone_serial 60 60 600 60" "@ 60 IN NS ns" \
+        "ns 60 IN A $address" "shop 60 IN A $address" "${records[@]}" > "$SIM_WORK/dns/kunde.test.zone"
+}
+# The vps and the client ask CoreDNS, as a server asks its provider's resolver; CoreDNS asks Docker for every name it
+# has no zone for. Only here: Docker writes /etc/resolv.conf anew when a container starts.
+use_dns() {
+    local address
+    address=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(compose ps -q dns)")
+    [[ -n $address ]] || fail "no address of the DNS container"
+    for box in vps client; do
+        compose exec -T "$box" sh -c "printf 'nameserver %s\n' $address > /etc/resolv.conf"
+    done
+}
+vps_address() { vps hostname -I | awk '{print $1}'; }
+# A command of the app with tenants, as its user, as deploy/README.md shows for the app's own commands.
+as_tenants() { vps runuser -u "$tenants" -- sh -c "cd /srv/$tenants/current && exec ./$tenants $*"; }
+in_database() { vps runuser -u postgres -- psql -tAc "$2" "$1"; }
+add_tenancy_app() {
+    local app=$1 app_domain=$2 port=$3
+    vps env APP_NAME="$app" APP_DOMAIN="$app_domain" APP_PORT="$port" APP_BINARY="$tenants" \
+        DEPLOY_KEY="$(cat "$SIM_WORK/$tenants.pub")" /root/deploy/add-app.sh --tenancy
+}
+
+# Caddy asks the app before it fetches a certificate on demand; from outside, that question meets two walls: Caddy
+# answers it itself, at the app's domain and at a tenant's host, and behind it the app answers it only from its own
+# machine, without forwarded headers.
+check_tls_ask_walls() {
+    local asked="/tenancy/tls-ask?domain=acme.$tenants_domain" host answer
+    for host in "$tenants_domain" "acme.$tenants_domain"; do
+        answer=$(https -s -D - -o /dev/null "https://$host$asked" | tr -d '\r')
+        [[ $answer == "HTTP/2 404"* ]] || fail "the question from outside at $host: $(head -1 <<< "$answer")"
+        if grep -qi '^x-request-id:' <<< "$answer"; then fail "the question from outside at $host reached the app"; fi
+    done
+    [[ $(vps curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8002$asked") == 200 ]] ||
+        fail "Caddy's own question for a tenant's host is not answered yes"
+    [[ $(vps curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8002/tenancy/tls-ask?domain=nobody.$tenants_domain") == 404 ]] ||
+        fail "Caddy's own question for a host no tenant has is not answered no"
+    [[ $(vps curl -s -o /dev/null -w '%{http_code}' -H 'X-Forwarded-For: 203.0.113.9' "http://127.0.0.1:8002$asked") == 404 ]] ||
+        fail "the app answers a forwarded question"
+    echo "   the question from outside, at $tenants_domain and at acme.$tenants_domain: 404 from Caddy, the app never sees it;"
+    echo "   on the app's port: yes for acme, no for nobody, no when forwarded"
+}
+
+# One app with tenants per server, and no other app whose user its tenants' names would take.
+check_second_tenancy_app_refused() {
+    if add_tenancy_app more more.test 8003 > "$SIM_WORK/refused-tenancy.txt" 2>&1; then
+        fail "a second app with tenants was added"
+    fi
+    grep -q 'already serves tenants' "$SIM_WORK/refused-tenancy.txt" || fail "a second app with tenants: $(tail -1 "$SIM_WORK/refused-tenancy.txt")"
+    if add_app "$tenants-shop" shop.test 8004 > "$SIM_WORK/refused-tenant-name.txt" 2>&1; then
+        fail "an app named like a tenant of $tenants was added"
+    fi
+    grep -q "tenants are named" "$SIM_WORK/refused-tenant-name.txt" || fail "an app named like a tenant: $(tail -1 "$SIM_WORK/refused-tenant-name.txt")"
+    if vps test -e /etc/caddy/apps/more.caddy -o -e /etc/more -o -e "/etc/$tenants-shop"; then fail "a refused app left something behind"; fi
+    echo "   a second app with tenants, and an app $tenants-shop whose user ${tenants}_shop a tenant could be: refused, nothing left"
+}
+
+# Each tenant's role reaches its own database only; the provisioner and the tenants' roles are no superusers; the
+# other apps keep signing in by peer.
+check_tenants_kept_apart() {
+    local database
+    for database in "$tenants" postgres template1 myapp second_app "${tenants}_beta"; do
+        [[ $(in_database postgres "SELECT has_database_privilege('${tenants}_acme', '$database', 'CONNECT')") == f ]] ||
+            fail "the role of tenant acme may connect to $database"
+    done
+    [[ $(in_database postgres "SELECT has_database_privilege('${tenants}_acme', '${tenants}_acme', 'CONNECT')") == t ]] ||
+        fail "the role of tenant acme may not connect to its own database"
+    for database in "${tenants}_acme" "${tenants}_beta"; do
+        [[ $(in_database postgres "SELECT has_database_privilege('myapp', '$database', 'CONNECT')") == f ]] ||
+            fail "myapp may connect to $database"
+    done
+    [[ $(in_database postgres "SELECT count(*) FROM pg_roles WHERE rolsuper AND rolname LIKE '${tenants}\_%'") == 0 ]] ||
+        fail "a role of $tenants is a superuser"
+    [[ $(vps runuser -u myapp -- psql -tAc 'SELECT 1' myapp) == 1 ]] || fail "myapp no longer signs in by peer"
+    echo "   tenant acme's role: its own database only, not $tenants, postgres, template1, myapp, second_app or beta's;"
+    echo "   myapp: not the tenants' databases; no superuser among $tenants' roles; myapp still signs in by peer"
+}
+
+# What a restore of the app with tenants has to bring back: each tenant's rows of the probe table and its users.
+tenants_state() {
+    local slug
+    for slug in acme beta gamma; do
+        printf '%s: %s, users %s\n' "$slug" \
+            "$(in_database "${tenants}_$slug" "SELECT coalesce(string_agg(note, ',' ORDER BY id), '-') FROM deploy_probes")" \
+            "$(in_database "${tenants}_$slug" "SELECT count(*) FROM users")"
+    done
+}
+
+# The nightly backup takes every tenant's database, also one made after the setup, without a change to anything; a
+# restore brings them all back from that one snapshot, with the app's own: a changed one, and a dropped one with its
+# role, as on a new server. A tenant made after the snapshot keeps its database.
+check_tenants_backed_up_and_restored() {
+    local before listed restored
+    vps sh -c "openssl rand -base64 32 > /etc/$tenants/restic-password && chmod 600 /etc/$tenants/restic-password"
+    vps sh -c "printf 'RESTIC_REPOSITORY=sftp:storagebox:$tenants\nRESTIC_PASSWORD_FILE=/etc/$tenants/restic-password\n' > /etc/$tenants/backup.env && chmod 600 /etc/$tenants/backup.env"
+    vps sh -c "set -a; . /etc/$tenants/backup.env; restic init" > /dev/null
+    as_tenants tenants:create gamma --name Gamma | tail -1
+    in_database "${tenants}_acme" "INSERT INTO deploy_probes (note) VALUES ('acme before')" > /dev/null
+    in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta before')" > /dev/null
+    before=$(tenants_state)
+    vps systemctl start "$tenants-backup.service"
+    listed=$(vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE; restic ls latest /var/backups/$tenants")
+    for slug in acme beta gamma; do
+        grep -q "/tenants/${tenants}_$slug.dump$" <<< "$listed" || fail "the backup has no database of tenant $slug"
+    done
+    grep -q "/tenants/roles.sql$" <<< "$listed" || fail "the backup has no roles of the tenants"
+    if vps test -e "/var/backups/$tenants/tenants/roles.sql"; then fail "the roles' password verifiers stayed beside the backup"; fi
+    echo "   the backup: $tenants' database and those of acme, beta and gamma, made after the setup, and their roles;"
+    echo "   the roles' password verifiers only in the encrypted repository, not on the server's disk"
+
+    echo "   the disaster: acme's row changed, beta's database and role dropped, a tenant delta made after the backup"
+    in_database "${tenants}_acme" "UPDATE deploy_probes SET note = 'acme changed'" > /dev/null
+    vps runuser -u postgres -- psql -q -c "DROP DATABASE ${tenants}_beta WITH (FORCE)" -c "DROP ROLE ${tenants}_beta"
+    as_tenants tenants:create delta --name Delta | tail -1
+    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
+        fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
+    grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
+    restored=$(tenants_state)
+    [[ $restored == "$before" ]] || fail "after the restore: $restored, before: $before"
+    grep -q "named by no tenant now: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" || fail "the restore doesn't name delta's database"
+    [[ -z $(in_database "$tenants" "SELECT slug FROM tenants WHERE slug = 'delta'") ]] || fail "delta is a tenant after the restore"
+    # Each tenant's role signs in with its password again, beta's made anew from the backup's verifier.
+    as_tenants tenants:migrate > /dev/null || fail "tenants:migrate after the restore"
+    [[ $(status /login "beta.$tenants_domain") == 200 ]] || fail "beta's login page after the restore"
+    printf '   after the restore, as before it:\n%s\n' "$(sed 's/^/     /' <<< "$restored")"
 }
 
 # The deploy key uploads, deploys and rolls back; a stolen one does nothing else.
@@ -326,6 +469,17 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
         })
         .await
 }'
+    BINARY=$tenants RELEASE_FEATURES=tenancy build_release tenancy
+    BINARY=$tenants RELEASE_FEATURES=tenancy build_release tenancy2 'use laravel::db::Transaction;
+
+pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
+    tx.schema()
+        .create("deploy_probes", |table| {
+            table.id();
+            table.string("note").nullable();
+        })
+        .await
+}'
     build_release broken 'use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
@@ -338,12 +492,14 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     ls -l "$SIM_WORK/releases"
 
     step "A fresh Ubuntu 26.04, a Storage Box, an ACME server and a client"
-    for key in admin myapp "$second" backup; do
+    for key in admin myapp "$second" "$tenants" backup; do
         rm -f -- "$SIM_WORK/${key:?}" "$SIM_WORK/$key.pub"
         ssh-keygen -q -t ed25519 -N "" -C "$key@simulation" -f "$SIM_WORK/$key"
         chmod 644 "$SIM_WORK/$key"
     done
+    write_zones 127.0.0.1
     compose up -d --build --quiet-pull
+    write_zones "$(vps_address)"
     vps systemctl is-system-running --wait || true
     # Only here: the test ACME server's own HTTPS certificate is signed by a CA no system trusts.
     compose cp pebble:/test/certs/pebble.minica.pem "$SIM_WORK/pebble-minica.pem"
@@ -389,7 +545,7 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
 
     step "The client"
     client install -d -m 700 /root/.ssh
-    for key in admin myapp "$second"; do client install -m 600 "/sim/$key" "/root/.ssh/$key"; done
+    for key in admin myapp "$second" "$tenants"; do client install -m 600 "/sim/$key" "/root/.ssh/$key"; done
     client sh -c 'printf "StrictHostKeyChecking accept-new\n" > /root/.ssh/config'
     client sh -c 'curl -sS --cacert /sim/pebble-minica.pem https://pebble:15000/roots/0 > /root/pebble-root.pem'
 
@@ -691,11 +847,80 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     show vps journalctl -u caddy -n 1 --no-pager -o cat
     show vps unattended-upgrades --dry-run
 
+    step "9. An app with tenants beside them: $tenants on $tenants_domain and its tenants' hosts ($(release tenancy))"
+    use_dns
+    add_tenancy_app "$tenants" "$tenants_domain" 8002 > "$SIM_WORK/tenancy.log" 2>&1 ||
+        fail "add-app.sh --tenancy, see $SIM_WORK/tenancy.log"
+    grep '^==\|^   ' "$SIM_WORK/tenancy.log"
+    vps sed -i -e 's/^MAIL_HOST=.*/MAIL_HOST=mailpit/' -e 's/^MAIL_PORT=.*/MAIL_PORT=1025/' "/srv/$tenants/shared/.env"
+    grep -q "127.0.0.1:8002/tenancy/tls-ask" <<< "$(caddy_runs)" || fail "Caddy runs without the question to $tenants"
+    if vps test -e /etc/caddy/fallback/421.caddy; then fail "the 421 site stayed beside the tenants' site"; fi
+    echo "1. Caddy took the global question and the site for every other host; the 421 site went"
+    deploy tenancy "$tenants"
+    [[ $(status /up "$tenants_domain") == 200 ]] || fail "/up of $tenants"
+
+    as_tenants tenants:create acme --name Acme --admin "boss@acme.test" | tail -1
+    [[ $(status /login "acme.$tenants_domain") == 200 ]] || fail "the login page of tenant acme"
+    show client sh -c "openssl s_client -connect acme.$tenants_domain:443 -servername acme.$tenants_domain </dev/null 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
+    if https -s -o /dev/null "https://nobody.$tenants_domain/up" 2>/dev/null; then fail "a subdomain no tenant has got a certificate"; fi
+    [[ $(in_database "${tenants}_acme" "SELECT email FROM users") == boss@acme.test ]] || fail "acme's first super admin"
+    [[ -z $(in_database "$tenants" "SELECT email FROM users WHERE email = 'boss@acme.test'") ]] || fail "acme's admin is in $tenants' own database"
+    mail_of() { client sh -c "curl -s 'http://mailpit:8025/api/v1/search?query=to:$1' | jq -r '.messages[0].ID // empty'"; }
+    for _ in $(seq 120); do [[ -n $(mail_of boss@acme.test) ]] && break; sleep 1; done
+    [[ -n $(mail_of boss@acme.test) ]] || fail "the mail with the first password's link did not arrive: tenants:work"
+    link=$(client sh -c "curl -s http://mailpit:8025/api/v1/message/$(mail_of boss@acme.test) | jq -r .Text" | grep -o "https://[^ ]*" | head -1)
+    [[ $link == "https://acme.$tenants_domain/"* ]] || fail "the first password's link points to ${link%%\?*}"
+    echo "2. tenant acme: a certificate on demand, its admin in its own database, the mail sent by its worker, the link"
+    echo "   at its host (${link%%/reset*}/…); a subdomain no tenant has: no TLS handshake"
+
+    as_tenants tenants:domains:add acme shop.kunde.test > "$SIM_WORK/domain.txt"
+    token=$(grep -oP 'with the value `\K[^`]+' "$SIM_WORK/domain.txt")
+    [[ -n $token ]] || fail "tenants:domains:add named no record: $(cat "$SIM_WORK/domain.txt")"
+    if https -s -o /dev/null https://shop.kunde.test/up 2>/dev/null; then fail "a domain DNS didn't prove got a certificate"; fi
+    write_zones "$(vps_address)" "_tenancy.shop 60 IN TXT \"$token\""
+    for _ in $(seq 20); do as_tenants tenants:domains:check --host shop.kunde.test | grep -q 'shows its record' && break; sleep 1; done
+    as_tenants tenants:domains:primary shop.kunde.test | tail -1
+    [[ $(status /login shop.kunde.test) == 200 ]] || fail "the login page at shop.kunde.test"
+    moved=$(https -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://acme.$tenants_domain/login")
+    [[ $moved == "308 https://shop.kunde.test/login" ]] || fail "acme's subdomain after the primary changed: $moved"
+    echo "3. shop.kunde.test: no certificate before its TXT record, then one; acme.$tenants_domain: $moved"
+
+    echo "4. the question for a certificate from outside:"
+    check_tls_ask_walls
+    echo "5. what add-app.sh refuses beside an app with tenants:"
+    check_second_tenancy_app_refused
+    as_tenants tenants:create beta --name Beta | tail -1
+    echo "6. the tenants' databases:"
+    check_tenants_kept_apart
+
+    deploy tenancy2 "$tenants"
+    for slug in acme beta; do
+        [[ -n $(in_database "${tenants}_$slug" "SELECT to_regclass('deploy_probes')") ]] ||
+            fail "the deploy of $(release tenancy2) did not migrate tenant $slug"
+    done
+    echo "the deploy of $(release tenancy2) migrated $tenants and the databases of acme and beta"
+    echo "7. backups of every tenant's database, and a restore of all of them from one snapshot:"
+    check_tenants_backed_up_and_restored
+
+    compose restart vps
+    sleep 3
+    use_dns
+    for _ in $(seq 60); do [[ $(status /login shop.kunde.test) == 200 ]] && break; sleep 1; done
+    [[ $(status /login shop.kunde.test) == 200 ]] || fail "tenant acme after a reboot"
+    [[ $(status /up "$domain") == 200 && $(status /up "$second_domain") == 200 ]] || fail "the other apps after the reboot"
+    show vps systemctl is-active "$tenants-web" "$tenants-queue" "$tenants-tenants-work" "$tenants-tenants-schedule" \
+        "$tenants-schedule.timer"
+    echo "8. after a reboot: tenant acme at its domain, the other apps, every service of $tenants"
+
     step "8. Measured"
     for unit in myapp-web myapp-queue "$second-web" "$second-queue"; do
         echo "$unit: $(($(vps systemctl show -P MemoryCurrent "$unit") / 1024 / 1024)) MiB"
     done
     https -o /dev/null -w '/login over Caddy: %{time_total} s\n' "https://$domain/login"
+    for unit in "$tenants-web" "$tenants-tenants-work" "$tenants-tenants-schedule"; do
+        echo "$unit: $(($(vps systemctl show -P MemoryCurrent "$unit") / 1024 / 1024)) MiB"
+    done
+    https -o /dev/null -w "/login of a tenant over Caddy: %{time_total} s\n" https://shop.kunde.test/login
     du -h "$SIM_WORK/releases/$(release v1)"
     echo
     echo "PROVEN"

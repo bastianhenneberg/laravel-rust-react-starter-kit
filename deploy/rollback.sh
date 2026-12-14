@@ -32,7 +32,9 @@ echo "== back from ${current#releases/} to ${target#releases/}"
 ln -sfn "$current" "$root/previous"
 ln -sfn "$target" "$root/current.new"
 mv -T "$root/current.new" "$root/current"
-systemctl restart "$app-web.service" "$app-queue.service"
+services=("$app-web.service" "$app-queue.service")
+[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+systemctl restart "${services[@]}"
 
 for _ in $(seq 60); do
     curl -fs -o /dev/null "http://127.0.0.1:$APP_PORT/up" && { echo "   ${target#releases/} answers"; exit 0; }

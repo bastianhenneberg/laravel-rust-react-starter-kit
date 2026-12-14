@@ -1,0 +1,17 @@
+# The simulation's DNS (compose.yml): the zones prove.sh writes, read again whenever their serial grows, and every other
+# name from Docker's own DNS, as the containers would get it without this one.
+tenants.test {
+    file /zones/tenants.test.zone {
+        reload 1s
+    }
+}
+
+kunde.test {
+    file /zones/kunde.test.zone {
+        reload 1s
+    }
+}
+
+. {
+    forward . 127.0.0.11
+}

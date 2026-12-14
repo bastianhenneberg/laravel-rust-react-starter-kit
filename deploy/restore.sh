@@ -8,6 +8,10 @@
 #
 # What is there now is kept next to it (a dump in /var/backups/myapp, storage.before-<time>), so a restore
 # can itself be undone. The .env is restored next to the live one, not over it: a new server has its own.
+#
+# An app with tenants gets every tenant's database back from the same snapshot, with the app's own, so the two fit; a
+# tenant whose database or role is gone, or a new server, gets them made again. A tenant made after the snapshot keeps
+# its database, which no tenant of the restored app names any more. One tenant alone isn't restored yet.
 set -euo pipefail
 
 # Installed as /usr/local/sbin/<app>-restore by add-app.sh: the name says which app, so no argument can point a sudo rule
@@ -24,6 +28,7 @@ dumps=/var/backups/$app
 now=$(date +%Y%m%d-%H%M%S)
 work=$(mktemp -d -p /var/tmp)
 services=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
+[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
 trap 'rm -rf -- "${work:?}"' EXIT
 
 if [[ -f $source ]]; then
@@ -39,7 +44,9 @@ else
     restic restore "$source" --target "$work"
     restored_dump=$work$dumps/$user.dump
     restored_shared=$work$root/shared
+    if [[ -d $work$dumps/tenants ]]; then restored_tenants=$work$dumps/tenants; fi
 fi
+in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" "${2:-postgres}"; }
 
 echo "== stopping the app"
 systemctl stop "${services[@]}"
@@ -49,6 +56,12 @@ trap 'systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
 echo "== keeping what is there now"
 install -d -m 700 "$dumps"
 runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-restore-$now.dump"
+if [[ -n ${restored_tenants:-} ]]; then
+    install -d -m 700 "$dumps/before-restore-$now"
+    while IFS= read -r database; do
+        runuser -u postgres -- pg_dump --format=custom "$database" > "$dumps/before-restore-$now/$database.dump"
+    done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
+fi
 
 echo "== database"
 # Emptying the schema first also drops what migrations newer than the backup added; --clean alone would leave it.
@@ -56,6 +69,36 @@ echo "== database"
     echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
     pg_restore --no-owner --file=- "$restored_dump"
 } | runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" >/dev/null
+
+if [[ -n ${restored_tenants:-} ]]; then
+    echo "== tenants' databases"
+    restored=0
+    for dump in "$restored_tenants"/*.dump; do
+        [[ -e $dump ]] || continue
+        database=$(basename "$dump" .dump)
+        # Each tenant's database is its role's, named alike (laravel-rust-tenants).
+        if [[ -z $(in_postgres "SELECT 1 FROM pg_roles WHERE rolname = '$database'") ]]; then
+            grep -F "CREATE ROLE \"$database\" " "$restored_tenants/roles.sql" | runuser -u postgres -- psql --quiet \
+                --set ON_ERROR_STOP=1 postgres >/dev/null
+        fi
+        if [[ -z $(in_postgres "SELECT 1 FROM pg_database WHERE datname = '$database'") ]]; then
+            in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
+            in_postgres "REVOKE CONNECT, TEMPORARY ON DATABASE \"$database\" FROM PUBLIC" >/dev/null
+        fi
+        {
+            printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
+            echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+            pg_restore --no-owner --file=- "$dump"
+        } | runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
+        restored=$((restored + 1))
+    done
+    echo "   $restored restored"
+    kept=()
+    while IFS= read -r database; do
+        [[ -e $restored_tenants/$database.dump ]] || kept+=("$database")
+    done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
+    [[ ${#kept[@]} == 0 ]] || echo "   Made after the snapshot, kept, named by no tenant now: ${kept[*]}"
+fi
 
 if [[ -n $restored_shared ]]; then
     echo "== files"
@@ -73,7 +116,7 @@ for _ in $(seq 30); do curl -fs -o /dev/null "http://127.0.0.1:$APP_PORT/up" && 
 echo "== newest content in the restored database"
 runuser -u "$user" -- psql -tA "$user" -c "SELECT 'users: ' || count(*) || ', newest ' ||
     coalesce(to_char(max(created_at), 'YYYY-MM-DD HH24:MI') || ' UTC', '-') FROM users"
-echo "   What was there before: $dumps/before-restore-$now.dump${restored_shared:+ and $root/shared/storage.before-$now}."
+echo "   What was there before: $dumps/before-restore-$now.dump${restored_shared:+ and $root/shared/storage.before-$now}${restored_tenants:+, for the tenants $dumps/before-restore-$now/}."
 echo "   Once the restore is right, delete them: they are not part of the nightly backup."
 if [[ -n $restored_shared ]]; then
     echo "   The backup's .env is $root/shared/.env.restored-$now; on a new server copy its APP_KEY into .env and restart."

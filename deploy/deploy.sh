@@ -85,6 +85,11 @@ ls -1t "$dumps"/before-*.dump | tail -n +4 | xargs -r rm -f --
 
 echo "== migrating"
 as_app migrate --force
+# An app with tenants migrates each tenant's database as well, with the new release: the old one keeps serving them
+# until the switch, so a migration has to suit both, as for the app's own database.
+if [[ ${APP_TENANCY:-0} == 1 ]]; then
+    as_app tenants:migrate
+fi
 
 echo "== switching to $revision"
 old=$(readlink "$root/current" 2>/dev/null || true)
@@ -94,7 +99,9 @@ fi
 ln -sfn "releases/$revision" "$root/current.new"
 mv -T "$root/current.new" "$root/current"
 
-systemctl restart "$app-web.service" "$app-queue.service"
+services=("$app-web.service" "$app-queue.service")
+[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+systemctl restart "${services[@]}"
 # add-app.sh only enables the timer: before the first release there is nothing for it to run. Started here, the
 # scheduler runs from the first deploy on, not only after the next reboot.
 systemctl start "$app-schedule.timer"

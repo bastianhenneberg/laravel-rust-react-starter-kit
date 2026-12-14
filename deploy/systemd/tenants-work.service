@@ -1,0 +1,17 @@
+[Unit]
+Description=@APP@: the tenants' queue workers
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Restarts every two seconds for as long as it takes, such as while PostgreSQL is being upgraded.
+StartLimitIntervalSec=0
+
+[Service]
+# Starts a queue worker of the same program for each tenant with jobs due, which ends once its queues are empty.
+ExecStart=/srv/@APP@/current/@BINARY@ tenants:work
+Restart=on-failure
+RestartSec=2
+# The tenants' workers get SIGTERM with it and may each run out a job's timeout (60 s by default) and its failed hook.
+TimeoutStopSec=150
+
+[Install]
+WantedBy=multi-user.target

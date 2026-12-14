@@ -1,0 +1,8 @@
+# Written to /etc/caddy/global/@APP@.caddy by add-app.sh --tenancy, inside the global options of deploy/Caddyfile.
+#
+# Before Caddy fetches a certificate for a host on demand, it asks the app whether the host is a tenant's: only a
+# tenant's subdomain or a domain its DNS proved gets one, so a stranger can't make Caddy fetch certificates for names
+# of their choosing and run into Let's Encrypt's limits. The app answers this on its own port only.
+on_demand_tls {
+	ask http://127.0.0.1:@PORT@/tenancy/tls-ask
+}

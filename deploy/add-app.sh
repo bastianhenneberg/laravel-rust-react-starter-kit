@@ -9,7 +9,18 @@
 # APP_BINARY names the program in the app's releases (myapp-<commit>.tar.zst holds myapp). It defaults to APP_NAME,
 # the name `deploy/build-release.sh myapp` builds under; a second installation of releases built under another name sets
 # it.
+#
+# With --tenancy the app serves tenants (a release built with RELEASE_FEATURES=tenancy, deploy/README.md "An app with
+# tenants"): Caddy answers every other host for it and fetches certificates on demand, a role of its own makes the
+# tenants' databases and roles, and two more services run their queues and schedulers. One such app per server.
 set -euo pipefail
+
+tenancy=
+case ${1-} in
+--tenancy) tenancy=1 ;;
+'') ;;
+*) echo "unknown argument $1; the only one is --tenancy" >&2 && exit 1 ;;
+esac
 
 : "${APP_NAME:?the name of the app on this server, such as myapp: lower case, digits and dashes}"
 : "${APP_DOMAIN:?the domain the app answers on, such as app.example.com}"
@@ -71,6 +82,15 @@ for other in /etc/*/app.env; do
     [[ $name == "$app" ]] && continue
     grep -qx "APP_PORT=$APP_PORT" "$other" && refuse "$name already listens on port $APP_PORT"
     grep -qx "APP_DOMAIN=$APP_DOMAIN" "$other" && refuse "$name already answers on $APP_DOMAIN"
+    # An app with tenants answers every host no other app takes, and its tenants' databases and roles are named
+    # <its user>_<tenant>: a second such app, or another app whose user starts like that, would collide with it.
+    other_user=${name//-/_}
+    if grep -qx "APP_TENANCY=1" "$other"; then
+        [[ -n $tenancy ]] && refuse "$name already serves tenants on this server; there is room for one app with tenants"
+        [[ $user == "${other_user}_"* ]] && refuse "APP_NAME=$app: $name's tenants are named ${other_user}_<tenant>"
+    fi
+    [[ -n $tenancy && $other_user == "${user}_"* ]] &&
+        refuse "APP_NAME=$app: its tenants would be named ${user}_<tenant>, as $name's user $other_user is"
 done
 
 render() {
@@ -79,29 +99,57 @@ render() {
 }
 
 echo "== $app: caddy site"
+# Each file as it was before this run, to put back should Caddy refuse the new ones: path, then its copy or nothing.
 site=/etc/caddy/apps/$app.caddy
+options=/etc/caddy/global/$app.caddy
+fallback=/etc/caddy/fallback/421.caddy
 site_was_there=
-if [[ -f $site ]]; then
-    site_was_there=1
-    cp -p "$site" "$site.before"
+[[ -f $site ]] && site_was_there=1
+changed=()
+change() {
+    local path=$1 content=$2
+    if [[ -f $path ]]; then cp -p "$path" "$path.before"; fi
+    changed+=("$path")
+    if [[ -n $content ]]; then
+        render "$content" > "$path.new"
+        mv -T "$path.new" "$path"
+    else
+        rm -f -- "$path"
+    fi
+}
+put_back() {
+    local path
+    for path in "${changed[@]}"; do
+        if [[ -f $path.before ]]; then mv -T "$path.before" "$path"; else rm -f -- "$path"; fi
+    done
+}
+if [[ -n $tenancy ]]; then
+    change "$site" "$here/tenancy.caddy"
+    change "$options" "$here/tenancy-options.caddy"
+    change "$fallback" ""
+else
+    change "$site" "$here/app.caddy"
 fi
-render "$here/app.caddy" > "$site.new"
-mv -T "$site.new" "$site"
 # Checked before anything else is set up: a site Caddy refuses leaves nothing of the app behind, and the running Caddy
 # never sees it.
 if ! (set -a && . /etc/caddy/acme.env && caddy validate --config /etc/caddy/Caddyfile >/dev/null); then
-    if [[ -f $site.before ]]; then mv -T "$site.before" "$site"; else rm -f -- "$site"; fi
+    put_back
     refuse "Caddy refuses the site of $app; nothing changed for the running ones"
 fi
-rm -f -- "$site.before"
-# Should a later step fail, a new site goes again: after Caddy's next reload it would send visitors to a port nothing
-# listens on. Running the script again sets it up anew.
+# Should a later step fail, a new site goes again, and what it replaced comes back: after Caddy's next reload it would
+# send visitors to a port nothing listens on. Running the script again sets it up anew.
 set_up=
-trap '[[ -n $set_up || -n $site_was_there ]] || rm -f -- "$site"' EXIT
+finish() {
+    [[ -n $set_up || -n $site_was_there ]] || put_back
+    local path
+    for path in "${changed[@]}"; do rm -f -- "$path.before"; done
+}
+trap finish EXIT
 
 echo "== $app: settings in $etc"
 install -d -m 755 "$etc"
-printf 'APP_BINARY=%s\nAPP_PORT=%s\nAPP_DOMAIN=%s\n' "$APP_BINARY" "$APP_PORT" "$APP_DOMAIN" > "$etc/app.env.new"
+printf 'APP_BINARY=%s\nAPP_PORT=%s\nAPP_DOMAIN=%s\nAPP_TENANCY=%s\n' "$APP_BINARY" "$APP_PORT" "$APP_DOMAIN" "${tenancy:-0}" \
+    > "$etc/app.env.new"
 chmod 644 "$etc/app.env.new"
 mv -T "$etc/app.env.new" "$etc/app.env"
 
@@ -143,6 +191,40 @@ if [[ ! -f $root/shared/.env ]]; then
     echo "   $root/shared/.env written with a new APP_KEY: keep a copy of it in the password manager, set the mail settings"
 fi
 
+if [[ -n $tenancy ]]; then
+    echo "== $app: the role that makes the tenants"
+    provisioner=${user}__provisioner
+    sql() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtAc "$1"; }
+    # Not a superuser: it makes databases and roles, and a tenant's role owns only its own database. Its password is
+    # in the app's .env alone, which only root and the app read; a run again keeps it.
+    if ! grep -q '^TENANCY_PROVISION_DATABASE_URL=' "$root/shared/.env" ||
+        [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") != 1 ]]; then
+        password=$(openssl rand -hex 24)
+        if [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") == 1 ]]; then
+            sql "ALTER ROLE \"$provisioner\" LOGIN CREATEDB CREATEROLE PASSWORD '$password'"
+        else
+            sql "CREATE ROLE \"$provisioner\" LOGIN CREATEDB CREATEROLE PASSWORD '$password'"
+        fi
+        url="postgres://$provisioner:$password@localhost/$user?host=/run/postgresql"
+        sed -i '/^TENANCY_PROVISION_DATABASE_URL=/d' "$root/shared/.env"
+        printf 'TENANCY_PROVISION_DATABASE_URL=%s\n' "$url" >> "$root/shared/.env"
+    fi
+    sql "GRANT CONNECT ON DATABASE \"$user\" TO \"$provisioner\""
+    # A new database is open to every role until its owner closes it; these two stay closed: a tenant's role reaches
+    # its own database and nothing else, and makes no temporary tables elsewhere.
+    sql "REVOKE CONNECT, TEMPORARY ON DATABASE postgres, template1 FROM PUBLIC"
+    sql "REVOKE TEMPORARY ON DATABASE \"$user\" FROM PUBLIC"
+    # The tenants' roles and the provisioner sign in with their password, as the app's user runs all of them; every
+    # other role keeps peer. Before the peer lines, as PostgreSQL takes the first line that matches.
+    hba=$(sql "SHOW hba_file")
+    line="local   $user,/^${user}_   /^${user}_   scram-sha-256"
+    if ! grep -qxF "$line" "$hba"; then
+        first=$(grep -n '^[[:space:]]*[^#[:space:]]' "$hba" | head -1 | cut -d : -f 1)
+        sed -i "${first}i $line" "$hba"
+        systemctl reload postgresql
+    fi
+fi
+
 echo "== $app: deploy, rollback, backup and restore commands, and the deploy key's entry"
 for command in deploy rollback backup restore ssh; do
     install -m 755 "$here/$command.sh" "/usr/local/sbin/$app-$command"
@@ -154,15 +236,23 @@ install -m 440 "$rule" "/etc/sudoers.d/$app"
 rm -f -- "${rule:?}"
 
 echo "== $app: services"
-for unit in web queue schedule; do
+services=(web queue schedule)
+units=(web.service queue.service schedule.service schedule.timer backup.service backup.timer)
+enabled=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
+if [[ -n $tenancy ]]; then
+    services+=(tenants-work tenants-schedule)
+    units+=(tenants-work.service tenants-schedule.service)
+    enabled+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+fi
+for unit in "${services[@]}"; do
     install -d "/etc/systemd/system/$app-$unit.service.d"
     render "$here/systemd/hardening.conf" > "/etc/systemd/system/$app-$unit.service.d/hardening.conf"
 done
-for unit in web.service queue.service schedule.service schedule.timer backup.service backup.timer; do
+for unit in "${units[@]}"; do
     render "$here/systemd/$unit" > "/etc/systemd/system/$app-$unit"
 done
 systemctl daemon-reload
-systemctl enable "$app-web.service" "$app-queue.service" "$app-schedule.timer"
+systemctl enable "${enabled[@]}"
 install -d -m 700 /var/backups/"$app"
 if [[ -f $etc/backup.env ]]; then
     systemctl enable --now "$app-backup.timer"

@@ -1,0 +1,8 @@
+# Written to /etc/caddy/fallback/421.caddy by setup-server.sh, unless an app with tenants takes every other host.
+#
+# A request for a host no app serves gets 421 Misdirected Request (RFC 9110, 15.5.20) instead of an empty 200. Sites
+# with a hostname come first, so this one only takes what none of them takes. It has no hostname of its own, so
+# Caddy fetches no certificate for it: a name no app has still fails at the TLS handshake.
+https://, http:// {
+	respond 421
+}

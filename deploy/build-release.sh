@@ -6,7 +6,7 @@
 #
 # The name is the app's on the server, add-app.sh's APP_NAME: the package Cargo.toml names is built and called that
 # in the release. RELEASE_FEATURES builds it with these Cargo features besides the default ones, such as
-# `RELEASE_FEATURES=tenancy` for an app with tenants (deploy/README.md, "An app with tenants").
+# `RELEASE_FEATURES=tenancy` for an app with tenants (deploy/README.md, "2c. An app with tenants").
 #
 # A crate Cargo.toml finds by path outside the checkout is built as it lies beside it, mounted read-only; from a
 # second worktree, beside the main one. Such a release is no longer built from a commit alone.

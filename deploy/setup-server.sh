@@ -93,7 +93,11 @@ systemctl enable --now postgresql
 
 echo "== caddy"
 install -m 644 "$here/Caddyfile" /etc/caddy/Caddyfile
-install -d -m 755 /etc/caddy/apps
+install -d -m 755 /etc/caddy/apps /etc/caddy/global /etc/caddy/fallback
+# Every host no app's domain takes gets 421, unless an app with tenants takes them (add-app.sh --tenancy).
+if ! grep -qx 'APP_TENANCY=1' /etc/*/app.env 2>/dev/null; then
+    install -m 644 "$here/fallback.caddy" /etc/caddy/fallback/421.caddy
+fi
 printf 'ACME_EMAIL=%s\nACME_CA=%s\n' "$ACME_EMAIL" "$ACME_CA" > /etc/caddy/acme.env
 install -d /etc/systemd/system/caddy.service.d
 printf '[Service]\nEnvironmentFile=/etc/caddy/acme.env\n' > /etc/systemd/system/caddy.service.d/acme.conf
