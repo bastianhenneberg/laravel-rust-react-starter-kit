@@ -30,7 +30,8 @@
         "page_expired": "This page has expired. Please go back, reload the page and try again.",
         "page_expired_title": "Page expired",
         "part_not_loaded": "This section couldn't be loaded.",
-        "part_retry": "Try again"
+        "part_retry": "Try again",
+        "home": "Go to the start page"
     },
     "users": {
         "title": "Users",

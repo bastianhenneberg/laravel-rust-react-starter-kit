@@ -70,10 +70,9 @@ async fn other_public_files_are_left_to_revalidate(app: Application) -> laravel:
         .await
         .assert_ok()
         .assert_header_missing("cache-control");
-    app.get("/favicon.svg")
-        .await
-        .assert_ok()
-        .assert_header_missing("cache-control");
+    for icon in ["/favicon.svg", "/favicon.ico"] {
+        app.get(icon).await.assert_ok().assert_header_missing("cache-control");
+    }
 
     Ok(())
 }

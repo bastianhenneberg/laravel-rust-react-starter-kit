@@ -1,4 +1,4 @@
-<!-- A neutral mark for the starter kit. Replace logo.svg, logo-dark.svg and favicon.svg with your app's own. -->
+<!-- A neutral mark for the starter kit. Replace logo.svg, logo-dark.svg, favicon.svg and favicon.ico with your app's own. -->
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
   <style>
     .outline { stroke: #1e293b; }

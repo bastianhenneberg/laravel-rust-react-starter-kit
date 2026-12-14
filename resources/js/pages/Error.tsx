@@ -1,5 +1,8 @@
+import { show as home } from '@/actions/app/http/handlers/home';
+import { AppLogoIcon } from '@/components/app-logo-icon';
+import { Button } from '@/components/ui/button';
 import { type TranslationKey, useTranslation } from '@/lib/i18n';
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 
 interface Props {
     error: {
@@ -19,7 +22,7 @@ const MESSAGES: Partial<Record<number, TranslationKey>> = {
     503: 'app.errors.503',
 };
 
-export default function Error({ error }: Props) {
+export default function ErrorPage({ error }: Props) {
     const { t } = useTranslation();
     const key = MESSAGES[error.status];
     const message = key ? t(key) : error.message;
@@ -28,11 +31,17 @@ export default function Error({ error }: Props) {
         <>
             <Head title={String(error.status)} />
             <div className="flex min-h-screen items-center justify-center bg-background px-6 text-foreground">
-                <main className="flex items-center gap-4 text-muted-foreground">
-                    <span className="border-r border-border pr-4 text-lg font-medium text-foreground">
-                        {error.status}
-                    </span>
-                    <p className="text-sm">{message}</p>
+                <main className="flex flex-col items-center gap-6">
+                    <AppLogoIcon className="size-10" />
+                    <div className="flex items-center gap-4 text-muted-foreground">
+                        <span className="border-r border-border pr-4 text-lg font-medium text-foreground">
+                            {error.status}
+                        </span>
+                        <p className="text-sm">{message}</p>
+                    </div>
+                    <Button variant="outline" asChild>
+                        <Link href={home.url()}>{t('app.errors.home')}</Link>
+                    </Button>
                 </main>
             </div>
         </>

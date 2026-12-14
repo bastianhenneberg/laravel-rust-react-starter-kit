@@ -30,7 +30,8 @@
         "page_expired": "Die Seite ist abgelaufen. Bitte geh zurück, lade die Seite neu und versuche es noch einmal.",
         "page_expired_title": "Seite abgelaufen",
         "part_not_loaded": "Dieser Abschnitt konnte nicht geladen werden.",
-        "part_retry": "Erneut versuchen"
+        "part_retry": "Erneut versuchen",
+        "home": "Zur Startseite"
     },
     "users": {
         "title": "Benutzer",
