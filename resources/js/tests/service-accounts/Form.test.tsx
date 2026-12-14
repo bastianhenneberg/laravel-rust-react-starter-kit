@@ -39,7 +39,7 @@ const clients: AccountClients = {
     ],
     create: '/administration/service-accounts/1/oauth-clients',
 };
-const access = { roles: [], assigned: [], direct: [], groups: [] };
+const access = { roles: [], assigned: [], direct: [], groups: [], switched_off: [] };
 const confirmation = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
 const remove = vi.spyOn(router, 'delete');
 

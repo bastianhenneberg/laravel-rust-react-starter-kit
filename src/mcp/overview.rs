@@ -189,7 +189,8 @@ impl Tool<Actor> for ActionsList {
                             entry["source"] = "web".into();
                             entry["by"] = mcp::made_by(&by, &name, &hidden).into();
                         }
-                        Origin::Unrecorded => entry["source"] = "web".into(),
+                        // Unrecorded, or an origin a later version of the package adds.
+                        _ => entry["source"] = "web".into(),
                     }
                     entry
                 })

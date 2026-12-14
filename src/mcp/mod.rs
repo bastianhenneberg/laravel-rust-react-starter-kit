@@ -148,7 +148,7 @@ impl McpProvider {
     fn package(config: &Config) -> McpAccessServiceProvider<Actor> {
         let issuer = config.section::<App>().url.trim_end_matches('/').to_owned();
 
-        McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::is_active(config)))
+        McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::runs_with(config)))
             .administered_by(Oversight)
             .authorized_by(issuer)
     }
@@ -466,7 +466,14 @@ pub(super) async fn log_reader(me: &Acting<'_>) -> laravel::Result<Reader> {
         Actor::User(user) => Some(user.id),
         Actor::Service(_) => None,
     };
-    let manages = me.is_super_admin() || me.has_permission(&MANAGE_USERS).await?;
+    if !(me.is_super_admin() || me.has_permission(&MANAGE_USERS).await?) {
+        // A service account has no entries of its own to read.
+        return account.map(Reader::account).ok_or_else(|| laravel::abort(404));
+    }
+    let reader = Reader::manager(account);
 
-    Ok(Reader::new(account, manages, hidden_from(me)))
+    Ok(match hidden_from(me) {
+        Some(hidden) => reader.hiding(hidden),
+        None => reader,
+    })
 }

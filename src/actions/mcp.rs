@@ -261,6 +261,7 @@ impl McpAdministration for Oversight {
         let arguments = match revoked {
             Revoked::Token(name) => json!({ "name": name }),
             Revoked::All(count) => json!({ "count": count }),
+            _ => json!({}),
         };
 
         super::service_accounts::record(

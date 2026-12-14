@@ -223,6 +223,23 @@ async fn a_token_lives_only_as_long_as_the_form_offers(app: Application) -> lara
     Ok(())
 }
 
+// Six tries a minute issue a token, counted before the password is checked: guessing it through this form stops there.
+#[laravel::test]
+async fn the_seventh_try_in_a_minute_issues_nothing(app: Application) -> laravel::Result<()> {
+    let user = mcp_user().await?;
+    let mut wrong = everyday("Laptop");
+    wrong.retain(|(field, _)| *field != "current_password");
+    wrong.push(("current_password", "falsch"));
+    for _ in 0..6 {
+        issue(&app, &user, &wrong).await?.assert_invalid(&["current_password"]);
+    }
+
+    issue(&app, &user, &everyday("Laptop")).await?.assert_status(429);
+    assert!(tokens_of(&user).await?.is_empty());
+
+    Ok(())
+}
+
 #[laravel::test(app = app::testing::in_german)]
 async fn a_token_needs_the_password_a_name_and_areas_its_owner_may_use(app: Application) -> laravel::Result<()> {
     let user = mcp_user().await?;
@@ -300,6 +317,8 @@ async fn a_token_needs_the_password_a_name_and_areas_its_owner_may_use(app: Appl
         .await
         .assert_invalid_messages(&[("areas", "Choose at least one area.")]);
 
+    // Six tries a minute issue a token, whatever their input.
+    app.travel(61.seconds());
     // Areas the owner can't use themselves, not even the super admin's, nor one this installation doesn't have...
     for area in ["users", "super_admin", "nope"] {
         issue(

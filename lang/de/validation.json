@@ -78,6 +78,8 @@
     "authentication_loosening_needs_sudo": "Eine Anmelde-Einstellung zu öffnen verlangt das im Browser bestätigte Passwort.",
     "authentication_off_while_managers_need_it": "Die Zwei-Faktor-Anmeldung kann nicht aus sein, solange Verwalter sie brauchen. Schalte das zuerst ab.",
     "authentication_passkeys_unavailable": "Passkeys brauchen das Feature passkeys und APP_URL mit HTTPS und Domainnamen, oder localhost während der Entwicklung.",
+    "authentication_password_too_long": "Dieses Passwort ist länger als 72 Byte, mehr nimmt der Passwort-Hash nicht. Buchstaben jenseits von einfachem ASCII zählen je zwei bis vier Byte: nimm weniger Wörter.",
+    "authentication_account_busy": "Dieses Konto wurde im selben Moment von einer anderen Anfrage geändert. Versuch es noch einmal.",
     "super_admin_exists": "Es gibt schon einen Super-Admin: Weitere Konten werden im Browser angelegt.",
     "super_admin_awaits_password": "Der Super-Admin :email wartet noch auf sein erstes Passwort: `authentication:first-password-link :email` erstellt einen neuen Link.",
     "delete_self_in_profile": "Dein eigenes Konto löschst du in deinem Profil.",

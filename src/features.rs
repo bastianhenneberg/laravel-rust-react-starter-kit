@@ -140,7 +140,7 @@ pub struct Devtools;
 impl Devtools {
     /// Whether the developer tools run here, and with them the switch, in the browser and by MCP.
     pub fn is_available() -> bool {
-        DevtoolsServiceProvider::is_active(&laravel::config())
+        DevtoolsServiceProvider::runs_with(&laravel::config())
     }
 
     pub async fn shown() -> laravel::Result<bool> {

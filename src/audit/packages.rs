@@ -16,7 +16,7 @@ use laravel_rust_authentication::events::{
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::events::McpSettingsChanged;
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::{AreaState, McpArea, WRITE};
+use laravel_rust_mcp_access::{McpArea, WRITE};
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::events::HeartbeatForgotten;
 #[cfg(feature = "monitor")]
@@ -99,14 +99,14 @@ pub async fn direct_permissions_changed(event: Event<DirectPermissionsChanged>) 
 pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::Result<()> {
     let (before, after) = (&event.before, &event.after);
     let mut entry = audit(MCP_SWITCHED)
-        .on(Subject::named("feature", "mcp").labelled(in_installation_language("app.nav.mcp").await?));
+        .on(Subject::named("feature", "mcp").labeled(in_installation_language("app.nav.mcp").await?));
     if before.is_enabled() != after.is_enabled() {
         entry = entry.changed("active", before.is_enabled(), after.is_enabled());
     }
     for &area in Area::ALL {
         let (was, now) = (before.state(area), after.state(area));
         if was != now {
-            entry = entry.changed(&format!("area_{}", area.name()), state_name(was), state_name(now));
+            entry = entry.changed(&format!("area_{}", area.name()), was, now);
         }
     }
 
@@ -117,7 +117,7 @@ pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::
 #[listener(at_dispatch)]
 pub async fn heartbeat_forgotten(event: Event<HeartbeatForgotten>) -> laravel::Result<()> {
     audit(HEARTBEAT_FORGOTTEN)
-        .on(Subject::named("monitor_heartbeat", event.heartbeat_id.to_string()).labelled(&event.name))
+        .on(Subject::named("monitor_heartbeat", event.heartbeat_id.to_string()).labeled(&event.name))
         .changed("kind", event.kind, None::<HeartbeatKind>)
         .changed("name", &event.name, None::<&str>)
         .await
@@ -338,7 +338,7 @@ pub async fn first_password_link_shown(event: Event<FirstPasswordLinkShown>) -> 
 
 /// The sign-in of the whole installation, named in its language.
 async fn sign_in() -> laravel::Result<Subject> {
-    Ok(Subject::named("feature", "authentication").labelled(in_installation_language("app.nav.authentication").await?))
+    Ok(Subject::named("feature", "authentication").labeled(in_installation_language("app.nav.authentication").await?))
 }
 
 async fn account(id: i64) -> laravel::Result<Subject> {
@@ -363,21 +363,12 @@ fn areas_of(abilities: &[String]) -> (Vec<&'static str>, &'static str) {
 }
 
 fn role(id: i64, name: &str) -> Subject {
-    Subject::named("role", id.to_string()).labelled(name)
+    Subject::named("role", id.to_string()).labeled(name)
 }
 
 /// The permissions by their names, which the log says in the reader's words when it shows the entry.
 fn names(permissions: &[Permission]) -> Vec<&'static str> {
     permissions.iter().map(Permission::name).collect()
-}
-
-#[cfg(feature = "mcp")]
-fn state_name(state: AreaState) -> &'static str {
-    match state {
-        AreaState::On => "on",
-        AreaState::ReadOnly => "read_only",
-        AreaState::Off => "off",
-    }
 }
 
 /// The account that holds roles or permissions in `tables`.

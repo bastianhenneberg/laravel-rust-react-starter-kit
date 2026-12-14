@@ -16,17 +16,19 @@ use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 use serde_json::json;
 
-#[laravel::test]
-async fn the_query_chooses_the_language_and_the_cookie_remembers_it(app: Application) -> laravel::Result<()> {
+// A link from elsewhere chooses the language of its own page only: it can't change a visitor's language for good.
+#[laravel::test(app = app::testing::in_german)]
+async fn the_query_chooses_the_language_of_its_page_and_the_cookie_is_read(app: Application) -> laravel::Result<()> {
     let login = route!(sessions::create)?;
 
     app.get(format!("{login}?lang=en"))
         .await
         .assert_ok()
         .assert_header("content-language", "en")
-        .assert_cookie("locale", "en")
+        .assert_cookie_missing("locale")
         .assert_inertia()
         .equals("locale", "en");
+    app.get(&login).await.assert_header("content-language", "de");
 
     app.get(&login)
         .header("cookie", "locale=en")

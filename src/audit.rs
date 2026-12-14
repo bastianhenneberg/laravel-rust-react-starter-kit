@@ -239,17 +239,20 @@ fn value_key(field: &str, value: &str) -> Option<String> {
         #[cfg(feature = "mcp")]
         area if area.starts_with("area_") => serde_json::from_value::<AreaState>(serde_json::Value::from(value))
             .ok()
-            .map(|state| area_state_label(state).to_owned()),
+            .and_then(area_state_label)
+            .map(str::to_owned),
         _ => None,
     }
 }
 
 #[cfg(feature = "mcp")]
-fn area_state_label(state: AreaState) -> &'static str {
+/// The label of a state this app names; a state a later version of the package adds shows as it was stored.
+fn area_state_label(state: AreaState) -> Option<&'static str> {
     match state {
-        AreaState::On => "app.mcp.area_states.on",
-        AreaState::ReadOnly => "app.mcp.area_states.read_only",
-        AreaState::Off => "app.mcp.area_states.off",
+        AreaState::On => Some("app.mcp.area_states.on"),
+        AreaState::ReadOnly => Some("app.mcp.area_states.read_only"),
+        AreaState::Off => Some("app.mcp.area_states.off"),
+        _ => None,
     }
 }
 
@@ -257,7 +260,7 @@ fn area_state_label(state: AreaState) -> &'static str {
 /// the log's readers may not see it either.
 pub async fn hidden_address_tried() -> laravel::Result<()> {
     audit(HIDDEN_ADDRESS_TRIED)
-        .on(Subject::named("address", "hidden").labelled(in_installation_language("audit.hidden_account").await?))
+        .on(Subject::named("address", "hidden").labeled(in_installation_language("audit.hidden_account").await?))
         .await
 }
 
@@ -265,7 +268,7 @@ pub async fn hidden_address_tried() -> laravel::Result<()> {
 pub async fn module_switched(module: &Module, enabled: bool) -> laravel::Result<()> {
     let title = in_installation_language(module.title).await?;
     audit(MODULE_SWITCHED)
-        .on(Subject::named("module", module.name).labelled(title))
+        .on(Subject::named("module", module.name).labeled(title))
         .changed("enabled", !enabled, enabled)
         .await
 }
@@ -281,7 +284,7 @@ pub async fn setting_changed(
     now: impl Serialize,
 ) -> laravel::Result<()> {
     audit(action)
-        .on(Subject::named("feature", feature).labelled(in_installation_language(title).await?))
+        .on(Subject::named("feature", feature).labeled(in_installation_language(title).await?))
         .changed(field, was, now)
         .await
 }

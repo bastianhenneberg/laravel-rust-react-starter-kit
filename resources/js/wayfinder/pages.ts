@@ -582,7 +582,7 @@ export type McpDirection = "asc" | "desc";
 export type McpHolderKey = string;
 
 /**
- * One page of a list, with the links to its neighbours keeping the filters and the sorting.
+ * One page of a list, with the links to its neighbors keeping the filters and the sorting.
  */
 export type McpPages = { 
 /**
@@ -707,7 +707,8 @@ exception_type: string,
  */
 code_location: string | null, 
 /**
- * The latest message, with every value masked.
+ * The latest message, with every value masked; empty unless the application keeps messages
+ * ([`keep_error_messages`](crate::MonitorServiceProvider::keep_error_messages)).
  */
 message: string, 
 /**
@@ -895,7 +896,8 @@ exception_type: string,
  */
 code_location: string | null, 
 /**
- * The latest message, with every value masked.
+ * The latest message, with every value masked; empty unless the application keeps messages
+ * ([`keep_error_messages`](crate::MonitorServiceProvider::keep_error_messages)).
  */
 message: string, 
 /**
@@ -957,7 +959,7 @@ slowest: Array<MonitorTiming>,
 late_heartbeats: number, };
 
 /**
- * One page of a list, with the links to its neighbours.
+ * One page of a list, with the links to its neighbors.
  */
 export type MonitorPages = { 
 /**
@@ -1282,7 +1284,11 @@ export type PermissionsRoleRow = {
 /**
  * The role's form.
  */
-href: string, id: number, name: string, is_system: boolean, permissions: number, };
+href: string, id: number, name: string, is_system: boolean, permissions: number, 
+/**
+ * Those of switched-off groups, which grant nothing now and again once their group is on.
+ */
+switched_off: number, };
 
 /**
  * What the signed-in user may change about themselves.
@@ -1369,7 +1375,7 @@ export type Theme = "standard" | "blue" | "warm";
 /**
  * What the form for one user's roles and direct permissions needs, ready to pass as a page prop.
  */
-export type UserAccess = { roles: Array<AccessRole>, assigned: Array<number>, direct: Array<string>, groups: Array<PermissionGroup>, };
+export type UserAccess = { roles: Array<AccessRole>, assigned: Array<number>, direct: Array<string>, switched_off: Array<Permission>, groups: Array<PermissionGroup>, };
 
 /**
  * The tokens an account issued itself, as its form lists them for an administrator.
@@ -1826,6 +1832,11 @@ export type VendorPermissionsRolesForm = {
     held: boolean;
     /** The names of the permissions the role grants. */
     granted: Array<string>;
+    /**
+     * The permissions of switched-off groups the role stores: they grant nothing now, and again once their group is
+     * on. Saving keeps them.
+     */
+    switched_off: Array<Permission>;
     /** Every permission the application declares, grouped as the form shows them. */
     groups: Array<PermissionGroup>;
     /** Where the form sends the role. */

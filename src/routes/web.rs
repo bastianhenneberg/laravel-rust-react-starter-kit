@@ -10,6 +10,8 @@ use crate::models::User;
 use crate::permissions::MANAGE_USERS;
 #[cfg(feature = "mcp")]
 use crate::permissions::{MANAGE_SERVICE_ACCOUNTS, USE_MCP};
+#[cfg(feature = "mcp")]
+use laravel_rust_api_tokens::IssuingLimit;
 
 pub fn routes(route: &mut Router) {
     // Signing in and out, the second factor, a forgotten password and registering, with their pages...
@@ -107,7 +109,9 @@ fn administration(route: &mut Router) {
 /// The signed-in user's own MCP tokens, and the agents they connected.
 #[cfg(feature = "mcp")]
 fn own_mcp(route: &mut Router) {
-    route.post("/profile/mcp-tokens", profile::mcp_tokens::store);
+    route
+        .post("/profile/mcp-tokens", profile::mcp_tokens::store)
+        .middleware(IssuingLimit);
     route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
     #[cfg(feature = "oauth")]
     laravel_rust_oauth::routes(route);
@@ -117,10 +121,12 @@ fn own_mcp(route: &mut Router) {
 #[cfg(feature = "mcp")]
 fn service_account_pages(route: &mut Router) {
     resource!(service_accounts).except([Action::Show]);
-    route.post(
-        "/service-accounts/{service_account}/mcp-tokens",
-        service_accounts::mcp_tokens::store,
-    );
+    route
+        .post(
+            "/service-accounts/{service_account}/mcp-tokens",
+            service_accounts::mcp_tokens::store,
+        )
+        .middleware(IssuingLimit);
     route.delete(
         "/service-accounts/{service_account}/mcp-tokens/{api_token}",
         service_accounts::mcp_tokens::destroy,

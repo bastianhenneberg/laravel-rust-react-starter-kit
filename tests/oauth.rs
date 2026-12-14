@@ -97,11 +97,12 @@ async fn an_agent_finds_the_server_from_the_mcp_endpoint(app: Application) -> la
         header.contains(r#"resource_metadata="http://localhost/.well-known/oauth-protected-resource/mcp""#),
         "{header}"
     );
-    // An agent asks for the everyday areas and writing to begin with, never for the opt-in ones on its own.
+    // An agent asks to read the everyday areas to begin with, never for the opt-in ones or writing on its own: it asks
+    // for writing when a tool needs it, among the scopes the metadata names.
     let everyday = if cfg!(feature = "notes") {
-        "profile users roles service_accounts notes mcp:write"
+        "profile users roles service_accounts notes"
     } else {
-        "profile users roles service_accounts mcp:write"
+        "profile users roles service_accounts"
     };
     assert!(header.ends_with(&format!(r#"scope="{everyday}""#)), "{header}");
 
@@ -110,7 +111,10 @@ async fn an_agent_finds_the_server_from_the_mcp_endpoint(app: Application) -> la
         .assert_ok()
         .assert_json_path("authorization_servers.0", "http://localhost")
         .assert_json_path("resource", "http://localhost/mcp")
-        .assert_json_path("scopes_supported", everyday.split(' ').collect::<Vec<_>>());
+        .assert_json_path(
+            "scopes_supported",
+            format!("{everyday} mcp:write").split(' ').collect::<Vec<_>>(),
+        );
     app.get("/.well-known/oauth-authorization-server")
         .await
         .assert_ok()
@@ -153,17 +157,22 @@ async fn a_connected_agent_works_through_mcp_with_what_the_person_allowed(app: A
         .flatten()
         .filter_map(|tool| tool["name"].as_str())
         .collect();
+    // A tool that writes is listed, as Ada may allow writing, but calling it asks the agent to sign in again for it
+    // and doesn't run (step-up).
     assert!(tools.contains(&"profile_get"), "{tools:?}");
-    assert!(!tools.contains(&"profile_update"), "{tools:?}");
+    assert!(tools.contains(&"profile_update"), "{tools:?}");
     let refused = mcp(
         &app,
         access_token,
         "tools/call",
         json!({ "name": "profile_update", "arguments": { "name": "Eve" } }),
     )
-    .await
-    .json();
-    assert!(refused["error"].is_object(), "{refused}");
+    .await;
+    refused.assert_forbidden();
+    let challenge = refused.header("www-authenticate").unwrap_or_default().to_owned();
+    assert!(challenge.contains(r#"error="insufficient_scope""#), "{challenge}");
+    assert!(challenge.contains("mcp:write"), "{challenge}");
+    assert!(refused.json()["error"].is_object(), "{}", refused.text());
     assert_eq!(
         User::query().find(ada.id).await?.map(|user| user.name).as_deref(),
         Some("Ada")
@@ -510,8 +519,8 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
     app.get("/oauth/connections").acting_as(&ada).await.assert_ok();
     measure("connections");
 
-    // The token is one transaction: the code under a lock, the holder with when their credentials changed, the agents
-    // they gave since counted, the holder, the access token, the grant, the log's entry naming the holder, the code
+    // The token is one transaction: the code under a lock, the holder with when their credentials changed, a lock for
+    // the holder and the agents they gave since counted under it, the holder, the access token, the grant, the log's entry naming the holder, the code
     // marked used and the refresh token, besides the switch and the client before it, and the application's other
     // switches, read together once the holder is found.
     assert_eq!(
@@ -519,7 +528,7 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
         [
             ("consent page", 3),
             ("approve", 5),
-            ("token", 17),
+            ("token", 18),
             ("mcp call", 7),
             ("connections", 4)
         ]

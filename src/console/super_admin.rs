@@ -22,9 +22,9 @@ async fn super_admin(
         };
 
         let changed = if revoke {
-            actions::super_admin::revoke(Through::console(), user).await
+            Box::pin(actions::super_admin::revoke(Through::console(), user)).await
         } else {
-            actions::super_admin::grant(Through::console(), user).await
+            Box::pin(actions::super_admin::grant(Through::console(), user)).await
         };
         let user = match changed {
             Ok(user) => user,

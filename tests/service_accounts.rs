@@ -836,11 +836,8 @@ async fn a_deleted_accounts_token_stops_and_wrong_passwords_are_throttled(app: A
     let other = create!(ServiceAccount::factory() { name: "Andere" }).await?;
     other.give_permission(&MANAGE_USERS).await?;
     let page = route!(service_accounts::edit, &other)?;
-    let mut errors = Value::Null;
-    // Six tries a minute from one address, as for confirming who one is...
-    for _ in 0..7 {
-        let tried = app
-            .post(route!(service_accounts::mcp_tokens::store, &other)?)
+    let try_with = |password: &'static str| {
+        app.post(route!(service_accounts::mcp_tokens::store, &other).unwrap_or_default())
             .acting_as(&olga)
             .from(&page)
             .form([
@@ -848,16 +845,18 @@ async fn a_deleted_accounts_token_stops_and_wrong_passwords_are_throttled(app: A
                 ("expires_in_days", "365"),
                 ("access", "read_write"),
                 ("areas[]", "users"),
-                ("current_password", "falsch"),
+                ("current_password", password),
             ])
-            .await;
-        tried.assert_redirect_back_with_errors(&["current_password"]);
-        errors = tried.session("errors").cloned().unwrap_or_default();
+    };
+    for _ in 0..6 {
+        try_with("falsch")
+            .await
+            .assert_redirect_back_with_errors(&["current_password"]);
     }
-    assert!(
-        errors.to_string().contains("Zu viele falsche Passwörter"),
-        "the seventh try is not throttled: {errors}"
-    );
+    // Six tries a minute issue a token, counted before the password is checked: the seventh doesn't get that far, not
+    // even with the right password.
+    try_with(PASSWORD).await.assert_status(429);
+    assert!(other.tokens().await?.is_empty());
 
     Ok(())
 }

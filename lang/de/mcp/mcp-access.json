@@ -8,6 +8,7 @@
     },
     "failed": "Da ist etwas schiefgegangen.",
     "too_large": "Die Antwort ist größer als 1 MiB. Frag nach weniger, etwa mit einem Filter oder einer kleineren Seite.",
+    "needs_write": "Dieses Werkzeug ändert Daten, und das Token darf nur lesen: melde dich neu an und erlaube mcp:write.",
     "tokens": {
         "write": "Über MCP ändern"
     }

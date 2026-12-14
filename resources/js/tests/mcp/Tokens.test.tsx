@@ -82,7 +82,7 @@ describe.each(locales)('MCP access (%s)', (locale) => {
         });
 
         await user.click(screen.getByRole('button', { name: t('revoke_all', { name: 'Ada Lovelace' }) }));
-        const dialog = screen.getByRole('dialog', { name: t('revoke_all_title', { name: 'Ada Lovelace' }) });
+        const dialog = screen.getByRole('alertdialog', { name: t('revoke_all_title', { name: 'Ada Lovelace' }) });
         expect(within(dialog).getByText(t('revoke_all_hint'))).toBeTruthy();
         expect(remove).not.toHaveBeenCalled();
 

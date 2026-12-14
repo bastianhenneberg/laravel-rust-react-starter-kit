@@ -142,14 +142,16 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(crate::audit::provider());
             modules::register(providers);
             providers.add(DevtoolsServiceProvider::new().with_admitting_gate(Devtools));
-            let wayfinder = WayfinderServiceProvider::new().page_modules().page("Error");
+            let wayfinder = WayfinderServiceProvider::new().with_page_without_props("Error");
             // The parts of pages that come with MCP and OAuth, which `BuildPart` finds among the page modules.
             #[cfg(feature = "mcp")]
-            let wayfinder = wayfinder.page("parts/ProfileMcp").page("parts/UserMcpTokens");
+            let wayfinder = wayfinder
+                .with_page_without_props("parts/ProfileMcp")
+                .with_page_without_props("parts/UserMcpTokens");
             #[cfg(feature = "oauth")]
             let wayfinder = wayfinder
-                .page("parts/ProfileAgents")
-                .page("parts/ServiceAccountClients");
+                .with_page_without_props("parts/ProfileAgents")
+                .with_page_without_props("parts/ServiceAccountClients");
             providers.add(wayfinder);
             providers.add(security_headers::provider());
         })

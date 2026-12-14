@@ -19,7 +19,7 @@ const user: EditedUser = {
     lacking: [],
     destroy: null,
 };
-const access = { roles: [], assigned: [], direct: [], groups: [] };
+const access = { roles: [], assigned: [], direct: [], groups: [], switched_off: [] };
 const confirmation = { action: '/profile/confirm-password', confirmed: true, needs_code: false, passkey: null };
 const action = '/administration/users/2/super-admin';
 const post = vi.spyOn(router, 'post');
