@@ -305,49 +305,7 @@ async fn form(
         None => None,
     };
     let user = match user {
-        Some(user) => Some({
-            let changeable = may_change(me, &user).await?;
-            EditedUser {
-                destroy: if changeable && user.id != me.id {
-                    Some(route!(destroy, &user)?)
-                } else {
-                    None
-                },
-                locked: !changeable,
-                lacking: held_beyond(me, &user)
-                    .await?
-                    .into_iter()
-                    .map(|permission| trans(permission.label()))
-                    .collect(),
-                avatar: match &user.avatar {
-                    Some(name) => Some(Avatar {
-                        url: crate::avatar::url(name)?,
-                        remove: route!(avatar::destroy, &user)?,
-                    }),
-                    None => None,
-                },
-                password_link: if user.account_state() == AccountState::AwaitingPassword {
-                    Some(route!(password_link::store, &user)?)
-                } else {
-                    None
-                },
-                two_factor: {
-                    let since = two_factor::second_factor_since(&[user.id]).await?.remove(&user.id);
-                    UserTwoFactor {
-                        reset: if since.is_some() && user.id != me.id {
-                            Some(laravel::url::route(two_factor::reset::destroy::<User>, user.id)?)
-                        } else {
-                            None
-                        },
-                        since,
-                    }
-                },
-                verified: user.email_verified_at.is_some(),
-                name: user.name,
-                email: user.email,
-                is_active: user.is_active,
-            }
-        }),
+        Some(user) => Some(EditedUser::of(me, user).await?),
         None => None,
     };
 
@@ -362,6 +320,50 @@ async fn form(
         back: route!(index)?,
     }
     .render())
+}
+
+impl EditedUser {
+    /// `user` as `me` sees them on the form: what `me` may do with the account, and what it holds that `me` lacks.
+    async fn of(me: &User, user: User) -> laravel::Result<Self> {
+        let changeable = may_change(me, &user).await?;
+        let someone_else = user.id != me.id;
+        let lacking = held_beyond(me, &user)
+            .await?
+            .into_iter()
+            .map(|permission| trans(permission.label()))
+            .collect();
+        let avatar = match &user.avatar {
+            Some(name) => Some(Avatar {
+                url: crate::avatar::url(name)?,
+                remove: route!(avatar::destroy, &user)?,
+            }),
+            None => None,
+        };
+        let waits_for_password = user.account_state() == AccountState::AwaitingPassword;
+        let since = two_factor::second_factor_since(&[user.id]).await?.remove(&user.id);
+
+        Ok(Self {
+            destroy: (changeable && someone_else)
+                .then(|| route!(destroy, &user))
+                .transpose()?,
+            locked: !changeable,
+            lacking,
+            avatar,
+            password_link: waits_for_password
+                .then(|| route!(password_link::store, &user))
+                .transpose()?,
+            two_factor: UserTwoFactor {
+                reset: (since.is_some() && someone_else)
+                    .then(|| laravel::url::route(two_factor::reset::destroy::<User>, user.id))
+                    .transpose()?,
+                since,
+            },
+            verified: user.email_verified_at.is_some(),
+            name: user.name,
+            email: user.email,
+            is_active: user.is_active,
+        })
+    }
 }
 
 #[cfg(feature = "mcp")]

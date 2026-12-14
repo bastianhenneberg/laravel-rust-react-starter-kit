@@ -280,17 +280,7 @@ pub async fn update(
     let email = changes.email.to_lowercase();
     let is_active = changes.is_active.present().copied().unwrap_or(user.is_active);
     if through.is_token() {
-        ensure_left_out_for_tokens([
-            ("email", email != user.email),
-            ("roles", !changes.roles.is_missing()),
-            ("permissions", !changes.permissions.is_missing()),
-        ])?;
-        if user.is_super_admin && is_active != user.is_active {
-            invalid!(is_active => trans("validation.super_admin_switch_browser_only"));
-        }
-        if is_active && !user.is_active {
-            invalid!(is_active => trans("validation.reactivation_browser_only"));
-        }
+        ensure_token_leaves_alone(user, &email, &changes, is_active)?;
     }
     // Locking yourself out needs a second administrator to undo...
     if is_same_holder(me, user) && !is_active {
@@ -308,14 +298,7 @@ pub async fn update(
         through.confirm_access_change()?;
     }
     ensure_email_free_for(me, &email, Some(user.id)).await?;
-    let roles = match changes.roles {
-        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
-        Sometimes::Missing => None,
-    };
-    let permissions = match changes.permissions {
-        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
-        Sometimes::Missing => None,
-    };
+    let (roles, permissions) = chosen_access(changes.roles, changes.permissions).await?;
     let roles_given = roles.as_deref().unwrap_or_default();
     let permissions_given = permissions.as_deref().unwrap_or_default();
     // As in `create`: refused before saving, and checked once more under the lock...
@@ -368,6 +351,41 @@ pub async fn update(
         handed_over: handing_over,
         moved_from,
     })
+}
+
+/// Refuses what only the browser changes, after sudo: the address and the access, which lead to the account, a super
+/// admin switched on or off, and a switched off account switched on.
+fn ensure_token_leaves_alone(user: &User, email: &str, changes: &ChangedUser, is_active: bool) -> laravel::Result<()> {
+    ensure_left_out_for_tokens([
+        ("email", email != user.email),
+        ("roles", !changes.roles.is_missing()),
+        ("permissions", !changes.permissions.is_missing()),
+    ])?;
+    if user.is_super_admin && is_active != user.is_active {
+        invalid!(is_active => trans("validation.super_admin_switch_browser_only"));
+    }
+    if is_active && !user.is_active {
+        invalid!(is_active => trans("validation.reactivation_browser_only"));
+    }
+
+    Ok(())
+}
+
+/// The roles and permissions a save sets, each only where it sends them: what it leaves out stays as it is.
+async fn chosen_access(
+    roles: Sometimes<Option<Vec<i64>>>,
+    permissions: Sometimes<Option<Vec<String>>>,
+) -> laravel::Result<(Option<Vec<Role>>, Option<Vec<Permission>>)> {
+    let roles = match roles {
+        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
+        Sometimes::Missing => None,
+    };
+    let permissions = match permissions {
+        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
+        Sometimes::Missing => None,
+    };
+
+    Ok((roles, permissions))
 }
 
 /// Tells the old address `from` that `user` signs in with another one now, and who moved it.
