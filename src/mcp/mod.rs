@@ -466,12 +466,14 @@ pub(super) async fn log_reader(me: &Acting<'_>) -> laravel::Result<Reader> {
         Actor::User(user) => Some(user.id),
         Actor::Service(_) => None,
     };
-    if !(me.is_super_admin() || me.has_permission(&MANAGE_USERS).await?) {
+    let reader = if me.is_super_admin() || me.has_permission(&MANAGE_USERS).await? {
+        Reader::manager(account)
+    } else {
         // A service account has no entries of its own to read.
-        return account.map(Reader::account).ok_or_else(|| laravel::abort(404));
-    }
-    let reader = Reader::manager(account);
+        account.map(Reader::account).ok_or_else(|| laravel::abort(404))?
+    };
 
+    // Who acted on one's own account stays unnamed too, where a super admin did.
     Ok(match hidden_from(me) {
         Some(hidden) => reader.hiding(hidden),
         None => reader,
