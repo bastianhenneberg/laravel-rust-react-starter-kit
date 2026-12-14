@@ -198,6 +198,11 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     Ok(user)
 }
 
+/// The advisory lock under which `users:create` checks for a super admin and creates the first one.
+///
+/// Two runs at once wait for each other, and the second finds the first one's super admin.
+pub const FIRST_SUPER_ADMIN_LOCK: i64 = 0x7573_6572_735f_6372;
+
 /// Creates the installation's first super admin, switched on and waiting for their first password, while no active
 /// super admin exists.
 ///
@@ -207,17 +212,24 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
 pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperAdmin) -> laravel::Result<User> {
     input.validate().await?;
     let email = input.email.to_lowercase();
-    ensure_no_super_admin().await?;
-    ensure_email_free(&email).await?;
 
-    create!(User {
-        name: input.name,
-        email,
-        email_verified_at: None::<laravel::time::Timestamp>,
-        is_active: true,
-        is_super_admin: true,
-        mail_locale: StoredLocale::offered(&locale().tag()),
-        password: registration::unusable_password()?,
+    db::transaction(async |_| {
+        db::query!("SELECT pg_advisory_xact_lock({FIRST_SUPER_ADMIN_LOCK})")
+            .statement()
+            .await?;
+        ensure_no_super_admin().await?;
+        ensure_email_free(&email).await?;
+
+        create!(User {
+            name: input.name,
+            email,
+            email_verified_at: None::<laravel::time::Timestamp>,
+            is_active: true,
+            is_super_admin: true,
+            mail_locale: StoredLocale::offered(&locale().tag()),
+            password: registration::unusable_password()?,
+        })
+        .await
     })
     .await
     .or_else(email_taken_meanwhile)

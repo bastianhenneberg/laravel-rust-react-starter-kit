@@ -1,7 +1,11 @@
 //! The first super admin of a new installation, created at the console with the link to their first password.
 
+use std::time::Duration;
+
+use app::actions::users::FIRST_SUPER_ADMIN_LOCK;
 use app::models::{AccountState, StoredLocale, User};
 use app::testing::{audit_trail, with_second_factor};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel::testing::{TestCommandResult, TestResponse};
@@ -282,6 +286,50 @@ async fn the_audit_log_names_the_console(app: Application) -> laravel::Result<()
         Some(json!(ada.password.as_str())),
         "the password stays masked"
     );
+
+    Ok(())
+}
+
+/// Two `users:create` at once make one super admin: while another run holds the lock, this one waits before it looks
+/// for a super admin, and goes on once the lock is free.
+#[laravel::test]
+async fn a_second_run_waits_until_the_first_is_done(app: Application) -> laravel::Result<()> {
+    let other = app::testing::in_production_on_this_database().await?;
+    let (held, holding) = tokio::sync::oneshot::channel();
+    let (release, released) = tokio::sync::oneshot::channel::<()>();
+    let first = tokio::spawn(async move {
+        other
+            .scope(async || {
+                db::transaction(async |_| {
+                    db::query!("SELECT pg_advisory_xact_lock({FIRST_SUPER_ADMIN_LOCK})")
+                        .statement()
+                        .await?;
+                    let _ = held.send(());
+                    let _ = released.await;
+                    Ok(())
+                })
+                .await
+            })
+            .await
+    });
+    holding
+        .await
+        .map_err(|closed| laravel::Error::msg(closed.to_string()))?;
+
+    let mut second = Box::pin(create_super_admin(&app, "ada@example.com", "Ada"));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(500), &mut second)
+            .await
+            .is_err(),
+        "the second run went on while the first held the lock"
+    );
+
+    let _ = release.send(());
+    first
+        .await
+        .map_err(|failed| laravel::Error::msg(failed.to_string()))??;
+    second.await.assert_successful();
+    assert_eq!(accounts().await?, 1);
 
     Ok(())
 }

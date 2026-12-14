@@ -1,8 +1,6 @@
 //! Every installation has the administrator role from its migrations; the sample data stays on a developer's machine.
 
 use app::models::User;
-use laravel::crypt::{Cipher, Encrypter};
-use laravel::db;
 use laravel::testing::prelude::*;
 #[cfg(feature = "passkeys")]
 use laravel_rust_authentication::Methods;
@@ -46,36 +44,10 @@ async fn the_sample_data_brings_no_super_admin_and_no_role(app: Application) -> 
     Ok(())
 }
 
-/// The app as a server runs it, on the database of the test that starts it, which this app doesn't refresh: the
-/// framework refreshes a database only under `testing`.
-fn in_production(database: &str) -> Application {
-    let url = std::env::var("DATABASE_URL").unwrap_or_default();
-    let url = format!(
-        "{}/{database}",
-        url.rsplit_once('/').map_or(url.as_str(), |(server, _)| server)
-    );
-    let key = Encrypter::generate_key(Cipher::Aes256Cbc);
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
-        .with_envs([
-            ("APP_ENV", "production"),
-            ("APP_DEBUG", "false"),
-            ("APP_KEY", key.as_str()),
-            ("DATABASE_URL", url.as_str()),
-            ("CACHE_STORE", "database"),
-            ("SESSION_DRIVER", "database"),
-        ])
-        .create()
-}
-
 #[laravel::test]
 async fn the_sample_data_refuses_outside_local_and_testing(app: Application) -> laravel::Result<()> {
-    let database: String = db::query!("SELECT current_database()")
-        .scalar()
+    app::testing::in_production_on_this_database()
         .await?
-        .unwrap_or_default();
-
-    in_production(&database)
         .command("db:seed --force")
         .await
         .assert_failed()

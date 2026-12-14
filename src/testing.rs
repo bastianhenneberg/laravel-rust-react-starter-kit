@@ -39,6 +39,34 @@ pub fn create() -> Application {
     configure().create()
 }
 
+/// The app as a server runs it, on the database the running test borrowed, outside the test's transaction.
+///
+/// What it writes stays, as the framework refreshes a database only under `testing`, and what it locks, others wait for.
+pub async fn in_production_on_this_database() -> laravel::Result<Application> {
+    let database: String = db::query!("SELECT current_database()")
+        .scalar()
+        .await?
+        .unwrap_or_default();
+    let url = std::env::var("DATABASE_URL").unwrap_or_default();
+    let url = format!(
+        "{}/{database}",
+        url.rsplit_once('/').map_or(url.as_str(), |(server, _)| server)
+    );
+    let key = crypt::Encrypter::generate_key(crypt::Cipher::Aes256Cbc);
+
+    Ok(crate::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([
+            ("APP_ENV", "production"),
+            ("APP_DEBUG", "false"),
+            ("APP_KEY", key.as_str()),
+            ("DATABASE_URL", url.as_str()),
+            ("CACHE_STORE", "database"),
+            ("SESSION_DRIVER", "database"),
+        ])
+        .create())
+}
+
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
