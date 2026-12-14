@@ -28,7 +28,7 @@ const AccessConfirmation = lazy(() =>
     import('@/components/access-confirmation').then(({ AccessConfirmation }) => ({ default: AccessConfirmation })),
 );
 
-// Each language by its own name, capitalised as language switchers write them: Deutsch, English, Français. A tag
+// Each language by its own name, capitalized as language switchers write them: Deutsch, English, Français. A tag
 // the browser can't name, such as `en-u-ca-gregory`, shows as it is rather than taking the page down.
 function languageName(locale: Locale) {
     try {
