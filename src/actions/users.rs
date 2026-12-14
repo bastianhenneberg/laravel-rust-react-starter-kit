@@ -5,7 +5,6 @@ use laravel::auth::Passwords;
 use laravel::cache::{self, LockTimeout};
 use laravel::console::Console;
 use laravel::db;
-use laravel::mail;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
@@ -13,7 +12,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Sometimes, Validate, invalid};
 use laravel_rust_authentication::passwords::FirstPasswordLink;
 use laravel_rust_authentication::security_log;
-use laravel_rust_localization::{in_locale_of, locale, trans, trans_with};
+use laravel_rust_localization::{locale, trans, trans_with};
 use laravel_rust_permissions::{
     Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
     is_same_holder,
@@ -25,7 +24,6 @@ use crate::actions::through::Through;
 use crate::actions::{email_change, registration, super_admin};
 use crate::features::MailStatus;
 use crate::http::listing::Direction;
-use crate::mail::AddressMoved;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
 use crate::support::printable::Printable;
 use crate::{audit, avatar};
@@ -369,17 +367,8 @@ pub async fn announce_move(through: Through<'_>, user: &User, from: &str, reques
         invalid!(confirmation => trans("validation.authentication_confirm_first"));
     };
     security_log::address_changed(user, &sudo, request).await?;
-    let by = sudo.user().name.clone();
 
-    in_locale_of(
-        user,
-        mail::to(from).queue(AddressMoved {
-            masked: email_change::masked(&user.email),
-            by,
-            at: laravel::now().strftime("%Y-%m-%d %H:%M %Z").to_string(),
-        }),
-    )
-    .await
+    email_change::tell_old_address(user, from, Some(sudo.user().name.clone())).await
 }
 
 /// Sends `user`, switched on and still waiting for its first password, a link to choose it: when the account was just

@@ -2,6 +2,11 @@
 
 {% block content %}
     <h1>{{ t("mail.address_moved.heading") }}</h1>
+    {% if by %}
     <p>{{ t("mail.address_moved.body", app=app_name, by=by, email=masked, at=at) }}</p>
     <p>{{ t("mail.address_moved.not_expected", by=by) }}</p>
+    {% else %}
+    <p>{{ t("mail.address_moved.body_own", app=app_name, email=masked, at=at) }}</p>
+    <p>{{ t("mail.address_moved.not_expected_own") }}</p>
+    {% endif %}
 {% endblock %}

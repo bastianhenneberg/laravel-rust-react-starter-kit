@@ -90,12 +90,12 @@ impl Mailable for EmailChangeRequested {
     }
 }
 
-/// Tells an account's old address that `by` moved its sign-in to `masked` at `at`: if nobody expected it, someone
-/// else may now reset the password there.
+/// Tells an account's old address that its sign-in moved to `masked` at `at`, by `by` where someone else moved it: if
+/// nobody expected it, someone else may now reset the password there.
 #[derive(Debug)]
 pub struct AddressMoved {
     pub masked: String,
-    pub by: String,
+    pub by: Option<String>,
     pub at: String,
 }
 

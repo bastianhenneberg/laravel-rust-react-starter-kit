@@ -5,7 +5,7 @@ use std::sync::atomic::Ordering;
 use app::features::MailStatus;
 use app::http::handlers::profile::pending_email;
 use app::http::handlers::{profile, users};
-use app::mail::{ConfirmNewEmail, EmailChangeRequested, EmailTaken};
+use app::mail::{AddressMoved, ConfirmNewEmail, EmailChangeRequested, EmailTaken};
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::flashed;
@@ -15,6 +15,7 @@ use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor};
+use laravel_rust_authentication::security_log::{Kind, SecurityEvent};
 use laravel_rust_authentication::{Methods, sessions};
 use laravel_rust_permissions::HasPermissions;
 
@@ -593,6 +594,80 @@ async fn changing_the_address_right_away_ends_the_wait(app: Application) -> lara
 
     app.put(&url).acting_as(&anna).await.assert_invalid(&["email"]);
     assert_eq!(fresh(&anna).await?.email, "sofort@example.com");
+
+    Ok(())
+}
+
+/// Moved right away, without a link, the account's old address hears of it while mail works, and its security log
+/// shows the move either way: a stolen session with the password moves no account unseen.
+#[laravel::test(app = app::testing::working)]
+async fn an_address_changed_right_away_is_told_to_the_old_one_and_logged(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let mail = mail::fake();
+
+    for (locale, old, new, says) in [
+        (
+            "de",
+            "anna@example.com",
+            "neu@example.org",
+            "Die Anmeldeadresse deines Kontos bei",
+        ),
+        (
+            "en",
+            "ada@example.com",
+            "ada@example.org",
+            "The sign-in address of your",
+        ),
+    ] {
+        let owner =
+            create!(User::factory() { email: old, password: PASSWORD, locale: StoredLocale::stored(locale) }).await?;
+
+        ask(&app, &owner, new, Some(PASSWORD)).await.assert_redirect();
+
+        assert_eq!(fresh(&owner).await?.email, new);
+        let notices: Vec<_> = mail
+            .queued::<AddressMoved>()
+            .into_iter()
+            .filter(|queued| queued.has_to(old))
+            .collect();
+        assert_eq!(notices.len(), 1, "{locale}");
+        let text = notices[0].text().unwrap_or_default();
+        assert!(text.contains(says), "{locale}: {text}");
+        assert!(!text.contains(new), "{locale}: {text}");
+        let logged = SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(owner.id))
+            .filter(SecurityEvent::kind.eq(Kind::AddressChanged))
+            .first_or_fail()
+            .await?;
+        assert_eq!(logged.by_user_id, None, "{locale}: the owner moved it");
+    }
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn without_working_mail_the_move_is_logged_and_nothing_is_sent(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let anna = anna().await?;
+
+    ask(&app, &anna, "neu@example.com", None)
+        .await
+        .assert_invalid(&["email"]);
+    assert_eq!(fresh(&anna).await?.email, "anna@example.com");
+
+    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+        .await
+        .assert_redirect();
+
+    assert_eq!(fresh(&anna).await?.email, "neu@example.com");
+    mail.assert_queued_times::<AddressMoved>(0);
+    assert!(
+        SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(anna.id))
+            .filter(SecurityEvent::kind.eq(Kind::AddressChanged))
+            .exists()
+            .await?
+    );
 
     Ok(())
 }

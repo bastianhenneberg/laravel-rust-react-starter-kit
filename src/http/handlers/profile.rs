@@ -11,6 +11,7 @@ use laravel::auth::Auth;
 use laravel::feature;
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel::validation::ValidRequest;
 use laravel_rust_authentication::security::{self, Confirmation};
 use laravel_rust_authentication::{Sudo, sessions};
 use laravel_rust_wayfinder::Page;
@@ -110,11 +111,12 @@ pub async fn destroy(
 pub async fn update(
     Authenticated(mut user): Authenticated<User>,
     session: Session,
-    Valid(input): Valid<ChangedProfile>,
+    input: ValidRequest<ChangedProfile>,
 ) -> laravel::Result<Redirect> {
+    let (input, request) = input.into_parts();
     let me = user.clone();
     let sudo = Sudo::current(&session, &me);
-    let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref()).await?;
+    let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref(), &request).await?;
 
     Toast::success(match requested {
         Requested::Pending => "app.email_change.pending",

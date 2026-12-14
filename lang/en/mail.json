@@ -64,6 +64,8 @@
         "subject": "Your account now signs in with another address",
         "heading": "Your sign-in address was changed",
         "body": ":by changed the sign-in address of your :app account to :email on :at. This address no longer signs you in, and links such as to reset the password go to the new one from now on.",
-        "not_expected": "If you didn't expect this, contact :by or your administrators right away: someone else may now be able to reset your password."
+        "body_own": "The sign-in address of your :app account was changed to :email on :at. This address no longer signs you in, and links such as to reset the password go to the new one from now on.",
+        "not_expected": "If you didn't expect this, contact :by or your administrators right away: someone else may now be able to reset your password.",
+        "not_expected_own": "If that wasn't you, contact your administrators right away: someone else may now be able to reset your password."
     }
 }

@@ -9,12 +9,12 @@ use laravel::url;
 use laravel::validation::invalid;
 use laravel_rust_localization::{in_locale_of, trans, trans_with};
 
-use laravel_rust_authentication::{Methods, Sudo, sessions};
+use laravel_rust_authentication::{Methods, Sudo, security_log, sessions};
 
 use crate::features::MailStatus;
 use crate::http::handlers::profile;
 use crate::http::handlers::profile::email_confirmation;
-use crate::mail::{ConfirmNewEmail, EmailChangeRequested, EmailTaken, LINK_MINUTES};
+use crate::mail::{AddressMoved, ConfirmNewEmail, EmailChangeRequested, EmailTaken, LINK_MINUTES};
 use crate::models::User;
 use crate::support::throttle;
 
@@ -43,18 +43,25 @@ pub async fn request(
     name: &str,
     email: &str,
     sudo: Option<&Sudo<'_, User>>,
+    request: &Request,
 ) -> laravel::Result<Requested> {
     if email == user.email {
         update!(user { name: name }).await?;
         return Ok(Requested::Unchanged);
     }
-    if sudo.is_none() {
+    let Some(sudo) = sudo else {
         invalid!(email => trans("validation.authentication_confirm_first"));
-    }
+    };
 
     // A link that can't go out would leave the address waiting for ever...
-    if !Methods::in_effect().await?.email_verification() || !MailStatus::current().await?.is_working() {
+    let mail_works = MailStatus::current().await?.is_working();
+    if !Methods::in_effect().await?.email_verification() || !mail_works {
+        let from = user.email.clone();
         change_now(user, name, email).await?;
+        security_log::address_changed(&*user, sudo, request).await?;
+        if mail_works {
+            tell_old_address(user, &from, None).await?;
+        }
         return Ok(Requested::Changed);
     }
 
@@ -164,6 +171,20 @@ async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result
         Err(error) if db::is_unique_violation(&error) => invalid!(email => trans("app.email_change.taken")),
         changed => changed,
     }
+}
+
+/// Tells the old address `from` that `user` signs in with another one now: if nobody there expected it, someone else may
+/// reset the password at the new one. `by` names whoever moved someone else's account; their owner gets no name.
+pub(crate) async fn tell_old_address(user: &User, from: &str, by: Option<String>) -> laravel::Result<()> {
+    in_locale_of(
+        user,
+        mail::to(from).queue(AddressMoved {
+            masked: masked(&user.email),
+            by,
+            at: laravel::now().strftime("%Y-%m-%d %H:%M %Z").to_string(),
+        }),
+    )
+    .await
 }
 
 /// The page to ask for a reset link, while resetting is possible.
