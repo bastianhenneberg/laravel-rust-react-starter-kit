@@ -141,6 +141,7 @@
         "modules": {
             "title": "Modules",
             "hint": "Switch the modules of this installation on and off. A switched-off module is gone for everyone.",
+            "section": "This installation's modules",
             "on": "on",
             "off": "off",
             "enabled": "Module switched on.",

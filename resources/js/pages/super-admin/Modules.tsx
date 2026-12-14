@@ -3,25 +3,24 @@ import { NavIcon } from '@/components/nav-icon';
 import { PageHeader } from '@/components/page-header';
 import TextLink from '@/components/text-link';
 import { Field, FieldLabel } from '@/components/ui/field';
-import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from '@/components/ui/item';
+import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Switch } from '@/components/ui/switch';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { type PageProps } from '@/wayfinder/pages';
 import { router } from '@inertiajs/react';
-import { type ComponentProps, Fragment } from 'react';
+import { type ComponentProps } from 'react';
 
 export default function Modules({ modules, devtools, monitoring }: PageProps<'super-admin/Modules'>) {
     const { t } = useTranslation();
 
     return (
         <>
-            <PageHeader title={t('app.super_admin.modules.title')} description={t('app.super_admin.modules.hint')} />
+            <PageHeader title={t('app.super_admin.modules.title')} />
 
-            <ItemGroup className="rounded-xl border has-data-[size=sm]:gap-0">
-                {modules.map((module, index) => (
-                    <Fragment key={module.name}>
-                        {index > 0 && <ItemSeparator className="my-0" />}
-                        <Item asChild size="sm" role="listitem" className="rounded-none">
+            <FormSection title={t('app.super_admin.modules.section')} description={t('app.super_admin.modules.hint')}>
+                <ItemGroup>
+                    {modules.map((module) => (
+                        <Item key={module.name} asChild variant="outline" size="sm" role="listitem">
                             <label>
                                 <ItemMedia>
                                     <NavIcon name={module.icon} className="size-5 text-muted-foreground" />
@@ -39,9 +38,9 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                                 </ItemActions>
                             </label>
                         </Item>
-                    </Fragment>
-                ))}
-            </ItemGroup>
+                    ))}
+                </ItemGroup>
+            </FormSection>
 
             {monitoring && (
                 <FormSection

@@ -141,6 +141,7 @@
         "modules": {
             "title": "Module",
             "hint": "Hier schaltest du Module dieser Installation ein und aus. Ein ausgeschaltetes Modul ist für alle verschwunden.",
+            "section": "Module dieser Installation",
             "on": "eingeschaltet",
             "off": "ausgeschaltet",
             "enabled": "Modul eingeschaltet.",
