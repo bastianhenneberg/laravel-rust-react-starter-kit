@@ -57,7 +57,7 @@ export default defineConfig({
     ]),
     test: {
         environment: 'happy-dom',
-        // Outside pages/, whose every file Inertia bundles as a page...
+        // Outside pages/, whose every file Inertia bundles as a page, so no test ends up in the app's bundle.
         include: ['resources/js/tests/**/*.test.{ts,tsx}'],
         setupFiles: ['resources/js/tests/setup.ts'],
         // What the Laravel plugin, left out under Vitest, sets for the app.

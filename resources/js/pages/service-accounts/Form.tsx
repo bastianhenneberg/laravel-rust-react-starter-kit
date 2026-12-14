@@ -47,7 +47,7 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
             <InertiaForm
                 action={action}
                 method={account ? 'put' : 'post'}
-                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked...
+                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked.
                 transform={(data) => ({
                     ...data,
                     is_active: 'is_active' in data,

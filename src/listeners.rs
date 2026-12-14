@@ -81,7 +81,7 @@ pub async fn confirm_the_address_with_the_first_password(event: Event<PasswordCh
         .select_as::<User>()
         .await?;
         for user in &confirmed {
-            // The update chose only an account whose address wasn't confirmed...
+            // The update chose only an account whose address wasn't confirmed.
             let before = User {
                 email_verified_at: None,
                 ..user.clone()

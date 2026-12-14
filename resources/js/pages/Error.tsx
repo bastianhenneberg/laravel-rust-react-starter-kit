@@ -11,7 +11,7 @@ interface Props {
     };
 }
 
-// A status without its own text keeps the framework's message...
+// A status without its own text keeps the framework's message.
 const MESSAGES: Partial<Record<number, TranslationKey>> = {
     401: 'app.errors.401',
     403: 'app.errors.403',

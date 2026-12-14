@@ -128,7 +128,7 @@ async fn http_request(request: &McpRequest) -> laravel::Result<Request> {
 }
 
 /// A tool's arguments as clients see them. Written out rather than derived from the input type: the input also reads
-/// fields a token may send but only the browser sets, such as roles, which the action refuses...
+/// fields a token may send but only the browser sets, such as roles, which the action refuses.
 fn object(schema: Value) -> Map<String, Value> {
     match schema {
         Value::Object(map) => map,
@@ -312,7 +312,7 @@ impl McpHolder for User {
         self.name.clone()
     }
 
-    // Whatever would keep the user out of the browser keeps their tokens out too, so MCP is no way around it...
+    // Whatever would keep the user out of the browser keeps their tokens out too, so MCP is no way around it.
     async fn may_use_mcp(&self) -> laravel::Result<bool> {
         Ok(self.is_active
             && self.has_permission(&USE_MCP).await?
@@ -397,12 +397,12 @@ impl McpHolder for ServiceAccount {
         self.name.clone()
     }
 
-    // No sign-in, so no second factor: switching it off is the way to stop it...
+    // No sign-in, so no second factor: switching it off is the way to stop it.
     fn may_use_mcp(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
         std::future::ready(Ok(self.is_active))
     }
 
-    // A service account has no profile of its own...
+    // A service account has no profile of its own.
     // Nor does it read the audit log: the log names people, and only a person holds `audit.view`.
     async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
         Ok(match area {

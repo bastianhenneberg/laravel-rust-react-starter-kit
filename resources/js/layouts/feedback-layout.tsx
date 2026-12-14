@@ -9,7 +9,7 @@ import { toast } from 'sonner';
 // A toast comes with the page it is flashed to, or with Inertia's `flash` event after a visit: not
 // from every new `flash` object, since a page's deferred props arrive in a second request that
 // carries the same flash again. The message is translated with the page it arrives on, so
-// "language saved" already speaks the new language...
+// "language saved" already speaks the new language.
 export default function FeedbackLayout({ children }: { children: ReactNode }) {
     const { flash } = usePage();
     const [arrived, setArrived] = useState(flash);

@@ -54,7 +54,7 @@ impl ShownSecret {
 }
 
 // A client's secret opens the account as a token does: only who may use MCP themselves makes one, as for a token,
-// with their access confirmed. The right and the account come before the input...
+// with their access confirmed. The right and the account come before the input.
 pub async fn store(session: Browser, account: ServiceAccount, request: Request) -> laravel::Result<Redirect> {
     let me: &User = &session;
     me.authorize(ServiceAccountPolicy::update, &account).await?;
@@ -79,7 +79,7 @@ pub async fn store(session: Browser, account: ServiceAccount, request: Request) 
     Ok(Redirect::back())
 }
 
-// Someone else's client is none of this page's business, nor whether it exists...
+// Someone else's client is none of this page's business, nor whether it exists.
 pub async fn destroy(
     Authenticated(me): Authenticated<User>,
     account: ServiceAccount,

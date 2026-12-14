@@ -44,7 +44,7 @@ const props = {
     token_list: '/administration/mcp/tokens',
 };
 
-// The calendar loads when a date filter opens; loaded once ahead, a cold start doesn't outlast the wait for it...
+// The calendar loads when a date filter opens; loaded once ahead, a cold start doesn't outlast the wait for it.
 beforeAll(() => import('@/components/data-table/day-picker'));
 
 describe.each(locales)('MCP log (%s)', (locale) => {

@@ -21,7 +21,7 @@ export type SharedData = Shared & {
     translations: Translations;
 };
 
-// Finished text, like the menus; only the crumbs before the current page are links...
+// Finished text, like the menus; only the crumbs before the current page are links.
 export interface BreadcrumbItem {
     title: string;
     href?: string;

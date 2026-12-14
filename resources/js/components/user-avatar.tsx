@@ -1,7 +1,7 @@
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from 'cn';
 
-// The picture stands next to the name everywhere, so it needs no text of its own...
+// The picture stands next to the name everywhere, so it needs no text of its own.
 export function UserAvatar({ name, src, large = false }: { name: string; src: string | null; large?: boolean }) {
     return (
         <Avatar className={cn(large && 'size-20')}>
@@ -11,7 +11,7 @@ export function UserAvatar({ name, src, large = false }: { name: string; src: st
     );
 }
 
-// Each word gives its first letter or digit: "Ada (Test)" is "AT", not "A(", and a word of signs gives none...
+// Each word gives its first letter or digit: "Ada (Test)" is "AT", not "A(", and a word of signs gives none.
 function initials(name: string): string {
     const firsts = name
         .split(/\s+/)

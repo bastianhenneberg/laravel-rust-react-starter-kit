@@ -10,7 +10,7 @@ use crate::modules;
 #[page("Home")]
 struct Home;
 
-// There is no page of its own to come home to: users land in the module they used last, else in the administration...
+// There is no page of its own to come home to: users land in the module they used last, else in the administration.
 #[laravel::auth::page(home)]
 pub async fn show(Authenticated(user): Authenticated<User>) -> laravel::Result<Response> {
     if let Some(module) = modules::landing(&user).await? {

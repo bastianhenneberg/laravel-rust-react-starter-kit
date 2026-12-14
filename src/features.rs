@@ -189,7 +189,7 @@ impl DevtoolsGate for Devtools {
 mod tests {
     use super::*;
 
-    // A new theme stops this match from compiling until it is listed in `ALL` too...
+    // A new theme stops this match from compiling until it is listed in `ALL` too.
     #[test]
     fn every_theme_is_offered() {
         let offered = |theme| match theme {

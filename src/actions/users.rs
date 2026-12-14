@@ -166,10 +166,10 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     ensure_email_free_for(me, &email, None).await?;
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
-    // Once before saving, and once more under the lock...
+    // Once before saving, and once more under the lock.
     ensure_may_grant(me, &roles, &permissions).await?;
     // The link to the first password goes out only after the administrator confirmed who they are, and only if it
-    // arrives...
+    // arrives.
     through.confirm_access_change()?;
     ensure_mail_works("email", "validation.creation_needs_mail").await?;
 
@@ -181,7 +181,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
             email,
             email_verified_at: None::<laravel::time::Timestamp>,
             is_active: true,
-            // Until its owner chooses, the account speaks its creator's language...
+            // Until its owner chooses, the account speaks its creator's language.
             mail_locale: StoredLocale::offered(&locale().tag()),
             password: registration::unusable_password()?,
         })
@@ -282,12 +282,12 @@ pub async fn update(
     if through.is_token() {
         ensure_token_leaves_alone(user, &email, &changes, is_active)?;
     }
-    // Locking yourself out needs a second administrator to undo...
+    // Locking yourself out needs a second administrator to undo.
     if is_same_holder(me, user) && !is_active {
         invalid!(is_active => trans("validation.deactivate_self"));
     }
 
-    // The address leads to the password through a reset link: moving it is a change of access...
+    // The address leads to the password through a reset link: moving it is a change of access.
     let moved_from = (email != user.email).then(|| user.email.clone());
     if moved_from.is_some() {
         through.confirm_access_change()?;
@@ -301,7 +301,7 @@ pub async fn update(
     let (roles, permissions) = chosen_access(changes.roles, changes.permissions).await?;
     let roles_given = roles.as_deref().unwrap_or_default();
     let permissions_given = permissions.as_deref().unwrap_or_default();
-    // As in `create`: refused before saving, and checked once more under the lock...
+    // As in `create`: refused before saving, and checked once more under the lock.
     ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
     if changes_access(user, roles.as_deref(), permissions.as_deref()).await? {
         through.confirm_access_change()?;
@@ -321,7 +321,7 @@ pub async fn update(
             invalid!(is_active => trans("validation.last_super_admin"));
         }
 
-        // An address the administrator sets counts right away, and no link for an older wish may replace it...
+        // An address the administrator sets counts right away, and no link for an older wish may replace it.
         let pending_email = if email == user.email {
             user.pending_email.clone()
         } else {
@@ -534,7 +534,7 @@ async fn ensure_email_free_for(me: &impl HasPermissions, email: &str, except: Op
         me.permission_holder_id()
     );
     // Checking and counting under one lock: requests sent at once would otherwise all pass the check before any of
-    // them counts...
+    // them counts.
     let holder = cache::lock(&format!("{key}:checking"), 10.seconds())?
         .block(5.seconds())
         .get(async || {
@@ -592,7 +592,7 @@ pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<R
     let ids = ids.unwrap_or_default();
     let roles = Role::query().filter(Role::id.is_in(ids.clone())).get().await?;
 
-    // Under the list rather than roles.0, where the form shows it...
+    // Named under `roles` rather than `roles.0`, where the form shows it.
     if roles.len() != ids.len() {
         invalid!(roles => trans("validation.permissions_unknown_role"));
     }
@@ -645,7 +645,7 @@ fn ensure_left_out_for_tokens<const N: usize>(fields: [(&str, bool); N]) -> lara
     }
 }
 
-// The owner chooses the password through the mailbox, so the link has to get there...
+// The owner chooses the password through the mailbox, so the link has to get there.
 async fn ensure_mail_works(field: &str, message: &str) -> laravel::Result<()> {
     if MailStatus::current().await?.is_working() {
         return Ok(());
@@ -658,7 +658,7 @@ async fn ensure_mail_works(field: &str, message: &str) -> laravel::Result<()> {
 mod tests {
     use super::*;
 
-    // A new status stops this match from compiling until it is listed in `ALL` too...
+    // A new status stops this match from compiling until it is listed in `ALL` too.
     #[test]
     fn every_status_is_offered() {
         let offered = |status| match status {

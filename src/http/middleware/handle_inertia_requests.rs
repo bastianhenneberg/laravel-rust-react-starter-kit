@@ -141,7 +141,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         Ok(shared)
     }
 
-    // Pages carry what the back button must not show again after signing out, such as a setup's secret...
+    // Pages carry what the back button must not show again after signing out, such as a setup's secret.
     fn configure(&self, config: inertia::Config) -> inertia::Config {
         config.encrypt_history(true)
     }

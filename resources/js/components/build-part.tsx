@@ -5,7 +5,7 @@ import { pageModules } from '@/wayfinder/page-modules';
 import { Component, type ComponentType, lazy, type LazyExoticComponent, Suspense } from 'react';
 
 // The parts of a page that come with a feature, such as its MCP tokens: `wayfinder:generate` lists them among the page
-// modules only for a build with the feature, so a build without it neither type-checks nor bundles them...
+// modules only for a build with the feature, so a build without it neither type-checks nor bundles them.
 const modules: Partial<Record<string, () => Promise<unknown>>> = pageModules;
 const loaded = new Map<string, unknown>();
 

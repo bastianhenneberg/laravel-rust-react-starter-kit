@@ -9,7 +9,7 @@ import { OAuthUi } from '@/vendor/oauth/ui';
 import { PermissionsUi } from '@/vendor/permissions/ui';
 import { type ReactNode } from 'react';
 
-// The packages hand over their filters as data, so they look like the filters of every other list...
+// The packages hand over their filters as data, so they look like the filters of every other list.
 function McpTable<T extends object>({ filters, ...table }: McpTableProps<T>) {
     return (
         <DataTable

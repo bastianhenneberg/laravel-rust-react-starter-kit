@@ -86,7 +86,7 @@ impl Tool<Actor> for Rename {
         }))
     }
 
-    // The address stays: changing it needs the password, which only the browser asks for...
+    // The address stays: changing it needs the password, which only the browser asks for.
     fn call<'a>(&'a self, actor: &'a Actor, input: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let user = actor.user()?;
@@ -320,7 +320,7 @@ impl Tool<Actor> for SecurityStatus {
         object(json!({ "type": "object", "properties": {} }))
     }
 
-    // Read only: setting up, switching off and new codes need the owner with sudo in the browser...
+    // Read only: setting up, switching off and new codes need the owner with sudo in the browser.
     fn call<'a>(&'a self, actor: &'a Actor, _: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let user = actor.user()?;
@@ -362,7 +362,7 @@ impl Tool<Actor> for DevicesList {
         object(json!({ "type": "object", "properties": {} }))
     }
 
-    // Ending one stays in the browser with sudo, so that whoever stole a token can't throw the owner out...
+    // Ending one stays in the browser with sudo, so that whoever stole a token can't throw the owner out.
     fn call<'a>(&'a self, actor: &'a Actor, _: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move { Ok(serde_json::to_value(devices::list(actor.user()?).await?)?) })
     }

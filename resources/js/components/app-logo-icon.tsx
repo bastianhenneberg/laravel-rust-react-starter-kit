@@ -5,7 +5,7 @@ import { type ImgHTMLAttributes } from 'react';
 type AppLogoIconProps = Omit<ImgHTMLAttributes<HTMLImageElement>, 'src' | 'alt'>;
 
 // The app's own pictures: an app brings its logo as these two files, the light one and the one for dark mode.
-// Chosen by Tailwind's `dark:` rather than in JavaScript, so the right logo is in the first paint...
+// Chosen by Tailwind's `dark:` rather than in JavaScript, so the right logo is in the first paint.
 export function AppLogoIcon({ className, ...props }: AppLogoIconProps) {
     const { name } = usePage().props;
 

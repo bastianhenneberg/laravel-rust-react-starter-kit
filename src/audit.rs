@@ -122,7 +122,7 @@ pub fn provider() -> AuditServiceProvider<User> {
 
     provider
         .actions(ACTIONS)
-        // How many sessions ended is a number, not a session's secret...
+        // How many sessions ended is a number, not a session's secret.
         .secret_names(SecretNames::default().except(["ended_sessions"]))
 }
 

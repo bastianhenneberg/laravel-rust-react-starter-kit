@@ -12,7 +12,7 @@ import { useTranslation } from '@/lib/i18n';
 
 const ALL = 'all';
 
-// Most tables filter by no day at all; theirs shouldn't carry a calendar...
+// Most tables filter by no day at all; theirs shouldn't carry a calendar.
 const DayPicker = lazy(() => import('./day-picker'));
 
 /** Narrows the list to one of `options`, or shows all of them. */
@@ -117,7 +117,7 @@ export function DataTableSearch({ label }: { label?: string }) {
     const searching = useRef(false);
     const id = 'filter-search';
 
-    // A search the server answered, or a reset, shows up in the field...
+    // A search the server answered, or a reset, shows up in the field.
     if (given !== lastGiven) {
         setLastGiven(given);
         setTyped(given);
@@ -128,7 +128,7 @@ export function DataTableSearch({ label }: { label?: string }) {
         setTyped(value);
         clearTimeout(waiting.current);
         // Typing letter by letter would fill the history with every step: the first step of a search adds an entry,
-        // so Back returns to the list before it, and the following ones replace it...
+        // so Back returns to the list before it, and the following ones replace it.
         waiting.current = setTimeout(() => {
             visit({ search: value.trim() }, { replace: searching.current });
             searching.current = true;

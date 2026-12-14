@@ -26,7 +26,7 @@ pub async fn render(upload: Vec<u8>) -> laravel::Result<Option<Vec<u8>>> {
 
 fn draw(upload: &[u8]) -> Option<Vec<u8>> {
     // A few kilobytes may claim a gigapixel image, so decoding stops long before memory runs out.
-    // The browser sends a square of 512 pixels, so anything far beyond that came around it...
+    // The browser sends a square of 512 pixels, so anything far beyond that came around it.
     let mut limits = Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);
@@ -44,7 +44,7 @@ fn draw(upload: &[u8]) -> Option<Vec<u8>> {
     let mut photo = DynamicImage::from_decoder(decoder).ok()?;
     photo.apply_orientation(orientation);
 
-    // Cut the square first: scaling a thin strip to fill it would grow it to millions of pixels...
+    // Cut the square first: scaling a thin strip to fill it would grow it to millions of pixels.
     let side = photo.width().min(photo.height());
     let picture = photo
         .crop_imm((photo.width() - side) / 2, (photo.height() - side) / 2, side, side)

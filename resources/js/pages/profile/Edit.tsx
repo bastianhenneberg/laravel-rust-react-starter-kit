@@ -126,7 +126,7 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
 }
 
 // Deleting needs the password confirmed first, apart from the dialog, as confirming reloads the page: asked for once
-// someone wants to delete. Typing the address in the dialog keeps a slip of the hand from deleting the account...
+// someone wants to delete. Typing the address in the dialog keeps a slip of the hand from deleting the account.
 function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation: AuthenticationConfirmation }) {
     const { t } = useTranslation();
     const form = useForm({ email: '' });
@@ -185,7 +185,7 @@ function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation
     );
 }
 
-// The rules of `src/http/handlers/profile/avatar.rs`, checked before the upload so a wrong file isn't sent...
+// The rules of `src/http/handlers/profile/avatar.rs`, checked before the upload so a wrong file isn't sent.
 const AVATAR_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 
@@ -199,7 +199,7 @@ function AvatarSection({ profile }: { profile: Profile }) {
 
     async function choose(event: ChangeEvent<HTMLInputElement>) {
         const file = event.target.files?.[0];
-        // Choosing the same file again must still open the dialog...
+        // Choosing the same file again must still open the dialog.
         event.target.value = '';
 
         if (!file) {
@@ -311,7 +311,8 @@ function Choices({
 }
 
 // Keyed by what is saved, so after saving the fields show the address in use again, not the one typed. A new address
-// needs the password confirmed first, apart from this form, as confirming reloads the page...
+// needs the password confirmed first, apart from this form, as confirming reloads the page and would lose what was
+// typed.
 function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation: AuthenticationConfirmation }) {
     const { t } = useTranslation();
     const [email, setEmail] = useState(profile.email);

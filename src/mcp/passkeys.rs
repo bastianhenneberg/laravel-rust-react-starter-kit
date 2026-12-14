@@ -40,7 +40,7 @@ impl Tool<Actor> for List {
     }
 
     // Adding one needs the browser on this site, which is what keeps a passkey from a fake page; removing one needs
-    // sudo there, so a stolen token never weakens the account...
+    // sudo there, so a stolen token never weakens the account.
     fn call<'a>(&'a self, actor: &'a Actor, _: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move { Ok(json!({ "passkeys": passkeys::of(actor.user()?).await? })) })
     }
@@ -77,14 +77,14 @@ impl Tool<Actor> for Rename {
             "type": "object",
             "properties": {
                 "passkey": { "type": "integer" },
-                // At most 100 characters once trimmed, which a schema can't say...
+                // At most 100 characters once trimmed, which a schema can't say.
                 "name": { "type": "string", "minLength": 1 },
             },
             "required": ["passkey", "name"],
         }))
     }
 
-    // A passkey of another account is not found before the name is checked, so an error tells nothing about it...
+    // A passkey of another account is not found before the name is checked, so an error tells nothing about it.
     fn call<'a>(&'a self, actor: &'a Actor, input: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let user = actor.user()?;

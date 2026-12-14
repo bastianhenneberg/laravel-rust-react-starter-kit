@@ -21,7 +21,7 @@ pub async fn switch_recording(recording: bool) -> laravel::Result<()> {
     db::transaction(async |_| {
         let was = laravel_rust_monitor::is_active().await?;
         // The entry first: switching also switches this process's recorder, which no rollback takes back. The
-        // monitor package stores its switch as `monitor`...
+        // monitor package stores its switch as `monitor`.
         if was != recording {
             audit::setting_changed(
                 audit::MONITORING_SWITCHED,

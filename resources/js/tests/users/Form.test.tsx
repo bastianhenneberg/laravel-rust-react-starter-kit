@@ -295,7 +295,7 @@ describe.each(locales)('users/Form access confirmation (%s)', (locale) => {
     }
 
     it('confirms the password apart from the form, which sends none, and shows why a save was refused', async () => {
-        // As the server words it, in the language of the request...
+        // As the server words it, in the language of the request, so the page shows it as it comes.
         const refused = 'Confirm your password first.';
         setPage(locale, { errors: { confirmation: refused } });
         renderForm(false);

@@ -8,7 +8,7 @@ use crate::support::smtp;
 /// The `smtp` server for the test email.
 ///
 /// The super admin waits for that answer, so a slow server gets less time than a queued email would; as the server's
-/// own timeout, it ends before QUIT, so an accepted email still counts as sent...
+/// own timeout, it ends before QUIT, so an accepted email still counts as sent.
 pub const SMTP_TEST: &str = "smtp-test";
 
 const SMTP_TEST_TIMEOUT: Duration = Duration::from_secs(10);

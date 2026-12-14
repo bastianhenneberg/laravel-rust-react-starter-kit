@@ -49,7 +49,7 @@ const SHOWN_FROM = {
     '2xl': 'hidden 2xl:table-cell',
 };
 
-// The keys of the URL that are not filters...
+// The keys of the URL that are not filters.
 const NOT_FILTERS = new Set(['sort', 'direction', 'page']);
 
 /** How a change of the query enters the browser's history. */
@@ -86,7 +86,7 @@ export function useDataTable() {
 }
 
 // Loads the page again with the query changed. Changing anything but the page starts at the first one again. Each
-// sorting, filter and page is an entry of its own, so Back returns to it...
+// sorting, filter and page is an entry of its own, so Back returns to it.
 function useVisit(query: TableQuery) {
     const path = usePage().url.split('?')[0];
 
@@ -203,7 +203,7 @@ export function DataTable<T extends object>({
     });
 
     const hideable = table.getAllLeafColumns().filter((column) => column.getCanHide());
-    // Choosing among columns only pays off with a few of them...
+    // Choosing among columns only pays off with a few of them.
     const choosable = query !== undefined && hideable.length > 1;
     const narrowed = Object.entries(current).some(([name, value]) => !NOT_FILTERS.has(name) && value !== null);
     const definition = (columnId: string) => byId.get(columnId);
@@ -326,7 +326,7 @@ export function DataTable<T extends object>({
                                 </TableRow>
                             ) : (
                                 table.getRowModel().rows.map((row) => (
-                                    // Relative, so a link in a row may cover all of it...
+                                    // Relative, so a link in a row may cover all of it.
                                     <TableRow key={row.id} className="relative">
                                         {row.getVisibleCells().map((cell) => (
                                             <TableCell

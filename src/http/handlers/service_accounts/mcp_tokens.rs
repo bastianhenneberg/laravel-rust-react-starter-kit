@@ -13,7 +13,7 @@ use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 // The account has no password, so the administrator confirms with theirs, as for a token of their own. Only one who
 // may use MCP themselves makes one: nobody gives more than they have. The areas stay within
 // what the account may do, and `super_admin` within what it may be. The right and the account come before the input,
-// whose errors would otherwise tell a hidden account from a missing one...
+// whose errors would otherwise tell a hidden account from a missing one.
 pub async fn store(
     Authenticated(me): Authenticated<User>,
     account: ServiceAccount,

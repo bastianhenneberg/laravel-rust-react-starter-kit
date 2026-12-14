@@ -1,4 +1,4 @@
-// A day as `YYYY-MM-DD`, in the query or a form, is that day where the browser is, not midnight in London...
+// A day as `YYYY-MM-DD`, in the query or a form, is that day where the browser is, not midnight in London.
 export function fromIso(value: unknown): Date | undefined {
     const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
 

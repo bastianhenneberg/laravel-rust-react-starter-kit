@@ -113,7 +113,7 @@ pub fn visible_to(me: &impl HasPermissions) -> Visible {
     ])
 }
 
-// Whom [`hidden_from`] names, as subqueries...
+// Whom [`hidden_from`] names, as subqueries.
 
 fn super_admins() -> db::Builder {
     User::query()
@@ -198,10 +198,10 @@ impl McpAdministration for Oversight {
         holders: Vec<Holder>,
         asking: Asking,
     ) -> laravel::Result<HashMap<Holder, Described>> {
-        // A super admin, and a service account that may act as one, stay out of sight of anyone who isn't one...
+        // A super admin, and a service account that may act as one, stay out of sight of anyone who isn't one.
         let mut found = actors_of(holders).await?;
         found.retain(|_, owner| admin.is_super_admin || !owner.is_super_admin());
-        // Whether each may be revoked asks what it holds, so all of them are read at once...
+        // Whether each may be revoked asks what it holds, so all of them are read at once.
         if asking == Asking::Revoking {
             for (tables, kind) in [(HolderTables::USERS, USER), (SERVICE_ACCOUNT_TABLES, SERVICE_ACCOUNT)] {
                 let ids: Vec<i64> = found
@@ -229,7 +229,7 @@ impl McpAdministration for Oversight {
     }
 
     // Only whoever manages its kind of account anyway learns the name of one holding no token: otherwise counting
-    // through the ids would list every account's name to someone who only manages MCP...
+    // through the ids would list every account's name to someone who only manages MCP.
     async fn may_name_without_tokens(&self, admin: &User, holder: &Holder) -> laravel::Result<bool> {
         let managing = match holder.kind.as_str() {
             USER => MANAGE_USERS,
@@ -254,7 +254,7 @@ impl McpAdministration for Oversight {
             .collect())
     }
 
-    // A service account works only through its tokens, so its log tells when someone ended them...
+    // A service account works only through its tokens, so its log tells when someone ended them.
     async fn revoked(&self, admin: &User, holder: &Holder, revoked: Revoked) -> laravel::Result<()> {
         if holder.kind != SERVICE_ACCOUNT {
             return Ok(());

@@ -381,7 +381,7 @@ pub fn hidden_from(me: &impl HasPermissions) -> Option<laravel::db::Builder> {
 mod tests {
     use super::*;
 
-    // A new appearance stops this match from compiling until it is listed in `ALL` too...
+    // A new appearance stops this match from compiling until it is listed in `ALL` too.
     #[test]
     fn every_appearance_is_offered() {
         let offered = |appearance| match appearance {

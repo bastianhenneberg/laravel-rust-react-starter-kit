@@ -57,7 +57,7 @@ pub async fn open_to(user: &User) -> laravel::Result<Vec<&'static Module>> {
     Ok(open)
 }
 
-// The module used last, as long as it is still open to the user; otherwise the first one that is...
+// The module used last, as long as it is still open to the user; otherwise the first one that is.
 pub async fn landing(user: &User) -> laravel::Result<Option<&'static Module>> {
     let open = open_to(user).await?;
     let last = open.iter().find(|module| user.last_used_module() == Some(**module));
@@ -129,7 +129,8 @@ pub struct NavItem {
 }
 
 impl NavItem {
-    // Inertia reports the current page as a path, so menu links are paths too and the active item is a plain comparison...
+    // Inertia reports the current page as a path, so menu links are paths too and the active item is a plain
+    // comparison.
     pub fn new(title: &str, url: String, icon: NavIcon) -> Self {
         let href = match url.split_once("://") {
             Some((_, rest)) => rest

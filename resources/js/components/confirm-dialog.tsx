@@ -9,8 +9,9 @@ import {
 } from '@/components/ui/dialog';
 import { type FormEvent, type ReactNode } from 'react';
 
-// Asks before a change, as a form of its own so Enter confirms, and as an alert dialog where the change destroys. The dialog renders in a portal, yet React
-// bubbles its submit along the component tree to any form the dialog sits in, so it stops there...
+// Asks before a change, as a form of its own so Enter confirms, and as an alert dialog where the change destroys.
+// The dialog renders in a portal, yet React bubbles its submit along the component tree to any form the dialog sits
+// in, so it stops there.
 export function ConfirmDialog({
     open,
     title,

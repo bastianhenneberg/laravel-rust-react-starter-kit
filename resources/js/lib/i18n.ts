@@ -21,7 +21,7 @@ import type permissionLabels from '../../../lang/en/permissions.json';
 export type Translations = { [key: string]: string | Translations };
 
 // The names a plural message gives its texts: the CLDR forms, exact numbers, and the language a message from a
-// fallback came from...
+// fallback came from.
 type PluralForm = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other' | `=${number}` | '@locale';
 
 type IsPlural<Value> =
@@ -32,7 +32,7 @@ type IsPlural<Value> =
         : false;
 
 // A text's key when `Leaf` is 'text', a plural message's when it is 'plural': a plural message is one key, read
-// with `choice`, not a group of `one` and `other`...
+// with `choice`, not a group of `one` and `other`.
 type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
     [Key in keyof Group & string]: Group[Key] extends string
         ? Leaf extends 'text'
@@ -46,7 +46,7 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
 }[keyof Group & string];
 
 // The groups the server shares with every page (see `handle_inertia_requests.rs`), with what the text sets of the
-// features lay over them, and the packages' own wording; a misspelled key fails the type check...
+// features lay over them, and the packages' own wording; a misspelled key fails the type check.
 /** A plural message's key, read with `choice`. */
 export type PluralKey = Keys<typeof app, 'app', 'plural'>;
 
@@ -86,7 +86,7 @@ function find(translations: Translations, locale: string, key: string) {
     }
 
     // Packages bring the wording of the toasts they flash; the application's shared
-    // translations override it under the same key...
+    // translations override it under the same key.
     const language = locale.split('-')[0];
     const packaged: Record<string, string> = {
         ...(permissions[language] ?? permissions.en),

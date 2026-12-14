@@ -45,7 +45,7 @@ export default function Form(props: PageProps<'users/Form'>) {
             <InertiaForm
                 action={action}
                 method={user ? 'put' : 'post'}
-                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked...
+                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked.
                 transform={(data) => ({
                     ...data,
                     roles: data.roles ?? [],
@@ -55,7 +55,7 @@ export default function Form(props: PageProps<'users/Form'>) {
                 className="flex flex-col gap-6"
             >
                 {({ errors, processing }) => (
-                    // Looking only, also at the buttons that change the account on their own...
+                    // A locked account is for looking only, also at the buttons that change it on their own.
                     <fieldset disabled={user?.locked} className="contents">
                         <FormSection title={t('app.users.account')} description={t('app.users.account_hint')}>
                             <div className="grid gap-7 xl:grid-cols-2">
@@ -176,10 +176,10 @@ export default function Form(props: PageProps<'users/Form'>) {
     );
 }
 
-// Resetting needs the administrator's confirmed password, then saves on its own, apart from the form around it...
+// Resetting needs the administrator's confirmed password, then saves on its own, apart from the form around it.
 function TwoFactorReset({ name, twoFactor: { since, reset } }: { name: string; twoFactor: UserTwoFactor }) {
     const { t, locale } = useTranslation();
-    // Not a field of the dialog, so the page's errors carry it...
+    // Not a field of the dialog, so the page's errors carry it.
     const { errors } = usePage().props;
     const change = useConfirmedChange();
 
@@ -217,7 +217,7 @@ function TwoFactorReset({ name, twoFactor: { since, reset } }: { name: string; t
     );
 }
 
-// Switching needs the administrator's confirmed password, then saves on its own, apart from the form around it...
+// Switching needs the administrator's confirmed password, then saves on its own, apart from the form around it.
 function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: string; switch: SuperAdmin }) {
     const { t } = useTranslation();
     const { errors } = usePage().props;

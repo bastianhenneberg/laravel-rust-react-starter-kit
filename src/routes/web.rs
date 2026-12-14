@@ -14,7 +14,7 @@ use crate::permissions::{MANAGE_SERVICE_ACCOUNTS, USE_MCP};
 use laravel_rust_api_tokens::IssuingLimit;
 
 pub fn routes(route: &mut Router) {
-    // Signing in and out, the second factor, a forgotten password and registering, with their pages...
+    // Signing in and out, the second factor, a forgotten password and registering, with their pages.
     laravel_rust_authentication::routes::<User>(route);
 
     route.middleware(Authenticate).group(|route| {
@@ -37,7 +37,7 @@ pub fn routes(route: &mut Router) {
 
         route.get("/avatars/{avatar}", avatars::show);
 
-        // Sudo, the password, the second factor, the devices and the security log, on the security page...
+        // Sudo, the password, the second factor, the devices and the security log, on the security page.
         route
             .prefix("/profile")
             .group(laravel_rust_authentication::account_routes::<User>);
@@ -49,7 +49,7 @@ pub fn routes(route: &mut Router) {
     route.prefix("/administration").group(administration);
 
     // Without `Authenticate`: a guest gets the same 404 as on a path that doesn't exist, not the login, so it learns
-    // nothing of the area...
+    // nothing of the area.
     route
         .prefix("/super-admin")
         .middleware(ensure_super_admin)
@@ -83,7 +83,7 @@ fn administration(route: &mut Router) {
         route.delete("/users/{user}/mcp-tokens/{api_token}", users::mcp_tokens::destroy);
     });
 
-    // The packages' pages bring their guard and ask the account itself: whether it manages accounts, roles, or MCP...
+    // The packages' pages bring their guard and ask the account itself: whether it manages accounts, roles, or MCP.
     laravel_rust_authentication::admin_routes::<User>(route);
     laravel_rust_permissions::routes::<User>(route);
 

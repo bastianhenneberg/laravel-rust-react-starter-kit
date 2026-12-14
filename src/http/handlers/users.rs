@@ -137,7 +137,7 @@ struct UserTwoFactor {
     reset: Option<String>,
 }
 
-// Only a super admin gets the switch, on their own page locked...
+// Only a super admin gets the switch, on their own page locked.
 #[derive(Serialize, TS)]
 struct SuperAdmin {
     granted: bool,

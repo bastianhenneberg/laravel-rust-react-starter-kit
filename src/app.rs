@@ -98,10 +98,10 @@ pub fn configure() -> ApplicationBuilder {
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {
             auth.session::<model::Users<User>>();
-            // The package's login page is where a guest is sent...
+            // The package's login page is where a guest is sent.
             auth.discover("laravel_rust_authentication");
         })
-        // The default language is APP_LOCALE, so each installation can choose its own...
+        // The default language is APP_LOCALE, so each installation can choose its own.
         .with_localization_config(|localization| {
             for set in TEXT_SETS {
                 localization.include(*set);
@@ -118,7 +118,7 @@ pub fn configure() -> ApplicationBuilder {
                 SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
             });
             // Replaces the permissions package's catalog of everything declared with one that switches off the
-            // modules that are off, built for each request...
+            // modules that are off, built for each request.
             app.bind(async |_app| permissions::catalog().await);
         })
         .with_providers(|providers| {
@@ -127,7 +127,7 @@ pub fn configure() -> ApplicationBuilder {
                 .home(home::show)
                 .two_factor_setup(laravel_rust_authentication::security::show::<User>)
                 .mail_works(|| async { Ok(MailStatus::current().await?.is_working()) });
-            // No test asks Have I Been Pwned over the network; the sign-in still takes the way through it...
+            // No test asks Have I Been Pwned over the network; the sign-in still takes the way through it.
             #[cfg(feature = "testing")]
             let authentication = authentication.fake_breach_service();
             providers.add(authentication);
@@ -173,13 +173,13 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_middleware(|middleware, config| {
             middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
-            // The sidebar writes this cookie itself in the browser...
+            // The sidebar writes this cookie itself in the browser, so it stays unencrypted.
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
             middleware.append(cache_built_assets);
             middleware.append(find_no_page_in_the_visitors_language);
 
             middleware.web(|web| {
-                // Before Inertia, so the shared props already speak the user's language...
+                // Before Inertia, so the shared props already speak the user's language.
                 web.append(user_locale)
                     .append(inertia::middleware(HandleInertiaRequests));
             });
@@ -207,7 +207,7 @@ fn add_mcp(providers: &mut laravel::foundation::Providers) {
 /// How an error answers a visit from a page: where it can, the page stays, with a toast that says what happened.
 fn answer_errors(errors: &mut Errors) {
     // Only where the browser doesn't vouch for its own origin (plain HTTP, older browsers) does a
-    // form whose session expired fail the CSRF check; elsewhere the login page tells them...
+    // form whose session expired fail the CSRF check; elsewhere the login page tells them.
     errors.render(|_: &TokenMismatch, request, status| {
         if request.header("X-Inertia").is_some() {
             return Some(
@@ -217,7 +217,7 @@ fn answer_errors(errors: &mut Errors) {
             );
         }
         // A form sent without Inertia gets a page in the visitor's language instead of the framework's English one,
-        // and a JSON client keeps the framework's answer...
+        // and a JSON client keeps the framework's answer.
         (!request.expects_json()).then(|| (status, view("errors.page-expired", ())).into_response())
     });
     errors.respond(|response, _error, request| {
@@ -227,7 +227,7 @@ fn answer_errors(errors: &mut Errors) {
                 .with(Redirect::back().status(303))
                 .into_response();
         }
-        // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end...
+        // A role deleted meanwhile, from another tab or by someone else: back to the list, not a dead end.
         if response.status() == 404
             && request.header("X-Inertia").is_some()
             && (request.route_is(roles::edit) || request.route_is(roles::update) || request.route_is(roles::destroy))
@@ -247,7 +247,7 @@ fn answer_errors(errors: &mut Errors) {
 fn ensure_key_works() -> laravel::Result<()> {
     let app = &laravel::config().app;
     if !matches!(app.env, Environment::Local | Environment::Testing) {
-        // `key:generate`, which the framework's message names, can't boot here either...
+        // `key:generate`, which the framework's message names, can't boot here either.
         Encrypter::from_config(app).context(
             "outside local and testing the app needs a working APP_KEY to start, `key:generate` included: set it to \
              `base64:` followed by what `openssl rand -base64 32` prints",

@@ -1,7 +1,7 @@
 use laravel::db::Transaction;
 
 // Service accounts hold roles and permissions in tables of their own, beside users', so a user's data stays as it is
-// and deleting an account deletes its entries...
+// and deleting an account deletes its entries.
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("service_accounts", |table| {
@@ -30,7 +30,7 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.foreign_id("role_id").constrained().cascade_on_delete();
 
             table.unique(["service_account_id", "role_id"]);
-            // Deleting a role deletes its entries here too, which without this index reads the whole table...
+            // Deleting a role deletes its entries here too, which without this index reads the whole table.
             table.index("role_id");
         })
         .await?;

@@ -11,7 +11,7 @@ use crate::support::printable::Printable;
 pub struct ChangedProfile {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
-    // Whether another account has the address, the action tells only once the password proved who asks...
+    // Whether another account has the address, the action tells only once the password proved who asks.
     #[transform(lowercase)]
     #[validate(required, email, max_length(255), Printable)]
     pub email: String,
@@ -21,7 +21,7 @@ pub struct ChangedProfile {
 #[validate(authenticated)]
 #[derive(Debug)]
 pub struct ChosenLocale {
-    // Left empty, the browser decides...
+    // Left empty, the browser decides.
     #[validate(Offered)]
     pub locale: Option<String>,
 }

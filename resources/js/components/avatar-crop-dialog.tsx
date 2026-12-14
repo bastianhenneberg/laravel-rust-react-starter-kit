@@ -17,7 +17,7 @@ import Cropper, { type Area } from 'react-easy-crop';
 // The cropper's stylesheet comes with the page's own CSS: injected as a <style>, the policy would refuse it.
 import 'react-easy-crop/react-easy-crop.css';
 
-// Twice what the server keeps, so its downscaling still has pixels to choose from...
+// Twice what the server keeps, so its downscaling still has pixels to choose from.
 const SIZE = 512;
 
 export default function AvatarCropDialog({ file, onClose }: { file: File; onClose: () => void }) {
@@ -43,7 +43,7 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
     }, [file]);
 
     // The cropper measures its frame once; while the dialog still zooms in, it would measure it too small.
-    // The portal mounts the content a render after opening, so the wait starts once both are there...
+    // The portal mounts the content a render after opening, so the wait starts once both are there.
     useEffect(() => {
         setReady(false);
 
@@ -78,7 +78,7 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
             return;
         }
 
-        // A visit Inertia cancels ends without success or errors, and must not close the dialog silently...
+        // A visit Inertia cancels ends without success or errors, and must not close the dialog silently.
         let answered = false;
         router.post(
             store(),

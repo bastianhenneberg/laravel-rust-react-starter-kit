@@ -14,7 +14,7 @@ use crate::modules::{NavIcon, NavItem};
 use crate::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS};
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
-// The pages of the administration this user may open, in menu order; a package switched off has none...
+// The pages of the administration this user may open, in menu order; a package switched off has none.
 pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
     let mut items = Vec::new();
 

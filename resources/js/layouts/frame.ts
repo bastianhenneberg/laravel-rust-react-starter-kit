@@ -1,7 +1,7 @@
 type Frame = 'bare' | 'guest' | 'package' | 'app';
 
 const pagesWithoutAppLayout = ['Error'];
-// The authentication package's pages for someone not signed in yet, framed by the package itself...
+// The authentication package's pages for someone not signed in yet, framed by the package itself.
 const guestPages = [
     'Login',
     'Register',

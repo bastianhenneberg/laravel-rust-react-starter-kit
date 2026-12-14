@@ -155,7 +155,7 @@ pub async fn create(
     }
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
-    // Refused before the password, so access beyond one's own costs no bcrypt, and checked once more under the lock...
+    // Refused before the password, so access beyond one's own costs no bcrypt, and checked once more under the lock.
     ensure_may_grant(me, &roles, &permissions).await?;
     if input.may_act_as_super_admin || !roles.is_empty() || !permissions.is_empty() {
         through.confirm_access_change()?;
@@ -190,7 +190,7 @@ pub async fn update(
     changes: ChangedServiceAccount,
 ) -> laravel::Result<()> {
     let is_active = changes.is_active.present().copied().unwrap_or(account.is_active);
-    // Switched off by its own token, nothing could switch it on but a person...
+    // Switched off by its own token, nothing could switch it on but a person.
     if is_same_holder(me, account) && !is_active {
         invalid!(is_active => trans("validation.deactivate_self"));
     }
@@ -217,7 +217,7 @@ pub async fn update(
     };
     let roles_given = roles.as_deref().unwrap_or_default();
     let permissions_given = permissions.as_deref().unwrap_or_default();
-    // As in `create`: refused before the password, and checked once more under the lock...
+    // As in `create`: refused before the password, and checked once more under the lock.
     ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
     if may_act_as_super_admin != account.may_act_as_super_admin
         || changes_access(account, roles.as_deref(), permissions.as_deref()).await?
@@ -345,7 +345,7 @@ fn name_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
 mod tests {
     use super::*;
 
-    // A new status stops this match from compiling until it is listed in `ALL` too...
+    // A new status stops this match from compiling until it is listed in `ALL` too.
     #[test]
     fn every_status_is_offered() {
         let offered = |status| match status {

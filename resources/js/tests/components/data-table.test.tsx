@@ -27,7 +27,7 @@ const get = vi.spyOn(router, 'get');
 
 const pages = { current: 2, last: 3, total: 55, previous: '/people?page=1', next: '/people?page=3' };
 
-// The calendar loads when a date filter opens; loaded once ahead, a cold start doesn't outlast the wait for it...
+// The calendar loads when a date filter opens; loaded once ahead, a cold start doesn't outlast the wait for it.
 beforeAll(() => import('@/components/data-table/day-picker'));
 
 describe.each(locales)('Data table (%s)', (locale) => {
@@ -170,7 +170,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
             expect.objectContaining({ replace: false }),
         );
 
-        // The first step of a search adds an entry to the history, the following ones replace it...
+        // The first step of a search adds an entry to the history, the following ones replace it.
         const search = screen.getByLabelText(t('data_table.search'));
         await user.type(search, 'a');
         await act(() => vi.advanceTimersByTimeAsync(300));
@@ -186,7 +186,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
             { sort: 'email', direction: 'desc', search: 'adam' },
             expect.objectContaining({ replace: true }),
         );
-        // ...until the field is left: a new search begins a new entry...
+        // ...until the field is left: a new search begins a new entry.
         fireEvent.blur(search);
         await user.type(search, 's');
         await act(() => vi.advanceTimersByTimeAsync(300));

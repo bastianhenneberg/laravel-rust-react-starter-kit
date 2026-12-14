@@ -32,7 +32,7 @@ export function FormSection({
     );
 }
 
-// The buttons of a section, at its end...
+// The buttons of a section, at its end.
 export function FormActions({ children, className }: { children: ReactNode; className?: string }) {
     return <div className={cn('flex flex-wrap items-center justify-end gap-3', className)}>{children}</div>;
 }

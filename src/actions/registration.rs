@@ -35,7 +35,7 @@ pub async fn send_password_link(
         .await?
         .password_reset();
 
-    // On the heap: the package's future is large, and every handler and tool that sends a link would carry it...
+    // On the heap: the package's future is large, and every handler and tool that sends a link would carry it.
     Box::pin(in_locale_of(
         user,
         passwords::send_first_password_link(

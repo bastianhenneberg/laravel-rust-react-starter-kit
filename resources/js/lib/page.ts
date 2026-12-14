@@ -19,7 +19,7 @@ export function syncDocumentWithPage() {
         root.classList.toggle('dark', appearance === 'dark' || (appearance === 'system' && systemIsDark.matches));
     };
 
-    // `navigate` covers the first page and the history, `success` the answer to a saved form...
+    // `navigate` covers the first page and the history, `success` the answer to a saved form; both bring new props.
     const follow = (event: { detail: { page: { props: SharedData } } }) => {
         props = event.detail.page.props;
         apply();

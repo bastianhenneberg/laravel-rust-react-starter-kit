@@ -8,7 +8,7 @@ use laravel::prelude::*;
 use crate::models::User;
 
 // A request reads several of the installation's switches; one query loads them all. Loading stores the
-// default of each switch not saved yet, so a guest's visit, which changes nothing, reads them one by one...
+// default of each switch not saved yet, so a guest's visit, which changes nothing, reads them one by one.
 
 #[middleware]
 async fn load_features_signed_in(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {

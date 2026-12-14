@@ -38,7 +38,7 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
         ({ rerender } = render(page(pending_email, confirmation)));
     }
 
-    // The same page receiving the props after saving, as Inertia hands them over...
+    // The same page receiving the props after saving, as Inertia hands them over.
     function rerenderAfterSaving(pending_email: string) {
         rerender(page(pending_email));
     }

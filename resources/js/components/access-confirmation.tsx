@@ -4,7 +4,7 @@ import { type AuthenticationConfirmation } from '@/wayfinder/pages';
 import { usePage } from '@inertiajs/react';
 
 // Giving or taking access needs the own password confirmed in the last 15 minutes, so a stranger at an open screen
-// hands out none. Confirmed before the form is filled in, as confirming reloads the page...
+// hands out none. Confirmed before the form is filled in, as confirming reloads the page and would lose what was typed.
 export function AccessConfirmation({ confirmation }: { confirmation: AuthenticationConfirmation }) {
     const { errors } = usePage().props;
 

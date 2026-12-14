@@ -31,7 +31,7 @@ struct LinkInvalid {
     minutes: u64,
 }
 
-// Only the account that asked confirms, signed in: the mailbox alone isn't enough...
+// Only the account that asked confirms, signed in: the mailbox alone isn't enough.
 pub async fn edit(
     Authenticated(me): Authenticated<User>,
     user: User,
@@ -58,7 +58,7 @@ pub async fn update(
     Query(Link { email }): Query<Link>,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    // A link that expired while its page stood open, or isn't this account's, gets the page that says so...
+    // A link that expired while its page stood open, or isn't this account's, gets the page that says so.
     if !request.has_valid_signature() || user.id != me.id {
         return Ok(Redirect::to(request.uri().to_string()));
     }

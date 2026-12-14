@@ -18,7 +18,7 @@ function layOver(lower: Translations, upper: Translations): Translations {
 }
 
 // The translations the server shares, read from the same lang/ files: each group with the same group of every text
-// set laid over it, as the default build, which has all its features, loads them...
+// set laid over it, as the default build, which has all its features, loads them.
 function translations(locale: string): Translations {
     const groups: Record<string, Translations> = {};
     const name = (path: string) => path.slice(path.lastIndexOf('/') + 1, -'.json'.length);

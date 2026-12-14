@@ -3,7 +3,7 @@ import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 
 // The package draws the frame of a page for guests itself; the app's sidebar around it would offer a signed-out
-// visitor an empty navigation...
+// visitor an empty navigation.
 const guestPages = globSync('resources/js/pages/vendor/authentication/*.tsx')
     .filter((path) => readFileSync(path, 'utf8').includes('<GuestFrame'))
     .map((path) => path.replace(/^resources\/js\/pages\//, '').replace(/\.tsx$/, ''));

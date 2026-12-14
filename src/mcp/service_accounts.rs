@@ -319,7 +319,7 @@ impl Tool<Actor> for Delete {
         Box::pin(async move {
             let me = &acting(me, request);
             let account = chosen(me, &input).await?;
-            // A token can't end the account it acts as: that would leave nobody to see why it stopped...
+            // A token can't end the account it acts as: that would leave nobody to see why it stopped.
             if matches!(me.holder(), Actor::Service(acting) if acting.id == account.id) {
                 invalid!(service_account => trans("validation.service_account_delete_self"));
             }

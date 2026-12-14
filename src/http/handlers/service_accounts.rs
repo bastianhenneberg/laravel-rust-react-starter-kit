@@ -228,7 +228,7 @@ pub async fn edit(
 
     let access = Access::of(Some(&account), &catalog).await?;
     let locked = !may_change(&me, &account).await?;
-    // Only who may use MCP themselves makes a token or a client for it, which would be a way around that right...
+    // Only who may use MCP themselves makes a token or a client for it, which would be a way around that right.
     let may_make = !locked && me.may_use_mcp().await?;
     let edited = EditedAccount {
         lacking: held_beyond(&me, &account)

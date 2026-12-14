@@ -279,7 +279,7 @@ impl AuthenticationGet {
     async fn run(_: &Actor, _: Value) -> laravel::Result<Value> {
         Ok(json!({
             "settings": Methods::current().await?,
-            // While mail doesn't go out, resetting and registering are off, whatever the settings say...
+            // While mail doesn't go out, resetting and registering are off, whatever the settings say.
             "in_effect": Methods::in_effect().await?,
             "mail": {
                 "state": MailStatus::current().await?,
@@ -337,7 +337,7 @@ impl AuthenticationUpdate {
     }
 
     // A change that opens something needs the super admin's confirmation in the browser, which a token has none of:
-    // a stolen token must not lower the protection of every account...
+    // a stolen token must not lower the protection of every account.
     async fn run(_: &Actor, input: Value) -> laravel::Result<Value> {
         let changed: ChangedMethods = arguments(input).await?;
         let mut methods = Methods::current().await?;
@@ -384,7 +384,7 @@ impl TestMailSend {
 
     async fn run(me: &Actor, _: Value) -> laravel::Result<Value> {
         // A refused email is the test's answer, not the tool's failure: as an error, the call would be rolled back
-        // and with it the mark that sending email doesn't work, and the attempt against the limit...
+        // and with it the mark that sending email doesn't work, and the attempt against the limit.
         let Actor::User(me) = me else {
             invalid!(mail => trans("mcp.test_mail.no_inbox"));
         };

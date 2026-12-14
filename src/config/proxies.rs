@@ -51,7 +51,7 @@ impl FromStr for TrustedProxies {
             })
             .collect::<Result<_, _>>()?;
 
-        // Trusting no proxy would leave every visitor behind nginx with nginx's address, sharing one budget per IP...
+        // Trusting no proxy would leave every visitor behind nginx with nginx's address, sharing one budget per IP.
         Ok(if proxies.is_empty() {
             Self::loopback()
         } else {

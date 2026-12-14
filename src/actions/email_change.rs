@@ -53,7 +53,7 @@ pub async fn request(
         invalid!(email => trans("validation.authentication_confirm_first"));
     };
 
-    // A link that can't go out would leave the address waiting for ever...
+    // A link that can't go out would leave the address waiting for ever.
     let mail_works = MailStatus::current().await?.is_working();
     if !Methods::in_effect().await?.email_verification() || !mail_works {
         let from = user.email.clone();
@@ -92,7 +92,7 @@ pub async fn resend(user: &User) -> laravel::Result<()> {
     let Some(email) = user.pending_email.as_deref() else {
         invalid!(pending_email => trans("app.email_change.nothing_pending"));
     };
-    // Under the buttons that resend, where the profile shows it...
+    // Named under `pending_email`: the profile shows it beneath the buttons that resend.
     if let Some(wait) = mail_throttled(user).await? {
         invalid!(pending_email => wait);
     }
@@ -126,7 +126,7 @@ pub async fn confirm(user: &User, email: &str) -> laravel::Result<()> {
     }
 
     // Decided in one statement, so a link for an older address, a second click or an account taking the address
-    // in between all change nothing; two accounts confirming at once leave it to the unique index...
+    // in between all change nothing; two accounts confirming at once leave it to the unique index.
     let now = laravel::now();
     db::transaction(async |_| {
         let moved = db::query!(
@@ -206,7 +206,7 @@ async fn mail_throttled(user: &User) -> laravel::Result<Option<String>> {
 }
 
 // The address of another account gets a note rather than a link, in its owner's language, so asking never tells
-// whether it is taken...
+// whether it is taken.
 async fn send_link(user: &User, email: &str) -> laravel::Result<()> {
     if let Some(owner) = User::query().filter(User::email.eq(email)).first().await? {
         return in_locale_of(

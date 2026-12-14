@@ -11,7 +11,7 @@ import { type BreadcrumbItem as BreadcrumbItemType } from '@/types';
 import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
 
-// The header band cannot grow, so on phones only the current page is shown instead of wrapping...
+// The header band cannot grow, so on phones only the current page is shown instead of wrapping.
 export function Breadcrumbs({ breadcrumbs }: { breadcrumbs: BreadcrumbItemType[] }) {
     const { t } = useTranslation();
 

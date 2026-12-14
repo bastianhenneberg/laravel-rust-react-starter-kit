@@ -44,7 +44,7 @@ impl HasPermissions for ServiceAccount {
         self.id
     }
 
-    // So that only a super admin changes an account that may act as one, as for users...
+    // So that only a super admin changes an account that may act as one, as for users.
     fn is_super_admin(&self) -> bool {
         self.may_act_as_super_admin
     }

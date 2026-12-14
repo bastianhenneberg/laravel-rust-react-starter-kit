@@ -26,7 +26,7 @@ pub struct NewMcpToken {
     pub name: String,
     #[validate(invalid = "Choose a lifetime the application allows.")]
     pub expires_in_days: Lifetime,
-    // Required: left out, a token would quietly be allowed to write...
+    // Required: left out, a token would quietly be allowed to write.
     pub access: Access,
     #[validate(distinct, max_items(10))]
     pub areas: Option<Vec<String>>,
@@ -112,7 +112,7 @@ impl std::fmt::Debug for Shown {
     }
 }
 
-// A token opens the account to whatever holds it, so a stranger at an open screen must not get one...
+// A token opens the account to whatever holds it, so a stranger at an open screen must not get one.
 pub async fn store(
     Authenticated(me): Authenticated<User>,
     input: ValidRequest<NewMcpToken>,
@@ -147,7 +147,7 @@ pub fn show_once(issued: NewAccessToken) -> laravel::Result<()> {
     Toast::success("app.mcp_tokens.created").flash()
 }
 
-// Someone else's token is none of your business, nor whether it exists...
+// Someone else's token is none of your business, nor whether it exists.
 pub async fn destroy(Authenticated(me): Authenticated<User>, token: ApiToken) -> laravel::Result<Redirect> {
     laravel::abort_unless(token.is_held_by(&me), 404)?;
 

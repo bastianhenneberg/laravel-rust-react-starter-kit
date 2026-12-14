@@ -181,7 +181,7 @@ pub async fn with_notes() -> laravel::Result<()> {
 pub async fn note_keeper() -> laravel::Result<User> {
     let user = User::factory().create().await?;
     user.give_permission(&MANAGE_NOTES).await?;
-    // Last, since granting reads which modules are on, and the test would remember that from before...
+    // Last, since granting reads which modules are on, and the test would remember that from before.
     with_notes().await?;
 
     Ok(user)

@@ -48,7 +48,7 @@ fn is_layout(character: char) -> bool {
 }
 
 // The zero width joiner and non-joiner are format characters too, yet Persian and Indic names and emoji need them, as
-// Unicode's identifiers (UAX #31) allow them...
+// Unicode's identifiers (UAX #31) allow them.
 fn is_unprintable(character: char) -> bool {
     character.is_control()
         || (get_general_category(character) == GeneralCategory::Format && !matches!(character, '\u{200C}' | '\u{200D}'))

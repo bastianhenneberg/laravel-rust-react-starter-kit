@@ -21,7 +21,7 @@ use crate::models::User;
 ///
 /// Only a request with a started session and without a bearer token makes one, so neither an MCP request nor a route
 /// that also takes tokens gets one, cookie or not. And only the request: [`Authenticated`] anyone can build from a
-/// user, this not, so no code can pass a person off as being at the browser...
+/// user, this not, so no code can pass a person off as being at the browser.
 ///
 /// ```compile_fail,E0603
 /// # use app::actions::through::Browser;

@@ -161,7 +161,7 @@ function ServiceAccountClients({ section, description }: { section: AccountClien
 function CreateDialog({ action, open, onClose }: { action: string; open: boolean; onClose: () => void }) {
     const { t } = useTranslation();
     const form = useForm({ name: '' });
-    // Giving access asks for a confirmation the page's top holds, which the server names when it's missing...
+    // Giving access asks for a confirmation the page's top holds, which the server names when it's missing.
     const confirmation = (form.errors as Record<string, string | undefined>).confirmation;
 
     function close() {

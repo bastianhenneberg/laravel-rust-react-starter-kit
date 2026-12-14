@@ -30,7 +30,7 @@ describe('plural messages', () => {
     });
 
     it('chooses a message from a fallback by the rules of its own language', () => {
-        // French counts 0 as one, English as other...
+        // French counts 0 as one, English as other: an English text on a French page is still counted the English way.
         expect(plural('app.fallback', 'fr', 0)).toBe('0 files');
         expect(plural('app.codes', 'fr', 0, { name: 'Ada' })).toBe('0 code for Ada');
     });

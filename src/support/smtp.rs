@@ -61,7 +61,7 @@ impl SmtpTransport {
         let parameters = TlsParameters::new(settings.host.clone())?;
         let tls = match settings.scheme {
             Scheme::Smtps => Tls::Wrapper(parameters),
-            // A password must never cross the wire in plain text, so with one STARTTLS is a must...
+            // A password must never cross the wire in plain text, so with one STARTTLS is a must.
             Scheme::Smtp if credentials.is_some() => Tls::Required(parameters),
             Scheme::Smtp => Tls::Opportunistic(parameters),
         };
@@ -78,7 +78,7 @@ impl SmtpTransport {
 
     // Everything up to the server's acceptance runs under one timeout. Giving up before the final "." drops the
     // connection, so the server never sees a complete email and a retry can't deliver it twice. Only a timeout
-    // between the "." and the server's 250 stays ambiguous, as it does for every SMTP client (RFC 1047)...
+    // between the "." and the server's 250 stays ambiguous, as it does for every SMTP client (RFC 1047).
     async fn deliver(&self, envelope: &Envelope, message: &[u8]) -> Result<AsyncSmtpConnection, SmtpError> {
         let wrapper = match &self.tls {
             Tls::Wrapper(parameters) => Some(parameters.clone()),
@@ -125,7 +125,7 @@ impl Transport for SmtpTransport {
             .context("the SMTP server didn't accept the email")?;
 
         // The email is accepted; a server that then ignores QUIT must neither fail it, keep the socket, nor hold
-        // the job until the worker gives up and retries it...
+        // the job until the worker gives up and retries it.
         let _ = tokio::time::timeout(QUIT_TIMEOUT, connection.quit()).await;
 
         Ok(SentMessage::new(email.id()))
@@ -139,7 +139,7 @@ impl Settings {
             Scheme::Smtp => 587,
             Scheme::Smtps => 465,
         };
-        // One without the other is a typo; sending without a login would only surface as "relay denied" later...
+        // One without the other is a typo; sending without a login would only surface as "relay denied" later.
         let login = match (env.get("MAIL_USERNAME"), env.get("MAIL_PASSWORD")) {
             (Some(username), Some(password)) => Some(Login { username, password }),
             (Some(_), None) => {
@@ -167,7 +167,7 @@ impl Settings {
 
 /// `MAIL_TIMEOUT` in whole seconds. The framework's mail delivery job runs under the queue worker's fixed
 /// 60-second limit; past it the worker retries a send that may already be accepted. With 50 seconds for the
-/// exchange and one for QUIT, the email is settled well before that...
+/// exchange and one for QUIT, the email is settled well before that.
 struct MailTimeout(Duration);
 
 impl FromStr for MailTimeout {

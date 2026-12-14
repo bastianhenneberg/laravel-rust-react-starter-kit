@@ -5,7 +5,7 @@ import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon
 import * as React from 'react';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
-// shadcn takes the color scheme from next-themes; here it is the user's own appearance setting...
+// shadcn takes the color scheme from next-themes; here it is the user's own appearance setting.
 const Toaster = ({ ...props }: ToasterProps) => {
     const { auth, dir } = usePage().props;
 

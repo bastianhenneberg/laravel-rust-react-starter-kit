@@ -15,7 +15,7 @@ use serde_json::Value;
 pub async fn update_by_token(me: &impl HasPermissions, role: &mut Role, input: Value) -> laravel::Result<()> {
     let changes: RoleChanges = arguments(input).await?;
 
-    // Boxed, as the package's saves are large futures to keep inside this one...
+    // Boxed, as the package's saves are large futures to keep inside this one.
     Box::pin(role.change_as_checking(me, &changes, held_by_nobody)).await
 }
 

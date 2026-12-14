@@ -102,7 +102,7 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
         expect(screen.queryByRole('button', { name: t('save') })).toBeNull();
         expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
         expect(screen.getByRole('textbox', { name: t('name') }).closest('fieldset')?.disabled).toBe(true);
-        // ...nor is offered a token they can't make...
+        // ...nor is offered a token they can't make.
         expect(await screen.findByText(t('tokens_hint_locked'))).toBeTruthy();
         expect(screen.queryByText(t('tokens_hint'))).toBeNull();
     });
@@ -144,7 +144,7 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
     });
 
     it('confirms the password apart from the form, which sends none, and shows why a save was refused', async () => {
-        // As the server words it, in the language of the request...
+        // As the server words it, in the language of the request, so the page shows it as it comes.
         const refused = 'Confirm your password first.';
         setPage(locale, { errors: { confirmation: refused } });
         render(

@@ -99,7 +99,7 @@ impl HasApiTokens for Actor {
 
     async fn find_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
         // Asked only once a token works: from here on the request reads the switches, the API tokens' own among them,
-        // all with one query. Earlier, a request without a valid token would store their defaults...
+        // all with one query. Earlier, a request without a valid token would store their defaults.
         feature::all().await?;
 
         if let Some(user) = User::find_token_holder(kind, id).await? {

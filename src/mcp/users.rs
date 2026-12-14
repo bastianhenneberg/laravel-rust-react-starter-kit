@@ -262,7 +262,7 @@ impl Tool<Actor> for Create {
             };
             let through = Through::token(request, me.holder());
             let user = users::create(me, through, new).await?;
-            // A service account looks after nobody's sign-in: a person sends the link...
+            // A service account looks after nobody's sign-in: a person sends the link.
             let message = match me.holder() {
                 Actor::User(_) => {
                     let passwords = request.extract::<Passwords<User>>().await?;
@@ -312,8 +312,8 @@ impl Tool<Actor> for Update {
                 roles: account.roles,
                 permissions: account.permissions,
             };
-            // A token switches nobody on, so the account is never handed over through a link here...
-            // ...and never moved: a token changes no address.
+            // A token switches nobody on, so the account is never handed over through a link here, and never moved:
+            // a token changes no address.
             let _ = users::update(me, Through::token(request, me.holder()), &mut user, changes).await?;
 
             Ok(json!({ "message": trans("app.users.saved"), "user": described(me, &user).await? }))
@@ -466,7 +466,7 @@ impl Tool<Actor> for SecurityLogAll {
         }))
     }
 
-    // As the user list: an account `me` may not see is not found, and the super admins' entries stay hidden...
+    // As the user list: an account `me` may not see is not found, and the super admins' entries stay hidden.
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let me = &acting(me, request);
