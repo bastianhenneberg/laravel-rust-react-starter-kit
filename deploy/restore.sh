@@ -69,6 +69,8 @@ echo "== database"
     echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
     pg_restore --no-owner --file=- "$restored_dump"
 } | runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" >/dev/null
+# A database made anew by hand, as after losing it, lets every role connect until this, as add-app.sh closes it.
+in_postgres "REVOKE CONNECT ON DATABASE \"$user\" FROM PUBLIC" >/dev/null
 
 if [[ -n ${restored_tenants:-} ]]; then
     echo "== tenants' databases"
@@ -78,8 +80,9 @@ if [[ -n ${restored_tenants:-} ]]; then
         database=$(basename "$dump" .dump)
         # Each tenant's database is its role's, named alike (laravel-rust-tenants).
         if [[ -z $(in_postgres "SELECT 1 FROM pg_roles WHERE rolname = '$database'") ]]; then
-            grep -F "CREATE ROLE \"$database\" " "$restored_tenants/roles.sql" | runuser -u postgres -- psql --quiet \
-                --set ON_ERROR_STOP=1 postgres >/dev/null
+            # A name of a to z, 0 to 9 and _ stands bare, one with a - in quotes.
+            grep -E "^CREATE ROLE \"?$database\"? " "$restored_tenants/roles.sql" | runuser -u postgres -- psql \
+                --quiet --set ON_ERROR_STOP=1 postgres >/dev/null
         fi
         if [[ -z $(in_postgres "SELECT 1 FROM pg_database WHERE datname = '$database'") ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null

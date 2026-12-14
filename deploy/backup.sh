@@ -35,8 +35,9 @@ if [[ ${APP_TENANCY:-0} == 1 ]]; then
     # The tenants' roles with their password verifiers, for a server that has none of them yet: only root may read the
     # file, and it goes once it is in the encrypted repository, also when the backup fails.
     trap 'rm -f -- "$tenants/roles.sql" "$tenants.new/roles.sql"' EXIT
-    (umask 077 && in_postgres "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT NOREPLICATION
-        NOBYPASSRLS PASSWORD %L;', rolname, rolpassword) FROM pg_authid
+    # One line each, which restore.sh finds by its name.
+    (umask 077 && in_postgres "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT '
+        'NOREPLICATION NOBYPASSRLS PASSWORD %L;', rolname, rolpassword) FROM pg_authid
         WHERE rolname LIKE '${user}\_%' AND rolname <> '${user}__provisioner' ORDER BY rolname" > "$tenants.new/roles.sql")
     # Each dump is consistent in itself; they are taken one after another, not at one moment across all databases.
     count=0

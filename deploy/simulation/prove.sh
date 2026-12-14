@@ -262,12 +262,12 @@ check_tenants_backed_up_and_restored() {
     vps sh -c "openssl rand -base64 32 > /etc/$tenants/restic-password && chmod 600 /etc/$tenants/restic-password"
     vps sh -c "printf 'RESTIC_REPOSITORY=sftp:storagebox:$tenants\nRESTIC_PASSWORD_FILE=/etc/$tenants/restic-password\n' > /etc/$tenants/backup.env && chmod 600 /etc/$tenants/backup.env"
     vps sh -c "set -a; . /etc/$tenants/backup.env; restic init" > /dev/null
-    as_tenants tenants:create gamma --name Gamma | tail -1
+    as_tenants tenants:create gamma --name Gamma 2>&1 | tail -1
     in_database "${tenants}_acme" "INSERT INTO deploy_probes (note) VALUES ('acme before')" > /dev/null
     in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta before')" > /dev/null
     before=$(tenants_state)
     vps systemctl start "$tenants-backup.service"
-    listed=$(vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE; restic ls latest /var/backups/$tenants")
+    listed=$(vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE; restic ls --recursive latest /var/backups/$tenants")
     for slug in acme beta gamma; do
         grep -q "/tenants/${tenants}_$slug.dump$" <<< "$listed" || fail "the backup has no database of tenant $slug"
     done
@@ -279,7 +279,7 @@ check_tenants_backed_up_and_restored() {
     echo "   the disaster: acme's row changed, beta's database and role dropped, a tenant delta made after the backup"
     in_database "${tenants}_acme" "UPDATE deploy_probes SET note = 'acme changed'" > /dev/null
     vps runuser -u postgres -- psql -q -c "DROP DATABASE ${tenants}_beta WITH (FORCE)" -c "DROP ROLE ${tenants}_beta"
-    as_tenants tenants:create delta --name Delta | tail -1
+    as_tenants tenants:create delta --name Delta 2>&1 | tail -1
     vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
         fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
     grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
@@ -859,7 +859,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     deploy tenancy "$tenants"
     [[ $(status /up "$tenants_domain") == 200 ]] || fail "/up of $tenants"
 
-    as_tenants tenants:create acme --name Acme --admin "boss@acme.test" | tail -1
+    as_tenants tenants:create acme --name Acme --admin "boss@acme.test" 2>&1 | tail -2
     [[ $(status /login "acme.$tenants_domain") == 200 ]] || fail "the login page of tenant acme"
     show client sh -c "openssl s_client -connect acme.$tenants_domain:443 -servername acme.$tenants_domain </dev/null 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
     if https -s -o /dev/null "https://nobody.$tenants_domain/up" 2>/dev/null; then fail "a subdomain no tenant has got a certificate"; fi
@@ -868,18 +868,18 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     mail_of() { client sh -c "curl -s 'http://mailpit:8025/api/v1/search?query=to:$1' | jq -r '.messages[0].ID // empty'"; }
     for _ in $(seq 120); do [[ -n $(mail_of boss@acme.test) ]] && break; sleep 1; done
     [[ -n $(mail_of boss@acme.test) ]] || fail "the mail with the first password's link did not arrive: tenants:work"
-    link=$(client sh -c "curl -s http://mailpit:8025/api/v1/message/$(mail_of boss@acme.test) | jq -r .Text" | grep -o "https://[^ ]*" | head -1)
-    [[ $link == "https://acme.$tenants_domain/"* ]] || fail "the first password's link points to ${link%%\?*}"
+    link=$(client sh -c "curl -s http://mailpit:8025/api/v1/message/$(mail_of boss@acme.test) | jq -r .Text" | grep -o "https://[^ ]*/reset-password[^ ]*" | head -1)
+    [[ $link == "https://acme.$tenants_domain/reset-password#"* ]] || fail "the first password's link points to ${link%%#*}"
     echo "2. tenant acme: a certificate on demand, its admin in its own database, the mail sent by its worker, the link"
-    echo "   at its host (${link%%/reset*}/…); a subdomain no tenant has: no TLS handshake"
+    echo "   at its host (${link%%#*}); a subdomain no tenant has: no TLS handshake"
 
     as_tenants tenants:domains:add acme shop.kunde.test > "$SIM_WORK/domain.txt"
     token=$(grep -oP 'with the value `\K[^`]+' "$SIM_WORK/domain.txt")
     [[ -n $token ]] || fail "tenants:domains:add named no record: $(cat "$SIM_WORK/domain.txt")"
     if https -s -o /dev/null https://shop.kunde.test/up 2>/dev/null; then fail "a domain DNS didn't prove got a certificate"; fi
     write_zones "$(vps_address)" "_tenancy.shop 60 IN TXT \"$token\""
-    for _ in $(seq 20); do as_tenants tenants:domains:check --host shop.kunde.test | grep -q 'shows its record' && break; sleep 1; done
-    as_tenants tenants:domains:primary shop.kunde.test | tail -1
+    for _ in $(seq 20); do as_tenants tenants:domains:check --host shop.kunde.test 2>&1 | grep -q 'shows its record' && break; sleep 1; done
+    as_tenants tenants:domains:primary shop.kunde.test 2>&1 | tail -1
     [[ $(status /login shop.kunde.test) == 200 ]] || fail "the login page at shop.kunde.test"
     moved=$(https -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://acme.$tenants_domain/login")
     [[ $moved == "308 https://shop.kunde.test/login" ]] || fail "acme's subdomain after the primary changed: $moved"
@@ -889,7 +889,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     check_tls_ask_walls
     echo "5. what add-app.sh refuses beside an app with tenants:"
     check_second_tenancy_app_refused
-    as_tenants tenants:create beta --name Beta | tail -1
+    as_tenants tenants:create beta --name Beta 2>&1 | tail -1
     echo "6. the tenants' databases:"
     check_tenants_kept_apart
 
