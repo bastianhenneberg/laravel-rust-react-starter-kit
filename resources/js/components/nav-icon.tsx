@@ -1,11 +1,8 @@
 import {
     Activity,
     Bot,
-    Briefcase,
-    Contact,
     History,
     KeyRound,
-    LayoutGrid,
     type LucideIcon,
     type LucideProps,
     Mail,
@@ -24,11 +21,8 @@ import { type NavIcon as Name } from '@/wayfinder/pages';
 const icons: Record<Name, LucideIcon> = {
     activity: Activity,
     bot: Bot,
-    briefcase: Briefcase,
-    contact: Contact,
     history: History,
     'key-round': KeyRound,
-    'layout-grid': LayoutGrid,
     mail: Mail,
     'notebook-pen': NotebookPen,
     palette: Palette,

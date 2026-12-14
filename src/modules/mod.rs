@@ -72,11 +72,8 @@ pub async fn landing(user: &User) -> laravel::Result<Option<&'static Module>> {
 pub enum NavIcon {
     Activity,
     Bot,
-    Briefcase,
-    Contact,
     History,
     KeyRound,
-    LayoutGrid,
     Mail,
     NotebookPen,
     Palette,

@@ -10,7 +10,7 @@ it.each(locales)('shows the menu with its tooltips, folded or not (%s)', (locale
     for (const sidebar_open of [true, false]) {
         setPage(locale, {
             auth: { user: { name: 'Ada', email: 'ada@example.com', avatar: null } },
-            navigation: [{ title: 'Dashboard', href: '/dashboard', icon: 'layout-grid' }],
+            navigation: [{ title: 'Dashboard', href: '/dashboard', icon: 'users' }],
             administration: null,
             sidebar_open,
             module_links: [],
