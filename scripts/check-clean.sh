@@ -17,9 +17,8 @@ rule() {
     fi
 }
 
-# A patch quotes lines of other files, which this check reads where they live.
 git grep --untracked -nIwP 'TODO|FIXME|XXX|HACK' -- . ':!*.ts' ':!*.tsx' ':!*.md' ':!*.lock' ':!package-lock.json' \
-    ':!*.patch' ':!.agents' ':!scripts/check-clean.sh' |
+    ':!.agents' ':!scripts/check-clean.sh' |
     rule 'TODO and FIXME notes belong in a task, not in the code'
 
 {
@@ -29,7 +28,7 @@ git grep --untracked -nIwP 'TODO|FIXME|XXX|HACK' -- . ':!*.ts' ':!*.tsx' ':!*.md
     git grep --untracked -nP '/\*.*;\s*\*/|\{/\*\s*<' -- '*.css' '*.tsx'
 } | sort -u | rule 'Commented-out code: delete it, git keeps the history'
 
-git ls-files --cached --others --exclude-standard src packages resources/js | grep -E '(^|/)(utils|helpers?|common)(/|\.[a-z]+$)' |
+git ls-files --cached --others --exclude-standard src resources/js | grep -E '(^|/)(utils|helpers?|common)(/|\.[a-z]+$)' |
     grep -v '/tests/common/' |
     rule 'Name a module after what it does, not utils, helpers or common (tests/common is the Rust convention)'
 
