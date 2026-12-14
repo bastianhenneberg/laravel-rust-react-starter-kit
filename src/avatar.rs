@@ -10,7 +10,8 @@ use laravel::db;
 use laravel::model::update;
 use laravel::prelude::*;
 use laravel::queue::{Queueable, job};
-use laravel::{storage, str};
+use laravel::storage;
+use laravel_rust_support::random_token;
 use serde::{Serialize, Serializer};
 
 use crate::http::handlers::avatars;
@@ -60,7 +61,7 @@ fn draw(upload: &[u8]) -> Option<Vec<u8>> {
 
 /// Gives the user a new picture. Should saving it on the user fail, its file goes again and the old picture stays.
 pub async fn replace(user: &mut User, picture: Vec<u8>) -> laravel::Result<()> {
-    let name = format!("{}.webp", str::random(40));
+    let name = format!("{}.webp", random_token(40)?);
     storage::put(&path(&name), picture).await?;
 
     let old = match swap(user, Some(name.clone())).await {

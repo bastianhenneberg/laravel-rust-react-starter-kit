@@ -254,7 +254,7 @@ pub async fn with_second_factor(user: &User) -> laravel::Result<()> {
 /// When it can't be stored.
 pub async fn with_passkey(user: &User, name: &str) -> laravel::Result<i64> {
     let now = laravel::now();
-    let credential_hash = laravel::str::random(64);
+    let credential_hash = laravel_rust_support::random_token(64)?;
     let id = db::query!(
         "INSERT INTO authentication_passkeys (user_id, credential_hash, passkey, counter, name, discoverable, created_at)
             VALUES ({user.id}, {credential_hash}, {PASSKEY}, 0, {name}, true, {now}) RETURNING id"

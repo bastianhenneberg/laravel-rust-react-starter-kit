@@ -10,6 +10,7 @@ use laravel::prelude::*;
 use laravel_rust_authentication::ManageProof;
 use laravel_rust_authentication::passwords::{self, FirstPasswordLink};
 use laravel_rust_localization::in_locale_of;
+use laravel_rust_support::random_token;
 
 use crate::mail::{LINK_MINUTES, SetPassword};
 use crate::models::User;
@@ -48,7 +49,7 @@ pub async fn prune_unconfirmed() -> laravel::Result<u64> {
 /// no MCP tokens to end: a sign-up nobody confirmed stays switched off until now, so it never signed in.
 pub async fn discard_password(user: &mut User) -> laravel::Result<()> {
     update!(user {
-        password: unusable_password()
+        password: unusable_password()?
     })
     .await?;
     laravel_rust_authentication::revoke_everything(&*user).await
@@ -57,8 +58,8 @@ pub async fn discard_password(user: &mut User) -> laravel::Result<()> {
 /// A stored password no password matches, for an account whose owner chooses theirs through a link. It isn't a
 /// bcrypt hash, which the framework's checks never accept and sign-in answers in the same time, so making it costs no
 /// hashing. The random part keeps two of them apart, like two hashes.
-pub fn unusable_password() -> PasswordHash {
-    PasswordHash::from(format!("!{}", laravel::str::random(40)))
+pub fn unusable_password() -> laravel::Result<PasswordHash> {
+    Ok(PasswordHash::from(format!("!{}", random_token(40)?)))
 }
 
 /// Sends the proof's target, a switched on account, a link to choose its password, which also confirms its address:

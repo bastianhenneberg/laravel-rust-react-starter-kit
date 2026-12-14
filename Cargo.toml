@@ -71,6 +71,9 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # Reads TRUSTED_PROXIES with the parser the framework itself uses (MIT/Apache-2.0, already in the tree through it).
 ipnet = "2.12"
 laravel-rust-localization = "0.5.3"
+# Random names and secrets that fail as an error, where the framework's `str::random` panics without randomness, the
+# kit author's crate (MIT, already in the tree through every package).
+laravel-rust-support = "0.1.2"
 laravel-rust-api-tokens = { version = "0.6.2", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
 laravel-rust-authentication = { version = "0.15.0", default-features = false, features = ["ui"] }

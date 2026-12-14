@@ -74,10 +74,11 @@ async fn recording() -> laravel::Result<()> {
 /// An open error group, as the monitor writes it when a request fails.
 async fn failing(origin: &str) -> laravel::Result<i64> {
     let now = laravel::now().timestamp();
+    let fingerprint = laravel_rust_support::random_token(64)?;
     db::table("monitor_issues")
         .insert_get_id(
             values! {
-                kind: "request", fingerprint: laravel::str::random(64), exception_type: "std::io::Error",
+                kind: "request", fingerprint: fingerprint, exception_type: "std::io::Error",
                 code_location: "src/http/handlers/users.rs:84", message: "order ? not found", method: "GET",
                 origin: origin, occurrences: 3, first_seen_at: now, last_seen_at: now,
             },
@@ -89,10 +90,11 @@ async fn failing(origin: &str) -> laravel::Result<i64> {
 /// A scheduled task's sign of life, as the scheduler reports it, such as of a task the schedule no longer has.
 async fn task_sign_of_life(name: &str) -> laravel::Result<i64> {
     let now = laravel::now().timestamp();
+    let fingerprint = laravel_rust_support::random_token(64)?;
     db::table("monitor_heartbeats")
         .insert_get_id(
             values! {
-                kind: "task", fingerprint: laravel::str::random(64), name: name, expression: "0 3 * * *",
+                kind: "task", fingerprint: fingerprint, name: name, expression: "0 3 * * *",
                 last_seen_at: now, due_at: now,
             },
             "id",

@@ -182,7 +182,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
             is_active: true,
             // Until its owner chooses, the account speaks its creator's language...
             mail_locale: StoredLocale::offered(&locale().tag()),
-            password: registration::unusable_password(),
+            password: registration::unusable_password()?,
         })
         .await?;
 
@@ -214,7 +214,7 @@ pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperA
         is_active: true,
         is_super_admin: true,
         mail_locale: StoredLocale::offered(&locale().tag()),
-        password: registration::unusable_password(),
+        password: registration::unusable_password()?,
     })
     .await
     .or_else(email_taken_meanwhile)

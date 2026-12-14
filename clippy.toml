@@ -1,2 +1,5 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+disallowed-methods = [
+    { path = "laravel::str::random", reason = "it panics when the system has no randomness to give: `laravel_rust_support::random_token` fails as an error instead" },
+]

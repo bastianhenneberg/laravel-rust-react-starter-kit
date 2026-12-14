@@ -3399,6 +3399,7 @@ dependencies = [
  "laravel-rust-permissions",
  "laravel-rust-react-starter-kit",
  "laravel-rust-security-headers",
+ "laravel-rust-support",
  "laravel-rust-wayfinder",
  "lettre",
  "mimalloc",
