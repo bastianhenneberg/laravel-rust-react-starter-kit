@@ -393,7 +393,9 @@ app run while the other answers without a single error. Adding an app reloads Ca
 running `add-app.sh` or `setup-server.sh` again, with nothing to change, leaves Caddy alone, and the other app answers
 without an error meanwhile. `add-app.sh` refuses a domain or port taken twice, an invalid or taken name and a Caddy site
 Caddy doesn't read, and then leaves nothing of the app behind; if it stops later, the new Caddy site goes again. Caddy's
-admin API has no port, and only root reaches its socket. The log is in `$SIM_WORK/proof.log`.
+admin API has no port, and only root reaches its socket. A host no app serves gets 421 over HTTP and over an app's TLS
+connection, as does one app's host over the other's, and a name no app has gets no TLS handshake. The log is in
+`$SIM_WORK/proof.log`.
 
 Only in the simulation, unlike on the server:
 
@@ -419,6 +421,7 @@ management") and the documentation of each tool.
 | PostgreSQL on the same server, signed in over the Unix socket (peer) | One machine is enough for a small server. Peer authentication needs no password that could lie around and leak, and the database can't be reached from outside. | PostgreSQL docs "Peer Authentication", BSI SYS.1.3 |
 | Caddy from the official repository, certificates over HTTP-01 | Fetches and renews Let's Encrypt certificates itself, speaks HTTP/2 and HTTP/3. There is no Certbot cron to forget. | caddyserver.com/docs/install, …/automatic-https |
 | Caddy's admin API only on a Unix socket in `/run/caddy` (folder 0700, socket 0600, both Caddy's user's) | A new app joins with a reload of Caddy without the others losing a request: on a real server, a restart left every app unreachable for some 5 seconds, while a reload cost at most a request arriving at the very moment of the switch. Runs that change nothing don't reload at all: `caddy reload` without `--force` compares with the configuration Caddy runs, where `systemctl reload caddy` would force it. On a port the API would be open to every local user, who could reroute traffic with it; only Caddy and root reach the socket. | caddyserver.com/docs/caddyfile/options#admin, caddyserver.com/docs/command-line#caddy-reload, systemd.exec(5) `RuntimeDirectory` |
+| Caddy answers 421 for a host no app serves, and for one app's host over another's TLS connection | Without a site for it, Caddy answered such a request with an empty 200, which looks like a working page to monitors and scanners. 421 Misdirected Request says the request reached a server that doesn't answer for that host, and a client may retry over a connection of its own. A name no app has gets no certificate and fails at the TLS handshake. `default_sni` stays off: a client without SNI would get an app's certificate. | RFC 9110 §7.4 and §15.5.20, caddyserver.com/docs/caddyfile/options#strict-sni-host, …/caddyfile/concepts#addresses |
 | Security headers come from the app, not from Caddy | One place for CSP with nonce, HSTS and the rest, the same in development and production, with tests in the app. | OWASP Secure Headers Project |
 | Tokens blanked in the access log | Reset links and signed links are credentials and don't belong in logs. | OWASP Logging Cheat Sheet |
 | systemd services with a sandbox (`hardening.conf`) | Least privilege: the app may write only to `storage`, can't gain new rights and can't run anything it wrote itself. `systemd-analyze security` gives 1.2. | systemd.exec(5), BSI SYS.1.3 |

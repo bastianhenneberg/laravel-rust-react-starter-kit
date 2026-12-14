@@ -14,6 +14,9 @@ set -eu
 site=${SITE:-myapp.test}
 jar=/tmp/cookies-$site
 base=https://$site
+# What a browser asks for when it opens a page. The app tells a page from a script or an image by it: an account that
+# has to set up its second factor first is sent to that page, where anything else gets 403.
+page='Accept: text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
 curl() { command curl -sS --cacert /root/pebble-root.pem -c "$jar" -b "$jar" "$@"; }
 
 case $1 in
@@ -21,10 +24,10 @@ fresh)
     rm -f "$jar"
     ;;
 get)
-    curl -o /dev/null -w '%{http_code}\n' "$base$2"
+    curl -o /dev/null -w '%{http_code}\n' -H "$page" "$base$2"
     ;;
 where)
-    curl -o /dev/null -w '%{http_code} %{redirect_url}\n' "$base$2"
+    curl -o /dev/null -w '%{http_code} %{redirect_url}\n' -H "$page" "$base$2"
     ;;
 send)
     curl -o /dev/null "$base/login"

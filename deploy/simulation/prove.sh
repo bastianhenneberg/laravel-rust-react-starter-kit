@@ -130,6 +130,26 @@ check_log_keeps_no_secrets() {
     echo "   secrets in the URL, five spellings: blacked out in Caddy's access log"
 }
 
+# A host no app serves, over the TLS connection of one that is served or over plain HTTP, and one app's host over the
+# other's TLS connection: each gets 421 Misdirected Request, not an empty 200 and not the other app.
+check_misdirected_refused() {
+    local code
+    code=$(client curl -s -o /dev/null -w '%{http_code}' -H 'Host: foreign.test' "http://$domain/up" || true)
+    [[ $code == 421 ]] || fail "a foreign host over HTTP got $code, not 421"
+    for host in foreign.test "$second_domain"; do
+        code=$(https -s -o /dev/null -w '%{http_code}' -H "Host: $host" "https://$domain/up" || true)
+        [[ $code == 421 ]] || fail "$host over the TLS connection of $domain got $code, not 421"
+    done
+    if https -s -o /dev/null --connect-to "foreign.test:443:$domain:443" https://foreign.test/up 2>/dev/null; then
+        fail "Caddy finished a TLS handshake for a name no app has"
+    fi
+    code=$(client curl -s -o /dev/null -w '%{http_code}' "http://$domain/up" || true)
+    [[ $code == 308 && $(status /up) == 200 && $(status /up "$second_domain") == 200 ]] ||
+        fail "the apps' own hosts no longer answer as before"
+    echo "   a foreign host over HTTP and over an app's TLS connection, the other app's host over it: 421;"
+    echo "   a name no app has: no TLS handshake; the apps' own hosts: 308 to HTTPS, 200"
+}
+
 # The deploy key uploads, deploys and rolls back; a stolen one does nothing else.
 check_key_runs_nothing_else() {
     if as_deployer "$second" id >/dev/null 2>&1; then fail "the deploy key of $second runs a command of its choice"; fi
@@ -404,6 +424,7 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     step "1b. The second app beside it: $second on $second_domain ($(release v1))"
     deploy v1 "$second"
     [[ $(status /up "$second_domain") == 200 ]] || fail "/up of $second"
+    check_misdirected_refused
     show client sh -c "openssl s_client -connect $second_domain:443 -servername $second_domain </dev/null 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
     show vps ss -ltnH 'sport = :8000 or sport = :8001'
     echo "what one app may not do to the other:"

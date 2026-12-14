@@ -7,6 +7,11 @@
 	admin unix//run/caddy/admin.sock|0600
 	email {$ACME_EMAIL}
 	acme_ca {$ACME_CA}
+	# A request whose Host names another site than the TLS connection was made for gets 421 Misdirected Request: the
+	# certificate it came over isn't valid for the host it asks (RFC 9110, 7.4).
+	servers {
+		strict_sni_host on
+	}
 	# A request Caddy couldn't hand to its app, as while the app restarts, goes to this log rather than the site's
 	# access log, with its URI in full: the same filter as in deploy/app.caddy keeps secrets out of it.
 	log default {
@@ -17,3 +22,10 @@
 }
 
 import /etc/caddy/apps/*.caddy
+
+# A request for a host no app serves gets 421 Misdirected Request (RFC 9110, 15.5.20) instead of an empty 200. Sites
+# with a hostname come first, so this one only takes what none of them takes. It has no hostname of its own, so
+# Caddy fetches no certificate for it: a name no app has still fails at the TLS handshake.
+https://, http:// {
+	respond 421
+}
