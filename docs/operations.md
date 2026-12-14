@@ -46,7 +46,19 @@ resource policies.
 - HSTS goes out over HTTPS only: behind a proxy only when `TRUSTED_PROXIES` names it, and never in `local`.
 - Browsers report violations to `POST /csp-reports`; they appear as warnings in the log.
 - `CSP_REPORT_ONLY=true` reports without blocking, to try a changed policy before enforcing it.
+- `HSTS_MAX_AGE` (two years by default), `HSTS_INCLUDE_SUBDOMAINS` and `HSTS_PRELOAD` shape HSTS; preloading needs at
+  least a year and the subdomains, or the app doesn't start.
 - Sonner's stylesheet is allowed by its hash. If a Sonner update changes it, `sonner-csp.test.ts` fails.
+
+## OAuth for agents
+
+The OAuth server names itself by `APP_URL` (its issuer, RFC 8414): agents compare it with the address they reached,
+so `APP_URL` must be the public HTTPS address, as the proxy serves it, not the app's own port.
+
+Each address may send 30 requests a minute to the token and revocation endpoints, an IPv6 address by its /64. Agents
+that run on a provider's servers, such as a chat assistant's connectors, reach the app from a few addresses for all
+of its people; when they get `429`, raise the limit with `client_requests_per_minute` on the `OAuthServiceProvider`
+in `src/app.rs`.
 
 ## Deploying to a server
 
@@ -60,23 +72,3 @@ Console commands (`laravel …` or `cargo run -- …`) start the whole app, the 
 and `testing` it refuses the `memory` cache, since reset links and limits would then hold in one process only: in
 production set `CACHE_STORE=database` (or `redis`). A command that only writes or checks files, such as
 `wayfinder:generate --check` in CI, runs with `APP_ENV=testing`.
-
-## Moving an existing installation to the sign-in package
-
-Once, at the first deploy with `laravel-rust-authentication`; tell the users beforehand:
-
-- Everyone signs in once more; remembered browsers and old sessions no longer count.
-- Super admins and those who manage users without a second factor set it up first. Until then they reach only its
-  setup, password confirmation and sign-out, never a dead end.
-- Reset links sent before (`/reset-password/{token}`, valid at most 60 minutes) and confirmation links of unconfirmed
-  registrations (`/register/{user}/confirmation`) lead nowhere. Whoever just asked for one asks again.
-
-## Developer tools switch (laravel-rust-devtools 0.5)
-
-The switch on the modules page (Super admin → Modules → Developer tools) now turns the developer tools off for
-everyone, on the application's machine and behind a proxy there too; before, it only hid them from super admins
-elsewhere. Its stored value keeps its name, `devtools`, and is kept:
-
-- Where it stood off, the developer tools are off after the update, local development included. A super admin switches
-  them on again there, in the browser or with the MCP tool `devtools_switch`.
-- Where it was never switched, they are on, as the package's default.
