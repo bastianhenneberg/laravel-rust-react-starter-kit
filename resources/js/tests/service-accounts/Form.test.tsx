@@ -199,7 +199,7 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
 
 describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
     const t = (key: string, name = 'Nightly') => text(locale, `app.oauth_clients.${key}`, { name });
-    const visit = vi.spyOn(router, 'visit');
+    const rotate = vi.spyOn(router, 'put');
     const post = vi.spyOn(router, 'post');
 
     it('lists the clients and makes a new one with its name', async () => {
@@ -227,9 +227,13 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
 
         await userEvent.click(await screen.findByRole('button', { name: t('rotate') }));
         expect(screen.getByRole('alertdialog', { name: t('rotate_title') })).toBeTruthy();
-        expect(visit).not.toHaveBeenCalledWith(clients.clients[0]?.rotate, expect.anything());
+        expect(rotate).not.toHaveBeenCalled();
         await userEvent.click(screen.getByRole('button', { name: t('rotate_confirm') }));
-        expect(visit).toHaveBeenLastCalledWith(clients.clients[0]?.rotate, expect.objectContaining({ method: 'put' }));
+        expect(rotate).toHaveBeenLastCalledWith(
+            clients.clients[0]?.rotate,
+            expect.anything(),
+            expect.objectContaining({ preserveScroll: true }),
+        );
     });
 
     it('deletes only on confirmation', async () => {
@@ -237,10 +241,11 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
 
         await userEvent.click(await screen.findByRole('button', { name: t('delete') }));
         expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
+        expect(remove).not.toHaveBeenCalledWith(clients.clients[0]?.destroy, expect.anything());
         await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
-        expect(visit).toHaveBeenLastCalledWith(
+        expect(remove).toHaveBeenLastCalledWith(
             clients.clients[0]?.destroy,
-            expect.objectContaining({ method: 'delete' }),
+            expect.objectContaining({ preserveScroll: true }),
         );
     });
 

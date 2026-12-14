@@ -4,10 +4,11 @@ import { FormActions, FormSection } from '@/components/form-section';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { useConfirmedChange } from '@/hooks/use-confirmed-change';
 import { useTranslation } from '@/lib/i18n';
 import { CopyButton } from '@/vendor/mcp-access/frame';
 import { type AccountClients, type ListedClient, type PageProps } from '@/wayfinder/pages';
-import { router, useForm, usePage } from '@inertiajs/react';
+import { useForm, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 
 // The clients of an account that exists, in a build with OAuth: loaded on its own, only on such a page.
@@ -42,20 +43,8 @@ function ServiceAccountClients({ section, description }: { section: AccountClien
     const [seen, setSeen] = useState<ListedClient[]>();
     const shown = seen !== section.clients ? flashed : undefined;
     const [creating, setCreating] = useState(false);
-    const [rotating, setRotating] = useState<ListedClient | null>(null);
-    const [deleting, setDeleting] = useState<ListedClient | null>(null);
-    const [processing, setProcessing] = useState(false);
-
-    const visit = (method: 'put' | 'delete', href: string, close: () => void) =>
-        router.visit(href, {
-            method,
-            preserveScroll: true,
-            onStart: () => setProcessing(true),
-            onFinish: () => {
-                setProcessing(false);
-                close();
-            },
-        });
+    const rotation = useConfirmedChange<ListedClient>();
+    const removal = useConfirmedChange<ListedClient>();
 
     const columns: DataTableColumn<ListedClient>[] = [
         {
@@ -91,12 +80,12 @@ function ServiceAccountClients({ section, description }: { section: AccountClien
             cell: (client) => (
                 <div className="flex flex-wrap justify-end gap-2">
                     {client.rotate && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => setRotating(client)}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => rotation.ask(client)}>
                             {t('app.oauth_clients.rotate')}
                         </Button>
                     )}
                     {client.destroy && (
-                        <Button type="button" variant="outline" size="sm" onClick={() => setDeleting(client)}>
+                        <Button type="button" variant="outline" size="sm" onClick={() => removal.ask(client)}>
                             {t('app.oauth_clients.delete')}
                         </Button>
                     )}
@@ -144,26 +133,26 @@ function ServiceAccountClients({ section, description }: { section: AccountClien
                 <CreateDialog action={section.create} open={creating} onClose={() => setCreating(false)} />
             )}
             <ConfirmDialog
-                open={rotating !== null}
-                title={t('app.oauth_clients.rotate_title', { name: rotating?.name ?? '' })}
+                open={rotation.asking}
+                title={t('app.oauth_clients.rotate_title', { name: rotation.subject?.name ?? '' })}
                 description={t('app.oauth_clients.rotate_hint')}
                 cancel={t('app.oauth_clients.cancel')}
                 confirm={t('app.oauth_clients.rotate_confirm')}
                 destructive
-                processing={processing}
-                onCancel={() => setRotating(null)}
-                onConfirm={() => rotating?.rotate && visit('put', rotating.rotate, () => setRotating(null))}
+                processing={rotation.processing}
+                onCancel={rotation.cancel}
+                onConfirm={() => rotation.subject?.rotate && rotation.send('put', rotation.subject.rotate)}
             />
             <ConfirmDialog
-                open={deleting !== null}
-                title={t('app.oauth_clients.delete_title', { name: deleting?.name ?? '' })}
+                open={removal.asking}
+                title={t('app.oauth_clients.delete_title', { name: removal.subject?.name ?? '' })}
                 description={t('app.oauth_clients.delete_hint')}
                 cancel={t('app.oauth_clients.cancel')}
                 confirm={t('app.oauth_clients.delete_confirm')}
                 destructive
-                processing={processing}
-                onCancel={() => setDeleting(null)}
-                onConfirm={() => deleting?.destroy && visit('delete', deleting.destroy, () => setDeleting(null))}
+                processing={removal.processing}
+                onCancel={removal.cancel}
+                onConfirm={() => removal.subject?.destroy && removal.send('delete', removal.subject.destroy)}
             />
         </FormSection>
     );

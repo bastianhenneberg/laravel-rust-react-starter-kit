@@ -200,7 +200,7 @@ function TwoFactorReset({ name, twoFactor: { since, reset } }: { name: string; t
                 {since && !reset && <FieldDescription>{t('app.users.two_factor.own')}</FieldDescription>}
                 {reset && (
                     <div>
-                        <Button type="button" variant="outline" onClick={change.ask}>
+                        <Button type="button" variant="outline" onClick={() => change.ask(true)}>
                             {t('app.users.two_factor.reset_button')}
                         </Button>
                     </div>
@@ -237,7 +237,7 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
                         id="super_admin"
                         checked={granted}
                         disabled={own}
-                        onCheckedChange={change.ask}
+                        onCheckedChange={() => change.ask(true)}
                         aria-describedby={own ? 'super_admin_own' : undefined}
                     />
                     <FieldLabel htmlFor="super_admin">{t('app.users.super_admin')}</FieldLabel>

@@ -29,7 +29,7 @@ export function DeleteSection({
         <FormSection title={title} description={description}>
             <Field data-invalid={error ? true : undefined}>
                 <div>
-                    <Button type="button" variant="destructive" onClick={change.ask}>
+                    <Button type="button" variant="destructive" onClick={() => change.ask(true)}>
                         {title}
                     </Button>
                 </div>
