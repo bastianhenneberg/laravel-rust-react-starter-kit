@@ -240,7 +240,7 @@ async fn no_token_switches_a_super_admin_on_or_off(app: Application) -> laravel:
 }
 
 // A token switches people off, but switching one back on gives their access back, which only a
-// person in the browser does; that holds for a sign-up nobody confirmed too.
+// person in the browser does; that holds for an account switched off before its first password too.
 #[laravel::test]
 async fn a_token_switches_people_off_but_not_back_on(app: Application) -> laravel::Result<()> {
     let mut ada = manager().await?;

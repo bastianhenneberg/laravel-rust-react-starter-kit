@@ -196,7 +196,7 @@ impl AuthenticationUser for User {
         &self.name
     }
 
-    /// A deactivated account, and a sign-up nobody confirmed, which an administrator never switched on.
+    /// A deactivated account, including one switched off before its first password.
     fn may_sign_in(&self) -> bool {
         self.is_active
     }

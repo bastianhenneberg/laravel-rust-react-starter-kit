@@ -65,7 +65,7 @@
         "super_admin_granted": "The user is now a super admin.",
         "super_admin_revoked": "The user is no longer a super admin.",
         "unverified": "Not verified",
-        "unverified_hint": "The address was never verified; name and password come from the latest sign-up. Switching the account on discards that password and sends the address a link to choose one. Only then does it count as verified.",
+        "unverified_hint": "Switched off before a password was chosen. Switching the account on sends the address a new link to choose one. Only then does it count as verified.",
         "awaiting_password": "Activated. Waiting for a password to be chosen through the link in the email.",
         "activated_link_sent": "Activated. A link to choose a password went to the address.",
         "awaiting_badge": "Awaiting password",

@@ -65,7 +65,7 @@
         "super_admin_granted": "Benutzer ist jetzt Super-Admin.",
         "super_admin_revoked": "Benutzer ist kein Super-Admin mehr.",
         "unverified": "Nicht bestätigt",
-        "unverified_hint": "Die Adresse wurde nie bestätigt; Name und Passwort stammen aus der letzten Registrierung. Schaltest du das Konto aktiv, verfällt dieses Passwort und an die Adresse geht ein Link zum Festlegen des Passworts. Erst damit gilt sie als bestätigt.",
+        "unverified_hint": "Abgeschaltet, bevor ein Passwort festgelegt war. Schaltest du das Konto aktiv, geht an die Adresse ein neuer Link zum Festlegen des Passworts. Erst damit gilt sie als bestätigt.",
         "awaiting_password": "Freigeschaltet. Wartet darauf, dass über den Link aus der Mail ein Passwort festgelegt wird.",
         "activated_link_sent": "Freigeschaltet. Ein Link zum Festlegen des Passworts ging an die Adresse.",
         "awaiting_badge": "Wartet auf Passwort",

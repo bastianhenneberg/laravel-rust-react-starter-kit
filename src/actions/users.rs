@@ -259,7 +259,8 @@ pub async fn ensure_no_super_admin() -> laravel::Result<()> {
 #[derive(Debug, PartialEq, Eq)]
 #[must_use = "a moved account's old address learns of it only through `announce_move`"]
 pub struct Saved {
-    /// A sign-up nobody confirmed was switched on: its password is gone, and its address got a link to choose one.
+    /// An account switched off before its first password was switched on again: its address gets a new link to choose
+    /// one.
     pub handed_over: bool,
     /// The address the account had before, when it moved to another, for [`announce_move`].
     pub moved_from: Option<String>,
@@ -267,8 +268,8 @@ pub struct Saved {
 
 /// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them.
 ///
-/// Switching on a sign-up nobody confirmed hands it to whoever reads its mailbox, as the sign-up's password may be a
-/// stranger's. Nobody sets someone else's password: its owner chooses a new one through a reset link. A token changes
+/// Switching on an account that was switched off before its first password hands it to whoever reads its mailbox,
+/// through a new link to choose that password: nobody sets someone else's password. A token changes
 /// neither address nor access, switches nobody back on, as that gives their access back, and doesn't switch a super
 /// admin on or off: only a person in the browser does.
 pub async fn update(
