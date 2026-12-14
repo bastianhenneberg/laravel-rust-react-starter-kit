@@ -24,6 +24,8 @@ const AREAS: &[&str] = &[
     "audit",
     #[cfg(feature = "notes")]
     "notes",
+    #[cfg(feature = "tenancy")]
+    "tenants",
 ];
 
 #[laravel::test]

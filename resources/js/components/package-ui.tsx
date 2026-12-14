@@ -3,55 +3,37 @@ import { DataTable } from '@/components/data-table/data-table';
 import { DataTableDate, DataTableSearch, DataTableSelect } from '@/components/data-table/filters';
 import { AuditUi } from '@/vendor/audit/ui';
 import { AuthenticationUi } from '@/vendor/authentication/ui';
-import { type McpTableProps, McpAccessUi } from '@/vendor/mcp-access/ui';
+import { type McpTableFilter, type McpTableProps, McpAccessUi } from '@/vendor/mcp-access/ui';
 import { MonitorUi } from '@/vendor/monitor/ui';
 import { OAuthUi } from '@/vendor/oauth/ui';
 import { PermissionsUi } from '@/vendor/permissions/ui';
-import { type TenantsTableProps, TenantsUi } from '@/vendor/tenants/ui';
+import { type TenantsTableFilter, TenantsUi } from '@/vendor/tenants/ui';
 import { type ReactNode } from 'react';
 
 // The packages hand over their filters as data, so they look like the filters of every other list.
-function McpTable<T extends object>({ filters, ...table }: McpTableProps<T>) {
-    return (
-        <DataTable
-            {...table}
-            filters={filters?.map((filter) =>
-                filter.kind === 'date' ? (
-                    <DataTableDate key={filter.name} name={filter.name} label={filter.label} />
-                ) : (
-                    <DataTableSelect
-                        key={filter.name}
-                        name={filter.name}
-                        label={filter.label}
-                        options={filter.options}
-                        clears={filter.clears}
-                    />
-                ),
-            )}
-        />
-    );
+type PackageTableProps<T> = Omit<McpTableProps<T>, 'filters'> & { filters?: (McpTableFilter | TenantsTableFilter)[] };
+
+function PackageTable<T extends object>({ filters, ...table }: PackageTableProps<T>) {
+    return <DataTable {...table} filters={filters?.map(packageFilter)} />;
 }
 
-// The console's lists search as well.
-function TenantsTable<T extends object>({ filters, ...table }: TenantsTableProps<T>) {
-    return (
-        <DataTable
-            {...table}
-            filters={filters?.map((filter) =>
-                filter.kind === 'search' ? (
-                    <DataTableSearch key="search" label={filter.label} />
-                ) : (
-                    <DataTableSelect
-                        key={filter.name}
-                        name={filter.name}
-                        label={filter.label}
-                        options={filter.options}
-                        clears={filter.clears}
-                    />
-                ),
-            )}
-        />
-    );
+function packageFilter(filter: McpTableFilter | TenantsTableFilter) {
+    switch (filter.kind) {
+        case 'date':
+            return <DataTableDate key={filter.name} name={filter.name} label={filter.label} />;
+        case 'search':
+            return <DataTableSearch key="search" label={filter.label} />;
+        case 'select':
+            return (
+                <DataTableSelect
+                    key={filter.name}
+                    name={filter.name}
+                    label={filter.label}
+                    options={filter.options}
+                    clears={filter.clears}
+                />
+            );
+    }
 }
 
 /**
@@ -62,11 +44,11 @@ export default function PackageUi({ children }: { children: ReactNode }) {
     return (
         <AuthenticationUi DataTable={DataTable} Logo={AppLogoIcon}>
             <PermissionsUi DataTable={DataTable}>
-                <McpAccessUi DataTable={McpTable}>
-                    <MonitorUi DataTable={McpTable}>
-                        <AuditUi DataTable={McpTable}>
+                <McpAccessUi DataTable={PackageTable}>
+                    <MonitorUi DataTable={PackageTable}>
+                        <AuditUi DataTable={PackageTable}>
                             <OAuthUi DataTable={DataTable} Logo={AppLogoIcon}>
-                                <TenantsUi DataTable={TenantsTable}>{children}</TenantsUi>
+                                <TenantsUi DataTable={PackageTable}>{children}</TenantsUi>
                             </OAuthUi>
                         </AuditUi>
                     </MonitorUi>

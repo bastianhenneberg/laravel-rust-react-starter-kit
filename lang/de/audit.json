@@ -118,7 +118,8 @@
             "area_mcp": "Bereich MCP-Übersicht",
             "area_super_admin": "Bereich Super-Admin",
             "area_audit": "Bereich Änderungsprotokoll",
-            "area_notes": "Bereich Notizen"
+            "area_notes": "Bereich Notizen",
+            "area_tenants": "Bereich Mandanten"
         },
         "role": {
             "name": "Name",

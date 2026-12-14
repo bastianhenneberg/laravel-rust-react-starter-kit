@@ -59,6 +59,10 @@ pub enum Area {
     /// The example module's notes, while the module is switched on.
     #[cfg(feature = "notes")]
     Notes,
+    /// Makes, suspends and deletes tenants, so a token for everyday work doesn't reach it unless ticked; only a person
+    /// who looks after the tenants does, as only one may call its tools.
+    #[cfg(feature = "tenancy")]
+    Tenants,
 }
 
 impl McpArea for Area {
@@ -72,6 +76,8 @@ impl McpArea for Area {
         Area::Audit,
         #[cfg(feature = "notes")]
         Area::Notes,
+        #[cfg(feature = "tenancy")]
+        Area::Tenants,
     ];
 
     fn ability(self) -> Ability {
@@ -85,6 +91,8 @@ impl McpArea for Area {
         const AUDIT: Ability = Ability::new("audit", "app.mcp.areas.audit");
         #[cfg(feature = "notes")]
         const NOTES: Ability = Ability::new("notes", "app.mcp.areas.notes").preselected();
+        #[cfg(feature = "tenancy")]
+        const TENANTS: Ability = Ability::new("tenants", "app.mcp.areas.tenants");
 
         match self {
             Area::Profile => PROFILE,
@@ -96,6 +104,8 @@ impl McpArea for Area {
             Area::Audit => AUDIT,
             #[cfg(feature = "notes")]
             Area::Notes => NOTES,
+            #[cfg(feature = "tenancy")]
+            Area::Tenants => TENANTS,
         }
     }
 }
@@ -242,7 +252,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
     #[cfg(feature = "monitor")]
     tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
     #[cfg(feature = "tenancy")]
-    tools.extend(laravel_rust_tenants::mcp::tools::<Actor>(Area::SuperAdmin));
+    tools.extend(laravel_rust_tenants::mcp::tools::<Actor>(Area::Tenants));
     tools.extend(crate::audit::tools());
     if devtools {
         tools.extend([
@@ -337,6 +347,8 @@ impl McpHolder for User {
             Area::Audit => self.may_read_audit().await?,
             #[cfg(feature = "notes")]
             Area::Notes => may_keep_notes(self).await?,
+            #[cfg(feature = "tenancy")]
+            Area::Tenants => self.is_super_admin,
         })
     }
 
@@ -411,9 +423,12 @@ impl McpHolder for ServiceAccount {
 
     // A service account has no profile of its own.
     // Nor does it read the audit log: the log names people, and only a person holds `audit.view`.
+    // Nor does it look after the tenants: the console's tools answer only a person.
     async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
         Ok(match area {
             Area::Profile | Area::Audit => false,
+            #[cfg(feature = "tenancy")]
+            Area::Tenants => false,
             Area::Users => self.has_permission(&MANAGE_USERS).await?,
             Area::Roles => self.has_permission(&MANAGE_ROLES).await?,
             Area::ServiceAccounts => self.has_permission(&MANAGE_SERVICE_ACCOUNTS).await?,

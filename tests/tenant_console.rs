@@ -5,6 +5,8 @@
 
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
+#[cfg(feature = "mcp")]
+use app::models::ServiceAccount;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 #[cfg(feature = "mcp")]
@@ -17,6 +19,8 @@ use laravel::queue;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel_rust_audit::Actor;
+#[cfg(feature = "mcp")]
+use laravel_rust_mcp_access::McpHolder;
 use laravel_rust_permissions::HasPermissions;
 use laravel_rust_tenants::{DeleteTenant, DomainKind, ProvisionTenant, Tenant, TenantDomain, TenantStatus};
 
@@ -203,35 +207,42 @@ async fn through_mcp_only_a_super_admin_finds_the_tools_and_an_active_tenant_sta
     let queue = queue::fake();
 
     let everyday = mcp_token(&sam, &[Area::Profile], false).await?;
-    let whole = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
+    let whole = mcp_token(&sam, &[Area::Profile, Area::Tenants], false).await?;
     let ada_token = mcp_token(&ada, &[Area::Profile], false).await?;
-    // A reading token of the super admin's area, from someone who is no super admin any more, shows no tenant.
+    // A reading token of the tenants' area, from someone who is no super admin any more, shows no tenant.
     let mut ben = create!(User::factory().super_admin() { name: "Ben" }).await?;
     ben.give_permission(&USE_MCP).await?;
     app::testing::with_second_factor(&ben).await?;
-    let bens_reading = mcp_token(&ben, &[Area::Profile, Area::SuperAdmin], true).await?;
+    let bens_reading = mcp_token(&ben, &[Area::Profile, Area::Tenants], true).await?;
     laravel::model::update!(ben { is_super_admin: false }).await?;
-    for token in [&everyday, &ada_token, &bens_reading] {
+    // A service account that acts as a super admin doesn't reach the tenants' area: the tools answer only a person.
+    let robot = create!(ServiceAccount::factory() { name: "Wartung", may_act_as_super_admin: true }).await?;
+    assert!(!robot.may_reach(Area::Tenants).await?);
+    let robots = mcp_token(&robot, &[Area::SuperAdmin], false).await?;
+    let supers = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
+    for token in [&everyday, &ada_token, &bens_reading, &robots, &supers] {
         let seen = mcp_tools(&app, token).await;
         assert!(!seen.iter().any(|tool| tool.starts_with("tenant")), "{seen:?}");
     }
-    for (tool, arguments) in [
-        ("tenants_list", json!({})),
-        ("tenant_show", json!({ "tenant": acme.id })),
-    ] {
-        let refused = mcp(
-            &app,
-            &bens_reading,
-            "tools/call",
-            json!({ "name": tool, "arguments": arguments }),
-        )
-        .await
-        .json();
-        assert_eq!(
-            refused["error"]["message"],
-            json!(format!("Unknown tool: {tool}")),
-            "{refused}"
-        );
+    for token in [&bens_reading, &robots] {
+        for (tool, arguments) in [
+            ("tenants_list", json!({})),
+            ("tenant_show", json!({ "tenant": acme.id })),
+        ] {
+            let refused = mcp(
+                &app,
+                token,
+                "tools/call",
+                json!({ "name": tool, "arguments": arguments }),
+            )
+            .await
+            .json();
+            assert_eq!(
+                refused["error"]["message"],
+                json!(format!("Unknown tool: {tool}")),
+                "{refused}"
+            );
+        }
     }
     let tools = mcp_tools(&app, &whole).await;
     assert!(tools.contains(&"tenant_delete".to_owned()), "{tools:?}");
@@ -260,7 +271,7 @@ async fn through_mcp_only_a_super_admin_finds_the_tools_and_an_active_tenant_sta
 #[laravel::test]
 async fn every_tool_of_the_console_is_described_in_both_languages(app: Application) -> laravel::Result<()> {
     let sam = super_admin().await?;
-    let token = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
+    let token = mcp_token(&sam, &[Area::Profile, Area::Tenants], false).await?;
     let mut tools: Vec<String> = mcp_tools(&app, &token)
         .await
         .into_iter()

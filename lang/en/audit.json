@@ -118,7 +118,8 @@
             "area_mcp": "MCP overview area",
             "area_super_admin": "Super admin area",
             "area_audit": "Audit log area",
-            "area_notes": "Notes area"
+            "area_notes": "Notes area",
+            "area_tenants": "Tenants area"
         },
         "role": {
             "name": "Name",

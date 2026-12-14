@@ -516,10 +516,8 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     }
 }
 
-/// Only the MCP tools' descriptions are in their text set: every other word is in the file every build loads.
-#[cfg(all(feature = "mcp", feature = "monitor", feature = "notes", feature = "oauth"))]
 /// Every build has the words of every part, for the entries a build with more of them wrote: only a build with all of
-/// them can tell a word nothing writes.
+/// them, as `cargo test --features tenancy` and CI's job Rust (tenants), can tell a word nothing writes.
 #[cfg(all(
     feature = "mcp",
     feature = "monitor",
@@ -541,6 +539,7 @@ fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
 )))]
 fn no_word_nothing_writes(_: &str, _: &[String], _: &[String]) {}
 
+/// Only the MCP tools' descriptions are in their text set: every other word is in the file every build loads.
 #[cfg(all(
     feature = "mcp",
     feature = "monitor",
