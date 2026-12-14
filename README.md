@@ -4,9 +4,8 @@ A full-stack application on [Laravel for Rust](https://laravel.com/rust/docs): t
 React with Inertia, TypeScript, Tailwind and shadcn. It brings accounts, roles, administration and an MCP server for
 AI agents.
 
-**Early release.** This starter kit and its packages are young and may still change before 1.0. The kit is
-cut from an application that is already in real use. Report vulnerabilities privately as described in
-[SECURITY.md](SECURITY.md).
+**Early release.** This starter kit and its packages are young and may still change before 1.0. Report
+vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
 
 ## What's in it
 
@@ -16,7 +15,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.2 |
+| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.3 |
 | Typed routes and page props | Every route is a TypeScript function in the frontend, every page knows the type of its data. A typo fails the build, not a user's request; CI checks that both sides match. | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) |
 | English and German throughout | Language from the profile, a link or the browser; pages, mails, errors and validation in both; a test fails when a text exists in only one language | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) |
 | One layout | The same frame, header and sections everywhere (explanation left, fields right), tables at full width, works on phones | app |
@@ -112,8 +111,11 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 ## Quick start
 
+Create your repository with **Use this template** on GitHub, so it starts with one commit of your own rather than the
+kit's history, then:
+
 ```sh
-git clone <repository-url> my-app && cd my-app
+git clone <your-repository-url> my-app && cd my-app
 scripts/setup.sh
 npm run dev
 ```
@@ -121,6 +123,8 @@ npm run dev
 `scripts/setup.sh` creates `.env` from `.env.example`, installs the frontend dependencies, compiles the app, generates
 the application key, creates and migrates the database, builds the assets and asks for the first super admin. It ends
 with the link where that person chooses their password; open it once `npm run dev` runs at `http://localhost:8000`.
+Port 8000 is taken? `SERVER_PORT` (and `SERVER_HOST`) in `.env` move the server; change `APP_URL` with them, since
+links in mails and the MCP endpoint's host check use it.
 Running the script again changes nothing that is in place. `scripts/setup.sh --no-interaction` asks nothing and takes
 the first super admin from `SETUP_ADMIN_EMAIL` and `SETUP_ADMIN_NAME`.
 
@@ -129,7 +133,24 @@ for your own machine, an ordinary account `test@example.com` without any role, a
 `testing`, `--force` included.
 
 The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; it can't start from this repository
-(`--using` is for PHP applications only), so clone it as above.
+(`--using` is for PHP applications only), so start from the template as above.
+
+### Make it your own
+
+The kit's names are placeholders. Before your first release:
+
+- The package's name, `laravel-rust-react-starter-kit`, in `Cargo.toml` and `package.json`; `cargo build` and
+  `npm install --package-lock-only` carry it into the lock files. Keep `[lib] name = "app"`: `src/main.rs` and the
+  tests import the app as `app`. The name of the program on a server is chosen apart from it, by
+  `deploy/build-release.sh <name>` (see [deploy/](deploy/README.md)).
+- `APP_NAME` in `.env`: the browser's tab, the mails and the name an agent's MCP command gives the server.
+- The logo and icons: `public/images/logo.svg`, `public/images/logo-dark.svg`, `public/favicon.svg` and
+  `public/favicon.ico`.
+- `LICENSE-MIT`, `LICENSE-APACHE` and `license` in `Cargo.toml` license the kit; your application's license is
+  yours to choose. `SECURITY.md` names how to report a vulnerability in the kit: name your own way.
+- `.github/workflows`: `ci.yml` runs the checks on every push; `rust-version.yml` proposes a newer Rust every Monday.
+  Keep, change or remove them.
+- This README describes the kit: make it describe your application.
 
 ### The database
 
@@ -223,7 +244,7 @@ anew under the same key: each set is laid over the groups and the sets before it
 ### Themes
 
 The themes are shadcn presets, unchanged except for their selector: `resources/css/themes/standard.css` (shadcn
-neutral with Instrument Sans, on `:root`/`.dark`), `blue.css` and `warm.css`. The super admin picks one at
+neutral with Inter, on `:root`/`.dark`), `blue.css` and `warm.css`. The super admin picks one at
 `/super-admin/theme`; everyone chooses light or dark in their profile.
 
 To bring a preset in again, after a shadcn update for example:
@@ -234,7 +255,7 @@ To bring a preset in again, after a shadcn update for example:
    `--font-sans`/`--font-heading` from `@theme inline`.
 3. If the copy's `package.json` has a new `@fontsource-variable/*` version, install it here as well.
 
-A new theme also needs a variant in `Theme` (`src/theme.rs`), an `@import` in `resources/css/app.css` and its name in
+A new theme also needs a variant in `Theme` (`src/features.rs`), an `@import` in `resources/css/app.css` and its name in
 `lang/*/app.json` under `super_admin.theme`.
 
 ## The example module
@@ -304,17 +325,18 @@ needs it granted again.
 
 | Package | Version | In one sentence |
 |---|---|---|
-| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.13 | Sign-in with second factor, passkeys and magic links, devices and security log |
-| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.6 | Roles and permissions, with permissions as types |
-| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.5 | Bearer tokens with abilities and an expiry |
-| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.7 | An MCP server that acts with its holder's permissions |
-| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.4 | OAuth 2.1 for agents and service accounts |
-| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.7 | Audit log of every change |
-| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.7 | Monitoring in production: errors, slow pages and queries, failed jobs |
-| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.4 | Languages, from the profile, a link or the browser |
+| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.15 | Sign-in with second factor, passkeys and magic links, devices and security log |
+| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.7 | Roles and permissions, with permissions as types |
+| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.6 | Bearer tokens with abilities and an expiry |
+| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.9 | An MCP server that acts with its holder's permissions |
+| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.6 | OAuth 2.1 for agents and service accounts |
+| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.9 | Audit log of every change |
+| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.9 | Monitoring in production: errors, slow pages and queries, failed jobs |
+| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.5 | Languages, from the profile, a link or the browser |
 | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.3 | Typed routes and page props for TypeScript |
-| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.2 | CSP with nonces, HSTS and the other security headers |
+| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.3 | CSP with nonces, HSTS and the other security headers |
 | [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.6 | Developer toolbar with a request debugger |
+| [`laravel-rust-support`](https://crates.io/crates/laravel-rust-support) | 0.1 | What the packages share, such as random secrets and menu items; the app uses its `random_token` |
 
 ## Connecting over MCP
 
@@ -337,7 +359,7 @@ Programs such as Claude Code work with the app over MCP, with the same permissio
 
    `<host>` is the host in `APP_URL`: the endpoint answers only there and on `localhost`, `127.0.0.1` and `::1`, and
    refuses every other name with `403`, so a page elsewhere can't point its own name at the server. If clients reach
-   it under another name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/app.rs`.
+   it under another name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/mcp/mod.rs`.
 3. A token never does more than its holder, and only in the chosen areas. Whoever loses the permission or is
    deactivated, their tokens stop working at once. Each person has at most 20 valid tokens.
 4. What a token changes is listed under Administration → MCP log; entries older than 365 days are deleted daily.
@@ -364,15 +386,14 @@ The listener `revoke_mcp_tokens_after_a_new_password` still revokes the tokens a
 the agents' grants with them, so the profile lists none; the check above would refuse them anyway.
 
 `PasswordChanged` comes for exactly a new password, from the profile or a link, and not when signing in hashes the
-same password anew. The migration that brought the column filled it from the security log, which keeps 90 days: a
-change before that, made by a build that left the tokens, isn't known, and those tokens work until they end or are
-revoked. Revoke them by hand after such an upgrade if a build without MCP ran for longer.
+same password anew.
 
 ## Operations
 
 [`docs/operations.md`](docs/operations.md) covers the settings that matter in production: encrypted sessions, the
 proxy in front of the app, sign-in limits, caching and security headers. [`deploy/`](deploy/README.md) sets up a
-fresh Ubuntu server for one or more apps (PostgreSQL, Caddy, backups) and rolls releases out and back from CI.
+fresh Ubuntu server for one or more apps (PostgreSQL, Caddy, backups) and rolls releases out and back, from your
+machine or from a CI job of your own.
 
 ## Security vulnerabilities
 
