@@ -5,9 +5,11 @@ use std::str::FromStr;
 use ipnet::IpNet;
 use laravel::config::Section;
 
-/// The reverse proxies this installation sits behind. Only they may say in `X-Forwarded-For` who the client is; from
-/// anyone else those headers are dropped, so no client picks its own address to slip past the limits keyed on it.
-#[derive(Clone, Section)]
+/// The reverse proxies this installation sits behind.
+///
+/// Only they may say in `X-Forwarded-For` who the client is; from anyone else those headers are dropped, so no client
+/// picks its own address to slip past the limits keyed on it.
+#[derive(Debug, Clone, Section)]
 pub struct Proxies {
     /// `TRUSTED_PROXIES`: addresses or networks, comma-separated, or `*` for whichever proxy calls the app. A value
     /// that is neither refuses to start the app; an empty one means loopback, as when it's unset.
@@ -62,12 +64,8 @@ impl FromStr for TrustedProxies {
 pub struct NotAProxy(String);
 
 impl fmt::Display for NotAProxy {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "`{}` is no IP address, network such as 10.0.0.0/8, or `*`",
-            self.0
-        )
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "`{}` is no IP address, network such as 10.0.0.0/8, or `*`", self.0)
     }
 }
 

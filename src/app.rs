@@ -6,7 +6,7 @@ use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::TokenMismatch;
 use laravel::prelude::*;
 use laravel::validation::InvalidInput;
-use laravel::{Application, inertia, model};
+use laravel::{inertia, model};
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
 use laravel_rust_devtools::DevtoolsServiceProvider;

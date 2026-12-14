@@ -350,7 +350,7 @@ async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> l
     assert_eq!(resolved["isError"], json!(false));
     assert!(matches!(state(group).await?, IssueState::Resolved { by: Some(by), .. } if by == sam.id));
 
-    let listed: serde_json::Value = mcp(&app, &token, "tools/list", json!({})).await.json();
+    let listed = mcp(&app, &token, "tools/list", json!({})).await.json();
     let described = listed["result"]["tools"]
         .as_array()
         .into_iter()

@@ -12,8 +12,10 @@ use laravel_rust_permissions::PasswordConfirmation;
 use crate::models::User;
 
 /// Proves that whoever holds `user`'s session also knows the password, before a change that a stranger at an open
-/// screen must not make. `required` says on the field why the password is asked for, when it is missing. A wrong
-/// password counts toward the account's lock, and the tries are the ones confirming with sudo has.
+/// screen must not make.
+///
+/// `required` says on the field why the password is asked for, when it is missing. A wrong password counts toward the
+/// account's lock, and the tries are the ones confirming with sudo has.
 pub async fn confirm(
     user: &User,
     password: Option<&Password>,
@@ -41,6 +43,7 @@ async fn check(user: &User, password: &Password, request: &Request) -> laravel::
 
 /// The role pages' password check: the same as for the MCP tokens, so wrong guesses there count against the same
 /// limit and lock.
+#[derive(Debug)]
 pub struct RolePasswords;
 
 impl PasswordConfirmation for RolePasswords {

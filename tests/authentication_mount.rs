@@ -8,7 +8,6 @@ use app::models::{StoredLocale, User};
 use laravel::auth::Auth;
 use laravel::mail;
 use laravel::model::create;
-use laravel::routing::Router;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::{MagicLink, MagicLinkMail, Methods, sessions};
 

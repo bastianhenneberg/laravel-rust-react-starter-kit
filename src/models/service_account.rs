@@ -71,6 +71,7 @@ impl ServiceAccountFactory {
     }
 }
 
+#[derive(Debug)]
 pub struct ServiceAccountPolicy;
 
 #[policy]

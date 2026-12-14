@@ -34,9 +34,10 @@ impl Hidden {
     }
 }
 
-/// Whom nobody but a super admin learns of, nor of their tokens and actions: the super admins, and the service
-/// accounts that may act as one, as super admins stay out of administrators' sight. A service account acting as a
-/// super admin still never learns of the super admins themselves.
+/// Whom nobody but a super admin learns of, nor of their tokens and actions: the super admins, and the service accounts
+/// that may act as one, as super admins stay out of administrators' sight.
+///
+/// A service account acting as a super admin still never learns of the super admins themselves.
 pub async fn hidden_from(me: &impl HasPermissions) -> laravel::Result<Hidden> {
     if sees_super_admins(me) {
         return Ok(Hidden::default());
@@ -139,7 +140,7 @@ pub async fn own_actions(me: &User, limit: u64) -> laravel::Result<Vec<McpAction
 }
 
 /// The users and service accounts behind these holders that are still there, in a query for each kind.
-pub async fn holders(holders: impl IntoIterator<Item = Holder>) -> laravel::Result<HashMap<Holder, Actor>> {
+pub async fn actors_of(holders: impl IntoIterator<Item = Holder>) -> laravel::Result<HashMap<Holder, Actor>> {
     let mut users = Vec::new();
     let mut accounts = Vec::new();
     for holder in holders {
@@ -169,8 +170,11 @@ pub async fn holders(holders: impl IntoIterator<Item = Holder>) -> laravel::Resu
     Ok(found)
 }
 
-/// What the MCP pages of the administration show whom: everyone's tokens but those [`hidden_from`] the person looking,
-/// each account linked where they manage its kind, and revocable where they may change the account.
+/// What the MCP pages of the administration show whom.
+///
+/// Everyone's tokens but those [`hidden_from`] the person looking, each account linked where they manage its kind, and
+/// revocable where they may change the account.
+#[derive(Debug)]
 pub struct Oversight;
 
 impl McpAdministration for Oversight {
@@ -191,11 +195,11 @@ impl McpAdministration for Oversight {
     async fn describe(
         &self,
         admin: &User,
-        asked: Vec<Holder>,
+        holders: Vec<Holder>,
         asking: Asking,
     ) -> laravel::Result<HashMap<Holder, Described>> {
         // A super admin, and a service account that may act as one, stay out of sight of anyone who isn't one...
-        let mut found = holders(asked).await?;
+        let mut found = actors_of(holders).await?;
         found.retain(|_, owner| admin.is_super_admin || !owner.is_super_admin());
         // Whether each may be revoked asks what it holds, so all of them are read at once...
         if asking == Asking::Revoking {

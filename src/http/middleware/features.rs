@@ -21,6 +21,7 @@ async fn load_features_signed_in(auth: Auth<User>, request: Request, next: Next)
 
 /// Loads the switches before the middleware of the providers added after it, which read some on every request: the
 /// middleware of providers comes before the application's own.
+#[derive(Debug)]
 pub struct LoadFeaturesFirst;
 
 impl ServiceProvider for LoadFeaturesFirst {

@@ -31,6 +31,7 @@ fn enabled() -> bool {
     false
 }
 
+#[derive(Debug)]
 pub struct Provider;
 
 impl ServiceProvider for Provider {

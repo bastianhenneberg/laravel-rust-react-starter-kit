@@ -122,8 +122,9 @@ async fn let_go_of(old: Option<String>) {
 }
 
 /// Deletes the file of a picture that was replaced or removed, or whose account is gone, once that is committed.
+///
 /// Deleting a file that is gone already succeeds, so a retry after a failure, or a second run, does no harm.
-#[derive(Queueable)]
+#[derive(Debug, Queueable)]
 pub struct DeleteAvatar {
     pub name: String,
 }

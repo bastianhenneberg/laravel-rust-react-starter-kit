@@ -17,8 +17,9 @@ use laravel_rust_mcp_access::McpRequest;
 use crate::mcp::{Actor, Area};
 use crate::models::User;
 
-/// The person signed in to the browser session of this request, a handler's argument as [`Authenticated`] is. Only
-/// a request with a started session and without a bearer token makes one, so neither an MCP request nor a route
+/// The person signed in to the browser session of this request, a handler's argument as [`Authenticated`] is.
+///
+/// Only a request with a started session and without a bearer token makes one, so neither an MCP request nor a route
 /// that also takes tokens gets one, cookie or not. And only the request: [`Authenticated`] anyone can build from a
 /// user, this not, so no code can pass a person off as being at the browser...
 ///
@@ -38,6 +39,7 @@ use crate::models::User;
 ///     Through::browser(session)
 /// }
 /// ```
+#[derive(Debug)]
 pub struct Browser(User, Session);
 
 impl<S: Send + Sync> FromRequestParts<S> for Browser {
@@ -66,9 +68,11 @@ impl Deref for Browser {
     }
 }
 
-/// The door a change to people's access comes through. People get access and the super admin right only
-/// in the browser, so that a stolen token can't make itself a way in: a token is a machine,
-/// whoever it belongs to. The console needs nobody's password, as whoever runs it already holds the server.
+/// The door a change to people's access comes through.
+///
+/// People get access and the super admin right only in the browser, so that a stolen token can't make itself a way in:
+/// a token is a machine, whoever it belongs to. The console needs nobody's password, as whoever runs it already holds
+/// the server.
 #[derive(Clone, Copy, Debug)]
 pub struct Through<'a>(Door<'a>);
 

@@ -10,6 +10,7 @@ use crate::support::{smtp, throttle};
 const LIMIT: Limit = Limit::per_minute(3);
 
 /// How a test email went.
+#[derive(Debug)]
 pub enum Sent {
     Delivered,
     /// The mail server refused it, for this reason.

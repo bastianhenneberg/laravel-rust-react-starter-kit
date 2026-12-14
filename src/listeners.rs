@@ -13,8 +13,9 @@ use crate::mail::SignInSettingOpened;
 
 use crate::models::User;
 
-/// A new password, changed in the profile or chosen through a link, marks the account's credentials as changed: its
-/// MCP tokens and OAuth grants from before no longer work, as whoever knew the old one may have made one.
+/// A new password, changed in the profile or chosen through a link, marks the account's credentials as changed.
+///
+/// Its MCP tokens and OAuth grants from before no longer work, as whoever knew the old one may have made one.
 #[listener(at_dispatch)]
 pub async fn note_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
     credentials_changed(Some(event.user_id)).await
@@ -53,8 +54,10 @@ async fn credentials_changed(user_id: Option<i64>) -> laravel::Result<()> {
     Ok(())
 }
 
-/// A new password ends the MCP tokens the old one let in at once, and with them the agents' grants. The check against
-/// `credentials_changed_at` would refuse them anyway; this tidies them away, so the profile lists none.
+/// A new password ends the MCP tokens the old one let in at once, and with them the agents' grants.
+///
+/// The check against `credentials_changed_at` would refuse them anyway; this tidies them away, so the profile lists
+/// none.
 #[cfg(feature = "mcp")]
 #[listener(at_dispatch)]
 pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged>) -> laravel::Result<()> {

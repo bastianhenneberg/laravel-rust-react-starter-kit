@@ -360,22 +360,22 @@ async fn names_are_read_in_each_readers_language(app: Application) -> laravel::R
     let [themed] = audit_trail(&sam, "feature", "theme")
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     let [role] = audit_trail(&sam, "role", sales.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     let [switched] = audit_trail(&sam, "feature", "mcp")
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     let [issued] = audit_trail(&sam, "user", ada.id)
         .await?
         .into_iter()
         .filter(|entry| entry.action == "mcp_tokens.issued")
         .collect::<Vec<_>>()
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
 
     for (locale, words) in [
         (

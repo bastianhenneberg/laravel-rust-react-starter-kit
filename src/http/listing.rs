@@ -1,4 +1,5 @@
 //! What a list the server sorts, filters and pages hands its `DataTable`: the sorting it applied and its pages.
+//!
 //! Every list keeps the state in the URL, reads it with a `#[laravel::query]` struct, so a stale bookmark such as
 //! `?sort=bogus` falls back to the default, and ends its order with the id, so rows keep their page.
 
@@ -29,7 +30,7 @@ impl Direction {
 }
 
 /// One page of a list, with the links to its neighbors keeping the filters and the sorting.
-#[derive(Serialize, TS)]
+#[derive(Debug, Serialize, TS)]
 pub struct Pages {
     pub current: u64,
     pub last: u64,

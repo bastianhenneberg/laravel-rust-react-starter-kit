@@ -8,8 +8,10 @@ use laravel_rust_mcp_access::arguments;
 use laravel_rust_permissions::{HasPermissions, HolderTables, Role, RoleChanges};
 use serde_json::Value;
 
-/// Saves the changes `input` sends to `role` for a token, unless a person holds it: what it grants is their access,
-/// and its name is what an administrator goes by when giving it, both of which only the browser changes.
+/// Saves the changes `input` sends to `role` for a token, unless a person holds it.
+///
+/// What a held role grants is its holders' access, and its name is what an administrator goes by when giving it, both
+/// of which only the browser changes.
 pub async fn update_by_token(me: &impl HasPermissions, role: &mut Role, input: Value) -> laravel::Result<()> {
     let changes: RoleChanges = arguments(input).await?;
 

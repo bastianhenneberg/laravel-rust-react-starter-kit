@@ -10,6 +10,7 @@ use crate::models::{Appearance, User};
 use crate::modules::{self, Module, ModuleLink, NavIcon, NavItem};
 use crate::{administration, avatar};
 
+#[derive(Debug)]
 pub struct HandleInertiaRequests;
 
 /// What every page receives, besides the translations that laravel-rust-localization adds.

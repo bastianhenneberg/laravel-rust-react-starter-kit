@@ -107,12 +107,12 @@ impl PartialEq for Module {
 }
 
 impl fmt::Debug for Module {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(self.name)
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.name)
     }
 }
 
-#[derive(Serialize, TS)]
+#[derive(Debug, Serialize, TS)]
 pub struct ModuleLink {
     pub title: String,
     pub href: String,
@@ -121,7 +121,7 @@ pub struct ModuleLink {
     pub active: bool,
 }
 
-#[derive(Serialize, TS)]
+#[derive(Debug, Serialize, TS)]
 pub struct NavItem {
     pub title: String,
     pub href: String,

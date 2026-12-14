@@ -18,6 +18,7 @@ pub const DRIVER: &str = "smtp";
 const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 
 /// Sends email to an SMTP server, such as the installation's mail server or Mailpit in development.
+#[derive(Debug)]
 pub struct SmtpTransport {
     host: String,
     port: u16,

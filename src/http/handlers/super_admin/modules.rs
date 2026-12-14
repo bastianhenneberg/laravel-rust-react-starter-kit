@@ -16,6 +16,7 @@ use crate::modules::{self, Module, NavIcon};
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct Switch {
     enabled: bool,
 }

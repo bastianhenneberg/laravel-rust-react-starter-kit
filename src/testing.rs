@@ -202,8 +202,9 @@ pub fn count_queries() -> Arc<AtomicUsize> {
 }
 
 /// Where the app's own transaction begins in `statements`, as `db::listen` recorded them in lower case, and the
-/// statement that commits it. Inside the test's own transaction, the app's begins as a savepoint and commits by
-/// releasing it.
+/// statement that commits it.
+///
+/// Inside the test's own transaction, the app's begins as a savepoint and commits by releasing it.
 pub fn app_transaction(statements: &[String]) -> Option<(usize, String)> {
     statements.iter().enumerate().find_map(|(at, statement)| {
         if statement == "begin" {
@@ -246,8 +247,10 @@ pub async fn with_second_factor(user: &User) -> laravel::Result<()> {
 }
 
 /// A passkey of `user` named `name`, as the authentication package stores one its browser added: the public key of a
-/// test authenticator, which only the package's own tests sign with. Without the `passkeys` feature it is one a build
-/// with them left behind, which counts for nothing but goes with a reset of the second factor.
+/// test authenticator, which only the package's own tests sign with.
+///
+/// Without the `passkeys` feature it is one a build with them left behind, which counts for nothing but goes with a
+/// reset of the second factor.
 ///
 /// # Errors
 ///

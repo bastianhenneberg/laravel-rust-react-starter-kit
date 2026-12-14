@@ -1,6 +1,7 @@
 //! The example module: a team's notes, with the pieces every module has, all of them behind the Cargo feature `notes`.
-//! Its pages, its switch and its table's migration live here, its record in `models`, what it does in
-//! `actions::notes`, its MCP tools in `mcp::notes`, its right in `permissions`, its texts in the text set `notes`.
+//!
+//! Its pages, its switch and its table's migration live here, its record in `models`, what it does in `actions::notes`,
+//! its MCP tools in `mcp::notes`, its right in `permissions`, its texts in the text set `notes`.
 
 use laravel::auth::Authenticate;
 use laravel::container::Registrar;
@@ -35,6 +36,7 @@ fn enabled() -> bool {
 // Its table comes with the module: a build without it creates none and leaves an existing one alone.
 laravel::db::migrations!(fn migrations = "database/migrations/notes");
 
+#[derive(Debug)]
 pub struct Provider;
 
 impl ServiceProvider for Provider {

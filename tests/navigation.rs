@@ -163,8 +163,8 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
             .await
             .assert_inertia()
             .has_count("super_admin_menu", entries.len() - 1)
-            .equals("monitoring.monitor", json!(null));
-    }
+            .equals("monitoring.monitor", json!(null))
+    };
 
     app.get(route!(fixture::index)?)
         .acting_as(&super_admin)

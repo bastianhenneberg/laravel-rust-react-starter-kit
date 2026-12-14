@@ -4,9 +4,11 @@ use laravel_rust_permissions::{HasPermissions, Permission};
 
 use crate::models::User;
 
-/// Lets through only a user who holds the permission. Anyone else signed in gets the `404` of a path that doesn't
-/// exist, as on the packages' pages, so the area doesn't show it's there; a guest goes to the login, as with
-/// `Authenticate`.
+/// Lets through only a user who holds the permission.
+///
+/// Anyone else signed in gets the `404` of a path that doesn't exist, as on the packages' pages, so the area doesn't
+/// show it's there; a guest goes to the login, as with `Authenticate`.
+#[derive(Debug)]
 pub struct OnlyWith(pub Permission);
 
 impl Middleware for OnlyWith {

@@ -252,7 +252,7 @@ async fn a_second_factor_reset_by_a_manager_or_the_console_is_written_down_on_th
     let [reset] = sign_in_trail(&sam, "user", bob.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     assert_eq!(reset.action, "sign_in.second_factor_reset");
     assert!(is_account(&reset.actor, &ada), "{:?}", reset.actor);
     assert_eq!(
@@ -266,7 +266,7 @@ async fn a_second_factor_reset_by_a_manager_or_the_console_is_written_down_on_th
     let [by_console] = sign_in_trail(&sam, "user", carl.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     assert!(is_console(&by_console.actor), "{:?}", by_console.actor);
     assert_eq!(changes(&by_console), [("passkeys", Some(&json!(["Phone"])), None)]);
     assert_eq!(by_console.context.get("ended_sessions"), Some(&json!(0)));
@@ -339,14 +339,14 @@ async fn sessions_ended_at_the_console_are_written_down(app: Application) -> lar
     let [of_bob] = sign_in_trail(&sam, "user", bob.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     assert_eq!(of_bob.action, "sign_in.sessions_ended");
     assert!(is_console(&of_bob.actor), "{:?}", of_bob.actor);
     assert_eq!(of_bob.context.get("ended_sessions"), Some(&json!(2)));
     let [of_everyone] = sign_in_trail(&sam, "feature", "authentication")
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     assert_eq!(of_everyone.action, "sign_in.sessions_ended");
     assert!(is_console(&of_everyone.actor), "{:?}", of_everyone.actor);
     assert_eq!(of_everyone.context.get("ended_sessions"), Some(&json!(1)));
@@ -438,8 +438,8 @@ async fn ones_own_sign_in_is_not_written_down(app: Application) -> laravel::Resu
             .acting_as(&bob)
             .json(json!({}))
             .await
-            .assert_no_content();
-    }
+            .assert_no_content()
+    };
     app.delete("/profile/two-factor")
         .with_cookies_from(&sudo)
         .acting_as(&bob)
@@ -481,11 +481,11 @@ async fn the_entries_read_in_each_readers_language(app: Application) -> laravel:
     let [settings] = sign_in_trail(&sam, "feature", "authentication")
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     let [reset] = sign_in_trail(&sam, "user", bob.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
 
     for (locale, words) in [
         (
@@ -601,7 +601,7 @@ async fn hostile_names_are_kept_as_plain_text(app: Application) -> laravel::Resu
     let [reset] = sign_in_trail(&sam, "user", bob.id)
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("one entry"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("one entry, not {}", found.len())))?;
     app.get(route!(laravel_rust_audit::http::show::<User>, reset.id)?)
         .acting_as(&sam)
         .await

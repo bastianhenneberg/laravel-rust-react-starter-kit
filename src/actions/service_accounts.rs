@@ -26,6 +26,7 @@ pub const PER_PAGE: u64 = 25;
 /// A new service account with what it may do.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct NewServiceAccount {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -45,6 +46,7 @@ pub struct NewServiceAccount {
 /// What changes about a service account.
 #[laravel::input]
 #[validate(authorize(ServiceAccountPolicy::update, route("service_account")))]
+#[derive(Debug)]
 pub struct ChangedServiceAccount {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -85,7 +87,7 @@ pub enum ServiceAccountSort {
 }
 
 #[laravel::query]
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct ServiceAccountFilter {
     #[validate(max_length(255), Printable)]
     pub search: Option<String>,
@@ -259,9 +261,10 @@ pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
     .await
 }
 
-/// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool
-/// that does the same, so a log filtered by that tool finds both ways. Changes only the browser makes have names of
-/// their own.
+/// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool that
+/// does the same, so a log filtered by that tool finds both ways.
+///
+/// Changes only the browser makes have names of their own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Change {
     Created,

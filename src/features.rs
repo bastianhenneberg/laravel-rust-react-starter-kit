@@ -132,9 +132,13 @@ fn chosen() -> Option<Theme> {
     Some(Theme::Standard)
 }
 
-/// Whether the developer tools are on, the package's one switch: on, the super admins see the toolbar on each page and
-/// its panel wherever their browser is, without a key; off, they are gone for everyone, on the application's machine
-/// too. Only where the developer tools run, which their package decides.
+/// Whether the developer tools are on, the package's one switch.
+///
+/// On, the super admins see the toolbar on each page and its panel wherever their browser is, without a key; off, they
+/// are gone for everyone, on the application's machine too.
+///
+/// Only where the developer tools run, which their package decides.
+#[derive(Debug)]
 pub struct Devtools;
 
 impl Devtools {

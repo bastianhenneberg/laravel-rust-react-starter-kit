@@ -9,6 +9,7 @@ use crate::mail;
 use crate::models::User;
 
 #[laravel::query]
+#[derive(Debug)]
 pub struct Link {
     #[default]
     email: String,

@@ -1,4 +1,3 @@
-use laravel::auth::Authenticated;
 use laravel::prelude::*;
 
 use crate::actions::test_mail::{self, Sent};

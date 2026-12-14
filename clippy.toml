@@ -1,5 +1,9 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
+allow-panic-in-tests = true
+# The MCP package names the holder of a tool call `user`, as it may be any kind of holder. Here it is an `Actor`, which
+# a tool calls `me` or `actor`, as it may be a service account, and its `user` is the account it acts on.
+allow-renamed-params-for = ["..", "laravel_rust_mcp_access::Tool"]
 disallowed-methods = [
     { path = "laravel::str::random", reason = "it panics when the system has no randomness to give: `laravel_rust_support::random_token` fails as an error instead" },
 ]

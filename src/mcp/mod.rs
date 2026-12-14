@@ -139,9 +139,11 @@ fn object(schema: Value) -> Map<String, Value> {
 // The service accounts' tables come with MCP: a build without it creates none and leaves existing ones alone.
 laravel::db::migrations!(fn migrations = "database/migrations/mcp");
 
-/// The MCP endpoint with the application's tools, and the service accounts' tables. The developer tools' switch is
-/// among the tools only where the developer tools run, which only the final configuration tells, so this provider
-/// builds the package's from it.
+/// The MCP endpoint with the application's tools, and the service accounts' tables.
+///
+/// The developer tools' switch is among the tools only where the developer tools run, which only the final
+/// configuration tells, so this provider builds the package's from it.
+#[derive(Debug)]
 pub struct McpProvider;
 
 impl McpProvider {

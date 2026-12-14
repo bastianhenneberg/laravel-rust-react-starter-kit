@@ -12,16 +12,19 @@ use laravel_rust_support::random_token;
 use crate::mail::{LINK_MINUTES, SetPassword};
 use crate::models::User;
 
-/// A stored password no password matches, for an account whose owner chooses theirs through a link. It isn't a
-/// bcrypt hash, which the framework's checks never accept and sign-in answers in the same time, so making it costs no
-/// hashing. The random part keeps two of them apart, like two hashes.
+/// A stored password no password matches, for an account whose owner chooses theirs through a link.
+///
+/// It isn't a bcrypt hash, which the framework's checks never accept and sign-in answers in the same time, so making it
+/// costs no hashing. The random part keeps two of them apart, like two hashes.
 pub fn unusable_password() -> laravel::Result<PasswordHash> {
     Ok(PasswordHash::from(format!("!{}", random_token(40)?)))
 }
 
 /// Sends the proof's target, a switched on account, a link to choose its password, which also confirms its address:
-/// whoever chooses it reads the mailbox. Only an administrator who may look after the account and confirmed who they
-/// are sends one, and it works whether or not anyone may ask for a reset link themselves.
+/// whoever chooses it reads the mailbox.
+///
+/// Only an administrator who may look after the account and confirmed who they are sends one, and it works whether or
+/// not anyone may ask for a reset link themselves.
 pub async fn send_password_link(
     proof: &ManageProof<'_, User>,
     passwords: &Passwords<User>,

@@ -16,6 +16,7 @@ use crate::support::printable::Printable;
 /// right to the account before it reads the input.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct NewClient {
     #[validate(required, max_length(100), Printable)]
     pub name: String,
@@ -28,6 +29,17 @@ pub struct ShownSecret {
     client_id: String,
     secret: String,
     token_url: String,
+}
+
+// The secret stays out of any log.
+impl std::fmt::Debug for ShownSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ShownSecret")
+            .field("name", &self.name)
+            .field("client_id", &self.client_id)
+            .field("token_url", &self.token_url)
+            .finish_non_exhaustive()
+    }
 }
 
 impl ShownSecret {

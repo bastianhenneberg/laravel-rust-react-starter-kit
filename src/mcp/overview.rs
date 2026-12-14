@@ -66,7 +66,7 @@ impl Tool<Actor> for TokensList {
                 ..TokenFilter::default()
             };
             let found = tokens::list(mcp::visible_to(me), &filter).await?;
-            let owners = mcp::holders(
+            let owners = mcp::actors_of(
                 found
                     .items()
                     .iter()

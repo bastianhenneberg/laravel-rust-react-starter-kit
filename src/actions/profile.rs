@@ -7,6 +7,7 @@ use crate::support::printable::Printable;
 /// The name and address as the profile page and the MCP tool `profile_update` submit them.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct ChangedProfile {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -18,6 +19,7 @@ pub struct ChangedProfile {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct ChosenLocale {
     // Left empty, the browser decides...
     #[validate(Offered)]
@@ -25,6 +27,7 @@ pub struct ChosenLocale {
 }
 
 /// A locale the application offers: one of the folders under `lang/`, or what the settings narrow them to.
+#[derive(Debug)]
 pub struct Offered;
 
 impl ValidationRule for Offered {
@@ -40,6 +43,7 @@ impl ValidationRule for Offered {
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct ChosenAppearance {
     pub appearance: Appearance,
 }

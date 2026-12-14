@@ -11,7 +11,6 @@ use laravel::auth::Auth;
 use laravel::feature;
 use laravel::inertia;
 use laravel::prelude::*;
-use laravel::session::Session;
 use laravel_rust_authentication::security::{self, Confirmation};
 use laravel_rust_authentication::{Sudo, sessions};
 use laravel_rust_wayfinder::Page;

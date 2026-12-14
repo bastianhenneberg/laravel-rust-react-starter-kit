@@ -17,8 +17,10 @@ use ts_rs::TS;
 use crate::modules::Module;
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
-/// An account. Deleted as a model, it takes its API tokens and the OAuth clients acting for it along, in its
-/// `deleting` hook; deleted by query, which runs no hook, the code doing it deletes them itself, as a test checks.
+/// An account.
+///
+/// Deleted as a model, it takes its API tokens and the OAuth clients acting for it along, in its `deleting` hook;
+/// deleted by query, which runs no hook, the code doing it deletes them itself, as a test checks.
 #[model(hooks)]
 #[derive(Authenticatable)]
 pub struct User {
@@ -314,6 +316,7 @@ impl UserFactory {
     }
 }
 
+#[derive(Debug)]
 pub struct UserPolicy;
 
 #[policy]

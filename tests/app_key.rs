@@ -35,6 +35,6 @@ async fn only_a_key_that_works_boots_an_installation() {
     }
 
     let key = Encrypter::generate_key(Cipher::Aes256Cbc);
-    assert!(installed("production", &key).boot().await.is_ok());
-    assert!(installed("local", "").boot().await.is_ok());
+    installed("production", &key).boot().await.unwrap();
+    installed("local", "").boot().await.unwrap();
 }

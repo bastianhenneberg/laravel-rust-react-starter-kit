@@ -117,7 +117,9 @@ async fn the_smtp_mailer_hands_every_recipient_to_the_server_but_hides_bcc(app: 
     let sent = SmtpTransport::new(&settings(port))?.send(&email).await?;
 
     assert_eq!(sent.id(), Some(email.id()));
-    let received = received.lock().map_err(|_| laravel::Error::msg("poisoned"))?;
+    let received = received
+        .lock()
+        .map_err(|poisoned| laravel::Error::msg(poisoned.to_string()))?;
     assert!(
         received
             .commands
@@ -152,8 +154,11 @@ async fn credentials_are_never_sent_to_a_server_without_tls(_app: Application) -
 
     let result = SmtpTransport::new(&settings)?.send(&email).await;
 
-    assert!(result.is_err());
-    let received = received.lock().map_err(|_| laravel::Error::msg("poisoned"))?;
+    let refused = result.unwrap_err().to_string();
+    assert!(refused.contains("STARTTLS is not supported"), "{refused}");
+    let received = received
+        .lock()
+        .map_err(|poisoned| laravel::Error::msg(poisoned.to_string()))?;
     assert!(!received.commands.iter().any(|line| line.starts_with("AUTH")));
     assert_eq!(received.data, "");
 
@@ -173,8 +178,11 @@ async fn a_rejected_recipient_fails_the_send(_app: Application) -> laravel::Resu
 
     let result = SmtpTransport::new(&settings(port))?.send(&email).await;
 
-    assert!(result.is_err());
-    let received = received.lock().map_err(|_| laravel::Error::msg("poisoned"))?;
+    let refused = result.unwrap_err().to_string();
+    assert!(refused.contains("(550): no such user"), "{refused}");
+    let received = received
+        .lock()
+        .map_err(|poisoned| laravel::Error::msg(poisoned.to_string()))?;
     assert_eq!(received.data, "");
 
     Ok(())
@@ -191,7 +199,7 @@ fn the_server_comes_from_the_environment() {
 
     let settings = Settings::from_env(&env);
 
-    assert!(env.validate().is_ok());
+    env.validate().unwrap();
     assert_eq!(settings.scheme, Scheme::Smtps);
     assert_eq!(settings.host, "mail.example.com");
     assert_eq!(settings.port, 465);
@@ -208,7 +216,7 @@ fn empty_credentials_mean_no_login() {
 
     let settings = Settings::from_env(&env);
 
-    assert!(env.validate().is_ok());
+    env.validate().unwrap();
     assert_eq!(settings.login, None);
 }
 
@@ -233,7 +241,7 @@ fn a_timeout_of_fifty_seconds_is_the_longest_allowed() {
 
     let settings = Settings::from_env(&env);
 
-    assert!(env.validate().is_ok());
+    env.validate().unwrap();
     assert_eq!(settings.timeout, Duration::from_secs(50));
 }
 
@@ -269,7 +277,9 @@ async fn smtps_never_talks_to_a_server_without_tls(_app: Application) -> laravel
     };
 
     assert!(!format!("{error} {error:?}").contains("secret"));
-    let received = received.lock().map_err(|_| laravel::Error::msg("poisoned"))?;
+    let received = received
+        .lock()
+        .map_err(|poisoned| laravel::Error::msg(poisoned.to_string()))?;
     assert!(!received.commands.iter().any(|line| line.starts_with("AUTH")));
     assert!(!received.commands.iter().any(|line| line.starts_with("MAIL FROM")));
     assert_eq!(received.data, "");
@@ -349,7 +359,8 @@ async fn a_late_reply_does_not_cost_the_next_email(_app: Application) -> laravel
         ..settings(port)
     })?;
 
-    assert!(transport.send(&email).await.is_err());
+    let refused = transport.send(&email).await.unwrap_err().to_string();
+    assert!(refused.contains("didn't answer within 1s"), "{refused}");
     tokio::time::sleep(Duration::from_secs(1)).await;
     let next = transport.send(&email).await;
 
@@ -457,7 +468,7 @@ async fn a_server_that_ignores_quit_is_not_kept_connected(_app: Application) -> 
         ..settings(port)
     })?;
 
-    assert!(transport.send(&email).await.is_ok());
+    transport.send(&email).await.unwrap();
 
     assert!(
         tokio::time::timeout(Duration::from_secs(3), server).await.is_ok(),
@@ -476,7 +487,8 @@ async fn a_timed_out_connection_is_closed(_app: Application) -> laravel::Result<
         ..settings(port)
     })?;
 
-    assert!(transport.send(&email).await.is_err());
+    let refused = transport.send(&email).await.unwrap_err().to_string();
+    assert!(refused.contains("didn't answer within 1s"), "{refused}");
 
     assert!(
         tokio::time::timeout(Duration::from_secs(3), server).await.is_ok(),
@@ -735,7 +747,9 @@ async fn a_reply_slipped_in_before_the_tls_handshake_ends_the_connection(_app: A
         tokio::time::timeout(Duration::from_secs(3), server).await.is_ok(),
         "the connection is still open"
     );
-    let seen = after_starttls.lock().map_err(|_| laravel::Error::msg("poisoned"))?;
+    let seen = after_starttls
+        .lock()
+        .map_err(|poisoned| laravel::Error::msg(poisoned.to_string()))?;
     assert!(
         !String::from_utf8_lossy(&seen)
             .to_ascii_uppercase()

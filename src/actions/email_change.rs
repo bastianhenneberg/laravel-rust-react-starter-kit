@@ -33,9 +33,11 @@ pub enum Requested {
 }
 
 /// Saves `name` and moves `user` to `email`, once they confirmed who they are in this browser (`sudo`), so a session
-/// someone else holds isn't enough. With email verification in effect, the address only waits until a link sent there
-/// confirms it, and the old address hears about it. Whether another account has the address never shows before the
-/// confirmation, and while waiting not at all: that address gets a note instead of a link.
+/// someone else holds isn't enough.
+///
+/// With email verification in effect, the address only waits until a link sent there confirms it, and the old address
+/// hears about it. Whether another account has the address never shows before the confirmation, and while waiting not
+/// at all: that address gets a note instead of a link.
 pub async fn request(
     user: &mut User,
     name: &str,
@@ -107,8 +109,10 @@ pub fn is_link_valid(user: &User, email: &str) -> bool {
     user.pending_email.as_deref() == Some(email)
 }
 
-/// Makes the waiting `email` the account's address, verified, if it is still the one waiting and no other account
-/// took it meanwhile. Reset links sent to the old address die with it, as the framework ties them to the address.
+/// Makes the waiting `email` the account's address, verified, if it is still the one waiting and no other account took
+/// it meanwhile.
+///
+/// Reset links sent to the old address die with it, as the framework ties them to the address.
 pub async fn confirm(user: &User, email: &str) -> laravel::Result<()> {
     if !is_link_valid(user, email) {
         invalid!(email => trans("app.email_change.link_invalid"));

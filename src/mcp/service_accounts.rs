@@ -86,7 +86,7 @@ async fn described(account: &ServiceAccount) -> laravel::Result<Value> {
     #[cfg(feature = "oauth")]
     {
         described["oauth_clients"] = clients::listed(account).await?;
-    }
+    };
 
     Ok(described)
 }

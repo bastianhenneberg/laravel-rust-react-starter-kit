@@ -7,6 +7,7 @@ use laravel_rust_localization::trans;
 pub const LINK_MINUTES: u64 = 60;
 
 /// Proves that this installation's mailer delivers, sent to the super admin who asked.
+#[derive(Debug)]
 pub struct TestMail;
 
 impl Mailable for TestMail {
@@ -25,6 +26,16 @@ pub struct SetPassword {
     pub forgot_password: bool,
 }
 
+// The link carries its token: whoever reads a log must not choose the password.
+impl std::fmt::Debug for SetPassword {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SetPassword")
+            .field("minutes", &self.minutes)
+            .field("forgot_password", &self.forgot_password)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Mailable for SetPassword {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new().subject(trans("mail.set_password.subject")).view(view(
@@ -40,6 +51,15 @@ pub struct ConfirmNewEmail {
     pub minutes: u64,
 }
 
+// The link carries its token, as the password link does.
+impl std::fmt::Debug for ConfirmNewEmail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ConfirmNewEmail")
+            .field("minutes", &self.minutes)
+            .finish_non_exhaustive()
+    }
+}
+
 impl Mailable for ConfirmNewEmail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
@@ -52,6 +72,7 @@ impl Mailable for ConfirmNewEmail {
 }
 
 /// Tells the current address that someone asked to move the account to `masked`, and what to do if it wasn't them.
+#[derive(Debug)]
 pub struct EmailChangeRequested {
     pub masked: String,
     pub profile: String,
@@ -71,6 +92,7 @@ impl Mailable for EmailChangeRequested {
 
 /// Tells an account's old address that `by` moved its sign-in to `masked` at `at`: if nobody expected it, someone
 /// else may now reset the password there.
+#[derive(Debug)]
 pub struct AddressMoved {
     pub masked: String,
     pub by: String,
@@ -87,6 +109,7 @@ impl Mailable for AddressMoved {
 }
 
 /// Sent instead of a confirmation link when the new address already belongs to another account.
+#[derive(Debug)]
 pub struct EmailTaken {
     pub login: String,
 }
@@ -101,6 +124,7 @@ impl Mailable for EmailTaken {
 
 /// Tells a super admin that `by` opened a sign-in setting, such as managers no longer needing a second factor, so a
 /// change nobody wanted doesn't go unseen. `what` is the translation key of what was opened.
+#[derive(Debug)]
 pub struct SignInSettingOpened {
     pub what: &'static str,
     pub by: String,

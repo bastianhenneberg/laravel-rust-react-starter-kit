@@ -9,7 +9,6 @@ use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use app::testing::flashed;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_token, mcp_tools};
-use laravel::http::Request;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_devtools::DevtoolsGate;

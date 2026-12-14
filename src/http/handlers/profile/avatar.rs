@@ -9,6 +9,7 @@ use crate::models::User;
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct NewAvatar {
     #[validate(required, mimes("jpg", "png", "webp"), max_kilobytes(5120))]
     avatar: UploadedFile,

@@ -33,6 +33,7 @@ use crate::{audit, avatar};
 /// A new account an administrator sets up. Its owner chooses the password through a link: no administrator knows it.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct NewUser {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -57,6 +58,7 @@ pub struct FirstSuperAdmin {
 /// What an administrator changes about an account.
 #[laravel::input]
 #[validate(authorize(UserPolicy::update, route("user")))]
+#[derive(Debug)]
 pub struct ChangedUser {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -98,7 +100,7 @@ impl UserStatus {
 
 /// How the user list is narrowed and sorted, as the URL says.
 #[laravel::query]
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct UserFilter {
     /// Part of a name or an address, in any case.
     #[validate(max_length(255), Printable)]
@@ -151,9 +153,10 @@ pub async fn page(me: &impl HasPermissions, filter: &UserFilter) -> laravel::Res
         .await
 }
 
-/// Creates the account with its access for `me`, who may hand out only what they hold, all or nothing. It starts
-/// switched on without a password anyone knows; the link to choose one confirms its address. Through a token it starts
-/// without access.
+/// Creates the account with its access for `me`, who may hand out only what they hold, all or nothing.
+///
+/// It starts switched on without a password anyone knows; the link to choose one confirms its address. Through a token
+/// it starts without access.
 pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUser) -> laravel::Result<User> {
     if through.is_token() {
         ensure_left_out_for_tokens([
@@ -198,9 +201,11 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
 }
 
 /// Creates the installation's first super admin, switched on and waiting for their first password, while no active
-/// super admin exists. It takes the command's [`Console`], so only a console command reaches it: whoever runs it holds
-/// the server, as no request and no token does. With an active super admin, every further account comes from the
-/// browser, with sudo and their rights checked; the console then only lends the right with `super-admin`.
+/// super admin exists.
+///
+/// It takes the command's [`Console`], so only a console command reaches it: whoever runs it holds the server, as no
+/// request and no token does. With an active super admin, every further account comes from the browser, with sudo and
+/// their rights checked; the console then only lends the right with `super-admin`.
 pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperAdmin) -> laravel::Result<User> {
     input.validate().await?;
     let email = input.email.to_lowercase();
@@ -220,8 +225,10 @@ pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperA
     .or_else(email_taken_meanwhile)
 }
 
-/// Refuses while the installation has an active super admin. While every one of them still awaits their first password
-/// nobody can sign in to the browser, so the refusal names the command that makes them a new link.
+/// Refuses while the installation has an active super admin.
+///
+/// While every one of them still awaits their first password nobody can sign in to the browser, so the refusal names
+/// the command that makes them a new link.
 pub async fn ensure_no_super_admin() -> laravel::Result<()> {
     let active = super_admin::active().await?;
     if let Some(waiting) = active.first()
@@ -248,11 +255,12 @@ pub struct Saved {
     pub moved_from: Option<String>,
 }
 
-/// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them. Switching on a sign-up nobody
-/// confirmed hands it to whoever reads its mailbox, as the sign-up's password may be a stranger's. Nobody sets
-/// someone else's password: its owner chooses a new one through a reset link. A token changes neither address nor
-/// access, switches nobody back on, as that gives their access back, and doesn't switch
-/// a super admin on or off: only a person in the browser does.
+/// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them.
+///
+/// Switching on a sign-up nobody confirmed hands it to whoever reads its mailbox, as the sign-up's password may be a
+/// stranger's. Nobody sets someone else's password: its owner chooses a new one through a reset link. A token changes
+/// neither address nor access, switches nobody back on, as that gives their access back, and doesn't switch a super
+/// admin on or off: only a person in the browser does.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
@@ -352,9 +360,10 @@ pub async fn update(
     })
 }
 
-/// Tells the old address `from` that `user` signs in with another one now, and who moved it, and logs the move in the
-/// account's security log under whoever confirmed it in the browser: whoever took over a session of a manager can't
-/// move an account to their own mailbox, reset its password and sign in unseen (OWASP ASVS 6.3.7).
+/// Tells the old address `from` that `user` signs in with another one now, and who moved it.
+///
+/// The move goes into the account's security log under whoever confirmed it in the browser: whoever took over a session
+/// of a manager can't move an account to their own mailbox, reset its password and sign in unseen (OWASP ASVS 6.3.7).
 pub async fn announce_move(through: Through<'_>, user: &User, from: &str, request: &Request) -> laravel::Result<()> {
     let Some(sudo) = through.sudo() else {
         invalid!(confirmation => trans("validation.authentication_confirm_first"));
@@ -374,9 +383,10 @@ pub async fn announce_move(through: Through<'_>, user: &User, from: &str, reques
 }
 
 /// Sends `user`, switched on and still waiting for its first password, a link to choose it: when the account was just
-/// created or handed over, or the last link expired. Only an administrator who may look after the account and
-/// confirmed who they are sends one, with sudo in the browser or with their own token that may write among the users;
-/// one link of either kind goes out per account in 15 minutes.
+/// created or handed over, or the last link expired.
+///
+/// Only an administrator who may look after the account and confirmed who they are sends one, with sudo in the browser
+/// or with their own token that may write among the users; one link of either kind goes out per account in 15 minutes.
 pub async fn send_password_link(
     through: Through<'_>,
     passwords: &Passwords<User>,
@@ -394,10 +404,11 @@ pub async fn send_password_link(
     registration::send_password_link(&proof, passwords, request).await
 }
 
-/// Deletes the account of someone else for `me`, who may [change](UserPolicy::update) it. Its tokens, the OAuth
-/// clients and grants built on them, its sessions, roles and permissions go with it; the logs keep its name. A token
-/// doesn't delete a super admin, as it doesn't switch one off, nor the account it acts for: a stolen token must not
-/// end the account that could see what it did. Your own account you delete in your profile.
+/// Deletes the account of someone else for `me`, who may [change](UserPolicy::update) it.
+///
+/// Its tokens, the OAuth clients and grants built on them, its sessions, roles and permissions go with it; the logs
+/// keep its name. A token doesn't delete a super admin, as it doesn't switch one off, nor the account it acts for: a
+/// stolen token must not end the account that could see what it did. Your own account you delete in your profile.
 pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) -> laravel::Result<()> {
     if is_same_holder(me, &user) {
         if through.is_token() {
@@ -416,6 +427,7 @@ pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) 
 /// The address of their own account, which its owner types to delete it, so a slip of the hand deletes nothing.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct DeletedAccount {
     #[validate(required, max_length(255))]
     pub email: String,
@@ -476,15 +488,16 @@ fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
 /// is a token bucket. A guessing administrator gets through ten addresses an hour, not a few thousand.
 const TAKEN_ADDRESSES: Limit = Limit::per_hour(10);
 
-/// Reported when an administrator ran into the address of an account hidden from them: to the monitor, and so to the
-/// super admins, where the build has it, every such try in the same group, which sends its mail once; to the log alone
-/// in a build without it.
+/// Reported when an administrator ran into the address of an account hidden from them.
+///
+/// It goes to the monitor, and so to the super admins, where the build has it, every such try in the same group, which
+/// sends its mail once; to the log alone in a build without it.
 #[derive(Debug)]
 pub struct HiddenAddressTried;
 
 impl fmt::Display for HiddenAddressTried {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("An administrator tried the address of an account hidden from them")
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("An administrator tried the address of an account hidden from them")
     }
 }
 

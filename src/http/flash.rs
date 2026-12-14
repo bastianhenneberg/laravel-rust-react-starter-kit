@@ -8,6 +8,7 @@ use crate::http::handlers::profile::mcp_tokens::Shown;
 #[cfg(feature = "oauth")]
 use crate::http::handlers::service_accounts::oauth_clients::ShownSecret;
 
+#[derive(Debug)]
 pub enum Flash {
     /// What the mail server answered when the test mail failed.
     MailError(String),

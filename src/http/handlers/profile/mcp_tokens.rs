@@ -20,6 +20,7 @@ use crate::support::printable::Printable;
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct NewMcpToken {
     #[validate(required, max_length(255), Printable)]
     pub name: String,
@@ -102,6 +103,15 @@ pub struct Shown {
     plain: String,
 }
 
+// The token and the command, which carries it, stay out of any log.
+impl std::fmt::Debug for Shown {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Shown")
+            .field("name", &self.name)
+            .finish_non_exhaustive()
+    }
+}
+
 // A token opens the account to whatever holds it, so a stranger at an open screen must not get one...
 pub async fn store(
     Authenticated(me): Authenticated<User>,
@@ -149,7 +159,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, token: ApiToken) ->
 }
 
 /// The profile's tokens, what they did last, and what making one needs.
-#[derive(Serialize, TS)]
+#[derive(Debug, Serialize, TS)]
 pub struct OwnTokens {
     tokens: Vec<ListedToken>,
     /// What the user's tokens did last, newest first.

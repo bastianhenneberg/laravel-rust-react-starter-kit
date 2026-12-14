@@ -58,8 +58,9 @@ pub fn declared() -> Catalog {
     )
 }
 
-/// What the forms offer and the administrator role grants: the app's permissions and those of the modules that are
-/// on. A switched-off module's permission stays stored, granting nothing until the module is back.
+/// What the forms offer and the administrator role grants: the app's permissions and those of the modules that are on.
+///
+/// A switched-off module's permission stays stored, granting nothing until the module is back.
 pub async fn catalog() -> laravel::Result<Catalog> {
     let enabled = modules::enabled().await?;
     let (on, off): (Vec<&Module>, Vec<&Module>) = modules::ALL

@@ -321,7 +321,7 @@ async fn a_person_lists_and_disconnects_their_agents_through_mcp(app: Applicatio
         .get()
         .await?
         .try_into()
-        .map_err(|_| laravel::Error::msg("two grants"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("two grants, not {}", found.len())))?;
     let token = mcp_token(&ada, &[Area::Profile], false).await?;
     let reading = mcp_token(&ada, &[Area::Profile], true).await?;
 
@@ -635,7 +635,7 @@ async fn a_grant_from_before_a_change_another_build_saw_gives_no_new_token(app: 
         .filter(|entry| entry.action.starts_with("mcp_agents."))
         .collect::<Vec<_>>()
         .try_into()
-        .map_err(|_| laravel::Error::msg("connected and disconnected"))?;
+        .map_err(|found: Vec<_>| laravel::Error::msg(format!("connected and disconnected, not {}", found.len())))?;
     assert_eq!(ended.action, "mcp_agents.disconnected");
     assert!(
         serde_json::to_string(&ended.changes)?.contains("credentials_changed"),

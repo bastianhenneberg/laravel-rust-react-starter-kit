@@ -1,5 +1,6 @@
-//! Who looks at the monitor and gets its mails: the super administrators, as the rest of the super-admin area. Through
-//! MCP, the person behind a token; a service account finds nothing, as resolving a group names a person.
+//! Who looks at the monitor and gets its mails: the super administrators, as the rest of the super-admin area.
+//!
+//! Through MCP, the person behind a token; a service account finds nothing, as resolving a group names a person.
 
 use laravel::db;
 use laravel::mail::Address;

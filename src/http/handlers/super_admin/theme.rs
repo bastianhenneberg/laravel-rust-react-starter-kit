@@ -7,6 +7,7 @@ use crate::http::toast::Toast;
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct ChosenTheme {
     theme: Theme,
 }

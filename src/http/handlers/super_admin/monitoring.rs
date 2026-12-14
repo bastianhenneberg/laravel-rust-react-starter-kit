@@ -6,6 +6,7 @@ use crate::monitor;
 
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct Recording {
     recording: bool,
 }

@@ -12,6 +12,7 @@ pub const PER_PAGE: u64 = 25;
 /// A note as its form and its MCP tools write one, new or changed.
 #[laravel::input]
 #[validate(authenticated)]
+#[derive(Debug)]
 pub struct WrittenNote {
     #[validate(required, max_length(200), Printable)]
     pub title: String,
@@ -20,7 +21,7 @@ pub struct WrittenNote {
 }
 
 #[laravel::query]
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct NoteFilter {
     #[validate(max_length(255), Printable)]
     pub search: Option<String>,
