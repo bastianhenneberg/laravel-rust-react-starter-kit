@@ -204,12 +204,12 @@ async fn a_role_is_created_changed_and_deleted(app: Application) -> laravel::Res
         ]
     );
     // One more than before the rule on granting: the role's permissions, so that only what the change adds counts; one
-    // for whether a person holds the role, and three for asking that under a lock in a transaction of its own (the
-    // lock, the savepoint and its release); and one for comparing the new name with the others for look-alikes
-    // (homoglyphs) under an advisory lock, so two roles can't take look-alike names at the same moment; and MCP's switch
-    // and the other switches, read from the database as in production; and whether the manager's second factor is on,
-    // and the audit log's entry, written in the same transaction...
-    assert!(writing <= 26, "roles_update: {writing} queries");
+    // for whether a person holds the role, asked under the lock the package takes on the role's row anyway; and one
+    // for comparing the new name with the others for look-alikes (homoglyphs) under an advisory lock, so two roles
+    // can't take look-alike names at the same moment; and MCP's switch and the other switches, read from the database
+    // as in production; and whether the manager's second factor is on, and the audit log's entry, written in the same
+    // transaction...
+    assert!(writing <= 22, "roles_update: {writing} queries");
 
     Ok(())
 }
@@ -359,6 +359,33 @@ async fn the_system_role_and_kept_permissions_stay(app: Application) -> laravel:
     Ok(())
 }
 
+// Input that can't be read is refused before anyone holding the role is asked for, so the answer tells nothing of them.
+#[laravel::test]
+async fn a_token_learns_nothing_of_a_roles_holders_from_unreadable_input(app: Application) -> laravel::Result<()> {
+    let ada = manager("de").await?;
+    ada.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&ada).await?;
+    let token = mcp_token(&ada, &[Area::Roles], false).await?;
+    let sales = create!(Role { name: "Vertrieb" }).await?;
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+    bob.assign_role(&sales).await?;
+
+    let unreadable = mcp_call(
+        &app,
+        &token,
+        "roles_update",
+        json!({ "role": sales.id, "name": "Vertrieb", "permissions": null }),
+    )
+    .await;
+    let errors = &unreadable["structuredContent"]["errors"];
+    assert!(
+        errors["permissions"].is_array() && errors.get("role").is_none(),
+        "{unreadable}"
+    );
+
+    Ok(())
+}
+
 // What a role grants is the access of the people holding it, and its name is what an
 // administrator goes by when giving it, so a token changes a role nobody holds, never one a person holds...
 #[laravel::test]
@@ -386,7 +413,6 @@ async fn a_token_changes_no_role_people_hold(app: Application) -> laravel::Resul
         for (name, permissions) in [
             ("Vertrieb", json!(["mcp.use", "administration.users"])),
             ("Vertrieb", json!([])),
-            ("Vertrieb", json!(null)),
             ("Nur Lesen", json!(["mcp.use"])),
         ] {
             let refused = mcp_call(
@@ -541,7 +567,9 @@ async fn a_token_locks_the_role_before_looking_for_its_holders(app: Application)
         let position = |found: &dyn Fn(&str) -> bool| statements.iter().position(|statement| found(statement));
         let transaction = app_transaction(&statements);
         let lock = position(&|statement| {
-            statement == r#"select "roles"."id" from "roles" where "roles"."id" = $1 for update"#
+            statement.starts_with("select ")
+                && statement.contains(r#" from "roles" where "#)
+                && statement.ends_with("for update")
         });
         let holders = position(&|statement| statement.contains(r#"from "user_roles" where "role_id" = $1"#));
         let written = position(&|statement| statement.starts_with(write));
