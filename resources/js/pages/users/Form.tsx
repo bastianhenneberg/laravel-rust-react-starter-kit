@@ -22,7 +22,8 @@ import { useState } from 'react';
 export default function Form(props: PageProps<'users/Form'>) {
     const { user, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
-    const { errors } = usePage().props;
+    // Deleting answers outside the form below, so its error comes with the page.
+    const { errors: pageErrors } = usePage().props;
     const passwordLink = user?.password_link;
     const [removing, setRemoving] = useState(false);
 
@@ -169,7 +170,7 @@ export default function Form(props: PageProps<'users/Form'>) {
                     cancel={t('app.users.cancel')}
                     confirm={t('app.users.delete_confirm')}
                     destroy={user.destroy}
-                    error={errors.user}
+                    error={pageErrors.user}
                 />
             )}
         </>

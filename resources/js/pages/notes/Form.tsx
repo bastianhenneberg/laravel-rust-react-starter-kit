@@ -1,9 +1,9 @@
 import { DeleteSection } from '@/components/delete-section';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { PageHeader } from '@/components/page-header';
+import { TextField } from '@/components/text-field';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link } from '@inertiajs/react';
@@ -20,19 +20,16 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
                 {({ errors, processing }) => (
                     <>
                         <FormSection title={t('app.notes.note')} description={t('app.notes.note_hint')}>
-                            <Field data-invalid={errors.title ? true : undefined}>
-                                <FieldLabel htmlFor="title">{t('app.notes.title_field')}</FieldLabel>
-                                <Input
-                                    id="title"
-                                    name="title"
-                                    required
-                                    maxLength={200}
-                                    autoFocus={!note}
-                                    defaultValue={note?.title}
-                                    aria-invalid={errors.title ? true : undefined}
-                                />
-                                <FieldError>{errors.title}</FieldError>
-                            </Field>
+                            <TextField
+                                id="title"
+                                name="title"
+                                label={t('app.notes.title_field')}
+                                error={errors.title}
+                                required
+                                maxLength={200}
+                                autoFocus={!note}
+                                defaultValue={note?.title}
+                            />
                             <Field data-invalid={errors.body ? true : undefined}>
                                 <FieldLabel htmlFor="body">{t('app.notes.body')}</FieldLabel>
                                 <Textarea
