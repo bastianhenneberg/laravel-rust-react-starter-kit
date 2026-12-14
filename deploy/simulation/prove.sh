@@ -182,6 +182,8 @@ use_dns() {
 vps_address() { vps hostname -I | awk '{print $1}'; }
 # A command of the app with tenants, as its user, as deploy/README.md shows for the app's own commands.
 as_tenants() { vps runuser -u "$tenants" -- sh -c "cd /srv/$tenants/current && exec ./$tenants $*"; }
+# A new tenant, made as deploy/README.md 2c shows: the one command that gets the provisioning connection.
+make_tenant() { vps "/usr/local/sbin/$tenants-tenants" create "$@" 2>&1; }
 in_database() { vps runuser -u postgres -- psql -tAc "$2" "$1"; }
 add_tenancy_app() {
     local app=$1 app_domain=$2 port=$3
@@ -195,9 +197,11 @@ add_tenancy_app() {
 check_tls_ask_walls() {
     local asked="/tenancy/tls-ask?domain=acme.$tenants_domain" host answer
     for host in "$tenants_domain" "acme.$tenants_domain"; do
-        answer=$(https -s -D - -o /dev/null "https://$host$asked" | tr -d '\r')
-        [[ $answer == "HTTP/2 404"* ]] || fail "the question from outside at $host: $(head -1 <<< "$answer")"
-        if grep -qi '^x-request-id:' <<< "$answer"; then fail "the question from outside at $host reached the app"; fi
+        for path in "$asked" "/tenancy/tls-ask;x?domain=acme.$tenants_domain"; do
+            answer=$(https -s -D - -o /dev/null "https://$host$path" | tr -d '\r')
+            [[ $answer == "HTTP/2 404"* ]] || fail "the question from outside at $host$path: $(head -1 <<< "$answer")"
+            if grep -qi '^x-request-id:' <<< "$answer"; then fail "the question from outside at $host$path reached the app"; fi
+        done
     done
     [[ $(vps curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8002$asked") == 200 ]] ||
         fail "Caddy's own question for a tenant's host is not answered yes"
@@ -262,7 +266,7 @@ check_tenants_backed_up_and_restored() {
     vps sh -c "openssl rand -base64 32 > /etc/$tenants/restic-password && chmod 600 /etc/$tenants/restic-password"
     vps sh -c "printf 'RESTIC_REPOSITORY=sftp:storagebox:$tenants\nRESTIC_PASSWORD_FILE=/etc/$tenants/restic-password\n' > /etc/$tenants/backup.env && chmod 600 /etc/$tenants/backup.env"
     vps sh -c "set -a; . /etc/$tenants/backup.env; restic init" > /dev/null
-    as_tenants tenants:create gamma --name Gamma 2>&1 | tail -1
+    make_tenant gamma --name Gamma | tail -1
     in_database "${tenants}_acme" "INSERT INTO deploy_probes (note) VALUES ('acme before')" > /dev/null
     in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta before')" > /dev/null
     before=$(tenants_state)
@@ -279,18 +283,50 @@ check_tenants_backed_up_and_restored() {
     echo "   the disaster: acme's row changed, beta's database and role dropped, a tenant delta made after the backup"
     in_database "${tenants}_acme" "UPDATE deploy_probes SET note = 'acme changed'" > /dev/null
     vps runuser -u postgres -- psql -q -c "DROP DATABASE ${tenants}_beta WITH (FORCE)" -c "DROP ROLE ${tenants}_beta"
-    as_tenants tenants:create delta --name Delta 2>&1 | tail -1
+    make_tenant delta --name Delta | tail -1
     vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
         fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
     grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
     restored=$(tenants_state)
     [[ $restored == "$before" ]] || fail "after the restore: $restored, before: $before"
-    grep -q "named by no tenant now: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" || fail "the restore doesn't name delta's database"
+    grep -q "Named by no tenant of the restored app, left as they are: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" ||
+        fail "the restore doesn't name delta's database"
     [[ -z $(in_database "$tenants" "SELECT slug FROM tenants WHERE slug = 'delta'") ]] || fail "delta is a tenant after the restore"
     # Each tenant's role signs in with its password again, beta's made anew from the backup's verifier.
     as_tenants tenants:migrate > /dev/null || fail "tenants:migrate after the restore"
     [[ $(status /login "beta.$tenants_domain") == 200 ]] || fail "beta's login page after the restore"
     printf '   after the restore, as before it:\n%s\n' "$(sed 's/^/     /' <<< "$restored")"
+}
+
+# The provisioning connection reaches only the command that makes a tenant: not the app's .env, which every process of
+# the app reads, not its user, not a service, not a tenant's process; and a service sees no process but its own.
+check_provisioner_url_kept_to_its_process() {
+    local unit pid sweep inside
+    if vps grep -q '^TENANCY_PROVISION' "/srv/$tenants/shared/.env"; then fail "the provisioning URL is in the app's .env"; fi
+    if vps runuser -u "$tenants" -- cat "/etc/$tenants/provision.env" > /dev/null 2>&1; then
+        fail "the app's user reads /etc/$tenants/provision.env"
+    fi
+    for unit in web queue tenants-work tenants-schedule; do
+        pid=$(vps systemctl show -P MainPID "$tenants-$unit")
+        if vps grep -qza '^TENANCY_PROVISION' "/proc/$pid/environ"; then fail "$tenants-$unit has the provisioning URL"; fi
+    done
+    # The tenants' schedulers start each minute and end within a second: what each one starts with and reads, its
+    # environment and the app's .env, as strace sees it. A tenant runs at its moment in the first 50 seconds of each
+    # minute, a new one from the next minute on: 130 seconds see each of them.
+    pid=$(vps systemctl show -P MainPID "$tenants-tenants-schedule")
+    sweep=$(vps sh -c "timeout 130 strace -f -qq -e trace=execve,read -v -s 65536 -p $pid 2>&1 |
+        grep -o 'TENANCY_TENANT_SLUG=[a-z0-9-]*\|TENANCY_PROVISION_DATABASE_URL=' | sort -u")
+    if grep -q '^TENANCY_PROVISION' <<< "$sweep"; then fail "a process of a tenant has the provisioning URL"; fi
+    for slug in acme beta; do
+        grep -qx "TENANCY_TENANT_SLUG=$slug" <<< "$sweep" || fail "no process of tenant $slug in 130 s to look at"
+    done
+    pid=$(vps systemctl show -P MainPID "$tenants-tenants-work")
+    inside=$(vps nsenter -t "$pid" -p -m -- sh -c 'for d in /proc/[0-9]*; do tr "\0" " " < $d/cmdline; echo; done')
+    if grep -q 'tenants:schedule' <<< "$inside"; then fail "$tenants-tenants-work sees the processes of other services"; fi
+    if as_tenants tenants:create probe --name Probe > /dev/null 2>&1; then fail "tenants:create made a tenant without sudo"; fi
+    echo "   the provisioning URL: in /etc/$tenants/provision.env for root alone, not in .env; none of web, queue,"
+    echo "   tenants-work, tenants-schedule and no process of $(grep -c '^TENANCY_TENANT_SLUG=' <<< "$sweep") tenants has it in 130 s; tenants-work"
+    echo "   sees only its own processes; tenants:create without sudo $tenants-tenants makes nothing"
 }
 
 # The deploy key uploads, deploys and rolls back; a stolen one does nothing else.
@@ -859,7 +895,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     deploy tenancy "$tenants"
     [[ $(status /up "$tenants_domain") == 200 ]] || fail "/up of $tenants"
 
-    as_tenants tenants:create acme --name Acme --admin "boss@acme.test" 2>&1 | tail -2
+    make_tenant acme --name Acme --admin "boss@acme.test" | tail -2
     [[ $(status /login "acme.$tenants_domain") == 200 ]] || fail "the login page of tenant acme"
     show client sh -c "openssl s_client -connect acme.$tenants_domain:443 -servername acme.$tenants_domain </dev/null 2>/dev/null | openssl x509 -noout -issuer -ext subjectAltName"
     if https -s -o /dev/null "https://nobody.$tenants_domain/up" 2>/dev/null; then fail "a subdomain no tenant has got a certificate"; fi
@@ -878,7 +914,10 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     [[ -n $token ]] || fail "tenants:domains:add named no record: $(cat "$SIM_WORK/domain.txt")"
     if https -s -o /dev/null https://shop.kunde.test/up 2>/dev/null; then fail "a domain DNS didn't prove got a certificate"; fi
     write_zones "$(vps_address)" "_tenancy.shop 60 IN TXT \"$token\""
-    for _ in $(seq 20); do as_tenants tenants:domains:check --host shop.kunde.test 2>&1 | grep -q 'shows its record' && break; sleep 1; done
+    for _ in $(seq 20); do
+        grep -q 'shows its record' < <(as_tenants tenants:domains:check --host shop.kunde.test 2>&1) && break
+        sleep 1
+    done
     as_tenants tenants:domains:primary shop.kunde.test 2>&1 | tail -1
     [[ $(status /login shop.kunde.test) == 200 ]] || fail "the login page at shop.kunde.test"
     moved=$(https -s -o /dev/null -w '%{http_code} %{redirect_url}' "https://acme.$tenants_domain/login")
@@ -889,9 +928,10 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     check_tls_ask_walls
     echo "5. what add-app.sh refuses beside an app with tenants:"
     check_second_tenancy_app_refused
-    as_tenants tenants:create beta --name Beta 2>&1 | tail -1
+    make_tenant beta --name Beta | tail -1
     echo "6. the tenants' databases:"
     check_tenants_kept_apart
+    check_provisioner_url_kept_to_its_process
 
     deploy tenancy2 "$tenants"
     for slug in acme beta; do

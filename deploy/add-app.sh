@@ -194,21 +194,25 @@ fi
 if [[ -n $tenancy ]]; then
     echo "== $app: the role that makes the tenants"
     provisioner=${user}__provisioner
+    provision=$etc/provision.env
     sql() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtAc "$1"; }
-    # Not a superuser: it makes databases and roles, and a tenant's role owns only its own database. Its password is
-    # in the app's .env alone, which only root and the app read; a run again keeps it.
-    if ! grep -q '^TENANCY_PROVISION_DATABASE_URL=' "$root/shared/.env" ||
-        [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") != 1 ]]; then
+    # Not a superuser, but its URL opens every tenant's database (CREATEROLE): a file only root reads, which
+    # `sudo <app>-tenants` hands to the command that makes a tenant. Never the app's .env, which every process of the
+    # app reads, a tenant's too; an earlier run put it there.
+    sed -i '/^TENANCY_PROVISION_DATABASE_URL=/d' "$root/shared/.env"
+    if [[ ! -s $provision || $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") != 1 ]]; then
         password=$(openssl rand -hex 24)
-        if [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") == 1 ]]; then
-            sql "ALTER ROLE \"$provisioner\" LOGIN CREATEDB CREATEROLE PASSWORD '$password'"
-        else
-            sql "CREATE ROLE \"$provisioner\" LOGIN CREATEDB CREATEROLE PASSWORD '$password'"
-        fi
-        url="postgres://$provisioner:$password@localhost/$user?host=/run/postgresql"
-        sed -i '/^TENANCY_PROVISION_DATABASE_URL=/d' "$root/shared/.env"
-        printf 'TENANCY_PROVISION_DATABASE_URL=%s\n' "$url" >> "$root/shared/.env"
+        verb=CREATE
+        [[ $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") == 1 ]] && verb=ALTER
+        # Through stdin, not as an argument, which every user sees in ps for a moment.
+        printf "%s ROLE \"%s\" LOGIN CREATEDB CREATEROLE PASSWORD '%s';\n" "$verb" "$provisioner" "$password" |
+            runuser -u postgres -- psql -v ON_ERROR_STOP=1 -q
+        (umask 077 && printf 'TENANCY_PROVISION_DATABASE_URL=postgres://%s:%s@localhost/%s?host=/run/postgresql\n' \
+            "$provisioner" "$password" "$user" > "$provision.new")
+        mv "$provision.new" "$provision"
     fi
+    chown root:root "$provision"
+    chmod 600 "$provision"
     sql "GRANT CONNECT ON DATABASE \"$user\" TO \"$provisioner\""
     # A new database is open to every role until its owner closes it; these two stay closed: a tenant's role reaches
     # its own database and nothing else, and makes no temporary tables elsewhere.
@@ -225,8 +229,10 @@ if [[ -n $tenancy ]]; then
     fi
 fi
 
-echo "== $app: deploy, rollback, backup and restore commands, and the deploy key's entry"
-for command in deploy rollback backup restore ssh; do
+echo "== $app: deploy, rollback, backup, restore and, with tenants, tenants commands, and the deploy key's entry"
+commands=(deploy rollback backup restore ssh)
+[[ -z $tenancy ]] || commands+=(tenants)
+for command in "${commands[@]}"; do
     install -m 755 "$here/$command.sh" "/usr/local/sbin/$app-$command"
 done
 rule=$(mktemp)

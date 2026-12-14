@@ -32,19 +32,20 @@ if [[ ${APP_TENANCY:-0} == 1 ]]; then
     rm -rf -- "${tenants:?}.new"
     install -d -m 700 "$tenants.new"
     in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" postgres; }
-    # The tenants' roles with their password verifiers, for a server that has none of them yet: only root may read the
-    # file, and it goes once it is in the encrypted repository, also when the backup fails.
     trap 'rm -f -- "$tenants/roles.sql" "$tenants.new/roles.sql"' EXIT
-    # One line each, which restore.sh finds by its name.
-    (umask 077 && in_postgres "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT '
-        'NOREPLICATION NOBYPASSRLS PASSWORD %L;', rolname, rolpassword) FROM pg_authid
-        WHERE rolname LIKE '${user}\_%' AND rolname <> '${user}__provisioner' ORDER BY rolname" > "$tenants.new/roles.sql")
     # Each dump is consistent in itself; they are taken one after another, not at one moment across all databases.
     count=0
     while IFS= read -r database; do
         runuser -u postgres -- pg_dump --format=custom "$database" > "$tenants.new/$database.dump"
         count=$((count + 1))
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
+    # The tenants' roles with their password verifiers, for a server that has none of them yet, read after the
+    # databases, so that each dumped database's role is there. Only root may read the file, and it goes once it is in
+    # the encrypted repository, also when the backup fails (the trap above). One line each, which restore.sh finds by
+    # its name.
+    (umask 077 && in_postgres "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT '
+        'NOREPLICATION NOBYPASSRLS PASSWORD %L;', rolname, rolpassword) FROM pg_authid
+        WHERE rolname LIKE '${user}\_%' AND rolname <> '${user}__provisioner' ORDER BY rolname" > "$tenants.new/roles.sql")
     rm -rf -- "${tenants:?}"
     mv "$tenants.new" "$tenants"
     echo "== $count tenants' databases"

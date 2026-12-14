@@ -155,7 +155,7 @@ What `--tenancy` adds to an app's setup:
 | What | So |
 |---|---|
 | Caddy answers every host no other app takes for this app, and fetches its certificate at the first handshake (`deploy/tenancy.caddy`) | A tenant's subdomain or proven domain works without touching the server. Before each certificate, Caddy asks the app on its own port whether the host is a tenant's (`deploy/tenancy-options.caddy`): a name no tenant has gets no certificate, so no one can make the server fetch certificates for names of their choosing. From outside, that question gets a 404 from Caddy, and the app answers it only from its own machine. The 421 for foreign hosts (`deploy/fallback.caddy`) goes: this app takes them. |
-| A role `<user>__provisioner`, `LOGIN CREATEDB CREATEROLE`, no superuser, its URL with a new password in the app's `.env` (`TENANCY_PROVISION_DATABASE_URL`) | It makes each tenant's database and role, which owns that database alone. |
+| A role `<user>__provisioner`, `LOGIN CREATEDB CREATEROLE`, no superuser; its URL with a new password in `/etc/<app>/provision.env`, which only root reads, and `sudo <app>-tenants`, which hands it to the command that makes a tenant | It makes each tenant's database and role, which owns that database alone. With `CREATEROLE` it could also open every tenant's database, so nothing else gets it: not the app's `.env`, which every process of the app reads, not a service, not a tenant's process, which refuses to start if it sees it. Each service runs in a PID namespace of its own (`PrivatePIDs`), so a tenant's process can't read the environment of the command making a tenant either, though both run as the app's user. |
 | `postgres` and `template1` closed to every role but their owners; no temporary tables in the app's own database for others | A tenant's role reaches its own database and nothing else. |
 | One line in `pg_hba.conf` before the peer lines: the app's databases and roles named `<user>_…` sign in with their password | The tenants' roles and the provisioner run as the app's system user, so peer can't tell them apart. Every other role keeps peer. |
 | `<app>-tenants-work` and `<app>-tenants-schedule` | A queue worker for each tenant with jobs due, and each tenant's scheduler once a minute. The app's own scheduler checks the customers' domains. |
@@ -169,8 +169,11 @@ One app with tenants per server: it takes every other host. `add-app.sh` refuses
 starts like the tenants' names (`tenants-shop` beside `tenants`, as a tenant `shop` would be `tenants_shop`).
 
 Build its releases with `RELEASE_FEATURES=tenancy deploy/build-release.sh tenants`. A tenant comes with
-`tenants:create acme --name Acme --admin boss@acme.example`, run as in "The first super admin"; the link to the first
-password goes out by mail, at the tenant's host. A customer's domain: `tenants:domains:add acme shop.example.org`
+`sudo tenants-tenants create acme --name Acme --admin boss@acme.example`, and goes, while it is left half made, with
+`sudo tenants-tenants discard acme`; the link to the first password goes out by mail, at the tenant's host. Its other
+commands run as in "The first super admin", without the provisioning connection. An app that makes tenants from a
+queued job gives its central worker the file as well, with a drop-in `EnvironmentFile=/etc/<app>/provision.env` for
+`<app>-queue`; this one doesn't. A customer's domain: `tenants:domains:add acme shop.example.org`
 names a TXT record; once it shows, `tenants:domains:check` (or the scheduler, within minutes) proves it, and
 `tenants:domains:primary shop.example.org` makes every other host of the tenant lead there.
 
@@ -179,12 +182,19 @@ busy tenants that is about PostgreSQL's default `max_connections` of 100. Raise 
 
 Backups: the nightly backup takes the app's database and then every tenant's database there is now, without a change
 to its settings, in the same restic run. Each dump is consistent in itself; they are taken one after another, not at
-one moment across all databases. A tenant's data lies only in its own database, so that is enough; a tenant made
-between the dumps has a database the restored app doesn't name, and the restore lists it. The tenants' roles go along
-with their password verifiers, so that a new server gets them back: written for root alone, only into the encrypted
-repository, and deleted right after, also when the backup fails. `sudo tenants-restore` brings back the app's
-database and every tenant's from one snapshot, making a dropped database or role anew; it keeps what was there in
-`/var/backups/tenants/before-restore-<time>/`. One tenant alone can't be restored yet (Still open).
+one moment across all databases. A tenant's data lies only in its own database, so that is enough. The tenants' roles
+go along with their password verifiers, read after the databases, so that a new server gets them back: written for
+root alone, only into the encrypted repository, and deleted right after, also when the backup fails. The backup also
+holds the app's `.env` with its `APP_KEY`, as for every app; `provision.env` it leaves out, and `add-app.sh --tenancy`
+on a new server gives the provisioner a new password.
+
+`sudo tenants-restore` brings back the app's database and every tenant's from one snapshot. It first makes sure that
+the snapshot or the server has the role of each database it holds, and restores nothing otherwise; it makes a dropped
+database or role anew, and closes each tenant's database to every other role, one made by hand too. What was there
+before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to look into or bring back by
+hand with `pg_restore`: the script restores only from a snapshot. A database of the pattern `<user>_…` that no tenant
+of the restored app names, made after the snapshot or while the backup ran, it leaves as it is and lists by name;
+the next backup takes it along until it is dropped by hand. One tenant alone can't be restored yet (Still open).
 
 ## What Ubuntu 26.04 does differently
 

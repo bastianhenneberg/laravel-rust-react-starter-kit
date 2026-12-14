@@ -48,6 +48,22 @@ else
 fi
 in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" "${2:-postgres}"; }
 
+if [[ -n ${restored_tenants:-} ]]; then
+    # Before anything changes: a tenant's role this server lacks has to come from the snapshot.
+    lacking=()
+    for dump in "$restored_tenants"/*.dump; do
+        [[ -e $dump ]] || continue
+        database=$(basename "$dump" .dump)
+        [[ -n $(in_postgres "SELECT 1 FROM pg_roles WHERE rolname = '$database'") ]] ||
+            grep -qE "^CREATE ROLE \"?$database\"? " "$restored_tenants/roles.sql" || lacking+=("$database")
+    done
+    if [[ ${#lacking[@]} -gt 0 ]]; then
+        echo "The snapshot holds the database but not the role of ${lacking[*]}, and this server has no such role." >&2
+        echo "Nothing was restored." >&2
+        exit 1
+    fi
+fi
+
 echo "== stopping the app"
 systemctl stop "${services[@]}"
 # Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
@@ -86,8 +102,9 @@ if [[ -n ${restored_tenants:-} ]]; then
         fi
         if [[ -z $(in_postgres "SELECT 1 FROM pg_database WHERE datname = '$database'") ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
-            in_postgres "REVOKE CONNECT, TEMPORARY ON DATABASE \"$database\" FROM PUBLIC" >/dev/null
         fi
+        # Also one made by hand, which every role could open until this.
+        in_postgres "REVOKE CONNECT, TEMPORARY ON DATABASE \"$database\" FROM PUBLIC" >/dev/null
         {
             printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
             echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
@@ -96,11 +113,14 @@ if [[ -n ${restored_tenants:-} ]]; then
         restored=$((restored + 1))
     done
     echo "   $restored restored"
-    kept=()
+    # A tenant made after the snapshot, or while the backup ran, between the app's dump and the tenants' ones, has a
+    # database the restored app names nowhere.
+    named=$(in_postgres "SELECT database FROM tenants" "$user")
+    unnamed=()
     while IFS= read -r database; do
-        [[ -e $restored_tenants/$database.dump ]] || kept+=("$database")
+        grep -qxF "$database" <<< "$named" || unnamed+=("$database")
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
-    [[ ${#kept[@]} == 0 ]] || echo "   Made after the snapshot, kept, named by no tenant now: ${kept[*]}"
+    [[ ${#unnamed[@]} == 0 ]] || echo "   Named by no tenant of the restored app, left as they are: ${unnamed[*]}"
 fi
 
 if [[ -n $restored_shared ]]; then

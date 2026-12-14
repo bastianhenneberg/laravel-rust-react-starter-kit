@@ -3,7 +3,7 @@
 (@APP@-app) {
 	# Where Caddy asks the app whether a host is a tenant's (deploy/tenancy-options.caddy): only on the app's own port.
 	# From outside, the question gets no answer, and the app would refuse it as well.
-	@ask path /tenancy/tls-ask /tenancy/tls-ask/*
+	@ask path /tenancy/tls-ask*
 	respond @ask 404
 
 	encode zstd gzip

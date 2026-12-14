@@ -6,6 +6,8 @@ RUN apt-get update -q \
         systemd systemd-sysv dbus ca-certificates iproute2 snapd sudo-rs unattended-upgrades \
     && rm -rf /var/lib/apt/lists/* \
     && rm -f /usr/sbin/policy-rc.d
+# Only here: strace, with which prove.sh looks at what each process of a tenant starts with and reads.
+RUN apt-get update -q && apt-get install -y -q --no-install-recommends strace && rm -rf /var/lib/apt/lists/*
 # Docker's image forbids starting services on install (policy-rc.d) and loads no kernel modules; a server does both.
 RUN systemctl mask systemd-modules-load.service
 STOPSIGNAL SIGRTMIN+3

@@ -258,10 +258,12 @@ a domain of its own once its DNS proves it. The app's own host stays the operato
 - Cache, sessions, feature flags, the queue and the workflows' state stay in the database (`CACHE_STORE`,
   `SESSION_DRIVER`, `FEATURE_STORE`, `QUEUE_CONNECTION` and `WORKFLOW_STORE` `database`), each tenant's in its own: the
   package refuses a store the tenants would share.
-- The tenants' databases and roles are made by `TENANCY_PROVISION_DATABASE_URL` (`.env.example`): a role with `LOGIN
-  CREATEDB CREATEROLE`, no superuser, that may connect to the app's database. `postgres` and `template1` should be
-  closed to everyone else (`REVOKE CONNECT, TEMPORARY … FROM PUBLIC`), so that a tenant's role reaches its own database
-  only.
+- The tenants' databases and roles are made by `TENANCY_PROVISION_DATABASE_URL`: a role with `LOGIN CREATEDB
+  CREATEROLE`, no superuser, that may connect to the app's database. It could open every tenant's database, so only
+  the command that makes a tenant gets it, in its environment, never in `.env`, which every process reads; a tenant's
+  process that sees it doesn't start. Locally: `TENANCY_PROVISION_DATABASE_URL=… cargo run --features tenancy --
+  tenants:create acme --name Acme`. `postgres` and `template1` should be closed to everyone else (`REVOKE CONNECT,
+  TEMPORARY … FROM PUBLIC`), so that a tenant's role reaches its own database only.
 - Beside `queue:work` and the scheduler, `tenants:work` runs a worker for each tenant with jobs due and
   `tenants:schedule` each tenant's scheduler; a deploy runs `tenants:migrate` after `migrate`. The package's README
   explains them; `deploy/README.md`, "2c. An app with tenants", sets all of it up on a server.
