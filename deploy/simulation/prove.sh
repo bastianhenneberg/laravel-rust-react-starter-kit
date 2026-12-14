@@ -123,7 +123,7 @@ check_log_keeps_no_secrets() {
     if grep -F "$marker" <<< "$log"; then
         fail "Caddy's access log kept a secret from the URL"
     fi
-    # An empty journal would pass as well: the requests have to be in it, blacked out...
+    # An empty journal would pass as well, so the requests have to be in it, blacked out.
     if ! grep -qF 'access_token=REDACTED' <<< "$log"; then
         fail "Caddy's access log doesn't show the requests at all"
     fi

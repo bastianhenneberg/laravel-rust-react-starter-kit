@@ -139,8 +139,9 @@ The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; i
 
 The kit's names are placeholders. Before your first release:
 
-- The package's name, `laravel-rust-react-starter-kit`, in `Cargo.toml` and `package.json`; `cargo build` and
-  `npm install --package-lock-only` carry it into the lock files. Keep `[lib] name = "app"`: `src/main.rs` and the
+- The package's name, `laravel-rust-react-starter-kit`, in `package.json` and twice in `Cargo.toml`: `[package] name`
+  and the `app` dev-dependency, through which the tests use the app's test helpers (changing only the first breaks
+  `cargo test`). `cargo build` and `npm install --package-lock-only` carry it into the lock files. Keep `[lib] name = "app"`: `src/main.rs` and the
   tests import the app as `app`. The name of the program on a server is chosen apart from it, by
   `deploy/build-release.sh <name>` (see [deploy/](deploy/README.md)).
 - `APP_NAME` in `.env`: the browser's tab, the mails and the name an agent's MCP command gives the server.
