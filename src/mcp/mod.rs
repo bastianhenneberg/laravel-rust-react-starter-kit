@@ -335,13 +335,11 @@ impl McpHolder for User {
         let Some(scope) = Scope::current() else {
             return work.await;
         };
-        let supported = scope.supported().unwrap_or_default().to_vec();
-        let locale = self.chosen_locale(&supported).unwrap_or_else(|| scope.locale().clone());
+        let locale = self
+            .chosen_locale(scope.supported().unwrap_or_default())
+            .unwrap_or_else(|| scope.locale().clone());
 
-        Scope::new(scope.translator().clone(), locale)
-            .with_supported(supported)
-            .run(work)
-            .await
+        scope.with_locale(locale).run(work).await
     }
 
     fn translate(&self, notice: Notice) -> String {

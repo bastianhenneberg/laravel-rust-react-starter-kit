@@ -109,6 +109,8 @@ pub fn configure() -> ApplicationBuilder {
             for (name, english) in validation_templates() {
                 localization.add_validation_template(name, english);
             }
+            // The texts are most of what a page change sends; the language form flushes the prefetched pages.
+            localization.translations_once = true;
         })
         .with_errors(|errors, _| answer_errors(errors))
         .with_services(|app| {

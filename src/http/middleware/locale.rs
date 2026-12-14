@@ -1,5 +1,5 @@
 use laravel::auth::Auth;
-use laravel::http::{HeaderValue, Next, middleware};
+use laravel::http::{Next, middleware};
 use laravel::prelude::*;
 use laravel_rust_localization::{Detector, Scope};
 
@@ -21,19 +21,10 @@ pub async fn user_locale(auth: Auth<User>, request: Request, next: Next) -> lara
     let (Some(user), Some(scope)) = (auth.user().await?, Scope::current()) else {
         return Ok(next.run(request).await);
     };
-    let supported = scope.supported().unwrap_or_default().to_vec();
-    let Some(locale) = user.chosen_locale(&supported) else {
+    let supported = scope.supported().unwrap_or_default();
+    let Some(locale) = user.chosen_locale(supported) else {
         return Ok(next.run(request).await);
     };
 
-    let tag = locale.tag();
-    let response = Scope::new(scope.translator().clone(), locale)
-        .with_supported(supported)
-        .run(next.run(request))
-        .await;
-
-    Ok(match HeaderValue::from_str(&tag) {
-        Ok(value) => response.with_header("content-language", value),
-        Err(_) => response,
-    })
+    Ok(scope.with_locale(locale).run(next.run(request)).await)
 }

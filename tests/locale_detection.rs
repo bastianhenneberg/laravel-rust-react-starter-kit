@@ -242,6 +242,43 @@ async fn the_settings_can_narrow_the_folders_down(app: Application) -> laravel::
     Ok(())
 }
 
+// A page change sends the translations only when the browser hasn't got them for its language yet, in the language
+// the user chose in their profile too.
+#[laravel::test(app = app::testing::in_german)]
+async fn the_translations_come_once_for_each_language(app: Application) -> laravel::Result<()> {
+    let anna = create!(User::factory() { locale: StoredLocale::stored("en") }).await?;
+    let profile = route!(profile::edit)?;
+    let version = app
+        .get(&profile)
+        .acting_as(&anna)
+        .await
+        .assert_inertia()
+        .page()
+        .version
+        .clone();
+    let visit = |already: &str| {
+        app.get(&profile)
+            .acting_as(&anna)
+            .header("x-inertia", "true")
+            .header("x-inertia-version", &version)
+            .header("x-inertia-except-once-props", already)
+    };
+
+    let first = visit("").await.assert_ok().json();
+    assert_eq!(first["props"]["locale"], "en");
+    assert!(first["props"]["translations"].is_object(), "{first}");
+    let key = first["onceProps"]
+        .as_object()
+        .and_then(|once| once.iter().find(|(_, prop)| prop["prop"] == "translations"))
+        .map_or_default(|(key, _)| key.clone());
+    assert!(key.starts_with("translations.en."), "{first}");
+
+    let next = visit(&key).await.assert_ok().json();
+    assert!(next["props"].get("translations").is_none(), "{next}");
+
+    Ok(())
+}
+
 #[laravel::test(app = only_an_english_folder)]
 async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Application) -> laravel::Result<()> {
     let anna = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;

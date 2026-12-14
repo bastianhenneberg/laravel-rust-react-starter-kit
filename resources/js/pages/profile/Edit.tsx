@@ -83,7 +83,7 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
             {'agents' in props && <BuildPart name="parts/ProfileAgents" props={props} />}
 
             {localeSwitcher && (
-                <Form action={updateLocale()} options={{ preserveScroll: true }}>
+                <Form action={updateLocale()} options={{ preserveScroll: true }} onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
                         <FormSection title={t('app.profile.language')} description={t('app.profile.language_hint')}>
                             <Choices
