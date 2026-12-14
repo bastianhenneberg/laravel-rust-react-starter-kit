@@ -24,11 +24,14 @@ use laravel_rust_permissions::{HasPermissions, Role, roles};
 /// A permission an earlier version of the app declared, and none declares any more.
 const REMOVED: &str = "fixture.export";
 
+/// Who manages roles and accounts, holding the module's permission too: changing what someone stores of a switched-off
+/// module needs it, as when the module is on.
 async fn manager() -> laravel::Result<User> {
     let ada = User::factory().create().await?;
     for permission in [
         MANAGE_ROLES,
         MANAGE_USERS,
+        USE_FIXTURE,
         #[cfg(feature = "mcp")]
         MANAGE_SERVICE_ACCOUNTS,
         #[cfg(feature = "mcp")]
@@ -97,6 +100,17 @@ async fn saving_while_the_module_is_off_keeps_its_permission_for_when_it_is_back
         .json(json!({ "name": "Redaktion neu", "permissions": [], "current_password": "password" }))
         .await
         .assert_ok();
+    // Without the module's permission, nobody changes an account storing it, switched off or not...
+    let eve = User::factory().create().await?;
+    eve.give_permission(&MANAGE_USERS).await?;
+    with_second_factor(&eve).await?;
+    app.put(route!(users::update, &bob)?)
+        .with_cookies_from(&common::with_sudo(&app, &eve, "password").await)
+        .acting_as(&eve)
+        .json(json!({ "name": "Eve war hier", "email": bob.email, "roles": [], "permissions": [] }))
+        .await
+        .assert_forbidden();
+
     app.put(route!(users::update, &bob)?)
         .with_cookies_from(&common::with_sudo(&app, &ada, "password").await)
         .acting_as(&ada)
