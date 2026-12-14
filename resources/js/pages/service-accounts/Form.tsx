@@ -1,5 +1,5 @@
 import { BuildPart } from '@/components/build-part';
-import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteSection } from '@/components/delete-section';
 import { AccessConfirmation } from '@/components/access-confirmation';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { PageHeader } from '@/components/page-header';
@@ -11,11 +11,11 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
-import { Form as InertiaForm, Link, router } from '@inertiajs/react';
+import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { McpTokenList, McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
 import { type PageProps } from '@/wayfinder/pages';
-import { lazy, Suspense, useState } from 'react';
+import { lazy, Suspense } from 'react';
 
 // The packages' tables and filters, only on the page of an existing account, which lists its tokens.
 const PackageUi = lazy(() => import('@/components/package-ui'));
@@ -182,43 +182,17 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                 </TextLink>
             )}
 
-            {account && !account.locked && <DeleteAccount name={account.name} destroy={account.destroy} />}
+            {account && !account.locked && (
+                <DeleteSection
+                    title={t('app.service_accounts.delete')}
+                    description={t('app.service_accounts.delete_hint')}
+                    question={t('app.service_accounts.delete_title', { name: account.name })}
+                    cancel={t('app.service_accounts.cancel')}
+                    confirm={t('app.service_accounts.delete_confirm')}
+                    destroy={account.destroy}
+                />
+            )}
         </>
-    );
-}
-
-function DeleteAccount({ name, destroy }: { name: string; destroy: string }) {
-    const { t } = useTranslation();
-    const [asking, setAsking] = useState(false);
-    const [deleting, setDeleting] = useState(false);
-
-    return (
-        <FormSection title={t('app.service_accounts.delete')} description={t('app.service_accounts.delete_hint')}>
-            <div>
-                <Button type="button" variant="destructive" onClick={() => setAsking(true)}>
-                    {t('app.service_accounts.delete')}
-                </Button>
-            </div>
-            <ConfirmDialog
-                open={asking}
-                title={t('app.service_accounts.delete_title', { name })}
-                description={t('app.service_accounts.delete_hint')}
-                cancel={t('app.service_accounts.cancel')}
-                confirm={t('app.service_accounts.delete_confirm')}
-                destructive
-                processing={deleting}
-                onCancel={() => setAsking(false)}
-                onConfirm={() =>
-                    router.delete(destroy, {
-                        onStart: () => setDeleting(true),
-                        onFinish: () => {
-                            setDeleting(false);
-                            setAsking(false);
-                        },
-                    })
-                }
-            />
-        </FormSection>
     );
 }
 

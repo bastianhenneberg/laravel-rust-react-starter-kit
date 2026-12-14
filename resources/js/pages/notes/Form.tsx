@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteSection } from '@/components/delete-section';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -6,9 +6,8 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
-import { Form as InertiaForm, Link, router } from '@inertiajs/react';
+import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { type PageProps } from '@/wayfinder/pages';
-import { useState } from 'react';
 
 export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
     const { t } = useTranslation();
@@ -59,43 +58,17 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
                 )}
             </InertiaForm>
 
-            {note && <DeleteNote title={note.title} destroy={note.destroy} />}
+            {note && (
+                <DeleteSection
+                    title={t('app.notes.delete')}
+                    description={t('app.notes.delete_hint')}
+                    question={t('app.notes.delete_title', { title: note.title })}
+                    cancel={t('app.notes.cancel')}
+                    confirm={t('app.notes.delete_confirm')}
+                    destroy={note.destroy}
+                />
+            )}
         </>
-    );
-}
-
-function DeleteNote({ title, destroy }: { title: string; destroy: string }) {
-    const { t } = useTranslation();
-    const [asking, setAsking] = useState(false);
-    const [deleting, setDeleting] = useState(false);
-
-    return (
-        <FormSection title={t('app.notes.delete')} description={t('app.notes.delete_hint')}>
-            <div>
-                <Button type="button" variant="destructive" onClick={() => setAsking(true)}>
-                    {t('app.notes.delete')}
-                </Button>
-            </div>
-            <ConfirmDialog
-                open={asking}
-                title={t('app.notes.delete_title', { title })}
-                description={t('app.notes.delete_hint')}
-                cancel={t('app.notes.cancel')}
-                confirm={t('app.notes.delete_confirm')}
-                destructive
-                processing={deleting}
-                onCancel={() => setAsking(false)}
-                onConfirm={() =>
-                    router.delete(destroy, {
-                        onStart: () => setDeleting(true),
-                        onFinish: () => {
-                            setDeleting(false);
-                            setAsking(false);
-                        },
-                    })
-                }
-            />
-        </FormSection>
     );
 }
 

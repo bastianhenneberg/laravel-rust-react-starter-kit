@@ -66,7 +66,7 @@ describe.each(locales)('notes (%s)', (locale) => {
 
         expect((screen.getByLabelText(t('body')) as HTMLTextAreaElement).value).toBe('Milch');
         await user.click(screen.getByRole('button', { name: t('delete') }));
-        const dialog = screen.getByRole('dialog', { name: t('delete_title', { title: 'Einkauf' }) });
+        const dialog = screen.getByRole('alertdialog', { name: t('delete_title', { title: 'Einkauf' }) });
         expect(destroy).not.toHaveBeenCalled();
 
         await user.click(within(dialog).getByRole('button', { name: t('delete_confirm') }));

@@ -85,7 +85,7 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
         expect(screen.getByRole('link', { name: t('log') }).getAttribute('href')).toBe(account.mcp_log);
 
         await userEvent.click(screen.getByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('dialog', { name: t('delete_title') })).toBeTruthy();
+        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
         expect(remove).not.toHaveBeenCalled();
 
         await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
@@ -226,7 +226,7 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
         renderForm(locale);
 
         await userEvent.click(await screen.findByRole('button', { name: t('rotate') }));
-        expect(screen.getByRole('dialog', { name: t('rotate_title') })).toBeTruthy();
+        expect(screen.getByRole('alertdialog', { name: t('rotate_title') })).toBeTruthy();
         expect(visit).not.toHaveBeenCalledWith(clients.clients[0]?.rotate, expect.anything());
         await userEvent.click(screen.getByRole('button', { name: t('rotate_confirm') }));
         expect(visit).toHaveBeenLastCalledWith(clients.clients[0]?.rotate, expect.objectContaining({ method: 'put' }));
@@ -236,7 +236,7 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
         renderForm(locale);
 
         await userEvent.click(await screen.findByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('dialog', { name: t('delete_title') })).toBeTruthy();
+        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
         await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
         expect(visit).toHaveBeenLastCalledWith(
             clients.clients[0]?.destroy,

@@ -183,7 +183,7 @@ describe.each(locales)('users/Form two-factor reset (%s)', (locale) => {
         const user = renderForm({ since, reset: resetAction });
 
         await user.click(screen.getByRole('button', { name: t('reset_button') }));
-        expect(screen.getByRole('dialog', { name: t('reset_title') })).toBeTruthy();
+        expect(screen.getByRole('alertdialog', { name: t('reset_title') })).toBeTruthy();
         expect(screen.getByText(t('reset_body'))).toBeTruthy();
         expect(remove).not.toHaveBeenCalled();
         await user.click(screen.getByRole('button', { name: t('confirm') }));
@@ -352,7 +352,7 @@ describe.each(locales)('users/Form deleting (%s)', (locale) => {
         const events = renderForm(destroy);
 
         await events.click(screen.getByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('dialog', { name: t('delete_title') })).toBeTruthy();
+        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
         expect(remove).not.toHaveBeenCalledWith(destroy, expect.anything());
         await events.click(screen.getByRole('button', { name: t('delete_confirm') }));
 

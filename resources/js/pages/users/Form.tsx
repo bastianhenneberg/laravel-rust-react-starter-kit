@@ -2,6 +2,7 @@ import { AccessConfirmation } from '@/components/access-confirmation';
 import { BuildPart } from '@/components/build-part';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { ConfirmDialog } from '@/components/confirm-dialog';
+import { DeleteSection } from '@/components/delete-section';
 import { PageHeader } from '@/components/page-header';
 import { LockedNotice } from '@/components/locked-notice';
 import { Badge } from '@/components/ui/badge';
@@ -11,8 +12,9 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/user-avatar';
+import { useConfirmedChange } from '@/hooks/use-confirmed-change';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
-import { Form as InertiaForm, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Form as InertiaForm, Link, router, usePage } from '@inertiajs/react';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
 import { type PageProps, type SuperAdmin, type UserTwoFactor } from '@/wayfinder/pages';
 import { useState } from 'react';
@@ -20,6 +22,7 @@ import { useState } from 'react';
 export default function Form(props: PageProps<'users/Form'>) {
     const { user, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
+    const { errors } = usePage().props;
     const [removing, setRemoving] = useState(false);
 
     return (
@@ -165,7 +168,17 @@ export default function Form(props: PageProps<'users/Form'>) {
                 )}
             </InertiaForm>
 
-            {user?.destroy && <DeleteUser name={user.name} destroy={user.destroy} />}
+            {user?.destroy && (
+                <DeleteSection
+                    title={t('app.users.delete')}
+                    description={t('app.users.delete_hint')}
+                    question={t('app.users.delete_title', { name: user.name })}
+                    cancel={t('app.users.cancel')}
+                    confirm={t('app.users.delete_confirm')}
+                    destroy={user.destroy}
+                    error={errors.user}
+                />
+            )}
         </>
     );
 }
@@ -250,51 +263,4 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
     );
 }
 
-// Deleting needs the administrator's confirmed password, as at the top of the page, then goes on its own...
-function DeleteUser({ name, destroy }: { name: string; destroy: string }) {
-    const { t } = useTranslation();
-    const { errors } = usePage().props;
-    const change = useConfirmedChange();
-
-    return (
-        <FormSection title={t('app.users.delete')} description={t('app.users.delete_hint')}>
-            <Field data-invalid={errors.user ? true : undefined}>
-                <div>
-                    <Button type="button" variant="destructive" onClick={change.ask}>
-                        {t('app.users.delete')}
-                    </Button>
-                </div>
-                <FieldError>{errors.user}</FieldError>
-            </Field>
-
-            <ConfirmDialog
-                open={change.asking}
-                title={t('app.users.delete_title', { name })}
-                description={t('app.users.delete_hint')}
-                cancel={t('app.users.cancel')}
-                confirm={t('app.users.delete_confirm')}
-                destructive
-                processing={change.processing}
-                onCancel={change.cancel}
-                onConfirm={() => change.send('delete', destroy)}
-            />
-        </FormSection>
-    );
-}
-
 Form.layout = breadcrumb('app.users.title');
-
-// A change made on its own, apart from the form around it, once a dialog confirmed it.
-function useConfirmedChange() {
-    const form = useForm({});
-    const [asking, setAsking] = useState(false);
-
-    return {
-        asking,
-        processing: form.processing,
-        ask: () => setAsking(true),
-        cancel: () => setAsking(false),
-        send: (method: 'post' | 'delete', url: string) =>
-            form[method](url, { preserveScroll: true, onFinish: () => setAsking(false) }),
-    };
-}

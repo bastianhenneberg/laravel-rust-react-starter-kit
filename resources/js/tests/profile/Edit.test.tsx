@@ -279,14 +279,14 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
         await events.click(screen.getByRole('button', { name: t('delete') }));
 
         expect(document.getElementById('confirm_password')).toBeTruthy();
-        expect(screen.queryByRole('dialog')).toBeNull();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
     it('deletes only once the address of the account is typed', async () => {
         const events = renderEdit(confirmed);
 
         await events.click(screen.getByRole('button', { name: t('delete') }));
-        const dialog = screen.getByRole('dialog', { name: t('delete_title') });
+        const dialog = screen.getByRole('alertdialog', { name: t('delete_title') });
         const confirm = within(dialog).getByRole('button', { name: t('delete_confirm') });
         expect(confirm.hasAttribute('disabled')).toBe(true);
 

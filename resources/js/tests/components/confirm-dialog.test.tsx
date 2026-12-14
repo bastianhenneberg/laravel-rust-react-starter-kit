@@ -57,3 +57,26 @@ it.each([
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(document.activeElement).toBe(opener);
 });
+
+it('asks as an alert dialog where the change destroys, and as a dialog otherwise', () => {
+    setPage('en');
+    const dialog = (destructive: boolean) => (
+        <ConfirmDialog
+            open
+            title="Delete the note?"
+            description="It is gone for good."
+            cancel="Cancel"
+            confirm="Delete"
+            destructive={destructive}
+            processing={false}
+            onCancel={() => {}}
+            onConfirm={() => {}}
+        />
+    );
+
+    const { rerender } = render(dialog(true));
+    expect(screen.getByRole('alertdialog', { name: 'Delete the note?' })).toBeTruthy();
+
+    rerender(dialog(false));
+    expect(screen.getByRole('dialog', { name: 'Delete the note?' })).toBeTruthy();
+});
