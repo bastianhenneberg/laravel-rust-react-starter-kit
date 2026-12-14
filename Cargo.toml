@@ -141,6 +141,13 @@ debug = "line-tables-only"
 [profile.dev.package."*"]
 debug = false
 
+# Bcrypt is slow on purpose; unoptimized, every sign-in and password check of a debug build takes seconds longer.
+[profile.dev.package.bcrypt]
+opt-level = 3
+
+[profile.dev.package.blowfish]
+opt-level = 3
+
 [dev-dependencies]
 # The app's own test helpers, for its integration tests; without the default features, which would otherwise come
 # back into a test run with `--no-default-features`.
