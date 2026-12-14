@@ -241,6 +241,8 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
     ];
     #[cfg(feature = "monitor")]
     tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
+    #[cfg(feature = "tenancy")]
+    tools.extend(laravel_rust_tenants::mcp::tools::<Actor>(Area::SuperAdmin));
     tools.extend(crate::audit::tools());
     if devtools {
         tools.extend([

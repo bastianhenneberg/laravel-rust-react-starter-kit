@@ -483,6 +483,9 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
             .map(|kind| format!("audit.values.monitor_heartbeat.kind.{}", named(json!(kind)))),
     );
+    // ...what the tenants' console does to a tenant: its status, its domains and the modules it has.
+    #[cfg(feature = "tenancy")]
+    wanted.extend(tenant_words());
     // ...the address an administrator tried, named for the hidden account it belongs to.
     wanted.extend(["audit.kinds.address".to_owned(), "audit.hidden_account".to_owned()]);
     // ...and what the packages' entries note besides their changes.
@@ -509,18 +512,42 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
             missing.is_empty(),
             "lang/{language}/audit.json and its text sets lack {missing:?}"
         );
-        // Every build has the words of every part, for the entries a build with more of them wrote: only a build with
-        // all of them can tell a word nothing writes.
-        #[cfg(all(feature = "mcp", feature = "monitor", feature = "notes", feature = "oauth"))]
-        {
-            assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
-            all_in_the_file_every_build_loads(language, &wanted);
-        }
+        no_word_nothing_writes(language, &keys, &wanted);
     }
 }
 
 /// Only the MCP tools' descriptions are in their text set: every other word is in the file every build loads.
 #[cfg(all(feature = "mcp", feature = "monitor", feature = "notes", feature = "oauth"))]
+/// Every build has the words of every part, for the entries a build with more of them wrote: only a build with all of
+/// them can tell a word nothing writes.
+#[cfg(all(
+    feature = "mcp",
+    feature = "monitor",
+    feature = "notes",
+    feature = "oauth",
+    feature = "tenancy"
+))]
+fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
+    assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
+    all_in_the_file_every_build_loads(language, wanted);
+}
+
+#[cfg(not(all(
+    feature = "mcp",
+    feature = "monitor",
+    feature = "notes",
+    feature = "oauth",
+    feature = "tenancy"
+)))]
+fn no_word_nothing_writes(_: &str, _: &[String], _: &[String]) {}
+
+#[cfg(all(
+    feature = "mcp",
+    feature = "monitor",
+    feature = "notes",
+    feature = "oauth",
+    feature = "tenancy"
+))]
 fn all_in_the_file_every_build_loads(language: &str, wanted: &[String]) {
     let path = format!("{}/lang/{language}/audit.json", env!("CARGO_MANIFEST_DIR"));
     let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
@@ -788,4 +815,38 @@ fn every_write_to_accounts_by_query_is_written_down() {
             path.display()
         );
     }
+}
+
+/// The words of the tenants' console's entries: its actions, a tenant, its status, domains and modules.
+#[cfg(feature = "tenancy")]
+fn tenant_words() -> Vec<String> {
+    use laravel_rust_tenants::{TenantAction, TenantStatus};
+
+    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
+    let mut words = Vec::new();
+    words.extend(TenantAction::ALL.map(|action| format!("audit.actions.{}", action.name())));
+    words.push("audit.kinds.tenant".to_owned());
+    // The test's own module never reaches a tenant's console.
+    let modules = app::modules::ALL
+        .iter()
+        .map(|module| module.name)
+        .filter(|&name| name != fixture::MODULE.name);
+    words.extend(
+        ["status", "domain", "primary_domain"]
+            .into_iter()
+            .chain(modules.clone())
+            .map(|field| format!("audit.fields.tenant.{field}")),
+    );
+    words.extend(
+        [
+            TenantStatus::Active,
+            TenantStatus::Suspended,
+            TenantStatus::Provisioning,
+            TenantStatus::Deleting,
+        ]
+        .map(|status| format!("audit.values.tenant.status.{}", named(json!(status)))),
+    );
+    words.extend(modules.flat_map(|module| ["on", "off"].map(|value| format!("audit.values.tenant.{module}.{value}"))));
+
+    words
 }

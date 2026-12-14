@@ -225,6 +225,34 @@ jobs:
             - name: Lint with nothing but tenants
               run: cargo clippy --all-targets --no-default-features --features tenancy -- -D warnings
 
+            - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24
+                  cache: npm
+
+            # The console's pages, which the default build's files in git leave out (tsconfig.json, vite.config.ts):
+            # with this build's route functions, page props and page modules, every file type-checks, with
+            # tsconfig.json's exclusion taken out, and passes the lint, the unused-code check and the tests, and the
+            # build builds. The tenancy package boots only with its stores on the database.
+            - name: The frontend of this build
+              env:
+                  APP_ENV: testing
+                  CACHE_STORE: database
+                  SESSION_DRIVER: database
+                  QUEUE_CONNECTION: database
+                  FEATURE_STORE: database
+                  WORKFLOW_STORE: database
+                  WITH_TENANTS: 1
+              run: |
+                  cargo run --quiet --features tenancy -- wayfinder:generate
+                  npm ci
+                  sed -i '/"exclude": \[/d' tsconfig.json
+                  npx tsc --noEmit
+                  npx vp lint
+                  npm run knip
+                  npm test
+                  npm run build
+
     # Each feature a build may leave out, alone: a build with just that one lints, so no import or `cfg` edge between
     # features is missing where only some of them are on. The two builds people use, with all of them and with none,
     # run their tests in the jobs above; every combination would cost 2^7 builds. scripts/like-ci.sh rust-features

@@ -1104,7 +1104,7 @@ export type NarrowedUsers = { search: string | null, status: UserStatus | null, 
  * The pictures a menu entry may have. The frontend maps each to a Lucide icon in `nav-icon.tsx`, and a new one
  * that it doesn't map yet is a type error there instead of an empty dot in the menu.
  */
-export type NavIcon = "activity" | "bot" | "history" | "key-round" | "mail" | "notebook-pen" | "palette" | "plug" | "scroll-text" | "settings" | "shield" | "toggle-right" | "users";
+export type NavIcon = "activity" | "bot" | "building" | "history" | "key-round" | "mail" | "notebook-pen" | "palette" | "plug" | "scroll-text" | "settings" | "shield" | "toggle-right" | "users";
 
 export type NavItem = { title: string, href: string, icon: NavIcon, };
 
@@ -1857,6 +1857,7 @@ export type VendorPermissionsRolesIndex = {
 
 /** What every page receives, besides the translations that laravel-rust-localization adds. */
 export type SharedData = {
+    /** The app's name, at a tenant's hosts the tenant's, which heads the sidebar. */
     name: string;
     theme: Theme;
     auth: SharedAuth;

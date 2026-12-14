@@ -61,6 +61,8 @@ pub const TEXT_SETS: &[&str] = &[
     "oauth",
     #[cfg(feature = "passkeys")]
     "passkeys",
+    #[cfg(feature = "tenancy")]
+    "tenancy",
     #[cfg(feature = "testing")]
     "testing",
 ];

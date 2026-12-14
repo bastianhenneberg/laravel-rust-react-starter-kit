@@ -7,9 +7,13 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use app::testing::count_queries;
 
 use app::models::User;
+#[cfg(feature = "notes")]
+use app::modules::Module;
+use app::permissions::MANAGE_USERS;
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, AssertSqlSafe, Connection};
 use laravel::testing::prelude::*;
+use laravel_rust_permissions::HasPermissions;
 use laravel_rust_tenants::{NewTenant, Tenant, run};
 
 /// One key for the test and its tenants' processes: a tenant's password one encrypts, another decrypts.
@@ -77,6 +81,11 @@ async fn a_tenant_runs_at_its_host_with_its_first_super_admin(app: Application) 
     database.disconnect();
     let at_its_host = app.get("/login").header("host", "acme.central.test").await;
     let unknown = app.get("/login").header("host", "nobody.central.test").await;
+    let at_the_operators = app.get("/login").await;
+    let console_at_its_host = app
+        .get("/super-admin/tenants")
+        .header("host", "acme.central.test")
+        .await;
     let signed_in = app
         .post("/login")
         .json(json!({ "email": operator.email, "password": "password" }))
@@ -102,12 +111,69 @@ async fn a_tenant_runs_at_its_host_with_its_first_super_admin(app: Application) 
         mails.iter().any(|mail| mail.contains("http://acme.central.test/")),
         "the link to the first password points to the tenant's host: {mails:?}"
     );
-    at_its_host.assert_ok();
+    at_its_host.assert_ok().assert_inertia().equals("name", json!("Acme"));
+    at_the_operators
+        .assert_inertia()
+        .equals("name", json!(laravel::config().app.name));
+    console_at_its_host.assert_not_found();
     unknown.assert_not_found();
     signed_in.assert_no_content();
     operator_at_tenant.assert_redirect_to("/login");
     assert_eq!(pictures, format!("tenants/{}/avatars/picture.webp", tenant.id));
     assert_eq!(app::avatar::path("picture.webp"), "avatars/picture.webp");
+    central.drop().await;
+
+    Ok(())
+}
+
+/// The console switches a module in the tenant's own flags: the operator's instance keeps its own, and the change is
+/// in the central log, not in the tenant's, whose accounts aren't the operator's.
+#[cfg(feature = "notes")]
+#[laravel::test(app = with_tenants)]
+async fn a_super_admin_switches_a_module_for_one_tenant_alone(app: Application) -> laravel::Result<()> {
+    let central = Central::make(&app).await;
+    let sam = User::factory().super_admin().create().await?;
+    app::testing::with_second_factor(&sam).await?;
+    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let notes = Module::named("notes").expect("the notes module");
+    let page = format!("/super-admin/tenants/{}", tenant.id);
+
+    let operators_before = notes.is_enabled().await?;
+    let shown = app.get(&page).acting_as(&sam).await;
+    let switched = app
+        .put(format!("{page}/settings/notes"))
+        .acting_as(&sam)
+        .from(&page)
+        .form([("value", "off")])
+        .follow_redirects()
+        .await;
+    let at_the_tenant = run(&tenant, async { notes.is_enabled().await }).await??;
+    let tenants_log = run(&tenant, async {
+        db::query!("SELECT count(*) FROM audit_entries")
+            .select_as::<i64>()
+            .await
+    })
+    .await??;
+    let central_log = app::testing::audit_trail(&sam, "tenant", tenant.id).await?;
+
+    shown
+        .assert_inertia()
+        .component("vendor/tenants/Show")
+        .equals("shown.settings.0.name", "notes")
+        .equals("shown.settings.0.value", "on");
+    switched.assert_inertia().component("vendor/tenants/Show").flash(
+        "toast",
+        json!({ "type": "success", "message": "tenants.toasts.setting_changed" }),
+    );
+    assert!(!at_the_tenant);
+    assert_eq!(
+        notes.is_enabled().await?,
+        operators_before,
+        "the operator's instance keeps its own switch"
+    );
+    assert_eq!(tenants_log, [0]);
+    let actions: Vec<_> = central_log.iter().map(|entry| entry.action.as_str()).collect();
+    assert_eq!(actions, ["tenants.setting_changed"]);
     central.drop().await;
 
     Ok(())
@@ -140,6 +206,34 @@ async fn a_tenants_agents_use_its_mcp_endpoint_with_its_tokens(app: Application)
     at_its_host.assert_ok();
     at_the_operators.assert_unauthorized();
     unknown.assert_not_found();
+    central.drop().await;
+
+    Ok(())
+}
+
+/// The permissions a user holds are remembered by their tables and id, which a central account and a tenant's account
+/// share: the work in a tenant's scope remembers its own.
+#[laravel::test(app = with_tenants)]
+async fn a_tenants_account_holds_its_own_permissions_where_a_central_one_has_its_id(
+    app: Application,
+) -> laravel::Result<()> {
+    let central = Central::make(&app).await;
+    let operator = User::factory().create().await?;
+    operator.give_permission(&MANAGE_USERS).await?;
+    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+
+    let operator_may = operator.has_permission(&MANAGE_USERS).await?;
+    let (same_id, member_may) = run(&tenant, async {
+        let member = User::factory().create().await?;
+        Ok::<_, laravel::Error>((member.id == operator.id, member.has_permission(&MANAGE_USERS).await?))
+    })
+    .await??;
+    let operator_still_may = operator.has_permission(&MANAGE_USERS).await?;
+
+    assert!(same_id, "both accounts are the first of their database");
+    assert!(operator_may);
+    assert!(!member_may, "the tenant's account holds nothing");
+    assert!(operator_still_may);
     central.drop().await;
 
     Ok(())

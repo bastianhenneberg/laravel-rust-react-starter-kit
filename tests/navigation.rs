@@ -124,7 +124,8 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
     app::testing::with_fixture().await?;
     #[cfg(feature = "monitor")]
     laravel_rust_monitor::activate().await?;
-    // MCP's settings in a build with MCP, and the monitor's pages last, in a build with the monitor, while it records.
+    // MCP's settings in a build with MCP, the tenants' console in a build with tenants, and the monitor's pages last,
+    // in a build with the monitor, while it records.
     let entries = [
         ("/super-admin/modules", "toggle-right"),
         ("/super-admin/theme", "palette"),
@@ -132,6 +133,8 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         ("/super-admin/mail", "mail"),
         #[cfg(feature = "mcp")]
         ("/super-admin/mcp/settings", "plug"),
+        #[cfg(feature = "tenancy")]
+        ("/super-admin/tenants", "building"),
         #[cfg(feature = "monitor")]
         ("/super-admin/monitor", "activity"),
     ];

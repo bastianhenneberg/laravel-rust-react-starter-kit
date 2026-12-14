@@ -20,6 +20,7 @@ mcp = [
     "dep:laravel-rust-mcp-access",
     "dep:laravel-rust-api-tokens",
     "laravel-rust-authentication/mcp",
+    "laravel-rust-tenants?/mcp",
     "laravel-rust-audit/mcp",
     "laravel-rust-monitor?/mcp",
 ]
@@ -31,7 +32,7 @@ redis = ["laravel-rust/redis"]
 sqs = ["laravel-rust/sqs"]
 # Tenants: each with a database and a role of its own, at a subdomain or its own domain. Not among the defaults: a build
 # with it runs differently, with a central database, a provisioning role and certificates on demand (deploy/README.md).
-tenancy = ["dep:laravel-rust-tenants"]
+tenancy = ["dep:laravel-rust-tenants", "laravel-rust-tenants/ui"]
 # The helpers of the app's tests, kept out of the binary that runs in production.
 testing = ["dep:totp-rs", "laravel-rust-authentication/testing"]
 

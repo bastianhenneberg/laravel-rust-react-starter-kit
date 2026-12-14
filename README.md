@@ -269,6 +269,21 @@ a domain of its own once its DNS proves it. The app's own host stays the operato
   explains them; `deploy/README.md`, "2c. An app with tenants", sets all of it up on a server.
 - Agents reach a tenant's MCP endpoint at the tenant's host with a token made there. Signing in with OAuth works only
   at the app's own host, whose `APP_URL` names the resource and the issuer.
+- Super admins at the app's own host run the tenants from the console, `/super-admin/tenants` (menu entry Tenants), or
+  through the same MCP tools: make, suspend, activate and delete a tenant, its domains, and which modules it has. Each
+  change goes into the central audit log.
+- The console's pages, `resources/js/pages/vendor/tenants`, need the props and routes only this build has, while the
+  generated files in git are the default build's, so `npm run types:check` and `vp check` leave them out. To work on
+  them, generate this build's files and check everything, then generate the default build's again before
+  committing (the stores are named because this build refuses the `memory` ones):
+
+  ```sh
+  APP_ENV=testing CACHE_STORE=database SESSION_DRIVER=database FEATURE_STORE=database QUEUE_CONNECTION=database \
+    WORKFLOW_STORE=database cargo run --features tenancy -- wayfinder:generate
+  sed '/"exclude": \[/d' tsconfig.json > tsconfig.tenants.json && npx tsc --noEmit -p tsconfig.tenants.json
+  WITH_TENANTS=1 npm test
+  rm tsconfig.tenants.json && APP_ENV=testing cargo run -- wayfinder:generate
+  ```
 
 ### Themes
 

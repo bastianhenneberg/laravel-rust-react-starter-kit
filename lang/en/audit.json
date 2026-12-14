@@ -45,6 +45,17 @@
             "created": "Client created",
             "secret_rotated": "Client secret renewed",
             "deleted": "Client deleted"
+        },
+        "tenants": {
+            "created": "Tenant created",
+            "suspended": "Tenant suspended",
+            "activated": "Tenant activated",
+            "deleted": "Tenant deleted",
+            "discarded": "Failed tenant removed",
+            "domain_added": "Domain added",
+            "domain_removed": "Domain removed",
+            "domain_made_primary": "Primary domain changed",
+            "setting_changed": "Tenant setting changed"
         }
     },
     "kinds": {
@@ -55,7 +66,8 @@
         "address": "Address",
         "service_account": "Service account",
         "monitor_heartbeat": "Sign of life",
-        "note": "Note"
+        "note": "Note",
+        "tenant": "Tenant"
     },
     "fields": {
         "user": {
@@ -139,6 +151,12 @@
             "title": "Title",
             "body": "Text",
             "created_by": "Written by"
+        },
+        "tenant": {
+            "status": "Status",
+            "domain": "Domain",
+            "primary_domain": "Primary domain",
+            "notes": "Notes module"
         }
     },
     "context": {
@@ -206,6 +224,18 @@
                 "scheduler": "Scheduler",
                 "queue": "Queue",
                 "task": "Scheduled task"
+            }
+        },
+        "tenant": {
+            "status": {
+                "active": "Active",
+                "suspended": "Suspended",
+                "provisioning": "Being made",
+                "deleting": "Being deleted"
+            },
+            "notes": {
+                "on": "On",
+                "off": "Off"
             }
         }
     },

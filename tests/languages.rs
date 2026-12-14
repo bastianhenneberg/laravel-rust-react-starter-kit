@@ -491,6 +491,7 @@ fn built_with(set: &str) -> bool {
         "notes" => cfg!(feature = "notes"),
         "oauth" => cfg!(feature = "oauth"),
         "passkeys" => cfg!(feature = "passkeys"),
+        "tenancy" => cfg!(feature = "tenancy"),
         "testing" => cfg!(feature = "testing"),
         other => panic!("lang/en/{other} is a text set of no feature this test knows"),
     }

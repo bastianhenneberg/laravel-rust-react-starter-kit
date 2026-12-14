@@ -16,6 +16,7 @@ pub struct HandleInertiaRequests;
 /// What every page receives, besides the translations that laravel-rust-localization adds.
 #[derive(SharedProps)]
 struct Shared {
+    /// The app's name, at a tenant's hosts the tenant's, which heads the sidebar.
     name: String,
     theme: Theme,
     auth: SharedAuth,
@@ -104,7 +105,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         let is_super_admin = user.as_ref().is_some_and(|user| user.is_super_admin);
 
         let mut shared = Shared {
-            name: laravel::config().app.name.clone(),
+            name: frame_name(),
             theme: Theme::current().await?,
             auth: SharedAuth {
                 user: user.map(SignedIn::of).transpose()?,
@@ -120,6 +121,8 @@ impl inertia::Middleware for HandleInertiaRequests {
             administration: entry,
             super_admin_menu: if is_super_admin {
                 let menu = super_admin_menu()?;
+                #[cfg(feature = "tenancy")]
+                let menu = with_tenants(menu)?;
                 #[cfg(feature = "monitor")]
                 let menu = with_monitor(menu).await?;
                 Some(menu)
@@ -193,4 +196,28 @@ async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
     }
 
     Ok(menu)
+}
+
+/// The tenants' console, at the application's own hosts: a tenant's super admin looks after their tenant only.
+#[cfg(feature = "tenancy")]
+fn with_tenants(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
+    if laravel_rust_tenants::current().is_none() {
+        menu.push(NavItem::new(
+            "app.nav.tenants",
+            route!(laravel_rust_tenants::http::index::<User>)?,
+            NavIcon::Building,
+        ));
+    }
+
+    Ok(menu)
+}
+
+#[cfg(feature = "tenancy")]
+fn frame_name() -> String {
+    laravel_rust_tenants::current().map_or_else(|| laravel::config().app.name.clone(), |tenant| tenant.name)
+}
+
+#[cfg(not(feature = "tenancy"))]
+fn frame_name() -> String {
+    laravel::config().app.name.clone()
 }

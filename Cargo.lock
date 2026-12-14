@@ -3624,8 +3624,15 @@ version = "0.1.0"
 dependencies = [
  "hickory-resolver",
  "laravel-rust",
+ "laravel-rust-core",
+ "laravel-rust-mcp-access",
+ "laravel-rust-support",
+ "laravel-rust-wayfinder",
  "postgres-protocol",
+ "rustix",
  "serde",
+ "serde_json",
+ "ts-rs",
  "url",
 ]
 

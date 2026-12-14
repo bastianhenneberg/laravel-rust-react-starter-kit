@@ -14,6 +14,12 @@ export default defineConfig({
             // The framework's skills, copied as they come: the script that finds its docs prints the path.
             '.agents/skills/**',
             '.claude/skills/**',
+            // The console's pages and their frame come only with the build with tenants, whose page props
+            // `wayfinder:generate` writes for that build alone (tsconfig.json leaves them out the same way). CI's job
+            // Rust (tenants) generates them and checks these files with `WITH_TENANTS=1`.
+            ...(process.env.WITH_TENANTS
+                ? []
+                : ['resources/js/pages/vendor/tenants/**', 'resources/js/vendor/tenants/frame.tsx']),
         ],
         // No leftovers: debug output, TODO notes and silenced checks without a reason.
         rules: {

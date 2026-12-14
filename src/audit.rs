@@ -120,6 +120,9 @@ pub fn provider() -> AuditServiceProvider<User> {
     #[cfg(feature = "notes")]
     let provider = provider.audit::<Note>();
 
+    #[cfg(feature = "tenancy")]
+    let provider = provider.actions(&crate::tenancy::actions());
+
     provider
         .actions(ACTIONS)
         // How many sessions ended is a number, not a session's secret.

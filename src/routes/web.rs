@@ -56,6 +56,9 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             #[cfg(feature = "monitor")]
             laravel_rust_monitor::routes::<User>(route);
+            // Answers 404 at a tenant's host, and asks `TenantOperator` itself.
+            #[cfg(feature = "tenancy")]
+            laravel_rust_tenants::routes::<User>(route);
             route.get("/modules", super_admin::modules::index);
             route.put("/modules/{module}", super_admin::modules::update);
             route.put("/devtools", super_admin::devtools::update);

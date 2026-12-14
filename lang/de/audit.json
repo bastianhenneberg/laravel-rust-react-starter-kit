@@ -45,6 +45,17 @@
             "created": "Client-Zugang angelegt",
             "secret_rotated": "Client-Geheimnis erneuert",
             "deleted": "Client-Zugang gelöscht"
+        },
+        "tenants": {
+            "created": "Mandant angelegt",
+            "suspended": "Mandant gesperrt",
+            "activated": "Mandant aktiviert",
+            "deleted": "Mandant gelöscht",
+            "discarded": "Gescheiterter Mandant entfernt",
+            "domain_added": "Domain hinzugefügt",
+            "domain_removed": "Domain entfernt",
+            "domain_made_primary": "Hauptdomain geändert",
+            "setting_changed": "Mandanten-Einstellung geändert"
         }
     },
     "kinds": {
@@ -55,7 +66,8 @@
         "address": "Adresse",
         "service_account": "Dienstkonto",
         "monitor_heartbeat": "Lebenszeichen",
-        "note": "Notiz"
+        "note": "Notiz",
+        "tenant": "Mandant"
     },
     "fields": {
         "user": {
@@ -139,6 +151,12 @@
             "title": "Titel",
             "body": "Text",
             "created_by": "Geschrieben von"
+        },
+        "tenant": {
+            "status": "Status",
+            "domain": "Domain",
+            "primary_domain": "Hauptdomain",
+            "notes": "Modul Notizen"
         }
     },
     "context": {
@@ -206,6 +224,18 @@
                 "scheduler": "Scheduler",
                 "queue": "Warteschlange",
                 "task": "Geplante Aufgabe"
+            }
+        },
+        "tenant": {
+            "status": {
+                "active": "Aktiv",
+                "suspended": "Gesperrt",
+                "provisioning": "Wird angelegt",
+                "deleting": "Wird gelöscht"
+            },
+            "notes": {
+                "on": "An",
+                "off": "Aus"
             }
         }
     },

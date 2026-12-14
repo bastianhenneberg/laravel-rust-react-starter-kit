@@ -4,6 +4,7 @@ import { type ToastKey as McpToast, toasts as mcp } from '@/vendor/mcp-access/to
 import { type ToastKey as MonitorToast, toasts as monitor } from '@/vendor/monitor/toasts';
 import { type ToastKey as OAuthToast, toasts as oauth } from '@/vendor/oauth/toasts';
 import { type ToastKey as PermissionsToast, toasts as permissions } from '@/vendor/permissions/toasts';
+import { type ToastKey as TenantsToast, toasts as tenants } from '@/vendor/tenants/toasts';
 import { usePage } from '@inertiajs/react';
 
 import { choose, type Message, written } from './choose';
@@ -17,6 +18,7 @@ import type notesApp from '../../../lang/en/notes/app.json';
 import type notesPermissionLabels from '../../../lang/en/notes/permissions.json';
 import type oauthApp from '../../../lang/en/oauth/app.json';
 import type permissionLabels from '../../../lang/en/permissions.json';
+import type tenancyApp from '../../../lang/en/tenancy/app.json';
 
 export type Translations = { [key: string]: string | Translations };
 
@@ -56,6 +58,7 @@ export type TranslationKey =
     | Keys<typeof monitorApp, 'app', 'text'>
     | Keys<typeof notesApp, 'app', 'text'>
     | Keys<typeof oauthApp, 'app', 'text'>
+    | Keys<typeof tenancyApp, 'app', 'text'>
     | Keys<typeof auth, 'auth', 'text'>
     | Keys<typeof permissionLabels, 'permissions', 'text'>
     | Keys<typeof notesPermissionLabels, 'permissions', 'text'>
@@ -64,6 +67,7 @@ export type TranslationKey =
     | McpToast
     | MonitorToast
     | OAuthToast
+    | TenantsToast
     | AuthenticationToast;
 
 type Replace = Record<string, string | number>;
@@ -94,6 +98,7 @@ function find(translations: Translations, locale: string, key: string) {
         ...(monitor[language] ?? monitor.en),
         ...(authentication[language] ?? authentication.en),
         ...(oauth[language] ?? oauth.en),
+        ...(tenants[language] ?? tenants.en),
     };
 
     return packaged[key];

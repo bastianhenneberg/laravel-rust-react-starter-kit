@@ -150,6 +150,10 @@ const lookedUpByMonitor = (key: string) => key.startsWith('monitor.');
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
 
+// The descriptions of the tenants' console's MCP tools, which `TenantHolder::describe` in `src/tenancy.rs` looks up as
+// `tenants.mcp.<tool>`; `tests/tenant_console.rs` checks them against the tools both ways.
+const lookedUpByTenants = (key: string) => key.startsWith('tenants.mcp.');
+
 const groups = [...new Set(Object.keys(files).map((path) => path.split('/').slice(3).join('/').replace('.json', '')))];
 
 describe('translations', () => {
@@ -202,7 +206,8 @@ describe('translations', () => {
             field(key) ||
             lookedUpByPackages.includes(key) ||
             lookedUpByMonitor(key) ||
-            lookedUpByAudit(key);
+            lookedUpByAudit(key) ||
+            lookedUpByTenants(key);
 
         const unused = groups.flatMap((name) => keys(group('en', name), prefix(name))).filter((key) => !used(key));
 

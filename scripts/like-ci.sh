@@ -266,13 +266,25 @@ job_rust_minimum() {
         ' node
 }
 
-# CI's Rust (tenants) job: the build with tenants, linted and tested, and linted with nothing but them.
+# CI's Rust (tenants) job: the build with tenants, linted and tested, and linted with nothing but them; then its
+# frontend, with the console's pages that the default build's files leave out.
 job_rust_tenancy() {
     rust_job "$rust_version" '
             step cargo clippy --all-targets --features tenancy -- -D warnings
             step cargo test --features tenancy
             step cargo clippy --all-targets --no-default-features --features tenancy -- -D warnings
-        '
+            echo "== the frontend of this build"
+            export APP_ENV=testing CACHE_STORE=database SESSION_DRIVER=database QUEUE_CONNECTION=database \
+                FEATURE_STORE=database WORKFLOW_STORE=database WITH_TENANTS=1
+            step cargo run --quiet --features tenancy -- wayfinder:generate
+            step npm ci
+            step sed -i "/\"exclude\": \\[/d" tsconfig.json
+            step npx tsc --noEmit
+            step npx vp lint
+            step npm run knip
+            step npm test
+            step npm run build
+        ' node
 }
 
 # CI's Rust (each feature) job: the app with only one of the features of `default`, linted, for each of them; and,

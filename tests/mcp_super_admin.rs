@@ -93,6 +93,10 @@ async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> la
             "monitor_jobs",
             #[cfg(feature = "monitor")]
             "monitor_heartbeats",
+            #[cfg(feature = "tenancy")]
+            "tenants_list",
+            #[cfg(feature = "tenancy")]
+            "tenant_show",
             "devtools_get"
         ]
     );
