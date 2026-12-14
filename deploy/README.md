@@ -93,7 +93,7 @@ DEPLOY_KEY="ssh-ed25519 AAAA… ci@example" \
   (`deploy-myapp`). The script refuses names the server uses itself: an existing user or folder in `/etc`
   (`postgres`, `ssl`) and reserved ones such as `caddy` or `root`.
 - `APP_PORT` is the port the app listens on, locally only. Every app has its own.
-- `DEPLOY_KEY` is the public key that uploads this app's versions later, best one of its own for the CI. Running the
+- `DEPLOY_KEY` is the public key that uploads this app's versions later, best one of its own, for the machine or CI job that deploys. Running the
   script again with a new key replaces it.
 - `APP_BINARY` (optional) is the program's name in the package. It defaults to `APP_NAME`, the name the package is
   built under (section 3); a second installation of the same packages under another name sets it.
@@ -149,7 +149,7 @@ again; a second run sets up the rest, and Caddy takes a changed site the stopped
 | snapd comes preinstalled | Removed and kept out with an apt pin: nothing here comes as a snap, and a second update path with a service of its own would only be attack surface. |
 | AppArmor is on | Stays on. The apps' real protection is their systemd sandbox. `sudo aa-status` on the real server shows which profiles apply; in the simulation (a container) AppArmor doesn't run. |
 
-## 3. Build a version (on your machine or in the CI)
+## 3. Build a version (on your machine or in a CI job of your own)
 
 It takes Linux with Docker, git, `objdump` (binutils), zstd and sha256sum.
 
@@ -425,9 +425,9 @@ management") and the documentation of each tool.
 | New versions as finished packages, switched with a symlink, `previous` for going back | No compiler runs on the server. Switching is atomic, going back takes seconds. The database is backed up before every migration. | BSI OPS.1.1.3 (fallback for changes) |
 | SSH with keys only, no root, no X11 forwarding, an admin login of your own | No password can be guessed. Root is never reachable directly, and every login belongs to a person. Nothing on the server draws windows, so X11 forwarding would only be one more channel. | BSI SYS.1.3, CIS Ubuntu Linux Benchmark (SSH) |
 | Admin `sudo` without a password | The login has no password, only the key. Whoever has the key is root: guard it like the root password, with a passphrase. | Deliberate trade-off, BSI SYS.1.3 |
-| `deploy-<app>` with `restrict,command=` and exactly two commands through sudo | The CI can upload, deploy and roll back this one app and nothing else: the key starts only `<app>-ssh`, no shell, no `scp`, no forwarding, no terminal. Uploads go through standard input with a size limit, and a crafted package is refused. Which app a command means is in its name, not in an argument. | sshd(8) `restrict`, sudoers(5), OWASP Least Privilege |
+| `deploy-<app>` with `restrict,command=` and exactly two commands through sudo | Whoever holds the key, such as your CI, can upload, deploy and roll back this one app and nothing else: the key starts only `<app>-ssh`, no shell, no `scp`, no forwarding, no terminal. Uploads go through standard input with a size limit, and a crafted package is refused. Which app a command means is in its name, not in an argument. | sshd(8) `restrict`, sudoers(5), OWASP Least Privilege |
 | `ufw` next to the Hetzner firewall | Two layers: if the cloud firewall drops away, say through a server assigned wrongly, the one on the server still protects it. | BSI SYS.1.3, CIS Ubuntu Linux Benchmark (host firewall) |
-| No VPN (Netbird or the like) in front of SSH | With key sign-in and no root, SSH on 22 is common practice. A VPN would be one more dependency when deploying from the CI. It can be added later without changing the recipe. | Trade-off |
+| No VPN (Netbird or the like) in front of SSH | With key sign-in and no root, SSH on 22 is common practice. A VPN would be one more dependency when deploying from a CI. It can be added later without changing the recipe. | Trade-off |
 | `unattended-upgrades` for security updates only | Security holes close without anyone acting. Bigger changes stay a deliberate decision. | Ubuntu Server Guide "Automatic updates", BSI OPS.1.1.3 |
 | Restart after kernel updates at night, automatically, only when needed | A patched kernel takes effect only after a restart, and nobody has to remember it. 04:00 is after the backup, the apps start again by themselves, and the simulation proves both. | Ubuntu Server Guide "Automatic updates" (`Automatic-Reboot-Time`), BSI OPS.1.1.3 |
 | restic to a Storage Box, plus the Storage Box's snapshots and Hetzner backups | Three independent ways back: encrypted, versioned backups off the server, snapshots that can't be deleted from the server, and an image of the whole machine. The restore is tried. | BSI CON.3 (3-2-1 rule, protecting backups, restore tests) |
