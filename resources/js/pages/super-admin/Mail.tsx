@@ -24,7 +24,10 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
         <>
             <PageHeader title={t('app.mail_setup.title')} description={t('app.mail_setup.description')} />
 
-            <FormSection title={t('app.mail_setup.section')} description={t('app.mail_setup.hint')}>
+            <FormSection
+                title={t('app.mail_setup.section')}
+                description={t(state.status === 'working' ? 'app.mail_setup.hint' : 'app.mail_setup.hint_untested')}
+            >
                 <Field data-invalid={error ? true : undefined}>
                     {state.status === 'missing' ? (
                         <p className="flex items-center gap-2 text-sm">
