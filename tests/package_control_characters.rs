@@ -95,7 +95,7 @@ async fn a_sign_up_with_a_nul_in_the_name_is_refused_in_the_browsers_language(ap
         .update(db::values! { value: json!({ "registration": true }).to_string() })
         .await?;
     let _mail = mail::fake();
-    let password = "ein-langes-gewaehltes-passwort";
+    let password = "a-long-chosen-password";
 
     for (language, refused) in [
         ("en", "The name field can't contain control or invisible characters."),

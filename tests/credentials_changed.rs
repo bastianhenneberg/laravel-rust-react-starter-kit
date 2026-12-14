@@ -34,8 +34,8 @@ async fn new_password(app: &Application, user: &User) {
         .with_cookies_from(&common::with_sudo(app, user, "password").await)
         .acting_as(user)
         .json(json!({
-            "password": "ein neues und langes passwort",
-            "password_confirmation": "ein neues und langes passwort",
+            "password": "a new and long password",
+            "password_confirmation": "a new and long password",
         }))
         .await
         .assert_no_content();

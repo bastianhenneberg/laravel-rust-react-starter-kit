@@ -34,7 +34,7 @@ fn with_a_way_around() -> Application {
 #[laravel::test(app = with_a_way_around)]
 async fn an_app_route_is_guarded_by_the_marker(app: Application) -> laravel::Result<()> {
     let _mail = mail::fake();
-    create!(User::factory() { email: "ada@example.com", password: "ein-langes-passwort" }).await?;
+    create!(User::factory() { email: "ada@example.com", password: "a-long-enough-password" }).await?;
 
     let around = app.get("/around-the-sign-in").await;
     around.assert_no_content();
@@ -47,7 +47,7 @@ async fn an_app_route_is_guarded_by_the_marker(app: Application) -> laravel::Res
     // ...while the package's own sign-in passes.
     let signed_in = app
         .post(route!(sessions::store::<User>)?)
-        .json(json!({ "email": "ada@example.com", "password": "ein-langes-passwort" }))
+        .json(json!({ "email": "ada@example.com", "password": "a-long-enough-password" }))
         .await;
     signed_in.assert_no_content();
     app.get(route!(profile::edit)?)
@@ -62,10 +62,10 @@ async fn an_app_route_is_guarded_by_the_marker(app: Application) -> laravel::Res
 // fragment) carry the application's `no-store`, for guests and for the signed in alike.
 #[laravel::test]
 async fn pages_with_secrets_are_no_store(app: Application) -> laravel::Result<()> {
-    create!(User::factory() { email: "ada@example.com", password: "ein-langes-passwort" }).await?;
+    create!(User::factory() { email: "ada@example.com", password: "a-long-enough-password" }).await?;
     let signed_in = app
         .post(route!(sessions::store::<User>)?)
-        .json(json!({ "email": "ada@example.com", "password": "ein-langes-passwort" }))
+        .json(json!({ "email": "ada@example.com", "password": "a-long-enough-password" }))
         .await;
     signed_in.assert_no_content();
 

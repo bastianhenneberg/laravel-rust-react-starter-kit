@@ -419,7 +419,7 @@ async fn wrong_input_changes_nobody_and_is_explained_in_both_languages(app: Appl
                 &app,
                 &token,
                 "users_update",
-                json!({ "user": bob.id, "name": "Bob", "email": "bobby@example.com", "password": "ein-neues-passwort", "is_active": true }),
+                json!({ "user": bob.id, "name": "Bob", "email": "bobby@example.com", "password": "a-fresh-new-password", "is_active": true }),
             )
             .await
         ),
@@ -506,7 +506,7 @@ async fn a_persons_writing_token_sends_the_link_again(app: Application) -> larav
     let ada = manager("de").await?;
     let writing = mcp_token(&ada, &[Area::Users], false).await?;
     let reading = mcp_token(&ada, &[Area::Users], true).await?;
-    let newcomer = create!(User::factory().unverified() { name: "Neu", email: "neu@example.com" }).await?;
+    let newcomer = create!(User::factory().unverified() { name: "New", email: "new@example.com" }).await?;
     let robot = create!(ServiceAccount::factory() { name: "Robot" }).await?;
     robot.give_permission(&USE_MCP).await?;
     robot.give_permission(&MANAGE_USERS).await?;
@@ -596,7 +596,7 @@ async fn a_service_account_creates_an_account_whose_link_a_person_sends(app: App
         &token,
         "en",
         "users_create",
-        json!({ "name": "Neu", "email": "neu@example.com" }),
+        json!({ "name": "New", "email": "new@example.com" }),
     )
     .await;
 

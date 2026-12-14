@@ -114,21 +114,21 @@ async fn accounts_are_set_up_changed_and_deleted_as_on_their_pages(app: Applicat
         &app,
         &token,
         "service_accounts_update",
-        json!({ "service_account": import.id, "name": "Import neu", "is_active": false }),
+        json!({ "service_account": import.id, "name": "Import new", "is_active": false }),
     )
     .await;
     let updating = queries.load(Ordering::SeqCst);
     assert!(updating <= 24, "service_accounts_update: {updating} queries");
     assert_eq!(saved["structuredContent"]["message"], json!("Dienstkonto gespeichert."));
     let import = ServiceAccount::find_or_fail(import.id).await?;
-    assert_eq!((import.name.as_str(), import.is_active), ("Import neu", false));
+    assert_eq!((import.name.as_str(), import.is_active), ("Import new", false));
     assert_eq!(import.description.as_deref(), Some("Liest die Warenwirtschaft"));
     assert_eq!(import.roles().await?.len(), 1);
     mcp_call(
         &app,
         &token,
         "service_accounts_update",
-        json!({ "service_account": import.id, "name": "Import neu", "roles": null }),
+        json!({ "service_account": import.id, "name": "Import new", "roles": null }),
     )
     .await;
     assert!(import.roles().await?.is_empty());
@@ -182,7 +182,7 @@ async fn nobody_grants_beyond_their_own_and_only_a_super_admin_makes_one(app: Ap
                 &app,
                 &token,
                 "service_accounts_create",
-                json!({ "name": "Neu", "permissions": ["mcp.manage"] }),
+                json!({ "name": "New", "permissions": ["mcp.manage"] }),
             )
             .await
         ),
@@ -194,7 +194,7 @@ async fn nobody_grants_beyond_their_own_and_only_a_super_admin_makes_one(app: Ap
                 &app,
                 &token,
                 "service_accounts_create",
-                json!({ "name": "Neu", "may_act_as_super_admin": true }),
+                json!({ "name": "New", "may_act_as_super_admin": true }),
             )
             .await
         ),
@@ -462,7 +462,7 @@ async fn an_update_without_the_switch_leaves_the_account_on_or_off(app: Applicat
     let import = ServiceAccount::factory().create().await?;
     let export = ServiceAccount::factory().inactive().create().await?;
 
-    for (account, name) in [(&import, "Import neu"), (&export, "Export neu")] {
+    for (account, name) in [(&import, "Import new"), (&export, "Export new")] {
         let saved = mcp_call(
             &app,
             &token,
@@ -475,12 +475,12 @@ async fn an_update_without_the_switch_leaves_the_account_on_or_off(app: Applicat
 
     app.assert_database_has(
         "service_accounts",
-        json!({ "id": import.id, "name": "Import neu", "is_active": true }),
+        json!({ "id": import.id, "name": "Import new", "is_active": true }),
     )
     .await;
     app.assert_database_has(
         "service_accounts",
-        json!({ "id": export.id, "name": "Export neu", "is_active": false }),
+        json!({ "id": export.id, "name": "Export new", "is_active": false }),
     )
     .await;
 
@@ -499,20 +499,20 @@ async fn a_token_keeps_what_it_leaves_out_and_empties_what_it_sends_as_null(app:
         &app,
         &token,
         "service_accounts_update",
-        json!({ "service_account": import.id, "name": "Import neu" }),
+        json!({ "service_account": import.id, "name": "Import new" }),
     )
     .await;
     let kept = ServiceAccount::find_or_fail(import.id).await?;
     assert_eq!(
         (kept.name.as_str(), kept.description.as_deref(), kept.is_active),
-        ("Import neu", Some("Liest die Warenwirtschaft"), true)
+        ("Import new", Some("Liest die Warenwirtschaft"), true)
     );
 
     mcp_call(
         &app,
         &token,
         "service_accounts_update",
-        json!({ "service_account": import.id, "name": "Import neu", "description": null }),
+        json!({ "service_account": import.id, "name": "Import new", "description": null }),
     )
     .await;
     assert_eq!(ServiceAccount::find_or_fail(import.id).await?.description, None);

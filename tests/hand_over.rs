@@ -128,7 +128,7 @@ async fn switching_on_hands_the_account_to_whoever_reads_the_mailbox(app: Applic
     assert!(confirmed.changes[0].new.is_some());
     assert!(can_log_in(&app, "ada@example.com", "das-eigene-passwort").await?);
     // The same link chooses no second password.
-    choose_password(&app, &token, "noch-ein-passwort")
+    choose_password(&app, &token, "yet-another-password")
         .await
         .assert_invalid(&["email"]);
 
@@ -270,7 +270,7 @@ async fn a_new_link_needs_the_right_the_account_and_the_administrators_sudo(app:
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let admin = administrator().await?;
-    let waiting = create!(User::factory().unverified() { email: "neu@example.com" }).await?;
+    let waiting = create!(User::factory().unverified() { email: "new@example.com" }).await?;
     let url = route!(password_link::store, &waiting)?;
 
     app.post(&url).await.assert_redirect_to(route!(sessions::create)?);
@@ -301,7 +301,7 @@ async fn a_new_link_needs_the_right_the_account_and_the_administrators_sudo(app:
 async fn a_new_link_needs_working_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let admin = administrator().await?;
-    let waiting = create!(User::factory().unverified() { email: "neu@example.com" }).await?;
+    let waiting = create!(User::factory().unverified() { email: "new@example.com" }).await?;
 
     send_link_as(&app, &admin, &waiting)
         .await?

@@ -191,8 +191,8 @@ async fn no_other_form_hands_out_super_admin(app: Application) -> laravel::Resul
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
         .json(json!({
-            "name": "Neu",
-            "email": "neu@example.com",
+            "name": "New",
+            "email": "new@example.com",
             "is_super_admin": true,
         }))
         .await
@@ -205,7 +205,7 @@ async fn no_other_form_hands_out_super_admin(app: Application) -> laravel::Resul
         .assert_redirect();
 
     assert!(!is_super_admin(&admin).await?);
-    app.assert_database_has("users", json!({ "email": "neu@example.com", "is_super_admin": false }))
+    app.assert_database_has("users", json!({ "email": "new@example.com", "is_super_admin": false }))
         .await;
 
     Ok(())

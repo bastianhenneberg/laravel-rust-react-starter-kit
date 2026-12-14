@@ -58,7 +58,7 @@ async fn guests_change_nothing_and_a_link_brings_them_back_after_signing_in(app:
     verification_on().await?;
     let mail = mail::fake();
     let anna = anna().await?;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let url = link(&mail).expect("a link");
@@ -81,7 +81,7 @@ async fn guests_change_nothing_and_a_link_brings_them_back_after_signing_in(app:
         .assert_redirect_to(&url);
     app.assert_database_has(
         "users",
-        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "neu@example.com" }),
+        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "new@example.com" }),
     )
     .await;
 
@@ -99,7 +99,7 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
         .with_cookies_from(&common::with_sudo(&app, &anna, PASSWORD).await)
         .acting_as(&anna)
         .from(&route!(profile::edit)?)
-        .form([("name", "Anna Neu"), ("email", "Neu@Example.com")])
+        .form([("name", "Anna New"), ("email", "New@Example.com")])
         .await;
 
     asked.assert_redirect_to(route!(profile::edit)?);
@@ -109,14 +109,14 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
     );
     app.assert_database_has(
         "users",
-        json!({ "id": anna.id, "name": "Anna Neu", "email": "anna@example.com", "pending_email": "neu@example.com" }),
+        json!({ "id": anna.id, "name": "Anna New", "email": "anna@example.com", "pending_email": "new@example.com" }),
     )
     .await;
 
     let links = mail.queued::<ConfirmNewEmail>();
     assert_eq!(links.len(), 1);
-    assert_eq!(links[0].to()[0].email(), "neu@example.com");
-    assert_eq!(links[0].to()[0].name(), Some("Anna Neu"));
+    assert_eq!(links[0].to()[0].email(), "new@example.com");
+    assert_eq!(links[0].to()[0].name(), Some("Anna New"));
     assert_eq!(links[0].subject(), "Bestätige deine neue Adresse");
 
     let notices = mail.queued::<EmailChangeRequested>();
@@ -124,13 +124,13 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
     assert_eq!(notices[0].to()[0].email(), "anna@example.com");
     assert!(notices[0].text().is_some_and(|text| {
         text.contains("n…@example.com")
-            && !text.contains("neu@example.com")
+            && !text.contains("new@example.com")
             && text.contains("verwirf die Änderung im Profil und ändere dein Passwort")
     }));
 
     // Until the link is confirmed, the old address signs in.
     app.post(route!(sessions::store::<User>)?)
-        .form([("email", "neu@example.com"), ("password", PASSWORD)])
+        .form([("email", "new@example.com"), ("password", PASSWORD)])
         .await
         .assert_invalid(&["email"]);
     app.post(route!(sessions::store::<User>)?)
@@ -142,7 +142,7 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
     edited
         .assert_inertia()
         .equals("profile.email", "anna@example.com")
-        .equals("profile.pending_email", "neu@example.com");
+        .equals("profile.pending_email", "new@example.com");
 
     Ok(())
 }
@@ -155,13 +155,13 @@ async fn changing_the_address_needs_sudo(app: Application) -> laravel::Result<()
     create!(User::factory() { email: "vergeben@example.com" }).await?;
 
     // Without it, nothing tells whether the address is taken.
-    for address in ["neu@example.com", "vergeben@example.com"] {
+    for address in ["new@example.com", "vergeben@example.com"] {
         ask(&app, &anna, address, None)
             .await
             .assert_invalid_messages(&[("email", "Bestätige zuerst dein Passwort.")]);
     }
     let ben = create!(User::factory() { name: "Ben", locale: StoredLocale::stored("en") }).await?;
-    ask(&app, &ben, "neu@example.com", None)
+    ask(&app, &ben, "new@example.com", None)
         .await
         .assert_invalid_messages(&[("email", "Confirm your password first.")]);
 
@@ -183,7 +183,7 @@ async fn a_taken_address_gets_the_same_answer_and_its_owner_a_note(app: Applicat
     let anna = anna().await?;
     let owner = create!(User::factory() { email: "vergeben@example.com", locale: StoredLocale::stored("en") }).await?;
 
-    let free = ask(&app, &anna, "frei@example.com", Some(PASSWORD)).await;
+    let free = ask(&app, &anna, "free@example.com", Some(PASSWORD)).await;
     app.travel(61.seconds());
     let taken = ask(&app, &anna, "vergeben@example.com", Some(PASSWORD)).await;
 
@@ -217,7 +217,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         .await
         .assert_successful();
     let token = reset_token(&mail).await;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let url = link(&mail).expect("a link");
@@ -229,7 +229,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         .await
         .assert_inertia()
         .component("profile/ConfirmEmail")
-        .equals("email", "neu@example.com");
+        .equals("email", "new@example.com");
     app.assert_database_has("users", json!({ "id": anna.id, "email": "anna@example.com" }))
         .await;
 
@@ -240,7 +240,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         Some(json!({ "type": "success", "message": "app.email_change.confirmed" }))
     );
     let moved = fresh(&anna).await?;
-    assert_eq!(moved.email, "neu@example.com");
+    assert_eq!(moved.email, "new@example.com");
     assert_eq!(moved.pending_email, None);
     assert!(moved.email_verified_at.is_some());
 
@@ -271,18 +271,18 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         [
             ("email", Some(json!("anna@example.com")), true),
             ("email_verified_at", Some(json!(anna.email_verified_at)), true),
-            ("pending_email", Some(json!("neu@example.com")), false),
+            ("pending_email", Some(json!("new@example.com")), false),
         ]
     );
     assert_eq!(entries.len(), 3, "created, asked for, moved: {entries:?}");
 
-    for email in ["anna@example.com", "neu@example.com"] {
+    for email in ["anna@example.com", "new@example.com"] {
         app.put("/reset-password")
             .json(json!({
                 "token": token,
                 "email": email,
-                "password": "ein ganz neues passwort",
-                "password_confirmation": "ein ganz neues passwort",
+                "password": "an entirely new password",
+                "password_confirmation": "an entirely new password",
             }))
             .await
             .assert_status(422);
@@ -358,11 +358,11 @@ async fn an_address_someone_took_meanwhile_stays_theirs(app: Application) -> lar
     verification_on().await?;
     let mail = mail::fake();
     let anna = anna().await?;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let url = link(&mail).expect("a link");
-    let taker = create!(User::factory() { email: "neu@example.com" }).await?;
+    let taker = create!(User::factory() { email: "new@example.com" }).await?;
 
     app.put(&url)
         .acting_as(&fresh(&anna).await?)
@@ -371,10 +371,10 @@ async fn an_address_someone_took_meanwhile_stays_theirs(app: Application) -> lar
 
     app.assert_database_has(
         "users",
-        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "neu@example.com" }),
+        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "new@example.com" }),
     )
     .await;
-    app.assert_database_has("users", json!({ "id": taker.id, "email": "neu@example.com" }))
+    app.assert_database_has("users", json!({ "id": taker.id, "email": "new@example.com" }))
         .await;
 
     Ok(())
@@ -391,7 +391,7 @@ async fn the_link_goes_again_and_the_change_can_be_discarded(app: Application) -
         .await
         .assert_invalid(&["pending_email"]);
 
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let anna = fresh(&anna).await?;
@@ -442,7 +442,7 @@ async fn an_address_the_administrator_sets_ends_the_wait(app: Application) -> la
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
     let anna = anna().await?;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let url = link(&mail).expect("a link");
@@ -453,7 +453,7 @@ async fn an_address_the_administrator_sets_ends_the_wait(app: Application) -> la
         .form([("name", "Anna"), ("email", "anna@example.com"), ("is_active", "1")])
         .await
         .assert_redirect();
-    assert_eq!(fresh(&anna).await?.pending_email.as_deref(), Some("neu@example.com"));
+    assert_eq!(fresh(&anna).await?.pending_email.as_deref(), Some("new@example.com"));
 
     app.put(route!(users::update, &anna)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
@@ -481,7 +481,7 @@ async fn the_emails_speak_the_language_of_the_account(app: Application) -> larav
     })
     .await?;
 
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
 
@@ -513,7 +513,7 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     app.put(route!(profile::update)?)
         .with_cookies_from(&browser)
         .acting_as(&anna)
-        .form([("name", "Anna"), ("email", "neu@example.com")])
+        .form([("name", "Anna"), ("email", "new@example.com")])
         .await
         .assert_redirect();
     let asked = queries.swap(0, Ordering::SeqCst);
@@ -539,12 +539,12 @@ async fn a_link_stays_with_the_account_that_asked(app: Application) -> laravel::
     let mail = mail::fake();
     let anna = anna().await?;
     let bob = create!(User::factory() { email: "bob@example.com", password: PASSWORD }).await?;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let annas = link(&mail).expect("a link");
     // Two accounts may wait for the same address; only the mailbox's link of the one that asked counts.
-    ask(&app, &bob, "neu@example.com", Some(PASSWORD))
+    ask(&app, &bob, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let bob = fresh(&bob).await?;
@@ -558,12 +558,12 @@ async fn a_link_stays_with_the_account_that_asked(app: Application) -> laravel::
 
     app.assert_database_has(
         "users",
-        json!({ "id": bob.id, "email": "bob@example.com", "pending_email": "neu@example.com" }),
+        json!({ "id": bob.id, "email": "bob@example.com", "pending_email": "new@example.com" }),
     )
     .await;
     app.assert_database_has(
         "users",
-        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "neu@example.com" }),
+        json!({ "id": anna.id, "email": "anna@example.com", "pending_email": "new@example.com" }),
     )
     .await;
 
@@ -575,7 +575,7 @@ async fn changing_the_address_right_away_ends_the_wait(app: Application) -> lara
     verification_on().await?;
     let mail = mail::fake();
     let anna = anna().await?;
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
     let url = link(&mail).expect("a link");
@@ -609,7 +609,7 @@ async fn an_address_changed_right_away_is_told_to_the_old_one_and_logged(app: Ap
         (
             "de",
             "anna@example.com",
-            "neu@example.org",
+            "new@example.org",
             "Die Anmeldeadresse deines Kontos bei",
         ),
         (
@@ -650,16 +650,16 @@ async fn without_working_mail_the_move_is_logged_and_nothing_is_sent(app: Applic
     let mail = mail::fake();
     let anna = anna().await?;
 
-    ask(&app, &anna, "neu@example.com", None)
+    ask(&app, &anna, "new@example.com", None)
         .await
         .assert_invalid(&["email"]);
     assert_eq!(fresh(&anna).await?.email, "anna@example.com");
 
-    ask(&app, &anna, "neu@example.com", Some(PASSWORD))
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
         .await
         .assert_redirect();
 
-    assert_eq!(fresh(&anna).await?.email, "neu@example.com");
+    assert_eq!(fresh(&anna).await?.email, "new@example.com");
     mail.assert_queued_times::<AddressMoved>(0);
     assert!(
         SecurityEvent::query()

@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 
 /// Mia manages users, with a second factor; Root, a super admin, signed in and reset Mia's second factor with token 5.
 async fn root_and_mia() -> laravel::Result<(User, User)> {
-    let root = create!(User::factory().super_admin() { name: "Root", email: "geheim-root@example.com" }).await?;
+    let root = create!(User::factory().super_admin() { name: "Root", email: "hidden-root@example.com" }).await?;
     app::testing::with_second_factor(&root).await?;
     let mia = create!(User::factory() { name: "Mia", email: "mia@example.com" }).await?;
     mia.give_permission(&MANAGE_USERS).await?;
@@ -53,7 +53,7 @@ async fn an_administrator_doesnt_see_the_super_admins_in_everyones_log(app: Appl
         .has_count("entries", 1)
         .equals("entries.0.email", "mia@example.com")
         .equals("entries.0.by_someone_else", true);
-    page.assert_dont_see("geheim-root@example.com")
+    page.assert_dont_see("hidden-root@example.com")
         .assert_dont_see("203.0.113.9");
 
     // ...the super admin's own entries aren't found.
@@ -91,12 +91,12 @@ async fn the_super_admin_sees_every_account_and_who_acted(app: Application) -> l
     let page = app.get("/administration/security-log").acting_as(&root).await;
     page.assert_inertia()
         .has_count("entries", 2)
-        .equals("entries.1.email", "geheim-root@example.com");
+        .equals("entries.1.email", "hidden-root@example.com");
     app.get(format!("/administration/security-log?user={}", root.id))
         .acting_as(&root)
         .await
         .assert_inertia()
-        .equals("account", "geheim-root@example.com");
+        .equals("account", "hidden-root@example.com");
     let listed = app
         .get("/administration/security-log")
         .acting_as(&root)

@@ -56,7 +56,7 @@ async fn logged(user: &User, token: i64, tool: &str, outcome: Outcome, minutes_a
         token_id: Some(token),
         token_name: "Laptop".to_owned(),
         tool: tool.to_owned(),
-        arguments: Json(json!({ "name": "Neu" })),
+        arguments: Json(json!({ "name": "New" })),
         outcome,
         created_at: laravel::now().minus(minutes_ago.minutes()).timestamp(),
     })
@@ -437,7 +437,7 @@ async fn the_log_of_everyone_is_filtered_and_paged(app: Application) -> laravel:
         .equals("actions.0.holder", "Bob")
         .equals("actions.0.tool", "users_update")
         .equals("actions.0.outcome", "invalid")
-        .equals("actions.0.arguments", json!({ "name": "Neu" }))
+        .equals("actions.0.arguments", json!({ "name": "New" }))
         .equals("actions.2.holder", "Ada")
         .equals(
             "holders",
@@ -685,7 +685,7 @@ async fn the_mcp_tools_read_as_the_pages_and_only_with_the_right(app: Applicatio
             "source": "mcp",
             "token": { "id": ada_token, "name": "Laptop" },
             "tool": "users_update",
-            "arguments": { "name": "Neu" },
+            "arguments": { "name": "New" },
             "outcome": "done",
         }])
     );

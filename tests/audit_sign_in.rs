@@ -364,7 +364,7 @@ async fn the_links_to_a_first_password_are_written_down_without_the_link(app: Ap
     let sam = super_admin().await?;
     let ada = manager().await?;
     let token = mcp_token(&ada, &[Area::Users], false).await?;
-    let newcomer = create!(User::factory().unverified() { name: "Neu", email: "neu@example.com" }).await?;
+    let newcomer = create!(User::factory().unverified() { name: "New", email: "new@example.com" }).await?;
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
 
     app.post(format!("/administration/users/{}/password-link", newcomer.id))
@@ -376,7 +376,7 @@ async fn the_links_to_a_first_password_are_written_down_without_the_link(app: Ap
     app.travel(16.minutes());
     let sent = mcp_call(&app, &token, "users_password_link_send", json!({ "user": newcomer.id })).await;
     assert_ne!(sent["isError"], json!(true), "{sent}");
-    let shown = app.command("authentication:first-password-link neu@example.com").await;
+    let shown = app.command("authentication:first-password-link new@example.com").await;
     shown.assert_successful();
     // ...and none for an account that has its password.
     let refused = mcp_call(&app, &token, "users_password_link_send", json!({ "user": bob.id })).await;
@@ -557,7 +557,7 @@ async fn a_token_without_the_right_changes_nothing_and_writes_nothing(app: Appli
     let mail = mail::fake();
     let sam = super_admin().await?;
     let ada = manager().await?;
-    let newcomer = create!(User::factory().unverified() { name: "Neu", email: "neu@example.com" }).await?;
+    let newcomer = create!(User::factory().unverified() { name: "New", email: "new@example.com" }).await?;
     let settings = app.scope(Methods::current).await?;
     let reading_super_admin = mcp_token(&sam, &[Area::SuperAdmin], true).await?;
     let reading_manager = mcp_token(&ada, &[Area::Users], true).await?;

@@ -11,7 +11,7 @@ use laravel_rust_mcp_access::administration::{show, update};
 use laravel_rust_mcp_access::{AreaState, McpSettings};
 use laravel_rust_permissions::HasPermissions;
 
-const PASSWORD: &str = "ein-langes-passwort";
+const PASSWORD: &str = "a-long-enough-password";
 
 // The areas a token can be given, in their order: a renamed or moved one changes what tokens carry.
 const AREAS: &[&str] = &[

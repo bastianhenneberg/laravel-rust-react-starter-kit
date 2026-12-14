@@ -92,7 +92,7 @@ async fn foreign_role_rita_holds_swap_in_one_step_is_refused(app: Application) -
         &app,
         &token,
         "roles_update",
-        json!({ "role": team.id, "name": "Team neu", "permissions": [MANAGE_ROLES.name(), MANAGE_USERS.name()] }),
+        json!({ "role": team.id, "name": "Team new", "permissions": [MANAGE_ROLES.name(), MANAGE_USERS.name()] }),
     )
     .await;
     assert_eq!(
@@ -108,7 +108,7 @@ async fn foreign_role_rita_holds_swap_in_one_step_is_refused(app: Application) -
     app.put(format!("/administration/roles/{}", team.id))
         .acting_as(&rita)
         .form([
-            ("name", "Team neu"),
+            ("name", "Team new"),
             ("permissions[]", MANAGE_ROLES.name()),
             ("permissions[]", MANAGE_USERS.name()),
             ("current_password", "password"),
@@ -490,8 +490,8 @@ async fn access_beyond_ones_own_is_refused_before_the_confirmation(app: Applicat
     app.post(route!(users::store)?)
         .acting_as(&uwe)
         .form([
-            ("name", "Neu"),
-            ("email", "neu@example.com"),
+            ("name", "New"),
+            ("email", "new@example.com"),
             ("roles[]", big_id.as_str()),
         ])
         .await
@@ -517,7 +517,7 @@ async fn access_beyond_ones_own_is_refused_before_the_confirmation(app: Applicat
         .await
         .assert_invalid_messages(&[("roles", REFUSED)]);
 
-    app.assert_database_missing("users", json!({ "email": "neu@example.com" }))
+    app.assert_database_missing("users", json!({ "email": "new@example.com" }))
         .await;
     assert!(bob.roles().await?.is_empty());
     assert!(account.roles().await?.is_empty());

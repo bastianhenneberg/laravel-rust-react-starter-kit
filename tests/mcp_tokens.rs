@@ -553,8 +553,8 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
         .with_cookies_from(&common::with_sudo(&app, &anna, PASSWORD).await)
         .acting_as(&anna)
         .json(json!({
-            "password": "ein neues und langes passwort",
-            "password_confirmation": "ein neues und langes passwort",
+            "password": "a new and long password",
+            "password_confirmation": "a new and long password",
         }))
         .await
         .assert_no_content();
@@ -574,7 +574,7 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
             ("name", anna.name.as_str()),
             ("email", anna.email.as_str()),
             ("is_active", "1"),
-            ("password", "noch-ein-neues-passwort"),
+            ("password", "yet-another-new-password"),
             ("permissions[]", USE_MCP.name()),
         ])
         .await

@@ -107,7 +107,7 @@ async fn names_with_control_characters_are_refused_by_the_tools(app: Application
     for (tool, arguments) in [
         (
             "users_create",
-            json!({ "name": "a\u{0}b", "email": "eve@example.com", "password": "ein-langes-passwort" }),
+            json!({ "name": "a\u{0}b", "email": "eve@example.com", "password": "a-long-enough-password" }),
         ),
         (
             "users_update",

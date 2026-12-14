@@ -47,7 +47,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
     // Without confirming who they are, the address stays.
     app.put(route!(profile::update)?)
         .acting_as(&user)
-        .form([("name", "Anna"), ("email", "anna.neu@example.com")])
+        .form([("name", "Anna"), ("email", "anna.new@example.com")])
         .await
         .assert_invalid_messages(&[("email", "Bestätige zuerst dein Passwort.")]);
 
@@ -57,7 +57,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
         .with_cookies_from(&browser)
         .acting_as(&user)
         .from(&route!(profile::edit)?)
-        .form([("name", "Anna Neu"), ("email", "Anna.Neu@Example.com")])
+        .form([("name", "Anna New"), ("email", "Anna.New@Example.com")])
         .follow_redirects()
         .await
         .assert_inertia()
@@ -66,7 +66,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
 
     app.assert_database_has(
         "users",
-        json!({ "id": user.id, "name": "Anna Neu", "email": "anna.neu@example.com", "pending_email": null }),
+        json!({ "id": user.id, "name": "Anna New", "email": "anna.new@example.com", "pending_email": null }),
     )
     .await;
 
@@ -74,7 +74,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
     let user = User::find_or_fail(user.id).await?;
     app.put(route!(profile::update)?)
         .acting_as(&user)
-        .form([("name", "Anna"), ("email", "anna.neu@example.com")])
+        .form([("name", "Anna"), ("email", "anna.new@example.com")])
         .await
         .assert_valid(&["email"]);
 
@@ -90,7 +90,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
 
 #[laravel::test]
 async fn the_chosen_language_follows_the_user_after_signing_in(app: Application) -> laravel::Result<()> {
-    let user = create!(User::factory() { email: "anna@example.com", password: "geheim123" }).await?;
+    let user = create!(User::factory() { email: "anna@example.com", password: "secret123" }).await?;
 
     app.put(route!(profile::locale::update)?)
         .acting_as(&user)
@@ -101,7 +101,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
     // Signed in for real, so the page after saving sees the new choice.
     let session = app
         .post(route!(sessions::store::<User>)?)
-        .form([("email", "anna@example.com"), ("password", "geheim123")])
+        .form([("email", "anna@example.com"), ("password", "secret123")])
         .await;
 
     app.put(route!(profile::locale::update)?)
@@ -125,7 +125,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
     let login = app
         .post(route!(sessions::store::<User>)?)
         .header("accept-language", "de")
-        .form([("email", "anna@example.com"), ("password", "geheim123")])
+        .form([("email", "anna@example.com"), ("password", "secret123")])
         .await;
 
     app.get(route!(profile::edit)?)

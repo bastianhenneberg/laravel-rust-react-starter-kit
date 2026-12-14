@@ -157,24 +157,24 @@ async fn the_list_is_searched_filtered_and_sorted_as_the_url_says(app: Applicati
 async fn the_pages_keep_the_search_and_the_sorting(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
     for number in 0..26 {
-        create!(User::factory() { name: format!("Kunde {number:02}") }).await?;
+        create!(User::factory() { name: format!("Member {number:02}") }).await?;
     }
     let list = route!(users::index)?;
 
-    app.get(format!("{list}?search=kunde&direction=desc"))
+    app.get(format!("{list}?search=member&direction=desc"))
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("users.0.name", "Kunde 25")
+        .equals("users.0.name", "Member 25")
         .equals("pages.total", 26)
         .satisfies("pages.next", |next: String| {
-            next.contains("search=kunde") && next.contains("direction=desc") && next.contains("page=2")
+            next.contains("search=member") && next.contains("direction=desc") && next.contains("page=2")
         });
-    app.get(format!("{list}?search=kunde&direction=desc&page=2"))
+    app.get(format!("{list}?search=member&direction=desc&page=2"))
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("users.0.name", "Kunde 00");
+        .equals("users.0.name", "Member 00");
 
     Ok(())
 }
@@ -330,7 +330,7 @@ async fn a_new_account_speaks_its_creators_language_until_it_chooses_one(app: Ap
         app.post(route!(users::store)?)
             .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
             .acting_as(&admin)
-            .form([("name", "Neu"), ("email", email)])
+            .form([("name", "New"), ("email", email)])
             .await
             .assert_redirect_to(route!(users::index)?);
 
@@ -717,7 +717,7 @@ async fn an_update_replaces_roles_and_keeps_an_empty_password(app: Application) 
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
         .json(json!({
-            "name": "Bob Neu", "email": bob.email, "password": "", "is_active": false, "roles": [], "permissions": [] }))
+            "name": "Bob New", "email": bob.email, "password": "", "is_active": false, "roles": [], "permissions": [] }))
         .follow_redirects()
         .await
         .assert_inertia()
@@ -726,7 +726,7 @@ async fn an_update_replaces_roles_and_keeps_an_empty_password(app: Application) 
 
     let bob = User::find_or_fail(bob.id).await?;
 
-    assert_eq!(bob.name, "Bob Neu");
+    assert_eq!(bob.name, "Bob New");
     assert!(!bob.is_active);
     assert_eq!(bob.password, password);
     assert!(bob.roles().await?.is_empty());
@@ -784,7 +784,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
     app.post(route!(users::store)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
-        .form([("name", "Neu"), ("email", "neu@example.com"), ("roles[]", "999999")])
+        .form([("name", "New"), ("email", "new@example.com"), ("roles[]", "999999")])
         .await
         .assert_invalid_messages(&[("roles", "Die gewählte Rolle gibt es nicht.")]);
 
@@ -792,7 +792,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
         .header("accept-language", "en")
-        .form([("name", "Neu"), ("email", "neu@example.com"), ("roles[]", "999999")])
+        .form([("name", "New"), ("email", "new@example.com"), ("roles[]", "999999")])
         .await
         .assert_invalid_messages(&[("roles", "The selected role does not exist.")]);
 
@@ -807,7 +807,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
 async fn guests_and_users_without_the_permission_change_nobody(app: Application) -> laravel::Result<()> {
     let bob = User::factory().create().await?;
     let outsider = User::factory().create().await?;
-    let changed = [("name", "Übernommen"), ("email", "neu@example.com")];
+    let changed = [("name", "Übernommen"), ("email", "new@example.com")];
 
     app.get(route!(users::create)?).await.assert_redirect_to("/login");
     app.get(route!(users::edit, &bob)?).await.assert_redirect_to("/login");
@@ -1044,7 +1044,7 @@ async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> l
         .with_cookies_from(&common::with_sudo(&app, &operator, "password").await)
         .acting_as(&operator)
         .form([
-            ("name", "Kunde"),
+            ("name", "Member"),
             ("email", admin.email.as_str()),
             ("is_active", "1"),
             ("permissions[]", "administration.users"),
@@ -1052,7 +1052,7 @@ async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> l
         .await
         .assert_redirect_to(route!(users::index)?);
 
-    app.assert_database_has("users", json!({ "id": admin.id, "name": "Kunde" }))
+    app.assert_database_has("users", json!({ "id": admin.id, "name": "Member" }))
         .await;
 
     Ok(())
@@ -1383,7 +1383,7 @@ async fn saving_a_never_verified_account_without_switching_it_on_leaves_it_unver
 
     app.put(route!(users::update, &bob)?)
         .acting_as(&administrator().await?)
-        .form([("name", "Bob Neu"), ("email", bob.email.as_str())])
+        .form([("name", "Bob New"), ("email", bob.email.as_str())])
         .await
         .assert_redirect();
 
@@ -1632,19 +1632,19 @@ async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: A
     // back every six minutes.
     app.post(route!(users::store)?)
         .acting_as(&admin)
-        .form([("name", "Neu"), ("email", "frei@example.com")])
+        .form([("name", "New"), ("email", "free@example.com")])
         .await
         .assert_status(429);
     app.post(route!(users::store)?)
         .acting_as(&admin)
         .header("X-Inertia", "true")
         .from(&route!(users::create)?)
-        .form([("name", "Neu"), ("email", "frei@example.com")])
+        .form([("name", "New"), ("email", "free@example.com")])
         .follow_redirects()
         .await
         .assert_inertia()
         .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
-    app.assert_database_missing("users", json!({ "email": "frei@example.com" }))
+    app.assert_database_missing("users", json!({ "email": "free@example.com" }))
         .await;
     assert_eq!(tried().await?, 2);
 
@@ -1697,14 +1697,14 @@ async fn waiting_too_long_for_ones_own_checks_reads_as_throttled(app: Applicatio
             .header("X-Inertia", "true")
             .header("accept-language", language)
             .from(&route!(users::create)?)
-            .form([("name", "Neu"), ("email", "frei@example.com")])
+            .form([("name", "New"), ("email", "free@example.com")])
             .follow_redirects()
             .await
             .assert_inertia()
             .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
     }
     checking.release().await?;
-    app.assert_database_missing("users", json!({ "email": "frei@example.com" }))
+    app.assert_database_missing("users", json!({ "email": "free@example.com" }))
         .await;
 
     Ok(())

@@ -97,7 +97,7 @@ async fn saving_while_the_module_is_off_keeps_its_permission_for_when_it_is_back
 
     app.put(route!(roles::update, &editors)?)
         .acting_as(&ada)
-        .json(json!({ "name": "Redaktion neu", "permissions": [], "current_password": "password" }))
+        .json(json!({ "name": "Editors new", "permissions": [], "current_password": "password" }))
         .await
         .assert_ok();
     // Without the module's permission, nobody changes an account storing it, switched off or not.
@@ -118,7 +118,7 @@ async fn saving_while_the_module_is_off_keeps_its_permission_for_when_it_is_back
         .await
         .assert_redirect_to(route!(users::index)?);
 
-    assert_eq!(Role::find_or_fail(editors.id).await?.name, "Redaktion neu");
+    assert_eq!(Role::find_or_fail(editors.id).await?.name, "Editors new");
     app.assert_database_count("role_permissions", 1).await;
     assert_keeps_only_the_module(&app, &editors).await?;
     assert!(grants_fixture("user_permissions", "user_id", bob.id).await?);
@@ -147,7 +147,7 @@ async fn saving_through_a_token_while_the_module_is_off_keeps_its_permission(app
     for (tool, arguments) in [
         (
             "roles_update",
-            json!({ "role": reviewers.id, "name": "Lektorat neu", "permissions": [] }),
+            json!({ "role": reviewers.id, "name": "Proofreading new", "permissions": [] }),
         ),
         (
             "service_accounts_update",
@@ -158,7 +158,7 @@ async fn saving_through_a_token_while_the_module_is_off_keeps_its_permission(app
         assert_ne!(saved["isError"], json!(true), "{tool}: {saved}");
     }
 
-    assert_eq!(Role::find_or_fail(reviewers.id).await?.name, "Lektorat neu");
+    assert_eq!(Role::find_or_fail(reviewers.id).await?.name, "Proofreading new");
     app.assert_database_count("role_permissions", 1).await;
     assert_keeps_only_the_module(&app, &reviewers).await?;
     assert!(grants_fixture("service_account_permissions", "service_account_id", import.id).await?);

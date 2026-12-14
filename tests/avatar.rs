@@ -227,13 +227,13 @@ async fn a_new_picture_replaces_the_old_file(app: Application) -> laravel::Resul
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
 
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
     let old = avatar_of(&user).await?.expect("the first picture is saved");
 
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?;
     let new = avatar_of(&user).await?.expect("the second picture is saved");
@@ -383,14 +383,14 @@ async fn a_picture_that_cannot_be_written_changes_nothing(app: Application) -> l
 async fn a_picture_the_database_refuses_leaves_no_file_and_keeps_the_old_one(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
     let old = avatar_of(&user).await?.expect("the first picture is saved");
     refuse_saving_users().await?;
 
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?
     .assert_server_error();
@@ -409,14 +409,14 @@ async fn a_picture_the_database_refuses_leaves_no_file_and_keeps_the_old_one(app
 async fn replacing_or_removing_lets_go_of_the_old_file_once(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
     let old = avatar_of(&user).await?.expect("the first picture is saved");
     let jobs = queue::fake().only::<DeleteAvatar>();
 
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?;
     jobs.assert_pushed_times::<DeleteAvatar>(1);
@@ -445,7 +445,7 @@ async fn replacing_or_removing_lets_go_of_the_old_file_once(app: Application) ->
 async fn a_change_locks_the_row_before_it_reads_the_picture_it_replaces(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
 
     // A test's database runs on one connection, so two changes can't overlap here. The lock is what makes the later
     // of two wait and then read the picture the earlier one put there, instead of the one both would let go of.
@@ -460,7 +460,7 @@ async fn a_change_locks_the_row_before_it_reads_the_picture_it_replaces(app: App
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?
     .assert_redirect();
@@ -487,7 +487,7 @@ fn queued_in_the_database() -> Application {
 async fn a_job_that_cannot_be_queued_neither_undoes_nor_fails_the_change(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
     db::query!(
         "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
          CREATE TRIGGER refuse_queueing BEFORE INSERT ON jobs FOR EACH ROW EXECUTE FUNCTION refuse();"
@@ -498,7 +498,7 @@ async fn a_job_that_cannot_be_queued_neither_undoes_nor_fails_the_change(app: Ap
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?
     .assert_redirect();
@@ -521,7 +521,7 @@ async fn a_job_that_cannot_be_queued_neither_undoes_nor_fails_the_change(app: Ap
 async fn an_old_file_that_cannot_be_deleted_leaves_the_new_picture_intact(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
+    upload(&app, &user, Attachment::from_data(png(300, 300)?, "old.png")).await?;
     let old = avatar_of(&user).await?.expect("the first picture is saved");
     // A folder where the old file was: deleting it fails, in the job and at once.
     disk.delete(&format!("avatars/{old}")).await?;
@@ -530,7 +530,7 @@ async fn an_old_file_that_cannot_be_deleted_leaves_the_new_picture_intact(app: A
     upload(
         &app,
         &fresh(&user).await?,
-        Attachment::from_data(png(400, 300)?, "neu.png"),
+        Attachment::from_data(png(400, 300)?, "new.png"),
     )
     .await?
     .assert_redirect();
@@ -728,13 +728,13 @@ async fn a_long_thin_picture_is_drawn_quickly(app: Application) -> laravel::Resu
 async fn pictures_are_only_served_from_their_own_folder(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    disk.put("geheim.webp", png(10, 10)?).await?;
+    disk.put("secret.webp", png(10, 10)?).await?;
     disk.put("avatars/sub/abc.webp", png(10, 10)?).await?;
 
     for path in [
-        "/avatars/..%2Fgeheim.webp",
-        "/avatars/%2E%2E%2Fgeheim.webp",
-        "/avatars/..%5Cgeheim.webp",
+        "/avatars/..%2Fsecret.webp",
+        "/avatars/%2E%2E%2Fsecret.webp",
+        "/avatars/..%5Csecret.webp",
         "/avatars/sub%2Fabc.webp",
         "/avatars/.webp",
         "/avatars/abc.png",

@@ -266,7 +266,7 @@ async fn changes_are_refused_as_on_the_role_pages(app: Application) -> laravel::
             &app,
             &token,
             "roles_create",
-            json!({ "name": "Neu", "permissions": ["reports.export"] }),
+            json!({ "name": "New", "permissions": ["reports.export"] }),
         )
         .await;
         assert_eq!(
@@ -286,7 +286,7 @@ async fn changes_are_refused_as_on_the_role_pages(app: Application) -> laravel::
 
         assert_eq!(Role::find_or_fail(support.id).await?.name, support.name);
     }
-    assert_eq!(Role::query().filter(Role::name.eq("Neu")).count().await?, 0);
+    assert_eq!(Role::query().filter(Role::name.eq("New")).count().await?, 0);
     assert_eq!(
         McpAction::query()
             .filter(McpAction::outcome.eq(Outcome::Invalid))
@@ -317,7 +317,7 @@ async fn the_system_role_and_kept_permissions_stay(app: Application) -> laravel:
         &token,
         "de",
         "roles_update",
-        json!({ "role": administrator.id, "name": "Neu" }),
+        json!({ "role": administrator.id, "name": "New" }),
     )
     .await;
     assert_eq!(

@@ -171,7 +171,7 @@ async fn the_name_changes_and_the_address_stays(app: Application) -> laravel::Re
         &app,
         &token,
         "profile_update",
-        json!({ "name": "Anna Berg", "email": "eve@example.com", "current_password": "geheim" }),
+        json!({ "name": "Anna Berg", "email": "eve@example.com", "current_password": "secret" }),
     )
     .await;
 
@@ -320,7 +320,7 @@ async fn the_picture_and_a_waiting_address_go_as_on_the_profile_page(app: Applic
     storage::put("avatars/anna.webp", b"bild".to_vec()).await?;
     update!(anna {
         avatar: Some("anna.webp"),
-        pending_email: Some("anna.neu@example.com")
+        pending_email: Some("anna.new@example.com")
     })
     .await?;
 
@@ -338,7 +338,7 @@ async fn the_picture_and_a_waiting_address_go_as_on_the_profile_page(app: Applic
     );
     let links = mail.queued::<ConfirmNewEmail>();
     assert_eq!(links.len(), 1);
-    assert!(links[0].has_to("anna.neu@example.com"));
+    assert!(links[0].has_to("anna.new@example.com"));
 
     let discarded = mcp_call(&app, &token, "profile_email_discard", json!({})).await;
     assert_eq!(

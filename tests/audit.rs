@@ -641,7 +641,7 @@ fn leaves(value: &serde_json::Value, prefix: &str, keys: &mut Vec<String>) {
     }
 }
 
-const CHOSEN: &str = "ein-langes-gewaehltes-passwort";
+const CHOSEN: &str = "a-long-chosen-password";
 
 /// Opens sign-ups as the authentication package stores its settings: opening them needs a confirmed super admin.
 async fn open_registration(app: &Application) -> laravel::Result<()> {

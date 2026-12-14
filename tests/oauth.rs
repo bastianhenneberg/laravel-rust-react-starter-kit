@@ -246,8 +246,8 @@ async fn a_new_password_disconnects_the_agents(app: Application) -> laravel::Res
         .with_cookies_from(&common::with_sudo(&app, &ada, "password").await)
         .acting_as(&ada)
         .json(json!({
-            "password": "ein neues und langes passwort",
-            "password_confirmation": "ein neues und langes passwort",
+            "password": "a new and long password",
+            "password_confirmation": "a new and long password",
         }))
         .await
         .assert_no_content();
@@ -265,8 +265,8 @@ async fn a_new_password_disconnects_the_agents(app: Application) -> laravel::Res
         .json(json!({
             "token": token,
             "email": ada.email,
-            "password": "noch ein neues und langes passwort",
-            "password_confirmation": "noch ein neues und langes passwort",
+            "password": "yet another new and long password",
+            "password_confirmation": "yet another new and long password",
         }))
         .await
         .assert_successful();

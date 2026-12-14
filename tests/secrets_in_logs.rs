@@ -4,7 +4,7 @@ use app::mail::{ConfirmNewEmail, SetPassword};
 
 #[test]
 fn the_links_in_emails_stay_out_of_their_debug_output() {
-    let token = ["ein", "geheimer", "token"].join("-");
+    let token = ["a", "secret", "token"].join("-");
     let url = format!("https://example.com/first-password#{token}");
 
     let shown = [

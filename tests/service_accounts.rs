@@ -245,11 +245,11 @@ async fn wrong_input_sets_nothing_up_and_is_explained(app: Application) -> larav
         .assert_inertia()
         .equals("errors.name", "Ein Dienstkonto mit diesem Namen gibt es schon.");
     // Only what Olga holds herself, and only a super admin lets an account act as one.
-    tried(&app, &olga, vec![("name", "Neu"), ("permissions[]", "mcp.manage")])
+    tried(&app, &olga, vec![("name", "New"), ("permissions[]", "mcp.manage")])
         .await?
         .assert_inertia()
         .equals("errors.permissions", "Du kannst nur vergeben, was du selbst hast.");
-    tried(&app, &olga, vec![("name", "Neu"), ("may_act_as_super_admin", "1")])
+    tried(&app, &olga, vec![("name", "New"), ("may_act_as_super_admin", "1")])
         .await?
         .assert_inertia()
         .equals("errors.may_act_as_super_admin", "Nur ein Super-Admin kann das ändern.");
@@ -1064,7 +1064,7 @@ async fn access_changes_need_the_makers_sudo(app: Application) -> laravel::Resul
         .assert_invalid_messages(&[("confirmation", "Confirm your password first.")]);
     app.post(route!(service_accounts::store)?)
         .acting_as(&olga)
-        .form([("name", "Neu"), ("permissions[]", "administration.users")])
+        .form([("name", "New"), ("permissions[]", "administration.users")])
         .await
         .assert_invalid_messages(&[("confirmation", "Bestätige zuerst dein Passwort.")]);
 

@@ -36,7 +36,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
         "users_update",
         json!({
             "user": ada.id, "name": "Ada", "email": "mallory@example.com",
-            "password": "ein-neues-passwort", "is_active": true,
+            "password": "a-fresh-new-password", "is_active": true,
             "permissions": ["mcp.use", "administration.users"],
         }),
     )
@@ -45,7 +45,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
     assert_eq!(refused["isError"], json!(true));
     let now = User::find_or_fail(ada.id).await?;
     assert_eq!(now.email, "ada@example.com");
-    assert!(!laravel::hash::check("ein-neues-passwort", &now.password).await);
+    assert!(!laravel::hash::check("a-fresh-new-password", &now.password).await);
 
     // ...nor anyone else's.
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
@@ -53,7 +53,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
         &app,
         &token,
         "users_update",
-        json!({ "user": bob.id, "name": "Bob", "email": "mallory@example.com", "password": "ein-neues-passwort", "is_active": true }),
+        json!({ "user": bob.id, "name": "Bob", "email": "mallory@example.com", "password": "a-fresh-new-password", "is_active": true }),
     )
     .await;
     assert_eq!(
@@ -62,7 +62,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
     );
     let now = User::find_or_fail(bob.id).await?;
     assert_eq!(now.email, "bob@example.com");
-    assert!(!laravel::hash::check("ein-neues-passwort", &now.password).await);
+    assert!(!laravel::hash::check("a-fresh-new-password", &now.password).await);
 
     // ...and roles or permissions sent as null are sent all the same, which would take them all away.
     let refused = mcp_call(
@@ -129,7 +129,7 @@ async fn a_token_gives_people_neither_password_nor_access(app: Application) -> l
             &app,
             &token,
             "users_create",
-            json!({ "name": "Eve", "email": "eve@example.com", "password": "ein-langes-passwort",
+            json!({ "name": "Eve", "email": "eve@example.com", "password": "a-long-enough-password",
                     "roles": [sales.id], "permissions": [MANAGE_USERS.name()] }),
         )
         .await;
@@ -246,7 +246,7 @@ async fn a_token_switches_people_off_but_not_back_on(app: Application) -> larave
     let mut ada = manager().await?;
     let token = mcp_token(&ada, &[Area::Users], false).await?;
     let bob = create!(User::factory() { name: "Bob" }).await?;
-    let waiting = create!(User::factory().unverified().inactive() { name: "Neu" }).await?;
+    let waiting = create!(User::factory().unverified().inactive() { name: "New" }).await?;
 
     let switched_off = mcp_call(
         &app,
