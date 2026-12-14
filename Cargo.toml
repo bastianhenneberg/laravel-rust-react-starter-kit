@@ -32,13 +32,11 @@ sqs = ["laravel-rust/sqs"]
 # The helpers of the app's tests, kept out of the binary that runs in production.
 testing = ["dep:totp-rs", "laravel-rust-authentication/testing"]
 
-[workspace]
-
-# Shared by the app and every package; the CI turns every warning into an error.
-[workspace.lints.rust]
+# The CI turns every warning into an error.
+[lints.rust]
 unsafe_code = "forbid"
 
-[workspace.lints.clippy]
+[lints.clippy]
 pedantic = { level = "warn", priority = -1 }
 unwrap_used = "deny"
 expect_used = "deny"
@@ -52,12 +50,9 @@ print_stdout = "warn"
 print_stderr = "warn"
 allow_attributes = "warn"
 allow_attributes_without_reason = "warn"
-# Packages opt back in from their lib.rs: their public API is documented, the app's isn't...
+# The app's functions are no public API to document, nor to mark `#[must_use]` one by one.
 missing_errors_doc = "allow"
 must_use_candidate = "allow"
-
-[lints]
-workspace = true
 
 # laravel::db::migrations! loads the migrations, no `mod` line does.
 [package.metadata.cargo-shear]

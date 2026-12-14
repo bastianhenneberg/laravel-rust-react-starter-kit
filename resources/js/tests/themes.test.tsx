@@ -24,7 +24,7 @@ const surfaces = ['background', 'card', 'popover', 'sidebar'];
 // A focus indicator drawn half transparent stays below 3:1; it may only add to a solid border beside it. A source line
 // is checked as it stands where it rings in --ring; a variant that recolors the focus leaves the border's width to
 // its component, so the components are checked with their classes merged.
-const focusSources = globSync(['resources/js/**/*.tsx', 'resources/css/*.css', 'packages/*/js/**/*.tsx'])
+const focusSources = globSync(['resources/js/**/*.tsx', 'resources/css/*.css'])
     .filter((path) => !path.includes('/tests/'))
     .flatMap((path) =>
         readFileSync(path, 'utf8')

@@ -18,7 +18,7 @@ function read(patterns: string[]) {
         .map((path) => ({ path, source: readFileSync(path, 'utf8') }));
 }
 
-const server = read(['src/**/*.rs', 'packages/*/src/**/*.rs', 'resources/views/**/*.html']);
+const server = read(['src/**/*.rs', 'resources/views/**/*.html']);
 const pages = read(['resources/js/**/*.{ts,tsx}']);
 
 // A plural message is one key, whose forms differ between languages: German has `one` and `other`, Polish also

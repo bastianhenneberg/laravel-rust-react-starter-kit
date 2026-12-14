@@ -76,7 +76,7 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
 
 ## Quality gates
 
-- Lints live in `[workspace.lints]` in `Cargo.toml`: no `unsafe`, no `unwrap`/`expect` outside tests, clippy `pedantic`. Fix a lint rather than silencing it; when silencing is right, use `#[expect(...)]` with the reason.
+- Lints live in `[lints]` in `Cargo.toml`: no `unsafe`, no `unwrap`/`expect` outside tests, clippy `pedantic`. Fix a lint rather than silencing it; when silencing is right, use `#[expect(...)]` with the reason.
 - `cargo deny check` (config in `deny.toml`) checks dependencies for known vulnerabilities, licenses and sources; CI runs it on every push.
 - Cleanliness can't get worse unnoticed: clippy (`dbg!`, `todo!`, `println!`, `#[allow]`, `#[expect]` without `reason`) and oxlint (`console`, TODO comments, `@ts-ignore`, blanket `eslint-disable`) refuse leftovers; the translations test fails on a text in only one language or one no code uses; CI's Cleanliness job and the Frontend job run the three unused-code checks above. Fix a finding instead of widening an exception; a new exception (knip.jsonc, `cargo-shear` metadata, a dynamic translation key the test can't see) needs its reason next to it.
 

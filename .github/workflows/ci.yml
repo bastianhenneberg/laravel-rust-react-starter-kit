@@ -73,12 +73,12 @@ jobs:
                   cache-on-failure: true
 
             - name: Lint
-              run: cargo clippy --workspace --all-targets -- -D warnings
+              run: cargo clippy --all-targets -- -D warnings
 
             - name: Test
               run: |
                   df -h /
-                  cargo test --workspace
+                  cargo test
                   df -h /
                   du -sh target
 
@@ -140,14 +140,14 @@ jobs:
                   cache-on-failure: true
 
             - name: Lint
-              run: cargo clippy --workspace --all-targets --no-default-features -- -D warnings
+              run: cargo clippy --all-targets --no-default-features -- -D warnings
 
             - name: Test
-              run: cargo test --workspace --no-default-features
+              run: cargo test --no-default-features
 
             - name: None of the crates the features bring
               run: |
-                  tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
+                  tree=$(cargo tree --no-default-features --edges normal --prefix none)
                   if grep -E '^(laravel-rust-api-tokens|laravel-rust-mcp-access|laravel-rust-monitor|laravel-rust-oauth|webauthn-rs|redis|aws-sdk-sqs) ' <<< "$tree"; then exit 1; fi
 
             - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -210,7 +210,7 @@ jobs:
                   failed=()
                   for feature in $features; do
                       echo "::group::$feature"
-                      cargo clippy --workspace --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
+                      cargo clippy --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
                       echo "::endgroup::"
                   done
                   if ((${#failed[@]})); then echo "fails with only: ${failed[*]}"; exit 1; fi
@@ -262,12 +262,12 @@ jobs:
             - name: Lint
               id: lint
               continue-on-error: true
-              run: cargo clippy --workspace --all-targets -- -D warnings
+              run: cargo clippy --all-targets -- -D warnings
 
             - name: Test
               id: test
               continue-on-error: true
-              run: cargo test --workspace
+              run: cargo test
 
             - name: Warn
               if: steps.lint.outcome == 'failure' || steps.test.outcome == 'failure'

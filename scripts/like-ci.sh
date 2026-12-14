@@ -222,8 +222,8 @@ rust_job() {
     local version=$1 image="$name:$1${3:+-$3$node}"
     local checks=${2:-'
             step cargo fmt --all --check
-            step cargo clippy --workspace --all-targets -- -D warnings
-            step cargo test --workspace
+            step cargo clippy --all-targets -- -D warnings
+            step cargo test
             step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
         '}
     fresh_copy "$work/rust-$version"
@@ -252,10 +252,10 @@ job_rust() {
 # crates in its tree, and its frontend type-checked and built without their pages.
 job_rust_minimum() {
     rust_job "$rust_version" '
-            step cargo clippy --workspace --all-targets --no-default-features -- -D warnings
-            step cargo test --workspace --no-default-features
+            step cargo clippy --all-targets --no-default-features -- -D warnings
+            step cargo test --no-default-features
             echo "== none of the crates the features bring"
-            tree=$(cargo tree --workspace --no-default-features --edges normal --prefix none)
+            tree=$(cargo tree --no-default-features --edges normal --prefix none)
             if grep -E "^(laravel-rust-api-tokens|laravel-rust-mcp-access|laravel-rust-monitor|laravel-rust-oauth|webauthn-rs|redis|aws-sdk-sqs) " <<< "$tree"; then exit 1; fi
             echo "== the frontend of this build"
             step env APP_ENV=testing cargo run --quiet --no-default-features -- wayfinder:generate
@@ -271,7 +271,7 @@ job_rust_features() {
             failed=()
             for feature in $(cargo metadata --no-deps --format-version 1 | grep -oP "\"default\":\[\K[^\]]*" | tr -d "\"" | tr , " "); do
                 echo "== only $feature"
-                step cargo clippy --workspace --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
+                step cargo clippy --all-targets --no-default-features --features "$feature" -- -D warnings || failed+=("$feature")
             done
             if ((${#failed[@]})); then echo "fails with only: ${failed[*]}"; exit 1; fi
         '
