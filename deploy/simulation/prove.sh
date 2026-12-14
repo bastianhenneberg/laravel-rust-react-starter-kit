@@ -6,7 +6,8 @@
 # going back a release, and two apps that neither see nor stop each other.
 #
 #   deploy/simulation/prove.sh            # everything is removed at the end
-#   KEEP=1 deploy/simulation/prove.sh     # keeps the containers to look around; `docker compose -p deploy-sim down -v`
+#   KEEP=1 deploy/simulation/prove.sh     # keeps the containers to look around, and says how to remove them
+#   COMPOSE_PROJECT_NAME=sim-2 SIM_WORK=/var/tmp/sim-2 deploy/simulation/prove.sh   # a second one beside the first
 #
 # Needs a clean working tree (releases are built from commits) and Docker. The log is $SIM_WORK/proof.log. Sourced, it
 # only defines its helpers and checks: a counter-check runs a check against a simulation kept with KEEP=1, with the
@@ -47,6 +48,8 @@ teardown() {
     rm -f -- "$SIM_WORK/users-create.txt" "$SIM_WORK/otpauth" "$SIM_WORK/totp-step"
     if [[ ${KEEP:-} != 1 ]]; then
         compose down -v --rmi local >/dev/null 2>&1 || true
+    else
+        echo "Kept. Remove it with: docker compose -p ${COMPOSE_PROJECT_NAME:-deploy-sim} down -v"
     fi
 }
 
