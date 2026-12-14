@@ -107,9 +107,9 @@ async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {
         && holder.has_permission(&crate::permissions::MANAGE_NOTES).await?)
 }
 
-/// `actor` as the token may act. Without the opt-in area `super_admin`, a super admin works as a customer
-/// administrator would: other super admins stay out of sight and reach, and nothing is theirs to grant beyond what
-/// they hold. An everyday token so carries no super powers, nor does a service account's.
+/// `actor` as the token may act. Without the opt-in area `super_admin`, a super admin works as an administrator
+/// would: other super admins stay out of sight and reach, and nothing is theirs to grant beyond what they hold. An
+/// everyday token so carries no super powers, nor does a service account's.
 fn acting<'a>(actor: &'a Actor, request: &McpRequest) -> Acting<'a> {
     Acting {
         actor,

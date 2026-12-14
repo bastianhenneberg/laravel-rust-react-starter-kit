@@ -136,7 +136,7 @@ async fn users_read_as_on_the_user_pages(app: Application) -> laravel::Result<()
 }
 
 #[laravel::test]
-async fn super_admins_stay_hidden_from_customer_administrators(app: Application) -> laravel::Result<()> {
+async fn super_admins_stay_hidden_from_administrators(app: Application) -> laravel::Result<()> {
     let ada = manager("de").await?;
     let token = mcp_token(&ada, &[Area::Users], false).await?;
     let root = create!(User::factory() { name: "Root", is_super_admin: true }).await?;

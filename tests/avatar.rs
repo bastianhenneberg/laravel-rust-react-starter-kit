@@ -645,7 +645,7 @@ async fn administrators_may_remove_a_picture_but_never_upload_one(app: Applicati
 }
 
 #[laravel::test]
-async fn customer_administrators_cannot_touch_a_super_admins_picture(app: Application) -> laravel::Result<()> {
+async fn administrators_cannot_touch_a_super_admins_picture(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;

@@ -94,7 +94,7 @@ async fn the_mail_page_says_whether_mail_goes_out_and_how(app: Application) -> l
 }
 
 #[laravel::test]
-async fn customer_administrators_neither_find_the_area_nor_switch(app: Application) -> laravel::Result<()> {
+async fn administrators_neither_find_the_area_nor_switch(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
@@ -353,7 +353,7 @@ async fn the_console_answers_in_english_where_the_installation_speaks_it(app: Ap
 }
 
 #[laravel::test]
-async fn customer_administrators_cannot_make_anyone_super_admin(app: Application) -> laravel::Result<()> {
+async fn administrators_cannot_make_anyone_super_admin(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;

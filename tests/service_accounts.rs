@@ -897,7 +897,7 @@ async fn changing_an_account_grants_nothing_beyond_ones_own(app: Application) ->
     );
     assert!(!account.has_permission(&MANAGE_MCP).await?);
 
-    // Nor does a customer administrator tick the super admin box of an existing account...
+    // Nor does an administrator tick the super admin box of an existing account...
     app.put(route!(service_accounts::update, &account)?)
         .with_cookies_from(&common::with_sudo(&app, &olga, PASSWORD).await)
         .acting_as(&olga)

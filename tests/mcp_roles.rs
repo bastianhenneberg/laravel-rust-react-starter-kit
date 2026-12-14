@@ -266,7 +266,7 @@ async fn changes_are_refused_as_on_the_role_pages(app: Application) -> laravel::
             &app,
             &token,
             "roles_create",
-            json!({ "name": "Neu", "permissions": ["crm.contacts.export"] }),
+            json!({ "name": "Neu", "permissions": ["reports.export"] }),
         )
         .await;
         assert_eq!(
@@ -495,7 +495,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let ada = manager("de").await?;
     let token = mcp_token(&ada, &[Area::Roles], false).await?;
     let missing = Role::query().count().await? + 1000;
-    let invalid = json!({ "role": missing, "name": "", "permissions": ["crm.contacts.export"] });
+    let invalid = json!({ "role": missing, "name": "", "permissions": ["reports.export"] });
 
     // A role that isn't there is not found before its new name is checked, so errors tell nothing about it...
     for tool in ["roles_get", "roles_update", "roles_delete"] {

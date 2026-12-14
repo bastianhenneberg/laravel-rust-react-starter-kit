@@ -318,7 +318,7 @@ pub struct UserPolicy;
 
 #[policy]
 impl UserPolicy {
-    /// Customer administrators must not take over the account of whoever runs the installation,
+    /// Administrators must not take over the account of whoever runs the installation,
     /// nor learn that it exists.
     pub fn view(me: &User, user: &User) -> Access {
         Self::viewing(me, user)

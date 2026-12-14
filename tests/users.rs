@@ -955,7 +955,7 @@ async fn the_menu_entry_for_users_speaks_english_too(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn super_admins_stay_out_of_reach_of_customer_administrators(app: Application) -> laravel::Result<()> {
+async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
     let operator = create!(User::factory() {
         name: "Betreiber",

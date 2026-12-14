@@ -17,7 +17,7 @@ pub const DRIVER: &str = "smtp";
 /// How long a courtesy QUIT may take once the server has accepted the email.
 const QUIT_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// Sends email to an SMTP server, such as a customer's mail server or Mailpit in development.
+/// Sends email to an SMTP server, such as the installation's mail server or Mailpit in development.
 pub struct SmtpTransport {
     host: String,
     port: u16,

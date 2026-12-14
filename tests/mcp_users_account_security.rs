@@ -102,7 +102,7 @@ async fn other_super_admins_need_the_super_admin_area(app: Application) -> larav
     assert_eq!(refused["content"][0]["text"], json!("Nicht gefunden."));
     assert_eq!(User::find_or_fail(root.id).await?.email, "root@example.com");
 
-    // ...and outside the list, like for a customer administrator, Sam's own account included...
+    // ...and outside the list, like for an administrator, Sam's own account included...
     let listed = mcp_call(&app, &token, "users_list", json!({})).await;
     assert_eq!(listed["structuredContent"]["users"], json!([]));
 

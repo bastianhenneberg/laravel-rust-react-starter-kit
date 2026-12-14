@@ -201,7 +201,7 @@ async fn nobody_grants_beyond_their_own_and_only_a_super_admin_makes_one(app: Ap
         json!({ "may_act_as_super_admin": ["Nur ein Super-Admin kann das ändern."] })
     );
 
-    // A super admin's everyday token works as a customer administrator's would; the opt-in area makes the difference...
+    // A super admin's everyday token works as an administrator's would; the opt-in area makes the difference...
     let root = create!(User::factory().super_admin() { locale: StoredLocale::stored("de") }).await?;
     app::testing::with_second_factor(&root).await?;
     let everyday = mcp_token(&root, &[Area::ServiceAccounts], false).await?;

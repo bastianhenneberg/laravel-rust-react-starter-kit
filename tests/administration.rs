@@ -95,7 +95,7 @@ async fn a_permission_the_app_does_not_declare_is_refused_in_german(app: Applica
 
     app.post(route!(roles::store)?)
         .acting_as(&user)
-        .form([("name", "Vertrieb"), ("permissions[]", "crm.contacts.export")])
+        .form([("name", "Vertrieb"), ("permissions[]", "reports.export")])
         .await
         .assert_invalid_messages(&[("permissions", "Das gewählte Recht gibt es nicht.")]);
 

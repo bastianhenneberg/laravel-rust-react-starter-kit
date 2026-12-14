@@ -342,7 +342,7 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     grep '^==\|^   ' "$SIM_WORK/setup.log"
     echo "after the setup:"
     show vps sh -c 'readlink -f /usr/bin/sudo; dpkg -s snapd 2>&1 | head -1; systemctl is-active ssh.socket'
-    # Only here: mail goes to Mailpit instead of the customer's SMTP server.
+    # Only here: mail goes to Mailpit instead of the installation's SMTP server.
     for app in myapp "$second"; do
         vps sed -i -e 's/^MAIL_HOST=.*/MAIL_HOST=mailpit/' -e 's/^MAIL_PORT=.*/MAIL_PORT=1025/' "/srv/$app/shared/.env"
     done

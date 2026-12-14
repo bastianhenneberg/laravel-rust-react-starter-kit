@@ -177,7 +177,7 @@ async fn user_managers_read_the_log_of_the_accounts_they_see(app: Application) -
     let bobs = mcp_call(&app, &token, "security_log_all", json!({ "user": bob.id })).await;
     let roots = mcp_call(&app, &token, "security_log_all", json!({ "user": root.id, "page": 0 })).await;
 
-    // The super admin's entries stay hidden from a customer administrator, and the account isn't found, before its
+    // The super admin's entries stay hidden from an administrator, and the account isn't found, before its
     // wrong page is...
     assert_eq!(kinds(&everyone), signed_in_once(&bob));
     assert_eq!(kinds(&bobs), signed_in_once(&bob));
@@ -197,7 +197,7 @@ async fn user_managers_read_the_log_of_the_accounts_they_see(app: Application) -
     assert!(!narrowed.iter().any(|(user, _)| *user == root.id), "{narrowed:?}");
     assert!(narrowed.contains(&(bob.id, "signed_in".to_owned())), "{narrowed:?}");
 
-    // ...and who acted on an account: a customer administrator sees that someone did, never which super admin...
+    // ...and who acted on an account: an administrator sees that someone did, never which super admin...
     let roots_token: i64 = db::table("api_tokens").max("id").await?.unwrap_or_default();
     acted_on(&bob, &root, Some(roots_token)).await?;
     acted_on(&bob, &ada, None).await?;

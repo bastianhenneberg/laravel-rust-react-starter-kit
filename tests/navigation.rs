@@ -5,7 +5,7 @@ use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 
-async fn customer_administrator() -> laravel::Result<User> {
+async fn administrator() -> laravel::Result<User> {
     let user = app::testing::fixture_user().await?;
     user.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&user).await?;
@@ -76,8 +76,8 @@ async fn users_only_see_the_menu_of_their_module(app: Application) -> laravel::R
 }
 
 #[laravel::test(app = app::testing::in_german)]
-async fn customer_administrators_reach_their_own_area_from_the_sidebar(app: Application) -> laravel::Result<()> {
-    let admin = customer_administrator().await?;
+async fn administrators_reach_their_own_area_from_the_sidebar(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
 
     app.get(route!(fixture::index)?)
         .acting_as(&admin)

@@ -56,7 +56,7 @@ async fn super_admin() -> laravel::Result<User> {
     Ok(sam)
 }
 
-async fn customer_administrator() -> laravel::Result<User> {
+async fn administrator() -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada" }).await?;
     ada.give_permission(&MANAGE_USERS).await?;
     #[cfg(feature = "mcp")]
@@ -128,7 +128,7 @@ async fn only_super_admins_find_the_monitor(app: Application) -> laravel::Result
 
     // The super admin's area answers a guest as if it weren't there, as everyone else...
     app.get(&overview).await.assert_not_found();
-    let ada = customer_administrator().await?;
+    let ada = administrator().await?;
     app.get(&overview).acting_as(&ada).await.assert_not_found();
     app.post(&resolution).acting_as(&ada).await.assert_not_found();
     assert_eq!(state(group).await?, IssueState::Open);
@@ -197,7 +197,7 @@ async fn the_super_admin_switches_the_recording(app: Application) -> laravel::Re
         .await
         .assert_not_found();
     app.put(&switch)
-        .acting_as(&customer_administrator().await?)
+        .acting_as(&administrator().await?)
         .json(json!({ "recording": true }))
         .await
         .assert_not_found();
@@ -249,7 +249,7 @@ async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> 
     let ticked = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
     let reading = mcp_token(&sam, &[Area::SuperAdmin], true).await?;
     let everyday = mcp_token(&sam, &[Area::Profile], false).await?;
-    let ada = customer_administrator().await?;
+    let ada = administrator().await?;
     let admins = mcp_token(&ada, &[Area::Profile, Area::Users], false).await?;
 
     // Switched off, only the switch is there...
@@ -387,7 +387,7 @@ async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> l
 async fn a_super_admin_stops_watching_a_sign_of_life(app: Application) -> laravel::Result<()> {
     recording().await?;
     let sam = super_admin().await?;
-    let ada = customer_administrator().await?;
+    let ada = administrator().await?;
     let gone = task_sign_of_life("export-alte-rechnungen").await?;
     let page = route!(http::heartbeats::<User>)?;
     let forget = route!(http::forget_heartbeat::<User>, gone)?;

@@ -42,9 +42,7 @@ fn user_ids(response: &TestResponse) -> Vec<i64> {
 }
 
 #[laravel::test(app = app::testing::working)]
-async fn a_customer_administrator_doesnt_see_the_super_admins_in_everyones_log(
-    app: Application,
-) -> laravel::Result<()> {
+async fn an_administrator_doesnt_see_the_super_admins_in_everyones_log(app: Application) -> laravel::Result<()> {
     let _mail = laravel::mail::fake();
     let (root, mia) = root_and_mia().await?;
 

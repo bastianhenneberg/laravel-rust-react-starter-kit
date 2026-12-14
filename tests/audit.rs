@@ -148,7 +148,7 @@ async fn the_log_names_no_super_admin_to_whom_the_user_list_hides_them(app: Appl
     Ok(())
 }
 
-// A super admin's everyday token works as a customer administrator would, in the log too.
+// A super admin's everyday token works as an administrator would, in the log too.
 #[cfg(feature = "mcp")]
 #[laravel::test]
 async fn a_super_admins_everyday_token_reads_of_no_other_super_admin(app: Application) -> laravel::Result<()> {

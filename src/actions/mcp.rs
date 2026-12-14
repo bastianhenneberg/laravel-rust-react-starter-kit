@@ -35,8 +35,8 @@ impl Hidden {
 }
 
 /// Whom nobody but a super admin learns of, nor of their tokens and actions: the super admins, and the service
-/// accounts that may act as one, as super admins stay out of customer administrators' sight. A service
-/// account acting as a super admin still never learns of the super admins themselves.
+/// accounts that may act as one, as super admins stay out of administrators' sight. A service account acting as a
+/// super admin still never learns of the super admins themselves.
 pub async fn hidden_from(me: &impl HasPermissions) -> laravel::Result<Hidden> {
     if sees_super_admins(me) {
         return Ok(Hidden::default());

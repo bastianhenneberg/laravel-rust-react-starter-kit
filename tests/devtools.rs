@@ -34,7 +34,7 @@ fn asking_the_gate() -> Application {
         .create()
 }
 
-async fn customer_administrator() -> laravel::Result<User> {
+async fn administrator() -> laravel::Result<User> {
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
@@ -48,7 +48,7 @@ async fn customer_administrator() -> laravel::Result<User> {
 #[laravel::test(app = asking_the_gate)]
 async fn only_a_super_admin_passes_the_gate(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
-    let admin = customer_administrator().await?;
+    let admin = administrator().await?;
     let sam = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&sam).await?;
 
@@ -62,14 +62,14 @@ async fn only_a_super_admin_passes_the_gate(app: Application) -> laravel::Result
 }
 
 #[laravel::test(app = app::testing::working)]
-async fn guests_and_customer_administrators_switch_nothing(app: Application) -> laravel::Result<()> {
+async fn guests_and_administrators_switch_nothing(app: Application) -> laravel::Result<()> {
     app.put(route!(devtools::update)?)
         .json(json!({ "shown": true }))
         .await
         .assert_not_found();
 
     app.put(route!(devtools::update)?)
-        .acting_as(&customer_administrator().await?)
+        .acting_as(&administrator().await?)
         .json(json!({ "shown": true }))
         .await
         .assert_not_found();
