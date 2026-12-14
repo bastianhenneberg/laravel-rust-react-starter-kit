@@ -220,7 +220,7 @@ export function DataTable<T extends object>({
                     <div
                         role="group"
                         aria-label={t('app.data_table.filters')}
-                        className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-end gap-3 sm:flex sm:flex-wrap"
+                        className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
                     >
                         {filters}
                         {narrowed && (

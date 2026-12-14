@@ -23,6 +23,7 @@ export default function Form(props: PageProps<'users/Form'>) {
     const { user, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
     const { errors } = usePage().props;
+    const passwordLink = user?.password_link;
     const [removing, setRemoving] = useState(false);
 
     return (
@@ -103,15 +104,13 @@ export default function Form(props: PageProps<'users/Form'>) {
                                             )}
                                         </FieldDescription>
                                     )}
-                                    {user.password_link && (
+                                    {passwordLink && (
                                         <div>
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
-                                                onClick={() =>
-                                                    router.post(user.password_link!, {}, { preserveScroll: true })
-                                                }
+                                                onClick={() => router.post(passwordLink, {}, { preserveScroll: true })}
                                             >
                                                 {t('app.users.password_link_send')}
                                             </Button>

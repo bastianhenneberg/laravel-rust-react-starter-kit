@@ -20,13 +20,11 @@ export function syncDocumentWithPage() {
     };
 
     // `navigate` covers the first page and the history, `success` the answer to a saved form...
-    router.on('navigate', (event) => {
+    const follow = (event: { detail: { page: { props: SharedData } } }) => {
         props = event.detail.page.props;
         apply();
-    });
-    router.on('success', (event) => {
-        props = event.detail.page.props;
-        apply();
-    });
+    };
+    router.on('navigate', follow);
+    router.on('success', follow);
     systemIsDark.addEventListener('change', apply);
 }
