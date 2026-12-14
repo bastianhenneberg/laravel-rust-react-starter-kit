@@ -203,7 +203,9 @@ To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
 the same flags, `cargo test --no-default-features`. CI tests the two builds people use, with all of them and with
 none (job Rust (minimum)), and lints the app with each one alone (job Rust (each feature)): that finds an import or a
-`cfg` only a build with some of them misses, which every combination would find at the cost of 128 builds.
+`cfg` only a build with some of them misses, which every combination would find at the cost of 128 builds. The tests
+of each of these builds run on your machine, with `scripts/like-ci.sh rust-features` (about a quarter of an hour);
+CI leaves them out so it doesn't take that much longer.
 
 A module's table comes with the module: its migration lives in `database/migrations/<module>/`, and its service
 provider adds it with `app.migrations().add(...)`, so a build without the module doesn't create it. The frontend

@@ -171,7 +171,7 @@ jobs:
     # Each feature a build may leave out, alone: a build with just that one lints, so no import or `cfg` edge between
     # features is missing where only some of them are on. The two builds people use, with all of them and with none,
     # run their tests in the jobs above; every combination would cost 2^7 builds. scripts/like-ci.sh rust-features
-    # runs it locally.
+    # runs it locally, and the tests of each of these builds as well, which would add a quarter of an hour here.
     rust-features:
         name: Rust (each feature)
         runs-on: ubuntu-latest
