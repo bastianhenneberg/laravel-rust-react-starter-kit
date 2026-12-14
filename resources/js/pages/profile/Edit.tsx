@@ -1,3 +1,4 @@
+import { TextField } from '@/components/text-field';
 import { destroy as destroyProfile, update as updateProfile } from '@/actions/app/http/handlers/profile';
 import { update as updateAppearance } from '@/actions/app/http/handlers/profile/appearance';
 import { destroy as destroyAvatar } from '@/actions/app/http/handlers/profile/avatar';
@@ -11,8 +12,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormActions, FormSection } from '@/components/form-section';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { UserAvatar } from '@/components/user-avatar';
@@ -171,18 +171,15 @@ function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation
                     form.delete(destroyProfile().url, { preserveScroll: true, onFinish: () => setAsking(false) })
                 }
             >
-                <Field data-invalid={form.errors.email ? true : undefined}>
-                    <FieldLabel htmlFor="delete_email">{t('app.profile.delete_type', { email })}</FieldLabel>
-                    <Input
-                        id="delete_email"
-                        type="email"
-                        autoComplete="off"
-                        value={form.data.email}
-                        onChange={(event) => form.setData('email', event.target.value)}
-                        aria-invalid={form.errors.email ? true : undefined}
-                    />
-                    <FieldError>{form.errors.email}</FieldError>
-                </Field>
+                <TextField
+                    id="delete_email"
+                    type="email"
+                    label={t('app.profile.delete_type', { email })}
+                    autoComplete="off"
+                    value={form.data.email}
+                    onChange={(event) => form.setData('email', event.target.value)}
+                    error={form.errors.email}
+                />
             </ConfirmDialog>
         </FormSection>
     );
@@ -331,32 +328,26 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
                 {({ errors, processing }) => (
                     <FormSection title={t('app.profile.details')} description={t('app.profile.details_hint')}>
                         <div className="grid gap-7 xl:grid-cols-2">
-                            <Field data-invalid={errors.name ? true : undefined}>
-                                <FieldLabel htmlFor="name">{t('app.profile.name')}</FieldLabel>
-                                <Input
-                                    id="name"
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    defaultValue={profile.name}
-                                    aria-invalid={errors.name ? true : undefined}
-                                />
-                                <FieldError>{errors.name}</FieldError>
-                            </Field>
-                            <Field data-invalid={errors.email ? true : undefined}>
-                                <FieldLabel htmlFor="email">{t('auth.login.email')}</FieldLabel>
-                                <Input
-                                    id="email"
-                                    name="email"
-                                    type="email"
-                                    required
-                                    autoComplete="email"
-                                    value={email}
-                                    onChange={(event) => setEmail(event.target.value)}
-                                    aria-invalid={errors.email ? true : undefined}
-                                />
-                                <FieldError>{errors.email}</FieldError>
-                            </Field>
+                            <TextField
+                                id="name"
+                                name="name"
+                                label={t('app.profile.name')}
+                                required
+                                autoComplete="name"
+                                defaultValue={profile.name}
+                                error={errors.name}
+                            />
+                            <TextField
+                                id="email"
+                                name="email"
+                                type="email"
+                                label={t('auth.login.email')}
+                                required
+                                autoComplete="email"
+                                value={email}
+                                onChange={(event) => setEmail(event.target.value)}
+                                error={errors.email}
+                            />
                         </div>
                         {changesEmail && !confirmation.confirmed && (
                             <FieldDescription>{t('app.email_change.confirm_first')}</FieldDescription>

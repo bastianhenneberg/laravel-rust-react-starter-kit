@@ -1,3 +1,4 @@
+import { TextField } from '@/components/text-field';
 import { BuildPart } from '@/components/build-part';
 import { DeleteSection } from '@/components/delete-section';
 import { AccessConfirmation } from '@/components/access-confirmation';
@@ -9,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { McpTokenList, McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
@@ -64,36 +64,25 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                             description={t('app.service_accounts.account_hint')}
                         >
                             <div className="grid gap-7 xl:grid-cols-2">
-                                <Field data-invalid={errors.name ? true : undefined}>
-                                    <FieldLabel htmlFor="name">{t('app.service_accounts.name')}</FieldLabel>
-                                    <Input
-                                        id="name"
-                                        name="name"
-                                        required
-                                        maxLength={255}
-                                        autoFocus={!account}
-                                        defaultValue={account?.name}
-                                        aria-invalid={errors.name ? true : undefined}
-                                    />
-                                    <FieldError>{errors.name}</FieldError>
-                                </Field>
-                                <Field data-invalid={errors.description ? true : undefined}>
-                                    <FieldLabel htmlFor="description">
-                                        {t('app.service_accounts.description')}
-                                    </FieldLabel>
-                                    <Input
-                                        id="description"
-                                        name="description"
-                                        maxLength={1000}
-                                        defaultValue={account?.description ?? ''}
-                                        aria-describedby="description_hint"
-                                        aria-invalid={errors.description ? true : undefined}
-                                    />
-                                    <FieldDescription id="description_hint">
-                                        {t('app.service_accounts.description_hint')}
-                                    </FieldDescription>
-                                    <FieldError>{errors.description}</FieldError>
-                                </Field>
+                                <TextField
+                                    id="name"
+                                    name="name"
+                                    label={t('app.service_accounts.name')}
+                                    required
+                                    maxLength={255}
+                                    autoFocus={!account}
+                                    defaultValue={account?.name}
+                                    error={errors.name}
+                                />
+                                <TextField
+                                    id="description"
+                                    name="description"
+                                    label={t('app.service_accounts.description')}
+                                    hint={t('app.service_accounts.description_hint')}
+                                    maxLength={1000}
+                                    defaultValue={account?.description ?? ''}
+                                    error={errors.description}
+                                />
                             </div>
                             <Field data-invalid={errors.is_active ? true : undefined}>
                                 <Field orientation="horizontal">

@@ -1,3 +1,4 @@
+import { TextField } from '@/components/text-field';
 import { AccessConfirmation } from '@/components/access-confirmation';
 import { BuildPart } from '@/components/build-part';
 import { FormFooter, FormSection } from '@/components/form-section';
@@ -9,7 +10,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/user-avatar';
 import { useConfirmedChange } from '@/hooks/use-confirmed-change';
@@ -59,30 +59,24 @@ export default function Form(props: PageProps<'users/Form'>) {
                     <fieldset disabled={user?.locked} className="contents">
                         <FormSection title={t('app.users.account')} description={t('app.users.account_hint')}>
                             <div className="grid gap-7 xl:grid-cols-2">
-                                <Field data-invalid={errors.name ? true : undefined}>
-                                    <FieldLabel htmlFor="name">{t('app.users.name')}</FieldLabel>
-                                    <Input
-                                        id="name"
-                                        name="name"
-                                        required
-                                        autoFocus={!user}
-                                        defaultValue={user?.name}
-                                        aria-invalid={errors.name ? true : undefined}
-                                    />
-                                    <FieldError>{errors.name}</FieldError>
-                                </Field>
-                                <Field data-invalid={errors.email ? true : undefined}>
-                                    <FieldLabel htmlFor="email">{t('auth.login.email')}</FieldLabel>
-                                    <Input
-                                        id="email"
-                                        name="email"
-                                        type="email"
-                                        required
-                                        defaultValue={user?.email}
-                                        aria-invalid={errors.email ? true : undefined}
-                                    />
-                                    <FieldError>{errors.email}</FieldError>
-                                </Field>
+                                <TextField
+                                    id="name"
+                                    name="name"
+                                    label={t('app.users.name')}
+                                    required
+                                    autoFocus={!user}
+                                    defaultValue={user?.name}
+                                    error={errors.name}
+                                />
+                                <TextField
+                                    id="email"
+                                    name="email"
+                                    type="email"
+                                    label={t('auth.login.email')}
+                                    required
+                                    defaultValue={user?.email}
+                                    error={errors.email}
+                                />
                             </div>
                             {user && (
                                 <Field data-invalid={errors.is_active ? true : undefined}>

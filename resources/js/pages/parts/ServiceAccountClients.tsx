@@ -1,9 +1,9 @@
+import { TextField } from '@/components/text-field';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DataTable, type DataTableColumn } from '@/components/data-table/data-table';
 import { FormActions, FormSection } from '@/components/form-section';
 import { Button } from '@/components/ui/button';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { FieldDescription, FieldError } from '@/components/ui/field';
 import { useConfirmedChange } from '@/hooks/use-confirmed-change';
 import { useTranslation } from '@/lib/i18n';
 import { CopyButton } from '@/vendor/mcp-access/frame';
@@ -182,19 +182,16 @@ function CreateDialog({ action, open, onClose }: { action: string; open: boolean
             onCancel={close}
             onConfirm={() => form.post(action, { preserveScroll: true, onSuccess: close })}
         >
-            <Field data-invalid={form.errors.name ? true : undefined}>
-                <FieldLabel htmlFor="oauth_client_name">{t('app.oauth_clients.name')}</FieldLabel>
-                <Input
-                    id="oauth_client_name"
-                    required
-                    maxLength={100}
-                    value={form.data.name}
-                    onChange={(event) => form.setData('name', event.target.value)}
-                    aria-invalid={form.errors.name ? true : undefined}
-                />
-                <FieldDescription>{t('app.oauth_clients.name_hint')}</FieldDescription>
-                <FieldError>{form.errors.name}</FieldError>
-            </Field>
+            <TextField
+                id="oauth_client_name"
+                label={t('app.oauth_clients.name')}
+                hint={t('app.oauth_clients.name_hint')}
+                required
+                maxLength={100}
+                value={form.data.name}
+                onChange={(event) => form.setData('name', event.target.value)}
+                error={form.errors.name}
+            />
             {confirmation && <FieldError>{confirmation}</FieldError>}
         </ConfirmDialog>
     );
