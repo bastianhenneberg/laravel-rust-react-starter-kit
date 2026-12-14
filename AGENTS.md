@@ -18,13 +18,13 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 
 ## Commands
 
-- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`). The tests need Postgres at `DATABASE_URL`, each test on its own copy of the database. Where that database runs on your machine belongs in `AGENTS.local.md`, if there is one; CI brings its own.
-- Build features: `mcp`, `monitor`, `notes`, `oauth` (needs `mcp`), `passkeys`, `redis` and `sqs` are Cargo features, all on by default (README, "Leaving out what you don't use"). Code that needs one goes behind `#[cfg(feature = "…")]`, and `cargo clippy --all-targets --no-default-features` and `cargo test --no-default-features` check the build without them; CI does so in its job Rust (minimum), and its job Rust (each feature) lints the app with each feature alone (`scripts/like-ci.sh rust-features`, which a full run leaves out). A text only a build with a feature uses goes into its text set, `lang/<locale>/<feature>/<group>.json` under the same keys, which `TEXT_SETS` in `src/app.rs` loads with the feature (README, same section); the audit log's words stay in `lang/<locale>/audit.json`, since every build shows the entries of every other.
+- Run tests: `cargo test` (filter by name, e.g. `cargo test posts`). The tests need Postgres at `DATABASE_URL`, each test on its own copy of the database. Where that database runs on your machine belongs in `AGENTS.local.md`, a file of your own for what holds only on your machines (add `@AGENTS.local.md` to `CLAUDE.md` so an agent reads it); CI brings its own.
+- Build features: `mcp`, `monitor`, `notes`, `oauth` (needs `mcp`), `passkeys`, `redis` and `sqs` are Cargo features, all on by default (README, "Leaving out what you don't use"). Code that needs one goes behind `#[cfg(feature = "…")]`, and `cargo clippy --all-targets --no-default-features` and `cargo test --no-default-features` check the build without them; CI does so in its job Rust (minimum), and its job Rust (each feature) lints the app with each feature alone; `scripts/like-ci.sh rust-features`, which runs only when named, also tests each of these builds. A text only a build with a feature uses goes into its text set, `lang/<locale>/<feature>/<group>.json` under the same keys, which `TEXT_SETS` in `src/app.rs` loads with the feature (README, same section); the audit log's words stay in `lang/<locale>/audit.json`, since every build shows the entries of every other.
 - Data an installation needs, such as the Administrator role, comes from a migration; `database/seeders` holds sample data for local and testing only and refuses elsewhere. Super admins come only from `users:create`.
 - Run app commands: `laravel <command>` (e.g. `laravel route:list`, `laravel list`, `laravel migrate`), or `cargo run -- <command>` if the `laravel` CLI is not installed. Outside `local` and `testing` the sign-in package refuses the `memory` cache: give `CACHE_STORE=database`, or `APP_ENV=testing` for a command that only writes or checks files, as CI does for `wayfinder:generate --check`.
 - Lint Rust: `cargo clippy --all-targets`
 - Format Rust: `cargo fmt`
-- CI's Rust: `scripts/rust-like-ci.sh` runs the Rust job's steps (fmt, clippy, tests) with the Rust CI pins in `.github/rust-version`, in Docker against a Postgres of its own; the local toolchain may be older, and a newer clippy finds more. Part of every full run, next to the local toolchain.
+- CI's Rust: `scripts/rust-like-ci.sh` runs the Rust job's steps (fmt, clippy, tests) with the Rust CI pins in `.github/rust-version`, in Docker against a Postgres of its own; the local toolchain may be older, and a newer clippy finds more. Run it before pushing, next to the local toolchain.
 - CI, every job: `scripts/like-ci.sh` runs all jobs of `ci.yml` (Rust, Rust (minimum), Rust stable, Frontend, Cleanliness, Dependencies, Setup from a fresh clone) in Docker with the versions `ci.yml` pins, each on a fresh copy of the working tree; `scripts/like-ci.sh frontend` runs one. A crate that `Cargo.toml` finds by path outside the tree (a `[patch]` on `../some-crate`) is mounted read-only; Ctrl-C stops the run and removes its containers. The last lines name each job's exit code, time and tests.
 - Run frontend tests: `npm test` (Vitest through `vp test`, React Testing Library on happy-dom). They live in `resources/js/tests/`, never under `pages/`, whose every file Inertia bundles as a page; `resources/js/tests/setup.ts` stubs `usePage` and the router, `resources/js/tests/page.ts` hands a page its props with the real `lang/` translations.
 - Typecheck frontend: `npm run types:check`
@@ -41,6 +41,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Check the installed framework docs first. Never guess Laravel for Rust APIs from Laravel PHP or other Rust frameworks—use the `writing-laravel-rust-apps` skill to locate and read the exact Markdown docs for the installed `laravel-rust` version.
 - Check sibling files before adding new code and match the application's existing patterns. Be disciplined about creating new folders—organize cleanly by domain, keep a model's factory and policy in the same file as the model, and group small sets of events or listeners together rather than splitting every type into its own file.
 - Model IDs and foreign keys are `i64`, as in the framework docs: Postgres has no unsigned `bigint`. The skills' `u64` examples, which come with the framework's starter, don't apply here.
+- Pages are structs with `#[derive(laravel_rust_wayfinder::Page)]`, rendered with `.render()` (see "Page props" above), so the frontend gets their types. The skills' `inertia::render("Posts/Index", props! { ... })` examples, which come with the framework's starter, don't apply here either.
 - Keep handlers lean and resource-oriented, using standard CRUD actions (`index`, `show`, `create`, `store`, `edit`, `update`, `destroy`). When an operation doesn't fit those verbs, create a focused sub-resource handler module rather than adding custom verb functions to an existing resource.
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
@@ -59,7 +60,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
 - `rust-best-practices` — General Rust (Apollo GraphQL's handbook): borrowing, error handling, clippy discipline, generics, docs.
 
-When skills disagree, the Laravel for Rust skills win for anything the framework covers: handlers, models, input, auth, tests and errors (`laravel::Result`, not `anyhow`; feature tests check several things about one request). `rust-best-practices` covers plain Rust beyond that. Reference for the packages' public API: the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html) and Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
+When skills disagree, the Laravel for Rust skills win for anything the framework covers, except the two points under Conventions above (`i64` IDs, pages): handlers, models, input, auth, tests and errors (`laravel::Result`, not `anyhow`; feature tests check several things about one request). `rust-best-practices` covers plain Rust beyond that. Reference for the packages' public API: the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html) and Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
 
 ## Product rules
 
@@ -71,7 +72,7 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
   - Database: no N+1 (`.with(...)`, `with_count`), indexes in the migration, pagination with a fixed `order_by`.
   - Server: slow side effects (mail, images, external APIs) run in jobs, not in the request.
   - Frontend: only the props a page needs, deferred props for expensive data, small page bundles.
-  - Report query count, response time and bundle size for every step.
+  - Measure query count, response time and bundle size of a change; `tests/query_budgets.rs` holds every page to its number of queries.
 - Clean code: follow `rust-best-practices` in addition to the Laravel for Rust skills (which win on conflict). No dead code, leftovers or comments that narrate the code. Justify every new dependency (license, maintenance, why the framework doesn't cover it); `cargo deny check` and `npm audit` stay green.
 
 ## Quality gates
@@ -82,6 +83,8 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
 
 ## Definition of done
 
+What we recommend before a change counts as done; adapt it to your team.
+
 - Every endpoint is tested: guest, missing permission, invalid input, and success including the database state.
-- A visual E2E check in the running app: desktop and real device emulation at 1170×2532, German and English, light and dark. Look at the screenshots yourself; tests alone are not enough.
-- A fresh reviewer checks each step before it counts as finished.
+- A look at the change in the running app: on a desktop and a phone, in both languages, light and dark. Tests alone don't show a broken layout.
+- A second pair of eyes, a colleague or a fresh agent, reviews the change before it is merged.

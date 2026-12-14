@@ -53,5 +53,5 @@ jobs:
                       commit -qam "CI: Rust $LATEST"
                   git push -q origin "$branch"
                   gh pr create --base main --head "$branch" --title "CI: Rust $LATEST" --body \
-                      "Raises the Rust that CI checks with from $PINNED to $LATEST, the newest stable. CI runs on this branch through workflow_dispatch; before merging, run scripts/rust-like-ci.sh on the branch and the full run, as for any raise."
+                      "Raises the Rust that CI checks with from $PINNED to $LATEST, the newest stable. CI runs on this branch through workflow_dispatch; before merging, run scripts/like-ci.sh on the branch, which runs every job of ci.yml, as for any raise."
                   gh workflow run ci.yml --ref "$branch"
