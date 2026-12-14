@@ -2,6 +2,7 @@ use laravel::console::{Console, command};
 use laravel::{db, mail};
 use laravel_rust_audit::{Actor, act_as};
 use laravel_rust_authentication::passwords::{self, CONSOLE_LINK_MINUTES};
+use laravel_rust_localization::trans_with;
 
 use crate::actions::users::{self, FirstSuperAdmin};
 use crate::mail::SetPassword;
@@ -44,7 +45,16 @@ async fn tenant_setup(
         }))
         .await;
         match made {
-            Ok(()) => Ok(0),
+            Ok(()) => {
+                console.success(trans_with(
+                    "app.console.tenant_admin_mailed",
+                    [
+                        ("email", email.as_str()),
+                        ("minutes", &CONSOLE_LINK_MINUTES.to_string()),
+                    ],
+                ));
+                Ok(0)
+            }
             Err(error) => super::refused(console, error),
         }
     })

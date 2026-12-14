@@ -255,8 +255,16 @@ a domain of its own once its DNS proves it. The app's own host stays the operato
 - A session, a user or an MCP token counts only where it was made: at the tenant's hosts for a tenant, at the app's
   own host for the operator. An unknown host gets `404`.
 - Avatars of a tenant lie under `tenants/<id>/` on the shared disk.
-- Cache, sessions and the workflows' state stay in the database (`CACHE_STORE`, `SESSION_DRIVER` and `WORKFLOW_STORE`
-  `database`), each tenant's in its own: the package refuses a store the tenants would share.
+- Cache, sessions, feature flags, the queue and the workflows' state stay in the database (`CACHE_STORE`,
+  `SESSION_DRIVER`, `FEATURE_STORE`, `QUEUE_CONNECTION` and `WORKFLOW_STORE` `database`), each tenant's in its own: the
+  package refuses a store the tenants would share.
+- The tenants' databases and roles are made by `TENANCY_PROVISION_DATABASE_URL` (`.env.example`): a role with `LOGIN
+  CREATEDB CREATEROLE`, no superuser, that may connect to the app's database. `postgres` and `template1` should be
+  closed to everyone else (`REVOKE CONNECT, TEMPORARY … FROM PUBLIC`), so that a tenant's role reaches its own database
+  only.
+- Beside `queue:work` and the scheduler, `tenants:work` runs a worker for each tenant with jobs due and
+  `tenants:schedule` each tenant's scheduler; a deploy runs `tenants:migrate` after `migrate`. The package's README
+  explains them; `deploy/README.md`, "2c. An app with tenants", sets all of it up on a server.
 - Agents reach a tenant's MCP endpoint at the tenant's host with a token made there. Signing in with OAuth works only
   at the app's own host, whose `APP_URL` names the resource and the issuer.
 
