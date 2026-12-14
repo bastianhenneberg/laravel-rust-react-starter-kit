@@ -257,6 +257,12 @@ A module is open to whoever holds its permission, and only while it is switched 
 404, its menu entry, MCP tools and permission disappear, and the administrator role no longer grants that permission.
 Its data stays, and so do the permissions people were given: they count again once the module is back on.
 
+The home page leads into the module someone used last, as long as it is still open to them, otherwise into the first
+open one in the order of `ALL`. The sidebar shows the menu of the module one is in; the kit, with one module, has no
+bar to switch between modules. An app with several returns one as `moduleBar` from
+`resources/js/layouts/module-bar.tsx`: it gets the open modules, and the layout shows it in the page header while at
+least one is open.
+
 **Switching it off.** A super admin switches it under Super admin → Modules, for the whole installation. To start
 without it, let `enabled()` in `src/modules/notes/mod.rs` return `false`.
 

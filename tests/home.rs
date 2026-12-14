@@ -32,6 +32,39 @@ async fn users_come_home_to_the_module_they_used_last(app: Application) -> larav
     Ok(())
 }
 
+// The module used last leads only while it stays open: switched off, or its right taken away, home is the first module
+// still open, in the order menus list them.
+#[cfg(feature = "notes")]
+#[laravel::test]
+async fn home_leads_to_the_first_open_module_once_the_last_one_closes(app: Application) -> laravel::Result<()> {
+    use app::modules::fixture::USE_FIXTURE;
+    use app::modules::notes::handlers::notes;
+    use app::permissions::MANAGE_NOTES;
+
+    for close in ["switched off", "right taken away"] {
+        let user = used_fixture_last().await?;
+        user.give_permission(&MANAGE_NOTES).await?;
+        app::testing::with_fixture().await?;
+        app.get(route!(home::show)?)
+            .acting_as(&user)
+            .await
+            .assert_redirect_to(route!(fixture::index)?);
+
+        if close == "switched off" {
+            fixture::MODULE.switch(false).await?;
+        } else {
+            user.revoke_permission(&USE_FIXTURE).await?;
+        }
+
+        app.get(route!(home::show)?)
+            .acting_as(&user)
+            .await
+            .assert_redirect_to(route!(notes::index)?);
+    }
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn logging_in_leads_to_the_module_used_last(app: Application) -> laravel::Result<()> {
     let user = used_fixture_last().await?;
