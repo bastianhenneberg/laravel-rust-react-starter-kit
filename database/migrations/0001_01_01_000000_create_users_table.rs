@@ -1,4 +1,4 @@
-use laravel::db::{Driver, Transaction};
+use laravel::db::Transaction;
 
 pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
@@ -25,16 +25,6 @@ pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
             table.timestamps();
         })
         .await?;
-
-    // The daily cleanup looks only at accounts never confirmed, a handful among all users: where the database can,
-    // the index holds only those.
-    let unconfirmed = match tx.driver() {
-        Driver::Postgres | Driver::Sqlite => {
-            "CREATE INDEX users_unconfirmed_updated_at_index ON users (updated_at) WHERE email_verified_at IS NULL"
-        }
-        Driver::MySql | Driver::MariaDb => "CREATE INDEX users_unconfirmed_updated_at_index ON users (updated_at)",
-    };
-    tx.query(unconfirmed).statement().await?;
 
     tx.schema()
         .create("sessions", |table| {

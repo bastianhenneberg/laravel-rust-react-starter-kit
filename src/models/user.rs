@@ -138,9 +138,8 @@ impl Appearance {
 /// is switched on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AccountState {
-    /// A sign-up that nobody confirmed and no administrator switched on. Switching it on hands it over: whoever
-    /// signed up last chose its password, and that may not be who reads the mailbox.
-    UnconfirmedSignUp,
+    /// Switched off by an administrator before its first password was chosen. Switching it on sends a new link.
+    SwitchedOffBeforeFirstPassword,
     /// Switched on by an administrator, waiting for its first password, chosen through the link.
     AwaitingPassword,
     /// Confirmed, and switched off by an administrator.
@@ -151,7 +150,7 @@ pub enum AccountState {
 impl User {
     pub fn account_state(&self) -> AccountState {
         match (self.email_verified_at.is_some(), self.is_active) {
-            (false, false) => AccountState::UnconfirmedSignUp,
+            (false, false) => AccountState::SwitchedOffBeforeFirstPassword,
             (false, true) => AccountState::AwaitingPassword,
             (true, false) => AccountState::SwitchedOff,
             (true, true) => AccountState::Active,

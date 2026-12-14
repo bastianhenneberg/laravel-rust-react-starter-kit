@@ -69,9 +69,7 @@ Once, at the first deploy with `laravel-rust-authentication`; tell the users bef
 - Super admins and those who manage users without a second factor set it up first. Until then they reach only its
   setup, password confirmation and sign-out, never a dead end.
 - Reset links sent before (`/reset-password/{token}`, valid at most 60 minutes) and confirmation links of unconfirmed
-  registrations (`/register/{user}/confirmation`) lead nowhere. Whoever just asked for one asks again. Accounts left
-  unconfirmed that way stay locked until the daily `prune-unconfirmed-accounts` deletes them after 7 days; this only
-  concerns installations with open registration.
+  registrations (`/register/{user}/confirmation`) lead nowhere. Whoever just asked for one asks again.
 
 ## Developer tools switch (laravel-rust-devtools 0.5)
 

@@ -3,28 +3,10 @@ mod users_create;
 mod users_delete;
 
 use laravel::console::Console;
-use laravel::schedule::{self, Schedule};
 use laravel::validation::InvalidInput;
 use laravel_rust_localization::{Detector, Scope, Translator, trans_with};
 
-use crate::actions::registration;
 use crate::models::User;
-
-#[schedule::tasks]
-fn schedule(schedule: &mut Schedule) {
-    schedule
-        .call(prune_unconfirmed_accounts)
-        .name("prune-unconfirmed-accounts")
-        .daily()
-        .on_one_runner();
-}
-
-async fn prune_unconfirmed_accounts() -> laravel::Result<()> {
-    let deleted = registration::prune_unconfirmed().await?;
-    tracing::info!(deleted, "deleted accounts that were never confirmed");
-
-    Ok(())
-}
 
 /// The user with this address, or none after saying so.
 async fn user(email: &str, console: &mut Console) -> laravel::Result<Option<User>> {

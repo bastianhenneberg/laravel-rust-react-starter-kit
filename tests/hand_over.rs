@@ -1,5 +1,5 @@
-//! An administrator switches on a sign-up nobody confirmed and so hands the account to whoever reads the mailbox: the
-//! password the sign-up chose stops, and the owner chooses one through the link in the email.
+//! An administrator switches on an account they switched off before its first password was chosen, and so hands it to
+//! whoever reads the mailbox: the owner chooses a password through the link in the email.
 
 mod common;
 
@@ -9,7 +9,6 @@ use app::mail::SetPassword;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::{audit_trail, flashed};
-use laravel::db;
 use laravel::mail::{self, MailFake};
 use laravel::model::create;
 use laravel::testing::TestResponse;
@@ -17,8 +16,6 @@ use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor};
 use laravel_rust_authentication::{Methods, sessions};
 use laravel_rust_permissions::HasPermissions;
-
-const STRANGER: &str = "das-passwort-eines-fremden";
 
 async fn administrator() -> laravel::Result<User> {
     let admin = User::factory().create().await?;
@@ -28,8 +25,10 @@ async fn administrator() -> laravel::Result<User> {
     Ok(admin)
 }
 
-async fn sign_up(email: &str) -> laravel::Result<User> {
-    create!(User::factory().unverified().inactive() { name: "Opfer", email: email, password: STRANGER }).await
+/// An account an administrator made and switched off before anyone chose its first password.
+async fn switched_off_before_its_first_password(email: &str) -> laravel::Result<User> {
+    let password = app::actions::registration::unusable_password()?;
+    create!(User::factory().unverified().inactive() { name: "Ada", email: email, password: password }).await
 }
 
 async fn fresh(user: &User) -> laravel::Result<User> {
@@ -87,31 +86,28 @@ async fn can_log_in(app: &Application, email: &str, password: &str) -> laravel::
 }
 
 #[laravel::test(app = app::testing::with_sessions_in_german)]
-async fn switching_on_a_sign_up_hands_the_account_to_whoever_reads_the_mailbox(
-    app: Application,
-) -> laravel::Result<()> {
+async fn switching_on_hands_the_account_to_whoever_reads_the_mailbox(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let admin = administrator().await?;
-    let opfer = sign_up("opfer@example.com").await?;
+    let ada = switched_off_before_its_first_password("ada@example.com").await?;
 
-    let switched = switch_on_as(&app, &admin, &opfer).await?;
+    let switched = switch_on_as(&app, &admin, &ada).await?;
     switched.assert_redirect_to(route!(users::index)?);
     assert_eq!(
         flashed(&switched, "toast"),
         Some(json!({ "type": "success", "message": "app.users.activated_link_sent" }))
     );
-    let opfer = fresh(&opfer).await?;
-    assert!(opfer.is_active);
+    let ada = fresh(&ada).await?;
+    assert!(ada.is_active);
     assert!(
-        opfer.email_verified_at.is_none(),
+        ada.email_verified_at.is_none(),
         "verified before anyone chose a password"
     );
-    assert!(!can_log_in(&app, "opfer@example.com", STRANGER).await?);
 
     let sent = mail.queued::<SetPassword>();
     assert_eq!(sent.len(), 1);
-    assert!(sent[0].has_to("opfer@example.com"));
+    assert!(sent[0].has_to("ada@example.com"));
     assert_eq!(sent[0].subject(), "Dein Konto ist freigeschaltet");
     let token = link(&mail).expect("a link to choose a password");
 
@@ -119,18 +115,18 @@ async fn switching_on_a_sign_up_hands_the_account_to_whoever_reads_the_mailbox(
         .await
         .assert_no_content();
     assert!(
-        fresh(&opfer).await?.email_verified_at.is_some(),
+        fresh(&ada).await?.email_verified_at.is_some(),
         "the link proved the mailbox"
     );
     let root = User::factory().super_admin().create().await?;
-    let confirmed = &audit_trail(&root, "user", opfer.id).await?[0];
+    let confirmed = &audit_trail(&root, "user", ada.id).await?[0];
     assert_eq!(confirmed.action, Action::UPDATED.name());
     assert_eq!(confirmed.actor, Actor::Guest);
     assert_eq!(confirmed.changes.len(), 1, "{confirmed:?}");
     assert_eq!(confirmed.changes[0].field, "email_verified_at");
     assert_eq!(confirmed.changes[0].old, None);
     assert!(confirmed.changes[0].new.is_some());
-    assert!(can_log_in(&app, "opfer@example.com", "das-eigene-passwort").await?);
+    assert!(can_log_in(&app, "ada@example.com", "das-eigene-passwort").await?);
     // The same link chooses no second password...
     choose_password(&app, &token, "noch-ein-passwort")
         .await
@@ -143,10 +139,10 @@ async fn switching_on_a_sign_up_hands_the_account_to_whoever_reads_the_mailbox(
 async fn switching_on_needs_the_administrators_sudo_and_working_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
     let admin = administrator().await?;
-    let opfer = sign_up("opfer@example.com").await?;
-    let form = [("name", "Opfer"), ("email", "opfer@example.com"), ("is_active", "1")];
+    let ada = switched_off_before_its_first_password("ada@example.com").await?;
+    let form = [("name", "Ada"), ("email", "ada@example.com"), ("is_active", "1")];
 
-    app.put(route!(users::update, &opfer)?)
+    app.put(route!(users::update, &ada)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
         .form(form)
@@ -161,25 +157,25 @@ async fn switching_on_needs_the_administrators_sudo_and_working_email(app: Appli
         ("de", "Bestätige zuerst dein Passwort."),
         ("en", "Confirm your password first."),
     ] {
-        app.put(route!(users::update, &opfer)?)
+        app.put(route!(users::update, &ada)?)
             .acting_as(&admin)
             .header("accept-language", locale)
             .form(form)
             .await
             .assert_invalid_messages(&[("confirmation", message)]);
     }
-    let unchanged = fresh(&opfer).await?;
+    let unchanged = fresh(&ada).await?;
     assert!(!unchanged.is_active);
-    assert_eq!(unchanged.password, opfer.password);
+    assert_eq!(unchanged.password, ada.password);
     mail.assert_queued_times::<SetPassword>(0);
 
     // A password the administrator sends along goes nowhere: the owner chooses theirs through the link...
-    app.put(route!(users::update, &opfer)?)
+    app.put(route!(users::update, &ada)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
         .form([
-            ("name", "Opfer"),
-            ("email", "opfer@example.com"),
+            ("name", "Ada"),
+            ("email", "ada@example.com"),
             ("is_active", "1"),
             ("password", "vom-admin-gewaehlt"),
             ("password_confirmation", "vom-admin-gewaehlt"),
@@ -187,31 +183,7 @@ async fn switching_on_needs_the_administrators_sudo_and_working_email(app: Appli
         .await
         .assert_redirect_to(route!(users::index)?);
     mail.assert_queued_times::<SetPassword>(1);
-    assert!(!laravel::hash::check("vom-admin-gewaehlt", &fresh(&opfer).await?.password).await);
-
-    Ok(())
-}
-
-#[laravel::test(app = app::testing::with_sessions)]
-async fn switching_on_ends_the_sessions_of_the_sign_up(app: Application) -> laravel::Result<()> {
-    MailStatus::passed_test().await?;
-    let _mail = mail::fake();
-    let opfer = sign_up("opfer@example.com").await?;
-    db::table("sessions")
-        .insert(db::values! {
-            id: "eine-sitzung",
-            user_id: opfer.id,
-            payload: "",
-            last_activity: laravel::now(),
-        })
-        .await?;
-
-    switch_on_as(&app, &administrator().await?, &opfer)
-        .await?
-        .assert_redirect();
-
-    app.assert_database_missing("sessions", json!({ "user_id": opfer.id }))
-        .await;
+    assert!(!laravel::hash::check("vom-admin-gewaehlt", &fresh(&ada).await?.password).await);
 
     Ok(())
 }
@@ -221,20 +193,18 @@ async fn saved_again_while_it_waits_nothing_goes_out_a_second_time(app: Applicat
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let admin = administrator().await?;
-    let opfer = create!(User::factory().unverified().inactive() { email: "opfer@example.com", locale: StoredLocale::stored("en") }).await?;
+    let ada = create!(User::factory().unverified().inactive() { email: "ada@example.com", locale: StoredLocale::stored("en") }).await?;
 
-    switch_on_as(&app, &admin, &opfer).await?.assert_redirect();
+    switch_on_as(&app, &admin, &ada).await?.assert_redirect();
     assert_eq!(mail.queued::<SetPassword>()[0].subject(), "Your account is active");
-    app.get(route!(users::edit, &opfer)?)
+    app.get(route!(users::edit, &ada)?)
         .acting_as(&admin)
         .await
         .assert_inertia()
         .equals("user.verified", false)
         .equals("user.is_active", true);
 
-    switch_on_as(&app, &admin, &fresh(&opfer).await?)
-        .await?
-        .assert_redirect();
+    switch_on_as(&app, &admin, &fresh(&ada).await?).await?.assert_redirect();
     mail.assert_queued_times::<SetPassword>(1);
 
     Ok(())
@@ -245,20 +215,20 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let admin = administrator().await?;
-    let opfer = sign_up("opfer@example.com").await?;
-    switch_on_as(&app, &admin, &opfer).await?.assert_redirect();
+    let ada = switched_off_before_its_first_password("ada@example.com").await?;
+    switch_on_as(&app, &admin, &ada).await?.assert_redirect();
     let first = link(&mail).expect("a first link");
-    let opfer = fresh(&opfer).await?;
+    let ada = fresh(&ada).await?;
 
-    app.get(route!(users::edit, &opfer)?)
+    app.get(route!(users::edit, &ada)?)
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .equals("user.password_link", route!(password_link::store, &opfer)?);
+        .equals("user.password_link", route!(password_link::store, &ada)?);
 
     // One link in fifteen minutes, so a stolen session can't fill the mailbox...
-    let held_back = send_link_as(&app, &admin, &opfer).await?;
-    held_back.assert_redirect_to(route!(users::edit, &opfer)?);
+    let held_back = send_link_as(&app, &admin, &ada).await?;
+    held_back.assert_redirect_to(route!(users::edit, &ada)?);
     assert_eq!(
         flashed(&held_back, "toast").and_then(|toast| toast.get("message").cloned()),
         Some(json!("app.users.password_link_throttled"))
@@ -266,7 +236,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
     mail.assert_queued_times::<SetPassword>(1);
 
     app.travel(15.minutes());
-    let sent = send_link_as(&app, &admin, &opfer).await?;
+    let sent = send_link_as(&app, &admin, &ada).await?;
     assert_eq!(
         flashed(&sent, "toast"),
         Some(json!({ "type": "success", "message": "app.users.password_link_sent" }))
@@ -280,7 +250,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
         .assert_no_content();
 
     // Once it has a password, there is nothing to send...
-    let chose = fresh(&opfer).await?;
+    let chose = fresh(&ada).await?;
     app.get(route!(users::edit, &chose)?)
         .acting_as(&admin)
         .await
@@ -318,8 +288,8 @@ async fn a_new_link_needs_the_right_the_account_and_the_administrators_sudo(app:
         create!(User::factory().unverified() { email: "super@example.com", is_super_admin: true }).await?;
     app::testing::with_second_factor(&super_admin).await?;
     send_link_as(&app, &admin, &super_admin).await?.assert_not_found();
-    let sign_up = sign_up("anmeldung@example.com").await?;
-    send_link_as(&app, &admin, &sign_up)
+    let waiting = switched_off_before_its_first_password("anmeldung@example.com").await?;
+    send_link_as(&app, &admin, &waiting)
         .await?
         .assert_invalid(&["password_link"]);
     mail.assert_queued_times::<SetPassword>(0);
@@ -347,8 +317,8 @@ async fn the_email_names_forgot_password_only_while_it_takes_effect(app: Applica
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let admin = administrator().await?;
-    let on = sign_up("an@example.com").await?;
-    let off = sign_up("aus@example.com").await?;
+    let on = switched_off_before_its_first_password("an@example.com").await?;
+    let off = switched_off_before_its_first_password("aus@example.com").await?;
 
     switch_on_as(&app, &admin, &on).await?.assert_redirect();
     Methods::current()

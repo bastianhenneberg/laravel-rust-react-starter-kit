@@ -1,5 +1,7 @@
 //! What the installation keeps only for a while is pruned every day, on one runner: the packages schedule their own.
 
+use app::models::User;
+use laravel::model::create;
 use laravel::testing::prelude::*;
 use serde_json::Value;
 
@@ -44,6 +46,20 @@ async fn the_packages_prune_their_data_every_day_on_one_runner(app: Application)
         assert!(expression.ends_with(" * * *"), "{command} runs at {expression}");
         assert!(on_one_runner, "{command} runs on every runner");
     }
+
+    Ok(())
+}
+
+// An account an administrator made never goes by itself, also when they switched it off before its first password was
+// chosen: the scheduler runs at midnight over a week later, and the account is still there.
+#[laravel::test]
+async fn an_account_switched_off_before_its_first_password_stays(app: Application) -> laravel::Result<()> {
+    let ada = create!(User::factory().unverified().inactive() { name: "Ada" }).await?;
+    app.travel_to((laravel::now() + 8.days()).in_tz("UTC")?.start_of_day()?);
+
+    app.command("schedule:run").await.assert_successful();
+
+    assert!(User::query().find(ada.id).await?.is_some());
 
     Ok(())
 }

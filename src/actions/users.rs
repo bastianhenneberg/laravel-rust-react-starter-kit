@@ -284,7 +284,7 @@ pub async fn update(
     if moved_from.is_some() {
         through.confirm_access_change()?;
     }
-    let handing_over = is_active && user.account_state() == AccountState::UnconfirmedSignUp;
+    let handing_over = is_active && user.account_state() == AccountState::SwitchedOffBeforeFirstPassword;
     if handing_over {
         ensure_mail_works("is_active", "validation.activation_needs_mail").await?;
         through.confirm_access_change()?;
@@ -318,10 +318,6 @@ pub async fn update(
 
         if !is_active && super_admin::is_last_active(user).await? {
             invalid!(is_active => trans("validation.last_super_admin"));
-        }
-
-        if handing_over {
-            registration::discard_password(user).await?;
         }
 
         // An address the administrator sets counts right away, and no link for an older wish may replace it...

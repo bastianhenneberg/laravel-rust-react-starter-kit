@@ -614,8 +614,8 @@ async fn a_deleted_account_takes_its_tokens_along(_app: Application) -> laravel:
     Ok(())
 }
 
-/// A delete by query fires no event, so the listener can't catch it: whatever deletes accounts that way must delete
-/// their tokens itself.
+/// A delete by query fires no event, so the listener can't catch it: whatever deletes accounts that way, now none, must
+/// delete their tokens itself.
 #[test]
 fn every_delete_of_accounts_by_query_revokes_their_tokens() {
     fn sources(dir: &std::path::Path, found: &mut Vec<std::path::PathBuf>) {
@@ -640,10 +640,6 @@ fn every_delete_of_accounts_by_query_revokes_their_tokens() {
         .filter(|(_, code)| code.to_uppercase().contains("DELETE FROM USERS") || code.contains("User::query().delete"))
         .collect();
 
-    assert!(
-        !deleting.is_empty(),
-        "the cleanup of unconfirmed accounts deletes by query"
-    );
     for (path, code) in deleting {
         assert!(
             code.contains("revoke_tokens_of("),

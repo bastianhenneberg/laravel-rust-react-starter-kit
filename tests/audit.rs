@@ -704,36 +704,6 @@ async fn a_confirmed_sign_up_is_written_down_as_a_guests(app: Application) -> la
     Ok(())
 }
 
-#[laravel::test]
-async fn accounts_deleted_as_never_confirmed_are_written_down(_app: Application) -> laravel::Result<()> {
-    let stale =
-        create!(User::factory().unverified().inactive() { name: "Niemand", email: "niemand@example.com" }).await?;
-    let kept = create!(User::factory().unverified().inactive() { name: "Neu", email: "neu@example.com" }).await?;
-    let week_ago = laravel::now() - 8.days();
-    db::query!("UPDATE users SET updated_at = {week_ago} WHERE id = {stale.id}")
-        .update()
-        .await?;
-
-    assert_eq!(app::actions::registration::prune_unconfirmed().await?, 1);
-
-    let root = super_admin().await?;
-    let entries = audit_trail(&root, "user", stale.id).await?;
-    assert_eq!(entries[0].action, Action::DELETED.name());
-    assert_eq!(entries[0].subject.label, "Niemand");
-    assert_eq!(entries[0].changes[1].field, "email");
-    assert_eq!(entries[0].changes[1].old, Some(json!("niemand@example.com")));
-    assert_eq!(entries[0].changes[1].new, None);
-    assert_eq!(entries[0].batch.as_ref().map(|batch| batch.records), Some(1));
-    assert!(
-        audit_trail(&root, "user", kept.id)
-            .await?
-            .iter()
-            .all(|entry| entry.action != Action::DELETED.name())
-    );
-
-    Ok(())
-}
-
 /// A write by query on accounts or service accounts, raw SQL or the query builder, fires no model event, so the code
 /// doing it writes its own entry: as many `audit::` calls in a file as such writes.
 #[test]
@@ -808,8 +778,8 @@ fn every_write_to_accounts_by_query_is_written_down() {
 
     assert_eq!(
         writing.len(),
-        3,
-        "the cleanup, the email change and the first password write by query"
+        2,
+        "the email change and the first password write by query"
     );
     for (path, writes, entries) in writing {
         assert!(
