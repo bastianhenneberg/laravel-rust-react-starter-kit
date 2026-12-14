@@ -5,13 +5,10 @@
 #
 #   scripts/like-ci.sh                       every job
 #   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, rust-minimum,
-#                                            setup, rust-stable (and drift, see below)
+#                                            setup, rust-stable
 #   scripts/like-ci.sh rust-features         CI's Rust (each feature), which runs only when named: it adds a lint
 #                                            of the app for each feature a build may leave out
 #   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
-#
-# Where .github/workflows/starter-drift.yml exists, the job drift runs scripts/starter-export/drift.sh
-# against a fresh clone of the repository that workflow compares with, and names the files that differ.
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
@@ -53,11 +50,6 @@ deny_action=$(pinned 'cargo-deny-action@\K[0-9a-f]{40}' 'a pinned cargo-deny-act
 
 all=(cleanliness dependencies frontend rust rust-minimum setup rust-stable)
 named_only=(rust-features)
-drift=$root/.github/workflows/starter-drift.yml
-if [[ -f $drift ]]; then
-    starter=$(grep -m1 -oP 'repository:\s*\K\S+' "$drift") || { echo "starter-drift.yml names no repository" >&2; exit 1; }
-    all+=(drift)
-fi
 if (($#)); then jobs=("$@"); else jobs=("${all[@]}"); fi
 for id in "${jobs[@]}"; do
     [[ " ${all[*]} ${named_only[*]} " == *" $id "* ]] || {
@@ -335,18 +327,6 @@ job_setup() {
         '
 }
 
-job_drift() {
-    local image
-    fresh_copy "$work/drift"
-    image=$(rust_node_image)
-    git clone -q --depth 1 "https://github.com/$starter.git" "$work/drift/.starter"
-    container -v "$work/drift:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/npm:/cache/npm" \
-        -e CARGO_HOME=/cache/cargo -e npm_config_cache=/cache/npm "$image" \
-        bash -euo pipefail -c "$steps"'
-            step scripts/starter-export/drift.sh .starter
-        '
-}
-
 # The newest stable, which .github/rust-version will be raised to.
 job_rust_stable() {
     local stable
@@ -370,7 +350,6 @@ title() {
     rust-stable) echo 'Rust (stable)' ;;
     rust-minimum) echo 'Rust (minimum)' ;;
     rust-features) echo 'Rust (each feature)' ;;
-    drift) echo 'Starter drift' ;;
     esac
 }
 
@@ -397,7 +376,7 @@ note() {
 
 images=()
 for id in "${jobs[@]}"; do
-    case $id in dependencies | frontend | setup | drift | rust-minimum) images+=("node:$node") ;; esac
+    case $id in dependencies | frontend | setup | rust-minimum) images+=("node:$node") ;; esac
     case $id in rust | setup | rust-stable | rust-minimum) images+=("$postgres") ;; esac
 done
 echo "== like-ci: Rust $rust_version, Node $node, $postgres, cargo-shear $shear, cargo-deny-action@${deny_action:0:7}"
