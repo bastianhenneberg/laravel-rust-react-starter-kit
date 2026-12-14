@@ -177,9 +177,14 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
             {'clients' in props && <BuildPart name="parts/ServiceAccountClients" props={props} />}
 
             {account?.mcp_log && (
-                <TextLink href={account.mcp_log} className="w-fit text-sm">
-                    {t('app.service_accounts.log')}
-                </TextLink>
+                <FormSection
+                    title={t('app.service_accounts.log_title')}
+                    description={t('app.service_accounts.log_hint')}
+                >
+                    <TextLink href={account.mcp_log} className="w-fit text-sm">
+                        {t('app.service_accounts.log')}
+                    </TextLink>
+                </FormSection>
             )}
 
             {account && !account.locked && (

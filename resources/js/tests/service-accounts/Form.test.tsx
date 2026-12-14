@@ -83,6 +83,7 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
 
         expect(await screen.findByText(t('tokens_title'))).toBeTruthy();
         expect(screen.getByRole('link', { name: t('log') }).getAttribute('href')).toBe(account.mcp_log);
+        expect(screen.getByRole('heading', { name: t('log_title') })).toBeTruthy();
 
         await userEvent.click(screen.getByRole('button', { name: t('delete') }));
         expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();

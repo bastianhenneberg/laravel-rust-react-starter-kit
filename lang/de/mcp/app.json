@@ -72,6 +72,8 @@
         "tokens_hint": "Die Tokens dieses Dienstkontos. Ein neues Token bestätigst du mit deinem eigenen Passwort, angezeigt wird es nur einmal.",
         "tokens_hint_locked": "Die Tokens dieses Dienstkontos.",
         "tokens_hint_without_mcp": "Die Tokens dieses Dienstkontos. Ein neues Token legt nur an, wer selbst MCP nutzen darf.",
+        "log_title": "Protokoll",
+        "log_hint": "Was dieses Konto über MCP getan hat, Aktion für Aktion.",
         "log": "Protokoll dieses Dienstkontos"
     },
     "console": {
