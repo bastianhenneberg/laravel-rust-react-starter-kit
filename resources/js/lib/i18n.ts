@@ -6,7 +6,7 @@ import { type ToastKey as OAuthToast, toasts as oauth } from '@/vendor/oauth/toa
 import { type ToastKey as PermissionsToast, toasts as permissions } from '@/vendor/permissions/toasts';
 import { usePage } from '@inertiajs/react';
 
-import { type Message } from './choose';
+import { choose, type Message, written } from './choose';
 
 import type app from '../../../lang/en/app.json';
 import type auth from '../../../lang/en/auth.json';
@@ -47,6 +47,9 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
 
 // The groups the server shares with every page (see `handle_inertia_requests.rs`), with what the text sets of the
 // features lay over them, and the packages' own wording; a misspelled key fails the type check...
+/** A plural message's key, read with `choice`. */
+export type PluralKey = Keys<typeof app, 'app', 'plural'>;
+
 export type TranslationKey =
     | Keys<typeof app, 'app', 'text'>
     | Keys<typeof mcpApp, 'app', 'text'>
@@ -121,6 +124,13 @@ export function useTranslation() {
     return {
         locale,
         t: (key: TranslationKey, replace?: Replace) => translate(translations, locale, key, replace),
+        /** The text of a plural message for `count`, which it fills in as `:count`, written in the page's language. */
+        choice: (key: PluralKey, count: number, replace: Replace = {}) => {
+            const found = lookUp(translations, key);
+            const message = isMessage(found) ? found : key;
+
+            return fill(choose(message, count, locale), { count: written(count, message, locale), ...replace });
+        },
     };
 }
 

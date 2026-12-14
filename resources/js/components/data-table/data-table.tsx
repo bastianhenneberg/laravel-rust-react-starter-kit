@@ -23,7 +23,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../ui/table';
-import { useDataTableText } from './i18n';
+import { useTranslation } from '@/lib/i18n';
 
 /** What the server read from the URL: filters, `sort`, `direction` and `page`. */
 export type TableQuery = Record<string, string | number | null>;
@@ -168,7 +168,7 @@ export function DataTable<T extends object>({
     filters?: ReactNode;
     actions?: ReactNode;
 }) {
-    const text = useDataTableText();
+    const { t } = useTranslation();
     const current = useMemo(() => query ?? {}, [query]);
     const visit = useVisit(current);
     const loading = useLoading();
@@ -219,7 +219,7 @@ export function DataTable<T extends object>({
                 {(filters || actions || choosable) && (
                     <div
                         role="group"
-                        aria-label={text('data_table.filters')}
+                        aria-label={t('app.data_table.filters')}
                         className="grid grid-cols-[repeat(2,minmax(0,1fr))] items-end gap-3 sm:flex sm:flex-wrap"
                     >
                         {filters}
@@ -237,7 +237,7 @@ export function DataTable<T extends object>({
                                     )
                                 }
                             >
-                                {text('data_table.reset')}
+                                {t('app.data_table.reset')}
                             </Button>
                         )}
                         {actions}
@@ -247,14 +247,14 @@ export function DataTable<T extends object>({
                                     <Button
                                         variant="outline"
                                         className="col-span-2 sm:ml-auto"
-                                        aria-label={text('data_table.columns_label')}
+                                        aria-label={t('app.data_table.columns_label')}
                                     >
                                         <Columns3 />
-                                        {text('data_table.columns')}
+                                        {t('app.data_table.columns')}
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{text('data_table.columns_label')}</DropdownMenuLabel>
+                                    <DropdownMenuLabel>{t('app.data_table.columns_label')}</DropdownMenuLabel>
                                     <DropdownMenuSeparator />
                                     {hideable.map((column) => (
                                         <DropdownMenuCheckboxItem
@@ -347,7 +347,7 @@ export function DataTable<T extends object>({
                     </Table>
                     {loading && (
                         <span role="status" className="sr-only">
-                            {text('data_table.loading')}
+                            {t('app.data_table.loading')}
                         </span>
                     )}
                 </div>
@@ -359,19 +359,19 @@ export function DataTable<T extends object>({
 }
 
 function DataTablePagination({ pages }: { pages: Pages }) {
-    const text = useDataTableText();
+    const { t, choice } = useTranslation();
 
     return (
-        <nav aria-label={text('data_table.pages')} className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t('app.data_table.pages')} className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-                {text.choice('data_table.total', pages.total)}
-                {pages.last > 1 && ` · ${text('data_table.page', { current: pages.current, last: pages.last })}`}
+                {choice('app.data_table.total', pages.total)}
+                {pages.last > 1 && ' · ' + t('app.data_table.page', { current: pages.current, last: pages.last })}
             </span>
             {pages.last > 1 && (
                 <div className="flex gap-2">
                     {[
-                        { href: pages.previous, name: text('data_table.previous') },
-                        { href: pages.next, name: text('data_table.next') },
+                        { href: pages.previous, name: t('app.data_table.previous') },
+                        { href: pages.next, name: t('app.data_table.next') },
                     ].map(({ href, name }) => (
                         <Button key={name} variant="outline" size="sm" asChild={href !== null} disabled={href === null}>
                             {href ? (

@@ -223,5 +223,24 @@
         "nothing_deleted": "Nichts gelöscht; :email bleibt.",
         "user_deleted": ":email ist gelöscht."
     },
-    "close": "Schließen"
+    "close": "Schließen",
+    "data_table": {
+        "columns": "Spalten",
+        "columns_label": "Spalten ein- oder ausblenden",
+        "filters": "Filter",
+        "all": "Alle",
+        "search": "Suchen",
+        "reset": "Filter zurücksetzen",
+        "loading": "Wird geladen …",
+        "pages": "Seiten",
+        "page": "Seite :current von :last",
+        "total": {
+            "one": ":count Eintrag",
+            "other": ":count Einträge"
+        },
+        "previous": "Zurück",
+        "next": "Weiter",
+        "any_day": "Beliebiger Tag",
+        "clear_day": "Leeren"
+    }
 }

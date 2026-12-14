@@ -1,7 +1,6 @@
 import { type DataTableColumn, DataTable, type TableQuery } from '@/components/data-table/data-table';
 import { DataTableDate, DataTableSearch, DataTableSelect } from '@/components/data-table/filters';
-import { type DataTableMessage, dataTableMessages } from '@/components/data-table/i18n';
-import { locales, setPage } from '@/tests/page';
+import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -32,11 +31,7 @@ const pages = { current: 2, last: 3, total: 55, previous: '/people?page=1', next
 beforeAll(() => import('@/components/data-table/day-picker'));
 
 describe.each(locales)('Data table (%s)', (locale) => {
-    const t = (key: DataTableMessage, replace: Record<string, string | number> = {}) =>
-        Object.entries(replace).reduce(
-            (text, [name, value]) => text.replaceAll(`:${name}`, String(value)),
-            dataTableMessages[locale][key],
-        );
+    const t = (key: string, replace?: Record<string, string | number>) => text(locale, `app.${key}`, replace);
 
     beforeEach(() => {
         localStorage.clear();

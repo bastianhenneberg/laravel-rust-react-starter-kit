@@ -1,4 +1,3 @@
-import { dataTableMessages } from '@/components/data-table/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
@@ -52,6 +51,6 @@ describe.each(locales)('users/Index (%s)', (locale) => {
         render(<Index {...props} users={[]} query={{ ...props.query, search: 'nobody' }} />);
 
         expect(screen.getByText(t('empty'))).toBeTruthy();
-        expect(screen.getByRole('button', { name: dataTableMessages[locale]['data_table.reset'] })).toBeTruthy();
+        expect(screen.getByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeTruthy();
     });
 });

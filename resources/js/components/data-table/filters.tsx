@@ -8,7 +8,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '../ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { useDataTable } from './data-table';
 import { fromIso, toIso } from './days';
-import { useDataTableLanguage, useDataTableText } from './i18n';
+import { useTranslation } from '@/lib/i18n';
 
 const ALL = 'all';
 
@@ -30,7 +30,7 @@ export function DataTableSelect({
     clears?: string[];
 }) {
     const { query, visit } = useDataTable();
-    const text = useDataTableText();
+    const { t } = useTranslation();
     const value = query[name] ?? null;
     const id = `filter-${name}`;
 
@@ -50,7 +50,7 @@ export function DataTableSelect({
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value={ALL}>{text('data_table.all')}</SelectItem>
+                    <SelectItem value={ALL}>{t('app.data_table.all')}</SelectItem>
                     {options.map((option) => (
                         <SelectItem key={option.value} value={String(option.value)}>
                             {option.label}
@@ -66,8 +66,8 @@ export function DataTableSelect({
  * browser's, as a native date field would show it. */
 export function DataTableDate({ name, label }: { name: string; label: string }) {
     const { query, visit } = useDataTable();
-    const text = useDataTableText();
-    const language = useDataTableLanguage();
+    const { t, locale } = useTranslation();
+    const language = locale.split('-')[0];
     const [open, setOpen] = useState(false);
     const day = fromIso(query[name]);
     const id = `filter-${name}`;
@@ -85,7 +85,7 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
                     <Button id={id} variant="outline" className="justify-between font-normal">
                         {day
                             ? new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(day)
-                            : text('data_table.any_day')}
+                            : t('app.data_table.any_day')}
                         <CalendarIcon className="text-muted-foreground" />
                     </Button>
                 </PopoverTrigger>
@@ -96,7 +96,7 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
                     {day && (
                         <div className="border-t p-2">
                             <Button variant="ghost" size="sm" className="w-full" onClick={() => choose(undefined)}>
-                                {text('data_table.clear_day')}
+                                {t('app.data_table.clear_day')}
                             </Button>
                         </div>
                     )}
@@ -107,15 +107,15 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
 }
 
 /** Searches as one types, asking the server once the typing pauses. */
-export function DataTableSearch({ name = 'search', label }: { name?: string; label?: string }) {
+export function DataTableSearch({ label }: { label?: string }) {
     const { query, visit } = useDataTable();
-    const text = useDataTableText();
-    const given = String(query[name] ?? '');
+    const { t } = useTranslation();
+    const given = String(query.search ?? '');
     const [typed, setTyped] = useState(given);
     const [lastGiven, setLastGiven] = useState(given);
     const waiting = useRef<ReturnType<typeof setTimeout>>(undefined);
     const searching = useRef(false);
-    const id = `filter-${name}`;
+    const id = 'filter-search';
 
     // A search the server answered, or a reset, shows up in the field...
     if (given !== lastGiven) {
@@ -130,14 +130,14 @@ export function DataTableSearch({ name = 'search', label }: { name?: string; lab
         // Typing letter by letter would fill the history with every step: the first step of a search adds an entry,
         // so Back returns to the list before it, and the following ones replace it...
         waiting.current = setTimeout(() => {
-            visit({ [name]: value.trim() }, { replace: searching.current });
+            visit({ search: value.trim() }, { replace: searching.current });
             searching.current = true;
         }, 300);
     };
 
     return (
         <Field className="col-span-2 min-w-0 sm:w-64">
-            <FieldLabel htmlFor={id}>{label ?? text('data_table.search')}</FieldLabel>
+            <FieldLabel htmlFor={id}>{label ?? t('app.data_table.search')}</FieldLabel>
             <Input
                 id={id}
                 type="search"

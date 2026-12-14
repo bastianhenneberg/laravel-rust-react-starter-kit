@@ -1,5 +1,4 @@
-import { dataTableMessages } from '@/components/data-table/i18n';
-import { locales, setPage, wording } from '@/tests/page';
+import { locales, setPage, text, wording } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { render, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -70,7 +69,7 @@ describe.each(locales)('MCP log (%s)', (locale) => {
             expect(screen.getByRole('combobox', { name: t(filter) })).toBeTruthy();
         }
         expect(screen.queryByRole('combobox', { name: t('token') })).toBeNull();
-        expect(screen.queryByRole('button', { name: dataTableMessages[locale]['data_table.reset'] })).toBeNull();
+        expect(screen.queryByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeNull();
     });
 
     it('narrows to a holder’s tokens and a period, keeping the other filters, and offers to reset', async () => {
@@ -83,7 +82,7 @@ describe.each(locales)('MCP log (%s)', (locale) => {
         });
 
         expect(screen.getByRole('combobox', { name: t('token') })).toBeTruthy();
-        expect(screen.getByRole('button', { name: dataTableMessages[locale]['data_table.reset'] })).toBeTruthy();
+        expect(screen.getByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeTruthy();
 
         await user.click(screen.getByLabelText(t('from')));
         await user.click(within((await screen.findAllByRole('gridcell', { name: '1' }))[0]).getByRole('button'));

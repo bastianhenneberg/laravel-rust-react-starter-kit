@@ -223,5 +223,24 @@
         "nothing_deleted": "Nothing deleted; :email stays.",
         "user_deleted": ":email is deleted."
     },
-    "close": "Close"
+    "close": "Close",
+    "data_table": {
+        "columns": "Columns",
+        "columns_label": "Show or hide columns",
+        "filters": "Filters",
+        "all": "All",
+        "search": "Search",
+        "reset": "Reset filters",
+        "loading": "Loading…",
+        "pages": "Pages",
+        "page": "Page :current of :last",
+        "total": {
+            "one": ":count entry",
+            "other": ":count entries"
+        },
+        "previous": "Previous",
+        "next": "Next",
+        "any_day": "Any day",
+        "clear_day": "Clear"
+    }
 }
