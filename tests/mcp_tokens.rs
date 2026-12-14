@@ -6,7 +6,7 @@ use app::http::handlers::{profile, users};
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{count_queries, flashed, mcp, mcp_at, mcp_call, mcp_token};
+use app::testing::{SESSION_READ, count_queries, flashed, mcp, mcp_at, mcp_call, mcp_token};
 use laravel::hash::PasswordHash;
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -493,7 +493,7 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
         });
     let page_queries = queries.load(Ordering::SeqCst);
     // One of them asks whether the manager's second factor is on.
-    assert!(page_queries <= 13, "{page_queries} queries");
+    assert!(page_queries <= 13 + SESSION_READ, "{page_queries} queries");
 
     app.delete(route!(users::mcp_tokens::destroy, &anna, &annas)?)
         .acting_as(&anna)
@@ -735,9 +735,13 @@ async fn a_token_works_only_under_the_applications_own_name(app: Application) ->
         .await
         .assert_ok();
     // A page elsewhere that points its own name at this server sends that name.
-    mcp_at(&app, "rebound.example", &token, "tools/list", json!({}))
-        .await
-        .assert_forbidden();
+    let elsewhere = mcp_at(&app, "rebound.example", &token, "tools/list", json!({})).await;
+    // A build with tenants turns it away before the endpoint: no tenant answers at that name.
+    if cfg!(feature = "tenancy") {
+        elsewhere.assert_not_found();
+    } else {
+        elsewhere.assert_forbidden();
+    }
 
     Ok(())
 }

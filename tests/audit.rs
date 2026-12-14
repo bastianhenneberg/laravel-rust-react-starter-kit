@@ -16,7 +16,7 @@ use app::modules::fixture;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
 use app::permissions::{MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{audit_trail, count_queries, with_second_factor};
+use app::testing::{SESSION_READ, audit_trail, count_queries, with_second_factor};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db;
@@ -295,7 +295,7 @@ async fn the_page_costs_the_same_however_many_entries(app: Application) -> larav
     }
 
     assert_eq!(counted[0], counted[1], "{counted:?}");
-    assert!(counted[1] <= 4, "{counted:?} queries");
+    assert!(counted[1] <= 4 + SESSION_READ, "{counted:?} queries");
 
     Ok(())
 }

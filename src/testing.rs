@@ -1,4 +1,8 @@
+#[cfg(feature = "tenancy")]
+use std::ffi::OsString;
 use std::sync::Arc;
+#[cfg(feature = "tenancy")]
+use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::Application;
@@ -34,6 +38,21 @@ pub use budgets::assert_mcp_budgets;
 #[cfg(feature = "mcp")]
 pub use mcp::{mcp, mcp_at, mcp_call, mcp_call_in, mcp_token, mcp_tools};
 
+/// What a test program's tenants run as their process instead of the test program itself, which takes no commands.
+#[cfg(feature = "tenancy")]
+static TENANT_PROGRAM: OnceLock<Vec<OsString>> = OnceLock::new();
+
+/// Runs this test program's tenants with `program` and its first arguments, followed by the command.
+#[cfg(feature = "tenancy")]
+pub fn run_tenants_with(program: Vec<OsString>) {
+    TENANT_PROGRAM.get_or_init(|| program);
+}
+
+#[cfg(feature = "tenancy")]
+pub(crate) fn tenant_program() -> Option<Vec<OsString>> {
+    TENANT_PROGRAM.get().cloned()
+}
+
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
 pub fn create() -> Application {
     configure().create()
@@ -54,21 +73,37 @@ pub async fn in_production_on_this_database() -> laravel::Result<Application> {
     );
     let key = crypt::Encrypter::generate_key(crypt::Cipher::Aes256Cbc);
 
-    Ok(crate::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    Ok(installed()
         .with_envs([
             ("APP_ENV", "production"),
             ("APP_DEBUG", "false"),
             ("APP_KEY", key.as_str()),
             ("DATABASE_URL", url.as_str()),
-            ("CACHE_STORE", "database"),
-            ("SESSION_DRIVER", "database"),
         ])
         .create())
 }
 
+/// The app with the stores of an installation: cache and sessions in the database.
+///
+/// The tests' fallbacks keep them in memory, which the sign-in package refuses for the cache outside `local` and
+/// `testing`, and a build with tenants for every store.
+pub fn installed() -> ApplicationBuilder {
+    let app = crate::configure()
+        .for_testing(env!("CARGO_MANIFEST_DIR"))
+        .with_envs([("CACHE_STORE", "database"), ("SESSION_DRIVER", "database")]);
+    #[cfg(feature = "tenancy")]
+    let app = app.with_envs([("FEATURE_STORE", "database"), ("WORKFLOW_STORE", "database")]);
+
+    app
+}
+
 pub fn configure() -> ApplicationBuilder {
-    crate::configure()
+    settings().refresh_database()
+}
+
+/// The tests' settings, on the database `DATABASE_URL` names, without a copy of it for each test.
+pub fn settings() -> ApplicationBuilder {
+    let app = crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "testing"),
@@ -96,8 +131,16 @@ pub fn configure() -> ApplicationBuilder {
             ("WORKFLOW_STORE", "memory"),
         ])
         // Cleaning up expired sessions on a random request would add a query to the counts the tests hold pages to.
-        .with_config(|config, _| config.session.lottery = Lottery::odds(0, 1))
-        .refresh_database()
+        .with_config(|config, _| config.session.lottery = Lottery::odds(0, 1));
+    // A build with tenants refuses every store the tenants would share: its tests keep them in the database too.
+    #[cfg(feature = "tenancy")]
+    let app = app.with_envs([
+        ("CACHE_STORE", "database"),
+        ("SESSION_DRIVER", "database"),
+        ("WORKFLOW_STORE", "database"),
+    ]);
+
+    app
 }
 
 /// An application whose switches and mail work as in production: switches in the database, where the tests
@@ -219,14 +262,32 @@ pub async fn module_bar(app: &Application, user: &User) -> laravel::Result<Vec<&
 }
 
 /// Counts every query the application runs from now on, so a test can hold a page to its budget.
+///
+/// The cache's own statements don't count: the tests keep it in memory, but a build with tenants in the database,
+/// where it would add the same reads to every page and MCP call of that build.
 pub fn count_queries() -> Arc<AtomicUsize> {
     let count = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&count);
-    laravel::db::listen(move |_| {
-        counter.fetch_add(1, Ordering::SeqCst);
+    laravel::db::listen(move |query| {
+        if !is_a_stores(&query.sql) {
+            counter.fetch_add(1, Ordering::SeqCst);
+        }
     });
 
     count
+}
+
+/// The queries a request's session reads with, in a build with tenants: one, and none in the tests of other builds.
+///
+/// A build with tenants keeps sessions in the database, where the tests of the other builds keep them in memory: a
+/// read on each request, and a write when the request changes the session ([`SESSION_WRITE`]).
+pub const SESSION_READ: usize = if cfg!(feature = "tenancy") { 1 } else { 0 };
+/// See [`SESSION_READ`].
+pub const SESSION_WRITE: usize = SESSION_READ;
+
+/// Whether `sql` is a statement of the cache's store, which reaches only its own tables.
+fn is_a_stores(sql: &str) -> bool {
+    ["\"cache\"", "\"cache_locks\""].iter().any(|table| sql.contains(table))
 }
 
 /// Where the app's own transaction begins in `statements`, as `db::listen` recorded them in lower case, and the

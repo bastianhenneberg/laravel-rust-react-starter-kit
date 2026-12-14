@@ -20,6 +20,8 @@ pub mod routes;
 #[path = "../database/seeders/mod.rs"]
 pub mod seeders;
 pub mod support;
+#[cfg(feature = "tenancy")]
+pub mod tenancy;
 #[cfg(feature = "testing")]
 pub mod testing;
 

@@ -8,7 +8,7 @@ use app::http::handlers::{service_accounts, users};
 use app::mcp::Area;
 use app::models::{SERVICE_ACCOUNT, ServiceAccount, StoredLocale, User};
 use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, names};
-use app::testing::{count_queries, flashed, mcp, mcp_call, mcp_token};
+use app::testing::{SESSION_READ, count_queries, flashed, mcp, mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -157,7 +157,7 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
     app.get(&list).acting_as(&olga).await.assert_ok();
     assert_eq!(two, queries.load(Ordering::SeqCst));
     // The switches with one query, as in production, and one for whether the manager's second factor is on.
-    assert!(two <= 8, "{two} queries for the list");
+    assert!(two <= 8 + SESSION_READ, "{two} queries for the list");
 
     let account = ServiceAccount::factory().create().await?;
     queries.store(0, Ordering::SeqCst);
@@ -168,7 +168,7 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
     let form = queries.load(Ordering::SeqCst);
     // The switches with one query, as in production, one for whether confirming one's password takes a code, one
     // for whether the manager's second factor is on, and one for the account's clients.
-    assert!(form <= 12, "{form} queries for the form");
+    assert!(form <= 12 + SESSION_READ, "{form} queries for the form");
 
     Ok(())
 }

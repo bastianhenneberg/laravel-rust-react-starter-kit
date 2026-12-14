@@ -11,7 +11,9 @@ use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{audit_trail, count_queries, mcp, mcp_call, mcp_token, reset_token, with_second_factor};
+use app::testing::{
+    SESSION_READ, SESSION_WRITE, audit_trail, count_queries, mcp, mcp_call, mcp_token, reset_token, with_second_factor,
+};
 use laravel::feature;
 use laravel::mail;
 use laravel::model::{create, update};
@@ -526,11 +528,11 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
     assert_eq!(
         used,
         [
-            ("consent page", 3),
-            ("approve", 5),
+            ("consent page", 3 + SESSION_READ),
+            ("approve", 5 + SESSION_READ + SESSION_WRITE),
             ("token", 18),
             ("mcp call", 7),
-            ("connections", 4)
+            ("connections", 4 + SESSION_READ)
         ]
     );
 

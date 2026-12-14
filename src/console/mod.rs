@@ -1,4 +1,6 @@
 mod super_admin;
+#[cfg(feature = "tenancy")]
+mod tenant_setup;
 mod users_create;
 mod users_delete;
 

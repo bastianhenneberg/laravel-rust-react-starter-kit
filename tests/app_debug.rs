@@ -5,14 +5,11 @@ use laravel::crypt::{Cipher, Encrypter};
 use laravel::testing::prelude::*;
 
 fn installed(environment: &str, debug: &str) -> Application {
-    app::configure()
-        .for_testing(env!("CARGO_MANIFEST_DIR"))
+    app::testing::installed()
         .with_envs([
             ("APP_ENV", environment),
             ("APP_DEBUG", debug),
             ("APP_KEY", &Encrypter::generate_key(Cipher::Aes256Cbc)),
-            ("CACHE_STORE", "database"),
-            ("SESSION_DRIVER", "database"),
         ])
         .create()
 }

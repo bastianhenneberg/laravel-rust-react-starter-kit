@@ -122,6 +122,9 @@ pub fn configure() -> ApplicationBuilder {
             app.bind(async |_app| permissions::catalog().await);
         })
         .with_providers(|providers| {
+            // First: a tenant's process checks its connection before any provider reads the database.
+            #[cfg(feature = "tenancy")]
+            providers.add(crate::tenancy::provider());
             providers.add(LoadFeaturesFirst);
             let authentication = AuthenticationServiceProvider::<User>::new()
                 .home(home::show)

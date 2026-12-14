@@ -168,6 +168,63 @@ jobs:
                   npx tsc -p tsconfig.build.json --noEmit
                   npm run build
 
+    # The build with tenants (README, "A build with tenants"): its own process for each tenant, a central database and
+    # every store in the database, which the Rust job's build never sees. Its tests make tenants, with a database and a
+    # role each, on the job's Postgres. scripts/like-ci.sh rust-tenancy runs it locally.
+    rust-tenancy:
+        name: Rust (tenants)
+        runs-on: ubuntu-latest
+        services:
+            postgres:
+                image: postgres:18-alpine
+                env:
+                    POSTGRES_PASSWORD: password
+                    POSTGRES_DB: laravel
+                ports:
+                    - 5432:5432
+                options: >-
+                    --health-cmd "pg_isready -U postgres"
+                    --health-interval 5s
+                    --health-timeout 5s
+                    --health-retries 10
+        env:
+            CARGO_TERM_COLOR: always
+            CARGO_INCREMENTAL: 0
+            CARGO_BUILD_BUILD_DIR: '{workspace-root}/target'
+            # As in the Rust job.
+            CARGO_PROFILE_DEV_DEBUG: 0
+            DATABASE_URL: postgres://postgres:password@127.0.0.1:5432/laravel
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+            # As in the Rust job.
+            - name: Free disk space
+              run: |
+                  df -h /
+                  sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+                  df -h /
+
+            - name: Rust version
+              run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
+
+            - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
+              with:
+                  toolchain: ${{ env.RUST_VERSION }}
+                  components: clippy
+
+            - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+              with:
+                  cache-on-failure: true
+
+            - name: Lint
+              run: cargo clippy --all-targets --features tenancy -- -D warnings
+
+            - name: Test
+              run: cargo test --features tenancy
+
+            - name: Lint with nothing but tenants
+              run: cargo clippy --all-targets --no-default-features --features tenancy -- -D warnings
+
     # Each feature a build may leave out, alone: a build with just that one lints, so no import or `cfg` edge between
     # features is missing where only some of them are on. The two builds people use, with all of them and with none,
     # run their tests in the jobs above; every combination would cost 2^7 builds. scripts/like-ci.sh rust-features

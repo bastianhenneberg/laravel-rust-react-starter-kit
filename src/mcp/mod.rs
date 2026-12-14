@@ -150,9 +150,14 @@ impl McpProvider {
     fn package(config: &Config) -> McpAccessServiceProvider<Actor> {
         let issuer = config.section::<App>().url.trim_end_matches('/').to_owned();
 
-        McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::runs_with(config)))
+        let package = McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::runs_with(config)))
             .administered_by(Oversight)
-            .authorized_by(issuer)
+            .authorized_by(issuer);
+        // Each tenant's hosts as well: the tenancy package turned every other host away before this.
+        #[cfg(feature = "tenancy")]
+        let package = package.trust_hosts(["*"]);
+
+        package
     }
 }
 

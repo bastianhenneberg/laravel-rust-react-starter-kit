@@ -242,6 +242,24 @@ feature and only with it. A text a build without the feature words differently s
 anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
 `mcp.tools.security_status` of the set `mcp` anew.
 
+### A build with tenants
+
+The feature `tenancy`, off by default, turns the app into one that serves tenants, through `laravel-rust-tenants`:
+each tenant has a database and a role of its own and runs the whole app at its subdomain of `APP_URL`'s host, or at
+a domain of its own once its DNS proves it. The app's own host stays the operator's. Build and test it with
+`--features tenancy`; CI does both in the job Rust (tenants).
+
+- `tenants:create <slug> --name <name> --admin <email>` makes a tenant: its database, its role and its tables, and then
+  `tenant:setup` in the tenant's process, which makes the e-mail its first super admin and sends the link to the first
+  password, at the tenant's host.
+- A session, a user or an MCP token counts only where it was made: at the tenant's hosts for a tenant, at the app's
+  own host for the operator. An unknown host gets `404`.
+- Avatars of a tenant lie under `tenants/<id>/` on the shared disk.
+- Cache, sessions and the workflows' state stay in the database (`CACHE_STORE`, `SESSION_DRIVER` and `WORKFLOW_STORE`
+  `database`), each tenant's in its own: the package refuses a store the tenants would share.
+- Agents reach a tenant's MCP endpoint at the tenant's host with a token made there. Signing in with OAuth works only
+  at the app's own host, whose `APP_URL` names the resource and the issuer.
+
 ### Themes
 
 The themes are shadcn presets, unchanged except for their selector: `resources/css/themes/standard.css` (shadcn

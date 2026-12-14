@@ -11,7 +11,8 @@ use super::count_queries;
 use super::mcp;
 use crate::models::User;
 
-/// The queries of a second visit: the first stores what a first visit stores, such as a switch's default.
+/// The queries of a second visit: the first stores what a first visit stores, such as a switch's default. The
+/// session's own read isn't the page's.
 async fn queries_of(app: &Application, queries: &Arc<AtomicUsize>, me: Option<&User>, path: &str) -> usize {
     for _ in 0..2 {
         queries.swap(0, Ordering::SeqCst);
@@ -23,7 +24,7 @@ async fn queries_of(app: &Application, queries: &Arc<AtomicUsize>, me: Option<&U
         assert!(response.status().is_success(), "{path}: {}", response.status());
     }
 
-    queries.swap(0, Ordering::SeqCst)
+    queries.swap(0, Ordering::SeqCst) - super::SESSION_READ
 }
 
 /// Holds each page to its budget, as a second visit by `me` counts it.

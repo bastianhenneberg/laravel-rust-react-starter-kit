@@ -5,7 +5,7 @@
 #
 #   scripts/like-ci.sh                       every job
 #   scripts/like-ci.sh frontend setup        only these: cleanliness, dependencies, frontend, rust, rust-minimum,
-#                                            setup, rust-stable
+#                                            rust-tenancy, setup, rust-stable
 #   scripts/like-ci.sh rust-features         CI's Rust (each feature), which runs only when named: for each feature
 #                                            a build may leave out, the app with just that one linted, as in CI,
 #                                            and tested, which CI leaves out (about a quarter of an hour)
@@ -49,7 +49,7 @@ postgres=$(pinned 'image:\s*\Kpostgres:\S+' 'a postgres image')
 shear=$(pinned 'tool:\s*cargo-shear@\K\S+' 'a cargo-shear version')
 deny_action=$(pinned 'cargo-deny-action@\K[0-9a-f]{40}' 'a pinned cargo-deny-action')
 
-all=(cleanliness dependencies frontend rust rust-minimum setup rust-stable)
+all=(cleanliness dependencies frontend rust rust-minimum rust-tenancy setup rust-stable)
 named_only=(rust-features)
 if (($#)); then jobs=("$@"); else jobs=("${all[@]}"); fi
 for id in "${jobs[@]}"; do
@@ -266,6 +266,15 @@ job_rust_minimum() {
         ' node
 }
 
+# CI's Rust (tenants) job: the build with tenants, linted and tested, and linted with nothing but them.
+job_rust_tenancy() {
+    rust_job "$rust_version" '
+            step cargo clippy --all-targets --features tenancy -- -D warnings
+            step cargo test --features tenancy
+            step cargo clippy --all-targets --no-default-features --features tenancy -- -D warnings
+        '
+}
+
 # CI's Rust (each feature) job: the app with only one of the features of `default`, linted, for each of them; and,
 # beyond CI, tested.
 job_rust_features() {
@@ -352,6 +361,7 @@ title() {
     setup) echo 'Setup from a fresh clone' ;;
     rust-stable) echo 'Rust (stable)' ;;
     rust-minimum) echo 'Rust (minimum)' ;;
+    rust-tenancy) echo 'Rust (tenants)' ;;
     rust-features) echo 'Rust (each feature)' ;;
     esac
 }
@@ -380,7 +390,7 @@ note() {
 images=()
 for id in "${jobs[@]}"; do
     case $id in dependencies | frontend | setup | rust-minimum) images+=("node:$node") ;; esac
-    case $id in rust | setup | rust-stable | rust-minimum | rust-features) images+=("$postgres") ;; esac
+    case $id in rust | setup | rust-stable | rust-minimum | rust-tenancy | rust-features) images+=("$postgres") ;; esac
 done
 echo "== like-ci: Rust $rust_version, Node $node, $postgres, cargo-shear $shear, cargo-deny-action@${deny_action:0:7}"
 ((${#dependency_roots[@]} == 0)) || echo "== crates by path, mounted read-only: ${dependency_roots[*]}"

@@ -6,7 +6,7 @@ use app::http::handlers::{profile, users};
 use app::mcp::Area;
 use app::models::{StoredLocale, User};
 use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP};
-use app::testing::{count_queries, flashed, mcp, mcp_call, mcp_token, mcp_tools};
+use app::testing::{SESSION_READ, count_queries, flashed, mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db::Json;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
@@ -323,7 +323,7 @@ async fn the_token_list_reads_the_same_however_many_holders(app: Application) ->
 
     assert_eq!(many, one, "one holder: {one} queries, six: {many}");
     // The switches with one query, as in production.
-    assert!(one <= 8, "{one} queries");
+    assert!(one <= 8 + SESSION_READ, "{one} queries");
 
     Ok(())
 }

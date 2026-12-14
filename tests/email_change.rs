@@ -9,7 +9,7 @@ use app::mail::{AddressMoved, ConfirmNewEmail, EmailChangeRequested, EmailTaken}
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::flashed;
-use app::testing::{audit_trail, fresh, reset_token};
+use app::testing::{SESSION_READ, audit_trail, fresh, reset_token};
 use laravel::mail::{self, MailFake};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -528,7 +528,7 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     assert!(asked <= 8, "ask took {asked} queries");
     // One each asks whether everyone has to use a second factor, as on every page of an account without one.
     assert!(shown <= 6, "show took {shown} queries");
-    assert!(confirmed <= 7, "confirm took {confirmed} queries");
+    assert!(confirmed <= 7 + SESSION_READ, "confirm took {confirmed} queries");
 
     Ok(())
 }

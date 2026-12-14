@@ -22,7 +22,7 @@ use app::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::assert_budgets;
+use app::testing::{SESSION_READ, assert_budgets};
 #[cfg(feature = "mcp")]
 use app::testing::{assert_mcp_budgets, mcp_token};
 use laravel::model::create;
@@ -193,9 +193,13 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
         &app,
         Some(&user),
         &[
-            ("/profile/security", if cfg!(feature = "passkeys") { 8 } else { 6 }),
+            // Both list the devices, which a session in the database reads from its table.
+            (
+                "/profile/security",
+                if cfg!(feature = "passkeys") { 8 } else { 6 } + SESSION_READ,
+            ),
             ("/profile/security-log", 3),
-            ("/profile/devices", 3),
+            ("/profile/devices", 3 + SESSION_READ),
             ("/profile/two-factor", 4),
             #[cfg(feature = "passkeys")]
             ("/profile/passkeys", 3),
