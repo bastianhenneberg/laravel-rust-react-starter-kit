@@ -124,7 +124,9 @@ async fn names_with_control_characters_are_refused_by_the_tools(app: Application
 
     assert_eq!(User::find_or_fail(bob.id).await?.name, "Bob");
     assert_eq!(User::find_or_fail(ada.id).await?.name, "Ada");
-    assert_eq!(Role::query().count().await?, 0);
+    // Only the role every installation has.
+    let roles: Vec<String> = Role::query().get().await?.into_iter().map(|role| role.name).collect();
+    assert_eq!(roles, ["Administrator"]);
 
     Ok(())
 }
