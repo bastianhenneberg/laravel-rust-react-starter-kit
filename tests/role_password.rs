@@ -129,7 +129,7 @@ async fn wrong_passwords_on_the_role_page_count_against_the_same_limit_as_everyw
     let admin = admin().await?;
     let (sales, _) = sales_held_by_bob().await?;
 
-    // Six tries a minute from one address...
+    // Six wrong tries in a minute from one address use up what the throttle allows.
     for _ in 0..6 {
         app.put(route!(roles::update, &sales)?)
             .acting_as(&admin)
@@ -138,7 +138,7 @@ async fn wrong_passwords_on_the_role_page_count_against_the_same_limit_as_everyw
             .assert_invalid(&["current_password"]);
     }
 
-    // Confirming who one is for the security page waits as well, even with the right password...
+    // Confirming who one is for the security page waits as well, even with the right password.
     app.post("/profile/confirm-password")
         .acting_as(&admin)
         .json(json!({ "password": "password" }))

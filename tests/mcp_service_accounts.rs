@@ -108,7 +108,7 @@ async fn accounts_are_set_up_changed_and_deleted_as_on_their_pages(app: Applicat
     );
     assert_eq!(read["structuredContent"]["tokens"], json!([]));
 
-    // Left out, the roles and permissions stay; null empties them...
+    // Left out, the roles and permissions stay; null empties them.
     let queries = count_queries();
     let saved = mcp_call(
         &app,
@@ -201,7 +201,7 @@ async fn nobody_grants_beyond_their_own_and_only_a_super_admin_makes_one(app: Ap
         json!({ "may_act_as_super_admin": ["Nur ein Super-Admin kann das ändern."] })
     );
 
-    // A super admin's everyday token works as an administrator's would; the opt-in area makes the difference...
+    // A super admin's everyday token works as an administrator's would; the opt-in area makes the difference.
     let root = create!(User::factory().super_admin() { locale: StoredLocale::stored("de") }).await?;
     app::testing::with_second_factor(&root).await?;
     let everyday = mcp_token(&root, &[Area::ServiceAccounts], false).await?;
@@ -269,7 +269,7 @@ async fn a_service_accounts_token_works_as_it_and_is_logged_as_it(app: Applicati
         ("service_account", import.id, "Import", true)
     );
 
-    // Switched off, its tokens stop at once...
+    // Switched off, its tokens stop at once.
     laravel::model::update!(import { is_active: false }).await?;
     mcp(&app, &token, "tools/list", json!({})).await.assert_status(401);
 
@@ -312,7 +312,7 @@ async fn an_account_neither_switches_itself_off_nor_deletes_itself(app: Applicat
 
     let keeper = ServiceAccount::find_or_fail(keeper.id).await?;
     assert!(keeper.is_active);
-    // An account it set up has no user behind it...
+    // An account it set up has no user behind it.
     mcp_call(&app, &token, "service_accounts_create", json!({ "name": "Kind" })).await;
     let child = ServiceAccount::query()
         .filter(ServiceAccount::name.eq("Kind"))
@@ -335,7 +335,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let invalid = |id: i64| json!({ "service_account": id, "name": "", "is_active": "ja", "roles": "alle", "page": 0 });
 
     // An account that isn't there, or that a super admin alone may know of, is not found before the changes to it
-    // are checked...
+    // are checked.
     for tool in [
         "service_accounts_get",
         "service_accounts_update",
@@ -350,7 +350,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
             );
         }
     }
-    // ...and one holding more than Ada is refused before them too...
+    // ...and one holding more than Ada is refused before them too.
     for tool in ["service_accounts_update", "service_accounts_delete"] {
         let refused = mcp_call(&app, &token, tool, invalid(stronger.id)).await;
         assert_eq!(refused["isError"], json!(true), "{tool}");
@@ -358,7 +358,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     }
     assert_eq!(ServiceAccount::find_or_fail(stronger.id).await?.name, "Stark");
 
-    // Without the right, no tool even reads the input...
+    // Without the right, no tool even reads the input.
     ada.revoke_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
     for tool in TOOLS {
         mcp(
@@ -487,7 +487,7 @@ async fn an_update_without_the_switch_leaves_the_account_on_or_off(app: Applicat
     Ok(())
 }
 
-// Left out, a field stays as it is; sent as null, it is emptied, as an empty field in the form...
+// Left out, a field stays as it is; sent as null, it is emptied, as an empty field in the form.
 #[laravel::test]
 async fn a_token_keeps_what_it_leaves_out_and_empties_what_it_sends_as_null(app: Application) -> laravel::Result<()> {
     let ada = manager().await?;

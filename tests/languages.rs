@@ -137,7 +137,7 @@ async fn error_pages_bring_their_text_in_the_visitors_language(app: Application)
 }
 
 // A form sent to an address that doesn't exist finds no route, so neither the CSRF check nor Inertia runs:
-// `resources/views/errors/404.html` answers in the visitor's language, and a 404 rather than an expired page...
+// `resources/views/errors/404.html` answers in the visitor's language, and a 404 rather than an expired page.
 #[laravel::test]
 async fn a_form_posted_to_an_unknown_address_finds_no_page_in_the_visitors_language(
     app: Application,
@@ -163,7 +163,7 @@ async fn a_form_posted_to_an_unknown_address_finds_no_page_in_the_visitors_langu
 }
 
 // From a page, the answer would be HTML in a modal; it goes back to the page it came from instead, and only within
-// this application: a referer from elsewhere leads to the start page...
+// this application: a referer from elsewhere leads to the start page.
 #[laravel::test]
 async fn a_page_that_sends_to_an_unknown_address_goes_back(app: Application) -> laravel::Result<()> {
     let page = route!(sessions::create)?;
@@ -182,7 +182,7 @@ async fn a_page_that_sends_to_an_unknown_address_goes_back(app: Application) -> 
     Ok(())
 }
 
-// Only an address without a route: a route that finds nothing keeps Inertia's Error page, and a JSON client its 404...
+// Only an address without a route: a route that finds nothing keeps Inertia's Error page, and a JSON client its 404.
 #[laravel::test]
 async fn a_route_that_finds_nothing_keeps_its_own_answer(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
@@ -214,7 +214,7 @@ async fn a_route_that_finds_nothing_keeps_its_own_answer(app: Application) -> la
 #[laravel::test]
 async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> laravel::Result<()> {
     // Whether every key the code names has both texts, `resources/js/tests/translations.test.ts` checks; here one
-    // toast from each part of the app shows that the page gets its texts...
+    // toast from each part of the app shows that the page gets its texts.
     let toasts = [
         "app.profile.saved",
         "app.users.created",
@@ -328,7 +328,7 @@ async fn refusals_for_json_clients_come_in_the_users_language(app: Application) 
         assert_eq!(without_second_factor.json()["message"], set_up_first, "{locale}");
     }
 
-    // An account that never chose hears the installation's language, whatever its browser asks for...
+    // An account that never chose hears the installation's language, whatever its browser asks for.
     let silent = create!(User::factory() { locale: None::<StoredLocale> }).await?;
     silent.give_permission(&MANAGE_USERS).await?;
     let refused = app

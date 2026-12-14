@@ -79,7 +79,7 @@ async fn only_who_holds_the_right_reads_the_log(app: Application) -> laravel::Re
     app.get(&index).await.assert_redirect_to("/login");
     app.get(&shown).await.assert_redirect_to("/login");
 
-    // Managing users is no right to read what was done to them...
+    // Managing users is no right to read what was done to them.
     let ada = administrator().await?;
     app.get(&index).acting_as(&ada).await.assert_not_found();
     app.get(&shown).acting_as(&ada).await.assert_not_found();
@@ -108,7 +108,7 @@ async fn only_who_holds_the_right_reads_the_log(app: Application) -> laravel::Re
 }
 
 // The super admins stay out of sight in the log as in the user list: an entry about one of them, or one they made,
-// isn't there for a reader who doesn't see them...
+// isn't there for a reader who doesn't see them.
 #[laravel::test]
 async fn the_log_names_no_super_admin_to_whom_the_user_list_hides_them(app: Application) -> laravel::Result<()> {
     let root = super_admin().await?;
@@ -277,10 +277,10 @@ async fn a_change_at_the_console_is_the_consoles(app: Application) -> laravel::R
 async fn the_page_costs_the_same_however_many_entries(app: Application) -> laravel::Result<()> {
     let olga = auditor().await?;
     let index = route!(http::index::<User>)?;
-    // The first request also stores each switch's default once...
+    // The first request also stores each switch's default once.
     app.get(&index).acting_as(&olga).await.assert_ok();
     let mut counted = Vec::new();
-    // Olga's account and her permissions, then four more accounts; then a full page...
+    // Olga's account and her permissions, then four more accounts; then a full page.
     for (more, shown) in [(4, 1 + AUDITOR.len() + 4), (51, 50)] {
         for _ in 0..more {
             User::factory().create().await?;
@@ -308,7 +308,7 @@ async fn only_a_ticked_token_of_a_reader_sees_the_tools(app: Application) -> lar
     let everyday = mcp_token(&olga, &[Area::Profile], false).await?;
     let ada = administrator().await?;
     let robot = create!(ServiceAccount::factory() { name: "Wartung", may_act_as_super_admin: true }).await?;
-    // Neither someone without the right nor a service account gets a token for the area...
+    // Neither someone without the right nor a service account gets a token for the area.
     let _refused: laravel::Error = mcp_token(&ada, &[Area::Users, Area::Audit], false)
         .await
         .expect_err("Ada may not read the log");
@@ -464,10 +464,10 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         wanted.push(format!("audit.kinds.{kind}"));
         wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
     }
-    // ...the answers to whether a token or an agent may change, kept as `yes` and `no`, why an agent ended...
+    // ...the answers to whether a token or an agent may change, kept as `yes` and `no`, why an agent ended.
     #[cfg(feature = "mcp")]
     wanted.extend(token_values());
-    // ...the choices of the sign-in settings, kept by their names...
+    // ...the choices of the sign-in settings, kept by their names.
     let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
     wanted.extend(
         [TwoFactor::Off, TwoFactor::Optional, TwoFactor::Required]
@@ -477,13 +477,13 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
             .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
     );
-    // ...what gave a sign of life the monitor stops watching...
+    // ...what gave a sign of life the monitor stops watching.
     #[cfg(feature = "monitor")]
     wanted.extend(
         [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
             .map(|kind| format!("audit.values.monitor_heartbeat.kind.{}", named(json!(kind)))),
     );
-    // ...the address an administrator tried, named for the hidden account it belongs to...
+    // ...the address an administrator tried, named for the hidden account it belongs to.
     wanted.extend(["audit.kinds.address".to_owned(), "audit.hidden_account".to_owned()]);
     // ...and what the packages' entries note besides their changes.
     wanted.extend(
@@ -746,7 +746,7 @@ fn every_write_to_accounts_by_query_is_written_down() {
 
     // The browser's language for mail changes on every sign-in and stays out of the log, like the remembered device,
     // and so does the mark of changed credentials: the new password, reset second factor or ended sessions it marks
-    // are in the sign-in log already...
+    // are in the sign-in log already.
     fn is_left_out(statement: &str) -> bool {
         statement.contains("{ mail_locale }") || statement.contains("SET credentials_changed_at")
     }
@@ -756,7 +756,7 @@ fn every_write_to_accounts_by_query_is_written_down() {
         std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/src")),
         &mut files,
     );
-    // Each write by query in a file needs an entry of its own, written by an `audit::` call beside it...
+    // Each write by query in a file needs an entry of its own, written by an `audit::` call beside it.
     let writing: Vec<_> = files
         .iter()
         .filter_map(|path| Some((path, std::fs::read_to_string(path).ok()?)))

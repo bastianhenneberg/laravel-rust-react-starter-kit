@@ -106,7 +106,7 @@ async fn users_read_as_on_the_user_pages(app: Application) -> laravel::Result<()
         })
     );
 
-    // A full page costs what one user does: the roles come in one go...
+    // A full page costs what one user does: the roles come in one go.
     User::factory().count(30).create().await?;
     queries.store(0, Ordering::SeqCst);
     mcp_call(&app, &token, "users_list", json!({ "page": 1 })).await;
@@ -158,7 +158,7 @@ async fn super_admins_stay_hidden_from_administrators(app: Application) -> larav
     assert_eq!(refusal(&refused), (json!(true), json!("Nicht gefunden.")));
     assert_eq!(User::find_or_fail(root.id).await?.name, "Root");
 
-    // A super admin's token with the area `super_admin` sees them, and that they are...
+    // A super admin's token with the area `super_admin` sees them, and that they are.
     let super_admin = create!(User::factory() { name: "Sam", is_super_admin: true }).await?;
     app::testing::with_second_factor(&super_admin).await?;
     super_admin.give_permission(&USE_MCP).await?;
@@ -170,7 +170,7 @@ async fn super_admins_stay_hidden_from_administrators(app: Application) -> larav
 }
 
 // A service account never touches a super admin who is a person, not even one that may act as a super
-// admin and whose token has the area: it neither sees them, nor their tokens, nor changes their name or picture...
+// admin and whose token has the area: it neither sees them, nor their tokens, nor changes their name or picture.
 #[laravel::test]
 async fn a_service_account_never_touches_a_super_admin(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
@@ -248,7 +248,7 @@ async fn a_service_account_never_touches_a_super_admin(app: Application) -> lara
 }
 
 // A token creates a person without a password and without access; the person
-// chooses the password through the link, and access is given in the browser...
+// chooses the password through the link, and access is given in the browser.
 #[laravel::test(app = app::testing::with_sessions)]
 async fn users_are_created_without_access_and_choose_their_password_through_a_link(
     app: Application,
@@ -266,7 +266,7 @@ async fn users_are_created_without_access_and_choose_their_password_through_a_li
         json!({ "name": "Bob", "email": "Bob@Example.com" }),
     )
     .await;
-    // The link goes out with Ada's own token, which may write among the users, as her sudo would in the browser...
+    // The link goes out with Ada's own token, which may write among the users, as her sudo would in the browser.
     assert_eq!(
         created["structuredContent"]["message"],
         json!("Benutzer angelegt. Ein Link zum Festlegen des Passworts ging an die Adresse.")
@@ -281,7 +281,7 @@ async fn users_are_created_without_access_and_choose_their_password_through_a_li
     assert!(bob.email_verified_at.is_none());
     assert!(bob.roles().await?.is_empty());
     assert_eq!(names(&bob.direct_permissions().await?), Vec::<String>::new());
-    // No password matches what it stores, and storing it hashed nothing: its owner's own comes through the link...
+    // No password matches what it stores, and storing it hashed nothing: its owner's own comes through the link.
     assert!(bob.password.as_str().starts_with('!'), "a bcrypt hash");
     assert!(!laravel::hash::check(bob.password.as_str().trim_start_matches('!'), &bob.password).await);
     mail.assert_queued_where::<SetPassword>(|queued| queued.has_to("bob@example.com"));
@@ -312,7 +312,7 @@ async fn users_are_created_without_access_and_choose_their_password_through_a_li
     let updating = queries.load(Ordering::SeqCst);
     assert_eq!(saved["structuredContent"]["message"], json!("Benutzer gespeichert."));
     // Token, user and permissions, the account and what it holds, the checks, and the save in a transaction with the
-    // log...
+    // log.
     assert!(updating <= 22, "users_update: {updating} queries");
     let robert = User::find_or_fail(bob.id).await?;
     assert_eq!(
@@ -406,7 +406,7 @@ async fn wrong_input_changes_nobody_and_is_explained_in_both_languages(app: Appl
             json!({ "page": ["Das Feld Seite muss mindestens 1 sein."] })
         )
     );
-    // Refused and undone, the request reads the permission afresh...
+    // Refused and undone, the request reads the permission afresh.
     assert!(ada.has_permission(&MANAGE_USERS).await?);
 
     update!(ada {
@@ -440,13 +440,13 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let missing = User::query().count().await? + 1000;
     let invalid = json!({ "user": missing, "name": "", "email": "keine-adresse", "is_active": "ja", "page": 0 });
 
-    // An account that isn't there is not found before the changes to it are checked...
+    // An account that isn't there is not found before the changes to it are checked.
     for tool in ["users_get", "users_update", "users_delete", "users_avatar_remove"] {
         let refused = mcp_call(&app, &token, tool, invalid.clone()).await;
         assert_eq!(refusal(&refused), (json!(true), json!("Nicht gefunden.")), "{tool}");
     }
 
-    // Without the right, no tool even reads the input...
+    // Without the right, no tool even reads the input.
     ada.revoke_permission(&MANAGE_USERS).await?;
     for tool in [
         "users_list",
@@ -498,7 +498,7 @@ async fn an_update_without_the_switch_leaves_the_account_on_or_off(app: Applicat
 }
 
 // The link to a first password goes out with the token of a person who may look after the account and confirmed who
-// they are by holding a token that may write among the users; one that only reads, or a service account, sends none...
+// they are by holding a token that may write among the users; one that only reads, or a service account, sends none.
 #[laravel::test(app = app::testing::working)]
 async fn a_persons_writing_token_sends_the_link_again(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -512,7 +512,7 @@ async fn a_persons_writing_token_sends_the_link_again(app: Application) -> larav
     robot.give_permission(&MANAGE_USERS).await?;
     let robots = mcp_token(&robot, &[Area::Users], false).await?;
 
-    // A reading token doesn't even see the tool...
+    // A reading token doesn't even see the tool.
     let refused = mcp(
         &app,
         &reading,
@@ -570,7 +570,7 @@ async fn a_persons_writing_token_sends_the_link_again(app: Application) -> larav
         1
     );
 
-    // An account that has its password waits for no link...
+    // An account that has its password waits for no link.
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
     let refused = mcp_call(&app, &writing, "users_password_link_send", json!({ "user": bob.id })).await;
     assert!(
@@ -581,7 +581,7 @@ async fn a_persons_writing_token_sends_the_link_again(app: Application) -> larav
     Ok(())
 }
 
-// A service account looks after nobody's sign-in: it creates an account, but the link waits for a person...
+// A service account looks after nobody's sign-in: it creates an account, but the link waits for a person.
 #[laravel::test(app = app::testing::working)]
 async fn a_service_account_creates_an_account_whose_link_a_person_sends(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;

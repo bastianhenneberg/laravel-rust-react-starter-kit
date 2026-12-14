@@ -127,7 +127,7 @@ async fn switching_on_hands_the_account_to_whoever_reads_the_mailbox(app: Applic
     assert_eq!(confirmed.changes[0].old, None);
     assert!(confirmed.changes[0].new.is_some());
     assert!(can_log_in(&app, "ada@example.com", "das-eigene-passwort").await?);
-    // The same link chooses no second password...
+    // The same link chooses no second password.
     choose_password(&app, &token, "noch-ein-passwort")
         .await
         .assert_invalid(&["email"]);
@@ -169,7 +169,7 @@ async fn switching_on_needs_the_administrators_sudo_and_working_email(app: Appli
     assert_eq!(unchanged.password, ada.password);
     mail.assert_queued_times::<SetPassword>(0);
 
-    // A password the administrator sends along goes nowhere: the owner chooses theirs through the link...
+    // A password the administrator sends along goes nowhere: the owner chooses theirs through the link.
     app.put(route!(users::update, &ada)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -226,7 +226,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
         .assert_inertia()
         .equals("user.password_link", route!(password_link::store, &ada)?);
 
-    // One link in fifteen minutes, so a stolen session can't fill the mailbox...
+    // One link in fifteen minutes, so a stolen session can't fill the mailbox.
     let held_back = send_link_as(&app, &admin, &ada).await?;
     held_back.assert_redirect_to(route!(users::edit, &ada)?);
     assert_eq!(
@@ -249,7 +249,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
         .await
         .assert_no_content();
 
-    // Once it has a password, there is nothing to send...
+    // Once it has a password, there is nothing to send.
     let chose = fresh(&ada).await?;
     app.get(route!(users::edit, &chose)?)
         .acting_as(&admin)
@@ -337,7 +337,7 @@ async fn the_email_names_forgot_password_only_while_it_takes_effect(app: Applica
     assert!(sent[1].text().is_some_and(|text| {
         !text.contains("Passwort vergessen") && text.contains("Danach kann dir ein Administrator einen neuen schicken.")
     }));
-    // The link still chooses the first password while nobody may ask for a reset...
+    // The link still chooses the first password while nobody may ask for a reset.
     choose_password(&app, &link(&mail).expect("a link"), "das-eigene-passwort")
         .await
         .assert_no_content();

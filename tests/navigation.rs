@@ -60,7 +60,7 @@ async fn users_only_see_the_menu_of_their_module(app: Application) -> laravel::R
         .equals("navigation.0.href", "/fixture")
         .equals("administration", json!(null));
 
-    // Pages outside of any module keep the menu of the module the user comes from...
+    // Pages outside of any module keep the menu of the module the user comes from.
     let user = User::find_or_fail(user.id).await?;
     app.get(route!(profile::edit)?)
         .acting_as(&user)
@@ -154,7 +154,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         }
     }
 
-    // Switched off, the monitor is gone from the menu, as its pages are...
+    // Switched off, the monitor is gone from the menu, as its pages are.
     #[cfg(feature = "monitor")]
     {
         laravel_rust_monitor::deactivate().await?;

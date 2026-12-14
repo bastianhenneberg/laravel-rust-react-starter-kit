@@ -44,14 +44,14 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
     let user = create!(User::factory() { password: "altes-passwort" }).await?;
     create!(User::factory() { email: "vergeben@example.com" }).await?;
 
-    // Without confirming who they are, the address stays...
+    // Without confirming who they are, the address stays.
     app.put(route!(profile::update)?)
         .acting_as(&user)
         .form([("name", "Anna"), ("email", "anna.neu@example.com")])
         .await
         .assert_invalid_messages(&[("email", "Bestätige zuerst dein Passwort.")]);
 
-    // Without email verification in effect, the address changes right away, after sudo...
+    // Without email verification in effect, the address changes right away, after sudo.
     let browser = common::with_sudo(&app, &user, "altes-passwort").await;
     app.put(route!(profile::update)?)
         .with_cookies_from(&browser)
@@ -70,7 +70,7 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
     )
     .await;
 
-    // Keeping your own address needs no sudo and is no conflict, someone else's is...
+    // Keeping your own address needs no sudo and is no conflict, someone else's is.
     let user = User::find_or_fail(user.id).await?;
     app.put(route!(profile::update)?)
         .acting_as(&user)
@@ -98,7 +98,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
         .await
         .assert_invalid(&["locale"]);
 
-    // Signed in for real, so the page after saving sees the new choice...
+    // Signed in for real, so the page after saving sees the new choice.
     let session = app
         .post(route!(sessions::store::<User>)?)
         .form([("email", "anna@example.com"), ("password", "geheim123")])
@@ -121,7 +121,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
     app.assert_database_has("users", json!({ "id": user.id, "locale": "en" }))
         .await;
 
-    // A different device: its browser asks for German, but the profile says English...
+    // A different device: its browser asks for German, but the profile says English.
     let login = app
         .post(route!(sessions::store::<User>)?)
         .header("accept-language", "de")
@@ -148,7 +148,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
 }
 
 // A language tag is the same in any case, as RFC 5646 says; the column keeps its one spelling, so reading it back
-// finds it among the offered ones...
+// finds it among the offered ones.
 #[laravel::test]
 async fn a_language_is_kept_in_its_usual_spelling(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { name: "Anna" }).await?;

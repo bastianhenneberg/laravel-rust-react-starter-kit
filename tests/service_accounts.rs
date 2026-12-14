@@ -156,7 +156,7 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
     queries.store(0, Ordering::SeqCst);
     app.get(&list).acting_as(&olga).await.assert_ok();
     assert_eq!(two, queries.load(Ordering::SeqCst));
-    // The switches with one query, as in production, and one for whether the manager's second factor is on...
+    // The switches with one query, as in production, and one for whether the manager's second factor is on.
     assert!(two <= 8, "{two} queries for the list");
 
     let account = ServiceAccount::factory().create().await?;
@@ -167,7 +167,7 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
         .assert_ok();
     let form = queries.load(Ordering::SeqCst);
     // The switches with one query, as in production, one for whether confirming one's password takes a code, one
-    // for whether the manager's second factor is on, and one for the account's clients...
+    // for whether the manager's second factor is on, and one for the account's clients.
     assert!(form <= 12, "{form} queries for the form");
 
     Ok(())
@@ -208,7 +208,7 @@ async fn an_account_is_set_up_with_what_its_maker_holds_and_logged(app: Applicat
         json!({ "service_account_id": import.id, "permission": "administration.users" }),
     )
     .await;
-    // Its permissions are its own, not a user's...
+    // Its permissions are its own, not a user's.
     app.assert_database_count("user_permissions", 2).await;
     assert_eq!(User::query().count().await?, users_before);
 
@@ -244,7 +244,7 @@ async fn wrong_input_sets_nothing_up_and_is_explained(app: Application) -> larav
         .await?
         .assert_inertia()
         .equals("errors.name", "Ein Dienstkonto mit diesem Namen gibt es schon.");
-    // Only what Olga holds herself, and only a super admin lets an account act as one...
+    // Only what Olga holds herself, and only a super admin lets an account act as one.
     tried(&app, &olga, vec![("name", "Neu"), ("permissions[]", "mcp.manage")])
         .await?
         .assert_inertia()
@@ -277,7 +277,7 @@ async fn a_super_admin_alone_lets_an_account_act_as_one(app: Application) -> lar
     let account = ServiceAccount::find_or_fail(account.id).await?;
     assert!(account.may_act_as_super_admin);
 
-    // Now it is out of Olga's reach and sight, as a super admin is...
+    // Now it is out of Olga's reach and sight, as a super admin is.
     app.get(route!(service_accounts::edit, &account)?)
         .acting_as(&olga)
         .await
@@ -289,7 +289,7 @@ async fn a_super_admin_alone_lets_an_account_act_as_one(app: Application) -> lar
         .assert_not_found();
 
     // ...until a super admin unticks the box. The log then tells her who changed it, yet not by the name of a super
-    // admin, in the browser as through MCP...
+    // admin, in the browser as through MCP.
     app.put(route!(service_accounts::update, &account)?)
         .with_cookies_from(&common::with_sudo(&app, &root, PASSWORD).await)
         .acting_as(&root)
@@ -344,7 +344,7 @@ async fn an_account_acting_as_a_super_admin_is_out_of_others_sight(app: Applicat
     let wartung = create!(ServiceAccount::factory().acting_as_super_admin() { name: "Wartung" }).await?;
     create!(ServiceAccount::factory() { name: "Import" }).await?;
 
-    // Wartung works on someone through its token, as only a super admin may see...
+    // Wartung works on someone through its token, as only a super admin may see.
     let bob = create!(User::factory() { name: "Bob" }).await?;
     let token = mcp_token(&wartung, &[Area::Users, Area::SuperAdmin], false).await?;
     let done = mcp_call(
@@ -358,7 +358,7 @@ async fn an_account_acting_as_a_super_admin_is_out_of_others_sight(app: Applicat
     let token_id = wartung.tokens().await?[0].id;
 
     // Olga learns of it nowhere: not in the list, the log, the token overview or their filters, not by name, not by
-    // what it did...
+    // what it did.
     app.get(route!(service_accounts::index)?)
         .acting_as(&olga)
         .await
@@ -384,7 +384,7 @@ async fn an_account_acting_as_a_super_admin_is_out_of_others_sight(app: Applicat
         assert!(!text.contains("Wartung"), "{url} names the account");
         assert!(!text.contains("Wurzel Geheim"), "{url} tells what it did");
     }
-    // ...nor through MCP...
+    // ...nor through MCP.
     let mine = mcp_token(&olga, &[Area::ServiceAccounts, Area::Mcp], true).await?;
     for (tool, arguments) in [
         ("service_accounts_list", json!({})),
@@ -409,7 +409,7 @@ async fn an_account_acting_as_a_super_admin_is_out_of_others_sight(app: Applicat
     .await;
     assert_eq!(got["content"][0]["text"], "Nicht gefunden.", "{got}");
 
-    // The super admin sees it all...
+    // The super admin sees it all.
     app.get(route!(service_accounts::index)?)
         .acting_as(&root)
         .await
@@ -429,7 +429,7 @@ async fn every_way_to_an_account_acting_as_a_super_admin_is_not_found(app: Appli
     mcp_token(&wartung, &[Area::Users], false).await?;
     let token_id = wartung.tokens().await?[0].id;
 
-    // Not found rather than refused, as for an account that isn't there...
+    // Not found rather than refused, as for an account that isn't there.
     app.get(route!(service_accounts::edit, &wartung)?)
         .acting_as(&olga)
         .await
@@ -438,7 +438,7 @@ async fn every_way_to_an_account_acting_as_a_super_admin_is_not_found(app: Appli
         .acting_as(&olga)
         .await
         .assert_not_found();
-    // ...even with input that would be refused, whose errors would tell it from a missing account...
+    // ...even with input that would be refused, whose errors would tell it from a missing account.
     let backdoor = [
         ("name", "Hintertür"),
         ("expires_in_days", "365"),
@@ -473,7 +473,7 @@ async fn an_account_holding_more_is_only_looked_at(app: Application) -> laravel:
     stronger.give_permission(&MANAGE_MCP).await?;
     mcp_token(&stronger, &[Area::Mcp], true).await?;
 
-    // Looking is all: no token to make, none to revoke...
+    // Looking is all: no token to make, none to revoke.
     app.get(route!(service_accounts::edit, &stronger)?)
         .acting_as(&olga)
         .await
@@ -519,7 +519,7 @@ async fn a_token_is_made_with_the_makers_password_and_shown_once(app: Applicatio
     let page = route!(service_accounts::edit, &import)?;
     let store = route!(service_accounts::mcp_tokens::store, &import)?;
 
-    // Without the right to use MCP herself, Olga makes none: an account's token would be her way around it...
+    // Without the right to use MCP herself, Olga makes none: an account's token would be her way around it.
     app.get(&page)
         .acting_as(&olga)
         .await
@@ -579,7 +579,7 @@ async fn a_token_is_made_with_the_makers_password_and_shown_once(app: Applicatio
         json!({ "holder_type": "service_account", "holder_id": import.id, "name": "Server" }),
     )
     .await;
-    // Olga made it, but it is the account's...
+    // Olga made it, but it is the account's.
     assert!(olga.tokens().await?.is_empty());
 
     app.get(&page)
@@ -654,7 +654,7 @@ async fn deleting_an_account_ends_its_tokens_and_the_log_keeps_its_name(app: App
         (log[0].tool.as_str(), log[0].holder_name.as_str(), from_browser(&log[0])),
         ("service_accounts_delete", "Import", true)
     );
-    // The users page knows nothing of it...
+    // The users page knows nothing of it.
     app.get(route!(users::index)?)
         .acting_as(&olga)
         .await
@@ -725,7 +725,7 @@ async fn the_mcp_overview_shows_and_ends_an_accounts_tokens(app: Application) ->
         .equals("actions.0.via_browser", true)
         .equals("actions.0.by", "Olga");
 
-    // Without tokens, its name is told only to whoever manages service accounts anyway...
+    // Without tokens, its name is told only to whoever manages service accounts anyway.
     let filtered = format!("{list}?holder={holder}");
     app.get(&filtered)
         .acting_as(&olga)
@@ -756,7 +756,7 @@ async fn a_weaker_administrator_ends_no_token_of_a_stronger_account(app: Applica
     mcp_token(&stronger, &[Area::ServiceAccounts], false).await?;
     let token = stronger.tokens().await?[0].id;
 
-    // Every way to end its access is refused, by direct request too...
+    // Every way to end its access is refused, by direct request too.
     for revoke in [
         route!(tokens::revoke_all, SERVICE_ACCOUNT, stronger.id)?,
         route!(tokens::destroy, token)?,
@@ -798,7 +798,7 @@ async fn an_accounts_token_reaches_no_further_than_the_account(app: Application)
     plain.give_permission(&MANAGE_USERS).await?;
     let page = route!(service_accounts::edit, &plain)?;
 
-    // Never the profile it lacks, nor what it holds no right to, nor `super_admin` without the box...
+    // Never the profile it lacks, nor what it holds no right to, nor `super_admin` without the box.
     for area in ["profile", "super_admin", "roles", "mcp"] {
         app.post(route!(service_accounts::mcp_tokens::store, &plain)?)
             .acting_as(&root)
@@ -897,7 +897,7 @@ async fn changing_an_account_grants_nothing_beyond_ones_own(app: Application) ->
     );
     assert!(!account.has_permission(&MANAGE_MCP).await?);
 
-    // Nor does an administrator tick the super admin box of an existing account...
+    // Nor does an administrator tick the super admin box of an existing account.
     app.put(route!(service_accounts::update, &account)?)
         .with_cookies_from(&common::with_sudo(&app, &olga, PASSWORD).await)
         .acting_as(&olga)
@@ -920,7 +920,7 @@ async fn the_log_and_the_tokens_name_no_super_admin_to_others(app: Application) 
     olga.give_permission(&USE_MCP).await?;
     let account = create!(ServiceAccount::factory() { name: "Import" }).await?;
 
-    // Root changes an account in the browser and works through MCP...
+    // Root changes an account in the browser and works through MCP.
     app.put(route!(service_accounts::update, &account)?)
         .acting_as(&root)
         .form([("name", "Import2"), ("is_active", "1")])
@@ -1029,7 +1029,7 @@ async fn a_change_without_the_lists_leaves_what_the_account_may_do(app: Applicat
     assert_eq!(account.roles().await?.len(), 1);
     assert_eq!(names(&account.direct_permissions().await?), [MANAGE_USERS.name()]);
 
-    // The log says what holds after the change, not what the request left out...
+    // The log says what holds after the change, not what the request left out.
     let log = logged().await?;
     assert_eq!(log.len(), 2);
     assert_eq!(log[1].arguments.0["is_active"], json!(true));
@@ -1043,7 +1043,7 @@ async fn a_change_without_the_lists_leaves_what_the_account_may_do(app: Applicat
 }
 
 // Giving or taking access in the browser needs whoever does it to have confirmed who they are,
-// and the rest of the form needs nothing...
+// and the rest of the form needs nothing.
 #[laravel::test]
 async fn access_changes_need_the_makers_sudo(app: Application) -> laravel::Result<()> {
     let olga = administrator().await?;
@@ -1082,7 +1082,7 @@ async fn access_changes_need_the_makers_sudo(app: Application) -> laravel::Resul
 }
 
 // A service account never learns of a super admin who is a person, not from the log either, nor by asking for
-// their tokens or entries by name; such an account answers as one that doesn't exist...
+// their tokens or entries by name; such an account answers as one that doesn't exist.
 #[laravel::test(app = app::testing::in_german)]
 async fn no_service_account_learns_of_a_super_admin_from_the_log(app: Application) -> laravel::Result<()> {
     let root = create!(User::factory().super_admin() { name: "Wurzel" }).await?;

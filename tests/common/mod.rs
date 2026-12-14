@@ -15,7 +15,7 @@ pub async fn with_sudo(app: &Application, user: &User, password: &str) -> TestRe
         .await
         .unwrap_or_default();
     let code = has_second_factor.then(|| {
-        // Each time step counts once: a code of the next one, not the one an earlier confirmation used...
+        // Each time step counts once: a code of the next one, not the one an earlier confirmation used.
         app.travel(30.seconds());
         second_factor_code()
     });

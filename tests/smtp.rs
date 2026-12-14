@@ -806,7 +806,7 @@ async fn an_accepted_email_is_reported_before_the_worker_gives_up_on_quit(_app: 
         ..settings(port)
     })?;
 
-    // The worker's own limit: well above the time to acceptance, below twice the mail timeout...
+    // The worker's own limit: well above the time to acceptance, below twice the mail timeout.
     let job = tokio::time::timeout(Duration::from_secs(3), transport.send(&email)).await;
 
     assert_eq!(delivered.load(Ordering::SeqCst), 1);

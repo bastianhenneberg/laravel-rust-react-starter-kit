@@ -67,7 +67,7 @@ async fn a_token_lists_its_holders_passkeys_and_counts_them(app: Application) ->
     assert_eq!(first["synced"], json!(false));
     assert!(first.get("passkey").is_none(), "never the key: {first}");
     assert_eq!(status["structuredContent"]["passkeys"], json!(2), "{status}");
-    // MCP's switch, the token and its last use, the account, the other switches and the permissions, then the list...
+    // MCP's switch, the token and its last use, the account, the other switches and the permissions, then the list.
     assert!(reading <= 8, "passkeys_list: {reading} queries");
 
     Ok(())
@@ -109,7 +109,7 @@ async fn a_token_renames_its_holders_passkey_and_the_log_notes_it(app: Applicati
         .await?;
     assert_eq!(logged, 2);
 
-    // The same rule as in the browser: a right-to-left override would turn the name around in the list...
+    // The same rule as in the browser: a right-to-left override would turn the name around in the list.
     for (name, message) in [
         ("", "The name field is required."),
         ("tab\there", INVALID_NAME),
@@ -137,7 +137,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let bobs = with_passkey(&bob, "Bobs Laptop").await?;
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
 
-    // Another account's passkey, and one that isn't there, are not found before the name is checked...
+    // Another account's passkey, and one that isn't there, are not found before the name is checked.
     for passkey in [json!(bobs), json!(bobs + 1000), json!(null), json!("x")] {
         let refused = mcp_call(
             &app,
@@ -154,7 +154,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     }
     assert_eq!(name_of(bobs).await?.as_deref(), Some("Bobs Laptop"));
 
-    // A token for another area has neither tool...
+    // A token for another area has neither tool.
     let mia = mcp_user("Mia", "de").await?;
     mia.give_permission(&MANAGE_USERS).await?;
     with_passkey(&mia, "Laptop").await?;
@@ -163,7 +163,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     assert!(tools.contains(&"users_list".to_owned()), "{tools:?}");
     assert!(!tools.iter().any(|tool| tool.starts_with("passkeys_")), "{tools:?}");
 
-    // A read-only token has no tool that writes...
+    // A read-only token has no tool that writes.
     let reading = mcp_token(&anna, &[Area::Profile], true).await?;
     mcp(
         &app,

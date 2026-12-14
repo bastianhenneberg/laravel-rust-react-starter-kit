@@ -19,7 +19,7 @@ async fn pages_are_kept_by_no_cache(app: Application) -> laravel::Result<()> {
     app.get(route!(sessions::create)?)
         .await
         .assert_header("cache-control", "no-store");
-    // ...redirects too, as one may carry a flashed secret on to the next page...
+    // ...redirects too, as one may carry a flashed secret on to the next page.
     app.get(route!(profile::edit)?)
         .await
         .assert_redirect()

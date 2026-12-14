@@ -36,7 +36,7 @@ async fn a_token_stops_working_with_whatever_keeps_its_owner_out(app: Applicatio
     anna.give_permission(&USE_MCP).await?;
     mcp(&app, &token, "ping", json!({})).await.assert_ok();
 
-    // A second factor everyone has to have, which Anna lacks...
+    // Now everyone has to have a second factor, which Anna lacks.
     Methods::current()
         .await?
         .with_two_factor(TwoFactor::Required)
@@ -55,7 +55,7 @@ async fn a_managers_token_works_only_with_their_second_factor(app: Application) 
     let anna = anna("de").await?;
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
 
-    // Managing others, she has to set up a second factor first, as in the browser...
+    // Managing others, she has to set up a second factor first, as in the browser.
     anna.give_permission(&MANAGE_USERS).await?;
     mcp(&app, &token, "ping", json!({})).await.assert_unauthorized();
     app::testing::with_second_factor(&anna).await?;
@@ -111,7 +111,7 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
     )
     .await;
     let written = queries.load(Ordering::SeqCst);
-    // MCP's switch, token, user, the other switches and the permissions, then the tool's own...
+    // MCP's switch, token, user, the other switches and the permissions, then the tool's own.
     assert!(listing <= 5, "tools/list: {listing} queries");
     assert!(used <= 5, "profile_get: {used} queries");
     // ...and the audit log's entry of the change.
@@ -191,7 +191,7 @@ async fn the_name_changes_and_the_address_stays(app: Application) -> laravel::Re
         (log[0].tool.as_str(), log[0].outcome),
         ("profile_update", Outcome::Done)
     );
-    // Only what the tool takes: the address and the password it ignores would read as if they had been used...
+    // Only what the tool takes: the address and the password it ignores would read as if they had been used.
     assert_eq!(log[0].arguments.0, json!({ "name": "Anna Berg" }));
 
     Ok(())
@@ -278,12 +278,12 @@ async fn language_and_appearance_change_as_on_the_profile_page(app: Application)
 async fn a_request_stays_within_its_budget_with_the_cache_in_the_database(app: Application) -> laravel::Result<()> {
     let anna = anna("de").await?;
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
-    // The first requests note the token's use; what follows is any other request...
+    // The first requests note the token's use; what follows is any other request.
     mcp(&app, &token, "ping", json!({})).await.assert_ok();
     mcp(&app, &token, "ping", json!({})).await.assert_ok();
 
     // Only the request's own queries count: the cache prunes its expired rows about once an hour on a task of its own,
-    // which may still be at work. tools/list writes nothing, so no commit runs elsewhere either...
+    // which may still be at work. tools/list writes nothing, so no commit runs elsewhere either.
     let queries = Arc::new(AtomicUsize::new(0));
     let counter = Arc::clone(&queries);
     let request = tokio::task::try_id();
@@ -298,7 +298,7 @@ async fn a_request_stays_within_its_budget_with_the_cache_in_the_database(app: A
     // The MCP switches, token, user, their permissions, the two-factor setting, and the two windows of the per-user
     // limit, each read and then swapped in the cache table; and the place per address in the package's bucket of
     // lookups, taken before the token is looked up (its two keys read, their expired rows pruned, the place stored)
-    // and given back once it is found...
+    // and given back once it is found.
     assert!(listing <= 14, "tools/list: {listing} queries");
 
     Ok(())

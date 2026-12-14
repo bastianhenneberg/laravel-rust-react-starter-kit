@@ -135,7 +135,7 @@ async fn upload_in_english(app: &Application, user: &User, file: Attachment) -> 
         .await)
 }
 
-// Requests acting as a user see the struct handed over, not the row, so they need a fresh one...
+// Requests acting as a user see the struct handed over, not the row, so they need a fresh one.
 
 async fn avatar_of(user: &User) -> laravel::Result<Option<String>> {
     Ok(fresh(user).await?.avatar)
@@ -250,7 +250,7 @@ async fn a_photo_taken_upright_is_kept_upright(app: Application) -> laravel::Res
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
 
-    // The corners top left, top right, bottom left and bottom right as the Exif standard turns and mirrors them...
+    // The corners top left, top right, bottom left and bottom right as the Exif standard turns and mirrors them.
     for (orientation, corners) in [
         (1, ["red", "blue", "green", "yellow"]),
         (2, ["blue", "red", "yellow", "green"]),
@@ -366,7 +366,7 @@ async fn only_readable_images_up_to_five_megabytes_are_taken(app: Application) -
 async fn a_picture_that_cannot_be_written_changes_nothing(app: Application) -> laravel::Result<()> {
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
-    // A file where the folder of pictures belongs: no picture can be written into it...
+    // A file where the folder of pictures belongs: no picture can be written into it.
     disk.put("avatars", b"kein Ordner".to_vec()).await?;
 
     upload(&app, &user, Attachment::from_data(png(300, 300)?, "ich.png"))
@@ -429,7 +429,7 @@ async fn replacing_or_removing_lets_go_of_the_old_file_once(app: Application) ->
         .assert_redirect();
     jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == new);
 
-    // Without a picture, removing it again changes nothing and lets go of nothing...
+    // Without a picture, removing it again changes nothing and lets go of nothing.
     let untouched = fresh(&user).await?.updated_at;
     app.delete(route!(profile::avatar::destroy)?)
         .acting_as(&fresh(&user).await?)
@@ -448,7 +448,7 @@ async fn a_change_locks_the_row_before_it_reads_the_picture_it_replaces(app: App
     upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
 
     // A test's database runs on one connection, so two changes can't overlap here. The lock is what makes the later
-    // of two wait and then read the picture the earlier one put there, instead of the one both would let go of...
+    // of two wait and then read the picture the earlier one put there, instead of the one both would let go of.
     let locked = Arc::new(Mutex::new(Vec::new()));
     let seen = Arc::clone(&locked);
     db::listen(move |query| {
@@ -503,7 +503,7 @@ async fn a_job_that_cannot_be_queued_neither_undoes_nor_fails_the_change(app: Ap
     .await?
     .assert_redirect();
 
-    // The new picture is saved and there; the old file, whose job found no queue, went at once...
+    // The new picture is saved and there; the old file, whose job found no queue, went at once.
     let new = avatar_of(&user).await?.expect("the new picture is saved");
     assert_eq!(pictures(&disk).await?, [format!("avatars/{new}")]);
 
@@ -523,7 +523,7 @@ async fn an_old_file_that_cannot_be_deleted_leaves_the_new_picture_intact(app: A
     let user = User::factory().create().await?;
     upload(&app, &user, Attachment::from_data(png(300, 300)?, "alt.png")).await?;
     let old = avatar_of(&user).await?.expect("the first picture is saved");
-    // A folder where the old file was: deleting it fails, in the job and at once...
+    // A folder where the old file was: deleting it fails, in the job and at once.
     disk.delete(&format!("avatars/{old}")).await?;
     disk.put(&format!("avatars/{old}/inhalt"), b"x".to_vec()).await?;
 
@@ -606,7 +606,7 @@ async fn administrators_may_remove_a_picture_but_never_upload_one(app: Applicati
         .equals("user.avatar.url", url.as_str())
         .equals("user.avatar.remove", remove.as_str());
 
-    // There is no way to put a picture on someone else...
+    // There is no way to put a picture on someone else.
     app.post(&remove)
         .acting_as(&admin)
         .attach("avatar", Attachment::from_data(png(300, 300)?, "fremd.png"))
@@ -670,7 +670,7 @@ async fn pictures_larger_than_the_decoding_limit_are_refused(app: Application) -
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
 
-    // A few kilobytes of PNG may unpack to any size, so the limit is on the pixels, not the file...
+    // A few kilobytes of PNG may unpack to any size, so the limit is on the pixels, not the file.
     for (width, height) in [(4097, 1), (1, 4097)] {
         upload(&app, &user, Attachment::from_data(png(width, height)?, "bombe.png"))
             .await?
@@ -688,7 +688,7 @@ async fn pictures_that_would_need_too_much_memory_are_refused(app: Application) 
     let disk = storage::fake("local")?;
     let user = User::factory().create().await?;
 
-    // Within the limit on the sides, but 16-bit RGBA: decoded and copied once, just over 128 MiB...
+    // Within the limit on the sides, but 16-bit RGBA: decoded and copied once, just over 128 MiB.
     let mut deep = Vec::new();
     image::ImageBuffer::from_pixel(4096, 2049, image::Rgba([1000_u16, 2000, 3000, 65535]))
         .write_to(&mut Cursor::new(&mut deep), ImageFormat::Png)?;
@@ -708,7 +708,7 @@ async fn a_long_thin_picture_is_drawn_quickly(app: Application) -> laravel::Resu
     storage::fake("local")?;
     let user = User::factory().create().await?;
 
-    // Scaled to fill the square before it is cut, a strip of a few hundred bytes grows to millions of pixels...
+    // Scaled to fill the square before it is cut, a strip of a few hundred bytes grows to millions of pixels.
     for (width, height) in [(500, 1), (1, 500)] {
         let started = Instant::now();
         let response = upload(&app, &user, Attachment::from_data(png(width, height)?, "streifen.png")).await?;

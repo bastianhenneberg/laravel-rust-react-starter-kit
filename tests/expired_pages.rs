@@ -7,7 +7,7 @@ use laravel_rust_authentication::sessions;
 use laravel_rust_permissions::HasPermissions;
 
 // Without `Sec-Fetch-Site: same-origin`, as over plain HTTP or from an older browser, a form needs the session's CSRF
-// token, and a session that expired while the form was open no longer has it...
+// token, and a session that expired while the form was open no longer has it.
 #[laravel::test]
 async fn an_expired_inertia_form_goes_back_to_itself_with_a_toast(app: Application) -> laravel::Result<()> {
     let login = route!(sessions::create)?;
@@ -28,7 +28,7 @@ async fn an_expired_inertia_form_goes_back_to_itself_with_a_toast(app: Applicati
     Ok(())
 }
 
-// A manager may not touch an account that holds more than they do: that 403 stays the error page...
+// A manager may not touch an account that holds more than they do: that 403 stays the error page.
 #[laravel::test]
 async fn a_refusal_for_lack_of_permission_is_no_expired_page(app: Application) -> laravel::Result<()> {
     let manager = User::factory().create().await?;
@@ -51,7 +51,7 @@ async fn a_refusal_for_lack_of_permission_is_no_expired_page(app: Application) -
     Ok(())
 }
 
-// The check runs before the page knows its user, so the page speaks the browser's language...
+// The check runs before the page knows its user, so the page speaks the browser's language.
 #[laravel::test]
 async fn an_expired_plain_form_gets_a_page_in_the_visitors_language(app: Application) -> laravel::Result<()> {
     for (language, text) in [

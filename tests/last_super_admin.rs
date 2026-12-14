@@ -109,7 +109,7 @@ async fn a_super_admin_switches_off_another_through_the_form(app: Application) -
 }
 
 // The test application sends these over one connection, one after the other: they hold the outcome, and the tests
-// that the active super admins are locked before writing hold the order of two saves at once...
+// that the active super admins are locked before writing hold the order of two saves at once.
 #[laravel::test]
 async fn two_super_admins_switching_each_other_off_one_after_the_other_leave_one(
     app: Application,

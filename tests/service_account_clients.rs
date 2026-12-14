@@ -112,7 +112,7 @@ async fn guests_and_users_without_the_right_change_no_client(app: Application) -
     app.assert_database_has("oauth_clients", json!({ "id": client.id, "name": "Nightly" }))
         .await;
     assert_eq!(logged().await?, []);
-    // The secret it had still works: nobody gave it a new one...
+    // The secret it had still works: nobody gave it a new one.
     let first = Client::query()
         .first()
         .await?
@@ -130,14 +130,14 @@ async fn a_client_is_made_with_confirmed_access_and_its_secret_shown_once(app: A
     let store = route!(oauth_clients::store, &import)?;
     let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
 
-    // Without having confirmed her access, Olga makes none...
+    // Without having confirmed her access, Olga makes none.
     app.post(&store)
         .acting_as(&olga)
         .from(&page)
         .form([("name", "Nightly")])
         .await
         .assert_invalid_messages(&[("confirmation", "Bestätige zuerst dein Passwort.")]);
-    // ...nor one without a name, or with one too long or unprintable...
+    // ...nor one without a name, or with one too long or unprintable.
     for name in ["", &"x".repeat(101), "Nacht\u{7}"] {
         app.post(&store)
             .with_cookies_from(&sudo)
@@ -185,10 +185,10 @@ async fn a_client_is_made_with_confirmed_access_and_its_secret_shown_once(app: A
     )
     .await;
 
-    // The program gets its token with the secret, without a browser...
+    // The program gets its token with the secret, without a browser.
     token_with(&app, &client.client_id, secret).await.assert_ok();
 
-    // ...the page lists it, and the logs keep that Olga made it...
+    // ...the page lists it, and the logs keep that Olga made it.
     app.get(&page)
         .acting_as(&olga)
         .await
@@ -213,7 +213,7 @@ async fn a_client_is_made_with_confirmed_access_and_its_secret_shown_once(app: A
 async fn only_who_may_use_mcp_makes_a_client_or_a_secret(app: Application) -> laravel::Result<()> {
     let olga = administrator().await?;
     olga.revoke_permission(&USE_MCP).await?;
-    // An account holding nothing Olga lacks, which she may change...
+    // An account holding nothing Olga lacks, which she may change, so only her missing right stops her.
     let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
     let client = Client::acting_for(&import, "Nightly")?.await?.client;
     let page = route!(service_accounts::edit, &import)?;
@@ -228,7 +228,7 @@ async fn only_who_may_use_mcp_makes_a_client_or_a_secret(app: Application) -> la
         .satisfies("clients.clients.0.destroy", |href: String| {
             href.ends_with(&format!("/oauth-clients/{}", client.id))
         });
-    // ...asked before the input, so an empty name is refused for the right, not for being empty...
+    // ...asked before the input, so an empty name is refused for the right, not for being empty.
     app.post(route!(oauth_clients::store, &import)?)
         .with_cookies_from(&sudo)
         .acting_as(&olga)
@@ -264,7 +264,7 @@ async fn a_new_secret_ends_the_old_one_and_its_token(app: Application) -> larave
         .await
         .assert_invalid_messages(&[("confirmation", "Bestätige zuerst dein Passwort.")]);
     let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
-    // Another account's client isn't this page's, nor is one that isn't there...
+    // Another account's client isn't this page's, nor is one that isn't there.
     app.put(route!(oauth_client_secrets::update, &import, &theirs)?)
         .with_cookies_from(&sudo)
         .acting_as(&olga)
@@ -454,7 +454,7 @@ async fn a_token_lists_and_deletes_clients(app: Application) -> laravel::Result<
     );
     assert!(!described.to_string().contains("oauth_cs_"));
 
-    // The account comes before the input: one that isn't there is not found, one holding more is refused...
+    // The account comes before the input: one that isn't there is not found, one holding more is refused.
     let refused = mcp_call(
         &app,
         &token,
@@ -472,7 +472,7 @@ async fn a_token_lists_and_deletes_clients(app: Application) -> laravel::Result<
     .await;
     assert_eq!(refused["isError"], json!(true));
     assert_eq!(refused["structuredContent"]["errors"], json!(null), "{refused}");
-    // ...then the input, then the client, which must be the account's...
+    // ...then the input, then the client, which must be the account's.
     let invalid = mcp_call(
         &app,
         &token,
@@ -545,7 +545,7 @@ async fn no_tool_makes_a_client_and_without_the_right_none_deletes_one(app: Appl
     let import = account("Import").await?;
     let delete = |account: &ServiceAccount, client: &str| json!({ "service_account": account.id, "client": client });
 
-    // A token makes no client and no secret, or it could make itself a way in that outlives it...
+    // A token makes no client and no secret, or it could make itself a way in that outlives it.
     let tools = mcp(&app, &token, "tools/list", json!({})).await.json();
     let names: Vec<&str> = tools["result"]["tools"]
         .as_array()

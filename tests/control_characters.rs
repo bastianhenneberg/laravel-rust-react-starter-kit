@@ -44,7 +44,7 @@ async fn administrator(locale: &str) -> laravel::Result<User> {
     Ok(ada)
 }
 
-// A NUL in a name used to reach the database, which refused it with an error page or an internal error...
+// A NUL in a name used to reach the database, which refused it with an error page or an internal error.
 #[laravel::test]
 async fn names_with_control_characters_are_refused_on_the_pages(app: Application) -> laravel::Result<()> {
     let ada = administrator("de").await?;
@@ -69,7 +69,7 @@ async fn names_with_control_characters_are_refused_on_the_pages(app: Application
         .assert_invalid_messages(&[("name", "The name field can't contain control or invisible characters.")]);
     assert_eq!(User::find_or_fail(anna.id).await?.name, "Anna");
 
-    // Nor may a name turn around or hide in the list of an administrator, while the joiners some scripts need stay...
+    // Nor may a name turn around or hide in the list of an administrator, while the joiners some scripts need stay.
     for hidden in ["Anna\u{202E}nimdA", "An\u{200B}na", "Anna\u{2066}", "\u{FEFF}Anna"] {
         app.put(route!(profile::update)?)
             .acting_as(&anna)
@@ -156,7 +156,7 @@ async fn note_and_account_manager(locale: &str) -> laravel::Result<User> {
 }
 
 // A NUL in a note's text or an account's description used to reach the database, which refused it with an internal
-// error and an alarm mail to every super admin. Their lines, indents and joiners stay...
+// error and an alarm mail to every super admin. Their lines, indents and joiners stay.
 #[cfg(feature = "notes")]
 #[laravel::test]
 async fn a_notes_text_keeps_its_lines_but_no_control_characters(app: Application) -> laravel::Result<()> {
@@ -223,7 +223,7 @@ async fn texts_of_several_lines_keep_their_lines_but_no_control_characters(app: 
 }
 
 // A link with a NUL in its search ended in an internal error; now the list drops the search, as it does an unknown
-// filter of an old bookmark...
+// filter of an old bookmark.
 #[laravel::test]
 async fn a_search_with_control_characters_shows_the_whole_list(app: Application) -> laravel::Result<()> {
     let olga = note_and_account_manager("en").await?;

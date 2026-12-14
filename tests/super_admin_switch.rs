@@ -67,7 +67,7 @@ async fn a_super_admin_makes_someone_super_admin_and_takes_it_back(app: Applicat
     Ok(())
 }
 
-// Giving or taking access in the browser needs whoever does it to have confirmed who they are...
+// Giving or taking access in the browser needs whoever does it to have confirmed who they are.
 #[laravel::test]
 async fn switching_needs_the_operators_sudo(app: Application) -> laravel::Result<()> {
     let ada = User::factory().create().await?;
@@ -143,7 +143,7 @@ async fn nobody_switches_their_own_account_in_either_language(app: Application) 
         .await
         .assert_invalid_messages(&[("super_admin", "You cannot change your own super admin right.")]);
 
-    // A refused switch confirms nothing...
+    // A refused switch confirms nothing.
     app.delete(&switch)
         .acting_as(&operator)
         .from(&route!(users::edit, &operator)?)
@@ -228,7 +228,7 @@ async fn saving_a_super_admins_page_keeps_the_right(app: Application) -> laravel
 }
 
 // A token can't grant the super admin right: no MCP tool reaches the switch, and the action refuses a token too. A
-// token comes only with a real MCP call, so the call is where to look...
+// token comes only with a real MCP call, so the call is where to look.
 #[cfg(feature = "mcp")]
 #[laravel::test]
 async fn no_token_makes_a_super_admin(app: Application) -> laravel::Result<()> {

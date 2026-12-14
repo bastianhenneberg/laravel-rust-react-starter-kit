@@ -24,7 +24,7 @@ async fn manager() -> laravel::Result<User> {
 }
 
 // Access and passwords change only in the browser: a token changes the address and password of no existing account,
-// so a stolen one can't take its own over...
+// so a stolen one can't take its own over.
 #[laravel::test]
 async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Application) -> laravel::Result<()> {
     let ada = manager().await?;
@@ -47,7 +47,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
     assert_eq!(now.email, "ada@example.com");
     assert!(!laravel::hash::check("ein-neues-passwort", &now.password).await);
 
-    // ...nor anyone else's...
+    // ...nor anyone else's.
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
     let refused = mcp_call(
         &app,
@@ -64,7 +64,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
     assert_eq!(now.email, "bob@example.com");
     assert!(!laravel::hash::check("ein-neues-passwort", &now.password).await);
 
-    // ...and roles or permissions sent as null are sent all the same, which would take them all away...
+    // ...and roles or permissions sent as null are sent all the same, which would take them all away.
     let refused = mcp_call(
         &app,
         &token,
@@ -80,7 +80,7 @@ async fn a_token_changes_neither_password_nor_address_of_its_own_account(app: Ap
     Ok(())
 }
 
-// What only a super admin may do needs the ticked area `super_admin`...
+// What only a super admin may do needs the ticked area `super_admin`.
 #[laravel::test]
 async fn other_super_admins_need_the_super_admin_area(app: Application) -> laravel::Result<()> {
     let sam =
@@ -102,7 +102,7 @@ async fn other_super_admins_need_the_super_admin_area(app: Application) -> larav
     assert_eq!(refused["content"][0]["text"], json!("Nicht gefunden."));
     assert_eq!(User::find_or_fail(root.id).await?.email, "root@example.com");
 
-    // ...and outside the list, like for an administrator, Sam's own account included...
+    // ...and outside the list, like for an administrator, Sam's own account included.
     let listed = mcp_call(&app, &token, "users_list", json!({})).await;
     assert_eq!(listed["structuredContent"]["users"], json!([]));
 
@@ -110,7 +110,7 @@ async fn other_super_admins_need_the_super_admin_area(app: Application) -> larav
 }
 
 // A token gives people neither a password nor access, whatever it holds itself,
-// what it sends anyway is refused on its field, in the holder's language, and nothing changes...
+// what it sends anyway is refused on its field, in the holder's language, and nothing changes.
 #[laravel::test(app = app::testing::working)]
 async fn a_token_gives_people_neither_password_nor_access(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -138,7 +138,7 @@ async fn a_token_gives_people_neither_password_nor_access(app: Application) -> l
             json!({ "roles": [browser_only], "permissions": [browser_only] })
         );
 
-        // ...also to take access away, or for nothing at all...
+        // ...also to take access away, or for nothing at all.
         let changed = mcp_call(
             &app,
             &token,
@@ -162,7 +162,7 @@ async fn a_token_gives_people_neither_password_nor_access(app: Application) -> l
     Ok(())
 }
 
-// Without working email the person would never get in, so a token creates nobody...
+// Without working email the person would never get in, so a token creates nobody.
 #[laravel::test]
 async fn a_token_creates_nobody_without_working_email(app: Application) -> laravel::Result<()> {
     let mut ada = manager().await?;
@@ -198,7 +198,7 @@ async fn a_token_creates_nobody_without_working_email(app: Application) -> larav
 }
 
 // No token switches a super admin off or back on, not even a super admin's own; only a person
-// in the browser does. A service account doesn't even find them (`mcp_users`)...
+// in the browser does. A service account doesn't even find them (`mcp_users`).
 #[laravel::test]
 async fn no_token_switches_a_super_admin_on_or_off(app: Application) -> laravel::Result<()> {
     let root = create!(User::factory() { name: "Root", email: "root@example.com", is_super_admin: true }).await?;
@@ -240,7 +240,7 @@ async fn no_token_switches_a_super_admin_on_or_off(app: Application) -> laravel:
 }
 
 // A token switches people off, but switching one back on gives their access back, which only a
-// person in the browser does; that holds for a sign-up nobody confirmed too...
+// person in the browser does; that holds for a sign-up nobody confirmed too.
 #[laravel::test]
 async fn a_token_switches_people_off_but_not_back_on(app: Application) -> laravel::Result<()> {
     let mut ada = manager().await?;
@@ -291,7 +291,7 @@ async fn a_token_switches_people_off_but_not_back_on(app: Application) -> larave
 }
 
 // The super admin right itself changes only through the session's user: the action takes no service account, and no
-// token reaches its route...
+// token reaches its route.
 #[laravel::test]
 async fn no_token_reaches_the_super_admin_switch(app: Application) -> laravel::Result<()> {
     let root = create!(User::factory() { name: "Root", is_super_admin: true }).await?;
@@ -310,7 +310,7 @@ async fn no_token_reaches_the_super_admin_switch(app: Application) -> laravel::R
 }
 
 // A browser session is the browser only without a token beside it: a request that brings both, the session cookie of
-// someone signed in and a bearer token, doesn't count as made in the browser...
+// someone signed in and a bearer token, doesn't count as made in the browser.
 #[laravel::test(app = app::testing::working)]
 async fn a_bearer_token_beside_a_session_is_no_browser(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -343,7 +343,7 @@ async fn a_bearer_token_beside_a_session_is_no_browser(app: Application) -> lara
 
 // A token changes no password, so that a stolen one takes no account over. Setting the password of an account it
 // creates is the same door: whoever holds the token signs in with that password in the browser, where address and
-// password of every account below are open to them...
+// password of every account below are open to them.
 #[laravel::test]
 async fn a_token_sets_no_password_for_an_account_it_creates(app: Application) -> laravel::Result<()> {
     let ada =

@@ -14,7 +14,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_authentication::{Methods, TwoFactor};
 use laravel_rust_permissions::HasPermissions;
 
-// Guests get the same answer as for a path that doesn't exist, so they don't learn the area exists either...
+// Guests get the same answer as for a path that doesn't exist, so they don't learn the area exists either.
 #[laravel::test]
 async fn guests_find_no_super_admin_area_and_switch_nothing(app: Application) -> laravel::Result<()> {
     for path in [
@@ -63,7 +63,7 @@ async fn only_super_admins_reach_the_area(app: Application) -> laravel::Result<(
 }
 
 // The mail page says whether mail goes out, through which mailer and from which address, and where the test mail is
-// sent from: untested until a test mail went through...
+// sent from: untested until a test mail went through.
 #[laravel::test(app = app::testing::working)]
 async fn the_mail_page_says_whether_mail_goes_out_and_how(app: Application) -> laravel::Result<()> {
     let root = User::factory().super_admin().create().await?;
@@ -81,7 +81,7 @@ async fn the_mail_page_says_whether_mail_goes_out_and_how(app: Application) -> l
         .equals("mail.from", from.as_str())
         .equals("test_mail", route!(test_mail::store)?.as_str());
 
-    // ...and once a test mail went through, that it works...
+    // ...and once a test mail went through, that it works.
     MailStatus::passed_test().await?;
     app.get("/super-admin/mail")
         .acting_as(&root)
@@ -391,7 +391,7 @@ async fn only_a_super_admin_learns_who_is_super_admin(app: Application) -> larav
             .assert_dont_see("is_super_admin");
     }
 
-    // Their own pages carry it only where the badge shows, never in what every page shares...
+    // Their own pages carry it only where the badge shows, never in what every page shares.
     for page in [
         route!(profile::edit)?,
         route!(modules::index)?,
@@ -427,7 +427,7 @@ async fn managers_lose_their_second_factor_only_through_sudo_and_every_super_adm
     let mut opened = serde_json::to_value(app.scope(Methods::current).await?)?;
     opened["managers_need_second_factor"] = json!(false);
 
-    // Without sudo, and with the password alone, nothing changes...
+    // Without sudo, and with the password alone, nothing changes.
     app.put("/super-admin/authentication")
         .acting_as(&root)
         .json(opened.clone())
@@ -497,7 +497,7 @@ async fn the_second_factor_goes_off_only_through_sudo_and_never_while_managers_n
         .await
         .assert_status(423);
 
-    // The managers would have nowhere left to set up the factor they need, in either language...
+    // The managers would have nowhere left to set up the factor they need, in either language.
     for (who, said) in [
         (
             &root,

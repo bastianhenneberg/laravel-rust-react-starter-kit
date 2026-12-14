@@ -61,7 +61,7 @@ async fn mcp_role_created_empty_then_filled_is_refused(app: Application) -> lara
     let leer = Role::query().filter(Role::name.eq("Leer")).first_or_fail().await?;
     rita.assign_role(&leer).await?;
 
-    // A person holds it now, so it changes only in the browser, where Rita grants only what she holds...
+    // A person holds it now, so it changes only in the browser, where Rita grants only what she holds.
     let filled = mcp_call(
         &app,
         &token,
@@ -145,7 +145,7 @@ async fn uwe_swaps_his_role_for_a_bigger_one_in_one_step(app: Application) -> la
     uwe.assign_role(&small).await?;
     let token = mcp_token(&uwe, &[Area::Users], false).await?;
 
-    // A token gives people no access at all...
+    // A token gives people no access at all.
     let swapped = mcp_call(
         &app,
         &token,
@@ -161,7 +161,7 @@ async fn uwe_swaps_his_role_for_a_bigger_one_in_one_step(app: Application) -> la
     );
     assert!(!holds(&uwe, MANAGE_ROLES.name()).await?);
 
-    // ...and the page, with his password, only what he holds himself, to himself...
+    // ...and the page, with his password, only what he holds himself, to himself.
     app.put(format!("/administration/users/{}", uwe.id))
         .with_cookies_from(&common::with_sudo(&app, &uwe, "password").await)
         .acting_as(&uwe)
@@ -253,7 +253,7 @@ async fn nobody_changes_an_account_holding_more(app: Application) -> laravel::Re
     let seen = mcp_call(&app, &token, "users_get", json!({ "user": bob.id })).await;
     assert_eq!(seen["structuredContent"]["name"], json!("Bob"), "{seen}");
 
-    // The page shows the account, locked with the reason, and refuses every change...
+    // The page shows the account, locked with the reason, and refuses every change.
     app.get(route!(users::edit, &bob)?)
         .acting_as(&uwe)
         .await
@@ -270,7 +270,7 @@ async fn nobody_changes_an_account_holding_more(app: Application) -> laravel::Re
         .acting_as(&uwe)
         .await
         .assert_forbidden();
-    // Even after confirming who they are...
+    // Even after confirming who they are, it stays forbidden.
     let confirmed = common::with_sudo(&app, &uwe, "password").await;
     app.delete(format!("/administration/users/{}/two-factor", bob.id))
         .with_cookies_from(&confirmed)
@@ -293,7 +293,7 @@ async fn nobody_changes_an_account_holding_more(app: Application) -> laravel::Re
         .assert_forbidden();
     assert!(ApiToken::query().find(bobs.id).await?.is_some());
 
-    // A request built by hand hears the reason, in Uwe's language...
+    // A request built by hand hears the reason, in Uwe's language.
     for (locale, reason) in [
         ("de", HOLDS_BEYOND),
         (
@@ -328,7 +328,7 @@ async fn nobody_changes_an_account_holding_more(app: Application) -> laravel::Re
 #[laravel::test]
 async fn keeping_what_someone_has_needs_nothing_of_the_editor(app: Application) -> laravel::Result<()> {
     let uwe = uwe().await?;
-    // Uwe holds what the role grants, not the role itself...
+    // Uwe holds what the role grants, not the role itself.
     let team = create!(Role { name: "Team" }).await?;
     team.sync_permissions(&[USE_MCP]).await?;
     let carl = create!(User::factory() { name: "Carl", email: "carl@example.com" }).await?;
@@ -360,7 +360,7 @@ async fn keeping_what_someone_has_needs_nothing_of_the_editor(app: Application) 
 
 // Who gives a role checks what it grants under a shared lock on its row, in the transaction that gives it: a token
 // changing the role meanwhile waits for that lock (its own on the same row), and one that came first is read once it
-// commits. Checked only before the transaction, a role a token fills in between would be given unchecked...
+// commits. Checked only before the transaction, a role a token fills in between would be given unchecked.
 #[laravel::test(app = app::testing::working)]
 async fn giving_a_role_locks_it_before_checking_what_it_grants(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -442,7 +442,7 @@ async fn giving_a_role_locks_it_before_checking_what_it_grants(app: Application)
 
 /// In `statements`, the transaction locks the role, then reads what it grants, then gives it, with no commit between.
 /// The checks before the transaction only spare a refusal the password; the ones that count lock the role inside it
-/// and read it again after the lock...
+/// and read it again after the lock.
 fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giving: &str) {
     let after = |from: usize, found: &dyn Fn(&str) -> bool| {
         statements[from..]
@@ -476,7 +476,7 @@ fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giv
 }
 
 // Access beyond one's own is refused before the confirmation is asked for: even unconfirmed, the answer is about the
-// access...
+// access.
 #[laravel::test]
 async fn access_beyond_ones_own_is_refused_before_the_confirmation(app: Application) -> laravel::Result<()> {
     let uwe = uwe().await?;

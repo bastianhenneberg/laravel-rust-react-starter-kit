@@ -115,7 +115,7 @@ async fn administrators(app: Application) -> laravel::Result<()> {
     let sales = create!(Role { name: "Vertrieb" }).await?;
     let bob = User::factory().create().await?;
     bob.assign_role(&sales).await?;
-    // So the token list has a holder to name, and several tokens, which cost no more than one...
+    // So the token list has a holder to name, and several tokens, which cost no more than one.
     #[cfg(feature = "mcp")]
     for _ in 0..3 {
         mcp_token(&bob, &[Area::Profile], false).await?;
@@ -150,11 +150,11 @@ async fn administrators_of_mcp(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
     let bob = User::factory().create().await?;
     let robot = ServiceAccount::factory().create().await?;
-    // So the token list has a holder to name, and several tokens, which cost no more than one...
+    // So the token list has a holder to name, and several tokens, which cost no more than one.
     for _ in 0..3 {
         mcp_token(&bob, &[Area::Profile], false).await?;
     }
-    // So the log names who made a change in the browser, which asks whom to hide...
+    // So the log names who made a change in the browser, which asks whom to hide.
     laravel_rust_mcp_access::record_from_browser(&admin, &robot, "service_account_tokens_create", json!({})).await?;
 
     assert_budgets(

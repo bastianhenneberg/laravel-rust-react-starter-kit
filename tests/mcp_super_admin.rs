@@ -110,7 +110,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let token = whole(&sam).await?;
     let invalid = json!({ "module": 7, "enabled": "ja", "theme": "lila", "registration": "ja" });
 
-    // The modules are no records but a fixed list the schema names, so an unknown one is wrong input...
+    // The modules are no records but a fixed list the schema names, so an unknown one is wrong input.
     let refused = mcp_call(
         &app,
         &token,
@@ -123,7 +123,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
         json!({ "module": ["Die Angaben passen nicht zum Schema des Werkzeugs."] })
     );
 
-    // Without the super admin's right, no tool even reads the input...
+    // Without the super admin's right, no tool even reads the input.
     update!(sam { is_super_admin: false }).await?;
     for tool in TOOLS {
         mcp(
@@ -257,7 +257,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     ben.give_permission(&USE_MCP).await?;
     let bens = mcp_token(&ben, &[Area::Profile], true).await?;
 
-    // As the installation had them before the package, and nothing goes out without a tested mailer...
+    // The settings read as the installation had them before the package; nothing goes out without a tested mailer.
     let read = mcp_call(&app, &token, "authentication_get", json!({})).await;
     let settings = &read["structuredContent"]["settings"];
     assert_eq!(settings["password_reset"], json!(true));
@@ -284,7 +284,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
         LinkLifetime::minutes(5).expect("5 minutes")
     );
 
-    // What opens something needs the confirmed password of a person in the browser, which a token doesn't have...
+    // What opens something needs the confirmed password of a person in the browser, which a token doesn't have.
     for opening in [
         json!({ "registration": true }),
         json!({ "magic_link": "everyone" }),
@@ -299,7 +299,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     assert_eq!(Methods::current().await?, methods);
 
     // Switching resetting by mail off closes a way in, so a token may; switching it back on opens one, as the mailbox
-    // alone then opens an account without a second factor...
+    // alone then opens an account without a second factor.
     let closed = mcp_call(
         &app,
         &token,
@@ -318,7 +318,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     assert_eq!(read["structuredContent"]["settings"]["password_reset"], json!(false));
 
     // A second factor required of everyone holds for a token's holder too: without one, Ben's token stops, while Sam
-    // has his...
+    // has his.
     let required = mcp_call(
         &app,
         &token,
@@ -333,7 +333,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     mcp(&app, &bens, "tools/list", json!({})).await.assert_unauthorized();
     mcp(&app, &token, "tools/list", json!({})).await.assert_ok();
 
-    // ...and taking that back opens something, so the token can't...
+    // ...and taking that back opens something, so the token can't.
     let back = mcp_call(
         &app,
         &token,
@@ -511,7 +511,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
 
     // MCP's switch, token and holder, the other switches at once, whether the holder's second factor is on, then the
     // tool's own reads and writes; switching a module, the theme, the developer tools, the monitor or the sign-in
-    // settings also reads it first and writes the audit log's entry with it in one transaction...
+    // settings also reads it first and writes the audit log's entry with it in one transaction.
     assert_eq!(
         used,
         [

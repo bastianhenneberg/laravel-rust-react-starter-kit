@@ -130,7 +130,7 @@ async fn roles_and_permissions_read_as_on_the_role_pages(app: Application) -> la
         (json!(true), json!("Nicht gefunden."))
     );
     // MCP's switch, token, user, the other switches and the permissions, then the tool's own; the token's last use is
-    // noted at most once a minute...
+    // noted at most once a minute.
     assert!(listing <= 6, "roles_list: {listing} queries");
     assert!(reading <= 7, "roles_get: {reading} queries");
 
@@ -142,7 +142,7 @@ async fn a_role_is_created_changed_and_deleted(app: Application) -> laravel::Res
     let ada = manager("en").await?;
     let token = mcp_token(&ada, &[Area::Roles], false).await?;
 
-    // Nothing beyond what Ada holds herself, in her language...
+    // Nothing beyond what Ada holds herself, in her language.
     let refused = mcp_call(
         &app,
         &token,
@@ -208,7 +208,7 @@ async fn a_role_is_created_changed_and_deleted(app: Application) -> laravel::Res
     // for comparing the new name with the others for look-alikes (homoglyphs) under an advisory lock, so two roles
     // can't take look-alike names at the same moment; and MCP's switch and the other switches, read from the database
     // as in production; and whether the manager's second factor is on, and the audit log's entry, written in the same
-    // transaction...
+    // transaction.
     assert!(writing <= 22, "roles_update: {writing} queries");
 
     Ok(())
@@ -298,7 +298,7 @@ async fn changes_are_refused_as_on_the_role_pages(app: Application) -> laravel::
     Ok(())
 }
 
-// A service account holds roles too, and keeps what it works with as a person would...
+// A service account holds roles too, and keeps what it works with as a person would.
 #[laravel::test]
 async fn the_system_role_and_kept_permissions_stay(app: Application) -> laravel::Result<()> {
     let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
@@ -387,7 +387,7 @@ async fn a_token_learns_nothing_of_a_roles_holders_from_unreadable_input(app: Ap
 }
 
 // What a role grants is the access of the people holding it, and its name is what an
-// administrator goes by when giving it, so a token changes a role nobody holds, never one a person holds...
+// administrator goes by when giving it, so a token changes a role nobody holds, never one a person holds.
 #[laravel::test]
 async fn a_token_changes_no_role_people_hold(app: Application) -> laravel::Result<()> {
     let mut ada = manager("de").await?;
@@ -450,7 +450,7 @@ async fn a_token_changes_no_role_people_hold(app: Application) -> laravel::Resul
         names(&Role::find_or_fail(sales.id).await?.permissions().await?),
         ["administration.users"]
     );
-    // Left out, the permissions stay; null is no list and changes nothing; [] takes them all...
+    // Left out, the permissions stay; null is no list and changes nothing; [] takes them all.
     let renamed = mcp_call(
         &app,
         &token,
@@ -497,7 +497,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     let missing = Role::query().count().await? + 1000;
     let invalid = json!({ "role": missing, "name": "", "permissions": ["reports.export"] });
 
-    // A role that isn't there is not found before its new name is checked, so errors tell nothing about it...
+    // A role that isn't there is not found before its new name is checked, so errors tell nothing about it.
     for tool in ["roles_get", "roles_update", "roles_delete"] {
         let refused = mcp_call(&app, &token, tool, invalid.clone()).await;
         assert_eq!(
@@ -507,7 +507,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
         );
     }
 
-    // Without the right, no tool even reads the input...
+    // Without the right, no tool even reads the input.
     ada.revoke_permission(&MANAGE_ROLES).await?;
     for tool in [
         "roles_list",
@@ -537,7 +537,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
 // A role given to someone while a token changes it: both would pass the check, one after the other, and the person
 // would end up holding what the token put in. The test application sends requests one after the other over one
 // connection, so the test holds the mechanism: the role's row is locked before anyone holding it is looked for, in
-// the transaction that then writes the role. Giving the role checks that row for its foreign key, so it waits...
+// the transaction that then writes the role. Giving the role checks that row for its foreign key, so it waits.
 #[laravel::test]
 async fn a_token_locks_the_role_before_looking_for_its_holders(app: Application) -> laravel::Result<()> {
     let ada = manager("de").await?;

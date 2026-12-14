@@ -78,7 +78,7 @@ async fn other_public_files_are_left_to_revalidate(app: Application) -> laravel:
 }
 
 // A page opened before a deploy runs the assets of the build before: its next visit gets a 409, and Inertia loads the
-// page anew with the new assets...
+// page anew with the new assets.
 #[laravel::test]
 async fn a_visit_from_assets_of_an_earlier_build_reloads_the_page(app: Application) -> laravel::Result<()> {
     let login = route!(sessions::create)?;

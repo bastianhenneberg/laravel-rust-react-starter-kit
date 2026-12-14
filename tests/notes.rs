@@ -103,7 +103,7 @@ async fn role_manager() -> laravel::Result<User> {
     ada.give_permission(&MANAGE_ROLES).await?;
     #[cfg(feature = "mcp")]
     ada.give_permission(&USE_MCP).await?;
-    // Holding it, she could grant it, so only a missing module refuses it...
+    // Holding it, she could grant it, so only a missing module refuses it.
     ada.give_permission(&MANAGE_NOTES).await?;
     app::testing::with_second_factor(&ada).await?;
 

@@ -109,7 +109,7 @@ async fn a_token_reads_where_its_own_sign_in_stands(app: Application) -> laravel
     signed_in(&app, &bob).await?;
     second_factor_on(&anna).await?;
     let token = mcp_token(&anna, &[Area::Profile], true).await?;
-    // The first request stores the switches' defaults...
+    // The first request stores the switches' defaults, which the counted requests then only read.
     mcp_tools(&app, &token).await;
 
     let queries = count_queries();
@@ -129,7 +129,7 @@ async fn a_token_reads_where_its_own_sign_in_stands(app: Application) -> laravel
         status["structuredContent"]["devices"],
         json!({ "signed_in": 1, "remembered": 0 })
     );
-    // The secret of a setup never leaves the browser...
+    // The secret of a setup never leaves the browser.
     assert_eq!(status["structuredContent"]["two_factor"]["setup"], json!(null));
     // ...and a build without passkeys counts none.
     assert_eq!(
@@ -146,10 +146,10 @@ async fn a_token_reads_where_its_own_sign_in_stands(app: Application) -> laravel
             .is_some_and(|browser| browser.contains("Firefox")),
         "{devices}"
     );
-    // ...and the log is Anna's own...
+    // ...and the log is Anna's own.
     assert_eq!(kinds(&log), signed_in_once(&anna));
     // MCP's switch, the token and its last use, the account, the other switches and the permissions, then sessions
-    // and remembered browsers, the second factor and its codes, or the page of the log and its count...
+    // and remembered browsers, the second factor and its codes, or the page of the log and its count.
     assert!(reading_status <= 10, "security_status: {reading_status} queries");
     assert!(reading_devices <= 8, "devices_list: {reading_devices} queries");
     assert!(reading_log <= 8, "security_log_list: {reading_log} queries");
@@ -178,26 +178,26 @@ async fn user_managers_read_the_log_of_the_accounts_they_see(app: Application) -
     let roots = mcp_call(&app, &token, "security_log_all", json!({ "user": root.id, "page": 0 })).await;
 
     // The super admin's entries stay hidden from an administrator, and the account isn't found, before its
-    // wrong page is...
+    // wrong page is.
     assert_eq!(kinds(&everyone), signed_in_once(&bob));
     assert_eq!(kinds(&bobs), signed_in_once(&bob));
     assert_eq!(roots["content"][0]["text"], json!("Nicht gefunden."), "{roots}");
-    // One of them asks whether the manager's second factor is on...
+    // One of them asks whether the manager's second factor is on.
     assert!(reading <= 9, "security_log_all: {reading} queries");
 
-    // A super admin sees every entry...
+    // A super admin sees every entry.
     root.give_permission(&USE_MCP).await?;
     let sam = mcp_token(&root, &[Area::Users, Area::SuperAdmin], true).await?;
     let all = kinds(&mcp_call(&app, &sam, "security_log_all", json!({})).await);
     assert!(all.contains(&(root.id, "signed_in".to_owned())), "{all:?}");
-    // ...but only through a token that may act as one: without that area, the super admins stay hidden from them too...
+    // ...but only through a token that may act as one: without that area, the super admins stay hidden from them too.
     root.give_permission(&MANAGE_USERS).await?;
     let roots_users_only = mcp_token(&root, &[Area::Users], true).await?;
     let narrowed = kinds(&mcp_call(&app, &roots_users_only, "security_log_all", json!({})).await);
     assert!(!narrowed.iter().any(|(user, _)| *user == root.id), "{narrowed:?}");
     assert!(narrowed.contains(&(bob.id, "signed_in".to_owned())), "{narrowed:?}");
 
-    // ...and who acted on an account: an administrator sees that someone did, never which super admin...
+    // ...and who acted on an account: an administrator sees that someone did, never which super admin.
     let roots_token: i64 = db::table("api_tokens").max("id").await?.unwrap_or_default();
     acted_on(&bob, &root, Some(roots_token)).await?;
     acted_on(&bob, &ada, None).await?;
@@ -225,7 +225,7 @@ async fn user_managers_read_the_log_of_the_accounts_they_see(app: Application) -
         "{seen_by_root}"
     );
 
-    // ...and neither does the account's owner in their own log...
+    // ...and neither does the account's owner in their own log.
     let bobs_token = mcp_token(&bob, &[Area::Profile], true).await?;
     let own = mcp_call(&app, &bobs_token, "security_log_list", json!({})).await;
     assert_eq!(
@@ -248,7 +248,7 @@ async fn only_whoever_may_reads_the_sign_in_and_before_the_input(app: Applicatio
     let annas = mcp_token(&anna, &[Area::Profile], true).await?;
     let importers = mcp_token(&importer, &[Area::Users], true).await?;
 
-    // Without the users' right, nobody sees everyone's log; a service account has no sign-in of its own...
+    // Without the users' right, nobody sees everyone's log; a service account has no sign-in of its own.
     let listed = mcp_tools(&app, &annas).await;
     assert!(listed.contains(&"security_log_list".to_owned()), "{listed:?}");
     assert!(!listed.contains(&"security_log_all".to_owned()), "{listed:?}");
@@ -268,7 +268,7 @@ async fn only_whoever_may_reads_the_sign_in_and_before_the_input(app: Applicatio
 }
 
 // Switching a factor off, new recovery codes and ending sessions need a person with sudo in the browser: no tool does
-// any of it, not for the own account and not for anyone else's, whatever the token may...
+// any of it, not for the own account and not for anyone else's, whatever the token may.
 #[laravel::test]
 async fn no_mcp_tool_resets_a_factor(app: Application) -> laravel::Result<()> {
     let root = create!(User::factory() { name: "Root", email: "root@example.com", is_super_admin: true }).await?;
@@ -295,12 +295,12 @@ async fn no_mcp_tool_resets_a_factor(app: Application) -> laravel::Result<()> {
     let reaching: Vec<&String> = tools
         .iter()
         .filter(|tool| changing.iter().any(|word| tool.contains(word)))
-        // Reading the browsers and the passkeys, and naming a passkey, weaken nothing...
+        // Reading the browsers and the passkeys, and naming a passkey, weaken nothing.
         .filter(|tool| !matches!(tool.as_str(), "devices_list" | "passkeys_list" | "passkeys_rename"))
         .collect();
     assert!(reaching.is_empty(), "{reaching:?}");
 
-    // Fields a tool doesn't know change nothing either...
+    // Fields a tool doesn't know change nothing either.
     mcp_call(
         &app,
         &token,

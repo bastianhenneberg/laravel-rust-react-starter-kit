@@ -239,7 +239,7 @@ async fn a_new_password_disconnects_the_agents(app: Application) -> laravel::Res
         Ok::<_, laravel::Error>((answer.status() != 401, Grant::query().count().await?))
     };
 
-    // Changed in the profile...
+    // A password changed in the profile ends what the account connected through OAuth.
     let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
     assert_eq!(still_connected(&tokens).await?, (true, 1));
     app.put("/profile/password")
@@ -360,7 +360,7 @@ async fn the_agent_tools_check_the_right_before_the_input(app: Application) -> l
     let users_only = mcp_token(&ada, &[Area::Users], false).await?;
     let invalid = json!({ "agent": "x" });
 
-    // Without the profile's area, neither tool is there to read its input...
+    // Without the profile's area, neither tool is there to read its input.
     for tool in ["agents_list", "agents_disconnect"] {
         mcp(
             &app,

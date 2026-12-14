@@ -95,7 +95,7 @@ async fn a_token_keeps_only_a_hash_of_its_secret_and_is_shown_once(app: Applicat
     }));
     assert!(plain.starts_with(&format!("{}_{}_", app::TOKEN_PREFIX, token.id)));
     // Only a hash is kept, of the secret the shown token carries: it opens the account, and with one character
-    // of its secret changed it doesn't...
+    // of its secret changed it doesn't.
     let profile = mcp_call(&app, plain, "profile_get", json!({})).await;
     assert_eq!(profile["structuredContent"]["email"], json!(user.email), "{profile}");
     let prefix = format!("{}_{}_", app::TOKEN_PREFIX, token.id);
@@ -134,7 +134,7 @@ async fn a_token_keeps_only_a_hash_of_its_secret_and_is_shown_once(app: Applicat
     Ok(())
 }
 
-// Left out, a token would quietly be allowed to write; whoever asks for one says which it is...
+// Left out, a token would quietly be allowed to write; whoever asks for one says which it is.
 #[laravel::test]
 async fn a_token_says_whether_it_may_write(app: Application) -> laravel::Result<()> {
     let user = mcp_user().await?;
@@ -327,7 +327,7 @@ async fn a_token_needs_the_password_a_name_and_areas_its_owner_may_use(app: Appl
 
     // Six tries a minute issue a token, whatever their input.
     app.travel(61.seconds());
-    // Areas the owner can't use themselves, not even the super admin's, nor one this installation doesn't have...
+    // Areas the owner can't use themselves, not even the super admin's, nor one this installation doesn't have.
     for area in ["users", "super_admin", "nope"] {
         issue(
             &app,
@@ -470,7 +470,7 @@ async fn owners_revoke_their_own_tokens_and_nobody_elses(app: Application) -> la
 
 #[laravel::test]
 async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> laravel::Result<()> {
-    // As strong as the accounts it manages, which may use MCP...
+    // As strong as the accounts it manages, which may use MCP.
     let admin = mcp_user().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
@@ -492,14 +492,14 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
             url.ends_with(&format!("/administration/users/{}/mcp-tokens/{}", anna.id, annas.id))
         });
     let page_queries = queries.load(Ordering::SeqCst);
-    // One of them asks whether the manager's second factor is on...
+    // One of them asks whether the manager's second factor is on.
     assert!(page_queries <= 13, "{page_queries} queries");
 
     app.delete(route!(users::mcp_tokens::destroy, &anna, &annas)?)
         .acting_as(&anna)
         .await
         .assert_not_found();
-    // Bob's token, named under Anna's account...
+    // Bob's token, named under Anna's account, is not found either.
     app.delete(route!(users::mcp_tokens::destroy, &anna, &bobs)?)
         .acting_as(&admin)
         .await
@@ -547,7 +547,7 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
     let bob = mcp_user().await?;
     let tokens_of = async |user: &User| tokens_of(user).await.map(|tokens| tokens.len());
 
-    // Changed on the security page...
+    // A password changed on the security page ends the account's tokens.
     app::testing::mcp_token(&anna, &[Area::Profile], false).await?;
     app.put("/profile/password")
         .with_cookies_from(&common::with_sudo(&app, &anna, PASSWORD).await)
@@ -560,8 +560,8 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
         .assert_no_content();
     assert_eq!(tokens_of(&anna).await?, 0);
 
-    // ...and only hers: an administrator sets no password, so a save of the account, whatever it sends, leaves the
-    // tokens of everyone...
+    // ...and only hers: an administrator sets no password, so a save of the account, whatever it sends, leaves
+    // everyone's tokens alone.
     let admin = mcp_user().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
@@ -583,7 +583,7 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
     assert_eq!(tokens_of(&admin).await?, 1);
     assert_eq!(tokens_of(&bob).await?, 1);
 
-    // ...as does any other change...
+    // ...as does any other change.
     app.put(route!(users::update, &anna)?)
         .acting_as(&admin)
         .form([
@@ -657,7 +657,7 @@ async fn a_token_of_another_kind_of_holder_never_acts_as_the_user_with_the_same_
     let token = app::testing::mcp_token(&user, &[Area::Profile], false).await?;
     app::testing::mcp(&app, &token, "ping", json!({})).await.assert_ok();
 
-    // A service account with the same key as an account, from step 7 on...
+    // Now held by a service account that shares the user's key, the token must not act as the user.
     laravel::db::query!("UPDATE api_tokens SET holder_type = 'service'")
         .update()
         .await?;
@@ -677,7 +677,7 @@ fn stronger_hashing() -> Application {
 #[laravel::test(app = stronger_hashing)]
 async fn signing_in_rehashes_the_password_and_keeps_the_tokens(app: Application) -> laravel::Result<()> {
     let mut anna = mcp_user().await?;
-    // The same password, hashed with fewer rounds, as an older setting or a Laravel (PHP) application left it...
+    // The same password, hashed with fewer rounds, as an older setting or a Laravel (PHP) application left it.
     update!(anna {
         password: PasswordHash::from("$2y$04$ZIzfRd1VAjlZUJZY1hJEWOi7et4onnrP.W6gewCSi2XESYh3JWK6m")
     })
@@ -704,7 +704,7 @@ async fn signing_in_rehashes_the_password_and_keeps_the_tokens(app: Application)
 }
 
 // A name the list would show as something else, or not at all, is refused in the person's language, by the form's own
-// rule before the package's...
+// rule before the package's.
 #[laravel::test(app = app::testing::in_german)]
 async fn a_token_name_holds_no_invisible_characters(app: Application) -> laravel::Result<()> {
     let user = mcp_user().await?;

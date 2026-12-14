@@ -11,7 +11,7 @@ async fn guess(app: &Application, peer: [u8; 4], forwarded_for: &str) -> laravel
         .json(json!({ "email": "anna@example.com", "password": "falsch" }))
         .await;
 
-    // A wrong password names the field, a throttled try answers 429 with a message...
+    // A wrong password names the field, a throttled try answers 429 with a message.
     let body = response.json();
     Ok(body["errors"]["email"][0]
         .as_str()

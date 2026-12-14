@@ -125,7 +125,7 @@ async fn the_roles_and_permissions_an_account_is_given_are_written_down(app: App
     let ada = manager().await?;
     let sales = create!(Role { name: "Vertrieb" }).await?;
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
-    // A token can't give a user roles, only the browser can; it can a service account it creates...
+    // A token can't give a user roles, only the browser can; it can a service account it creates.
     let token = mcp_token(&ada, &[Area::ServiceAccounts], false).await?;
 
     app.put(route!(users::update, &bob)?)

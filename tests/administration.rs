@@ -148,7 +148,7 @@ async fn the_last_administrator_cannot_lock_themselves_out_through_a_role(app: A
     Ok(())
 }
 
-// Deleted in another tab or by someone else, the role's page leads back to the list instead of a dead end...
+// Deleted in another tab or by someone else, the role's page leads back to the list instead of a dead end.
 #[laravel::test]
 async fn a_role_that_is_gone_leads_back_to_the_list(app: Application) -> laravel::Result<()> {
     let admin = User::factory().create().await?;
@@ -168,7 +168,7 @@ async fn a_role_that_is_gone_leads_back_to_the_list(app: Application) -> laravel
         assert_eq!(flashed(&response, "toast"), Some(toast.clone()));
     }
 
-    // ...and a link opened anew still finds nothing there...
+    // ...and a link opened anew still finds nothing there.
     app.get(route!(roles::edit, &gone)?)
         .acting_as(&admin)
         .await

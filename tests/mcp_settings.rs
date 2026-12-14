@@ -108,7 +108,7 @@ async fn the_super_admin_switches_mcp_and_its_areas(app: Application) -> laravel
             json!({ "type": "success", "message": "mcp-access.settings.saved" }),
         );
 
-    // What stays on and what doesn't exist isn't kept...
+    // What stays on and what doesn't exist isn't kept.
     assert_eq!(
         serde_json::to_value(McpSettings::current().await?)?,
         json!({ "enabled": false, "areas": { "roles": "off", "users": "read_only" } })
@@ -225,7 +225,7 @@ async fn only_a_super_admin_token_reads_the_switches(app: Application) -> larave
         .save()
         .await?;
 
-    // Neither a token without the super admin's area nor anyone else's comes near them...
+    // Neither a token without the super admin's area nor anyone else's comes near them.
     for token in [&everyday, &admins] {
         app::testing::mcp(
             &app,
@@ -261,7 +261,7 @@ async fn a_call_without_a_valid_token_stores_no_switch_but_mcps_own(app: Applica
         .assert_unauthorized();
 
     // Whether MCP is on is asked before any token, so that switched off it is as missing as an unknown path; the
-    // sign-in settings are the migration's...
+    // sign-in settings are the migration's.
     let mut stored: Vec<String> = laravel::db::table("features").pluck("name").await?;
     stored.sort();
     assert_eq!(stored, ["authentication_methods", "mcp-access"]);

@@ -114,7 +114,7 @@ async fn settings_as_sent(app: &Application) -> laravel::Result<Value> {
 #[laravel::test(app = app::testing::working_in_german)]
 async fn the_sign_in_settings_are_written_down_from_the_page_and_through_mcp(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
-    // Owners and super admins are mailed, which is not what this is about...
+    // Owners and super admins are mailed, which is not what this is about.
     let _mail = mail::fake();
     let sam = super_admin().await?;
     let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
@@ -130,7 +130,7 @@ async fn the_sign_in_settings_are_written_down_from_the_page_and_through_mcp(app
         .json(opened.clone())
         .await
         .assert_no_content();
-    // The same again changes nothing, and writes nothing...
+    // The same again changes nothing, and writes nothing.
     app.put("/super-admin/authentication")
         .with_cookies_from(&sudo)
         .acting_as(&sam)
@@ -194,7 +194,7 @@ async fn a_refused_change_of_the_sign_in_settings_writes_nothing(app: Applicatio
     let mut invalid = settings_as_sent(&app).await?;
     invalid["magic_link_minutes"] = json!(99);
 
-    // Guests and accounts that aren't super admins find no such page...
+    // Guests and accounts that aren't super admins find no such page.
     app.put("/super-admin/authentication")
         .json(opened.clone())
         .await
@@ -226,7 +226,7 @@ async fn a_refused_change_of_the_sign_in_settings_writes_nothing(app: Applicatio
 async fn a_second_factor_reset_by_a_manager_or_the_console_is_written_down_on_the_account(
     app: Application,
 ) -> laravel::Result<()> {
-    // Owners and super admins are mailed, which is not what this is about...
+    // Owners and super admins are mailed, which is not what this is about.
     let _mail = mail::fake();
     let sam = super_admin().await?;
     let ada = manager().await?;
@@ -298,7 +298,7 @@ async fn a_refused_reset_writes_nothing(app: Application) -> laravel::Result<()>
         .json(json!({}))
         .await
         .assert_status(423);
-    // Carl has no second factor to reset...
+    // Carl has no second factor to reset.
     app.delete(format!("/administration/users/{}/two-factor", carl.id))
         .with_cookies_from(&common::with_sudo(&app, &ada, "password").await)
         .acting_as(&ada)
@@ -316,7 +316,7 @@ async fn a_refused_reset_writes_nothing(app: Application) -> laravel::Result<()>
 
 #[laravel::test(app = app::testing::with_sessions_in_german)]
 async fn sessions_ended_at_the_console_are_written_down(app: Application) -> laravel::Result<()> {
-    // A sign-in on a new device mails its owner, which is not what this is about...
+    // A sign-in on a new device mails its owner, which is not what this is about.
     let _mail = mail::fake();
     let sam = super_admin().await?;
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
@@ -372,7 +372,7 @@ async fn the_links_to_a_first_password_are_written_down_without_the_link(app: Ap
         .acting_as(&ada)
         .await
         .assert_redirect();
-    // One link in fifteen minutes...
+    // One link in fifteen minutes, so the next one waits until they have passed.
     app.travel(16.minutes());
     let sent = mcp_call(&app, &token, "users_password_link_send", json!({ "user": newcomer.id })).await;
     assert_ne!(sent["isError"], json!(true), "{sent}");
@@ -424,7 +424,7 @@ async fn the_links_to_a_first_password_are_written_down_without_the_link(app: Ap
 
 #[laravel::test(app = app::testing::with_sessions)]
 async fn ones_own_sign_in_is_not_written_down(app: Application) -> laravel::Result<()> {
-    // Owners and super admins are mailed, which is not what this is about...
+    // Owners and super admins are mailed, which is not what this is about.
     let _mail = mail::fake();
     let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
     with_second_factor(&bob).await?;
@@ -461,7 +461,7 @@ async fn ones_own_sign_in_is_not_written_down(app: Application) -> laravel::Resu
 #[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn the_entries_read_in_each_readers_language(app: Application) -> laravel::Result<()> {
-    // Owners and super admins are mailed, which is not what this is about...
+    // Owners and super admins are mailed, which is not what this is about.
     let _mail = mail::fake();
     let sam = super_admin().await?;
     let token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;

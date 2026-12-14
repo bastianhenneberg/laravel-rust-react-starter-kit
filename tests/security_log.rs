@@ -46,7 +46,7 @@ async fn an_administrator_doesnt_see_the_super_admins_in_everyones_log(app: Appl
     let _mail = laravel::mail::fake();
     let (root, mia) = root_and_mia().await?;
 
-    // The page lists Mia's entry, without who reset her factor, and names no super admin...
+    // The page lists Mia's entry, without who reset her factor, and names no super admin.
     let page = app.get("/administration/security-log").acting_as(&mia).await;
     page.assert_inertia()
         .component("vendor/authentication/admin/SecurityLog")
@@ -56,13 +56,13 @@ async fn an_administrator_doesnt_see_the_super_admins_in_everyones_log(app: Appl
     page.assert_dont_see("geheim-root@example.com")
         .assert_dont_see("203.0.113.9");
 
-    // ...the super admin's own entries aren't found...
+    // ...the super admin's own entries aren't found.
     app.get(format!("/administration/security-log?user={}", root.id))
         .acting_as(&mia)
         .await
         .assert_not_found();
 
-    // ...as little as an account that doesn't exist, so trying keys tells nothing...
+    // ...as little as an account that doesn't exist, so trying keys tells nothing.
     app.get("/administration/security-log?user=999999")
         .acting_as(&mia)
         .await

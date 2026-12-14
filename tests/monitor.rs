@@ -126,14 +126,14 @@ async fn only_super_admins_find_the_monitor(app: Application) -> laravel::Result
     let overview = route!(http::overview::<User>)?;
     let resolution = route!(http::resolve::<User>, group)?;
 
-    // The super admin's area answers a guest as if it weren't there, as everyone else...
+    // The super admin's area answers a guest as if it weren't there, as everyone else.
     app.get(&overview).await.assert_not_found();
     let ada = administrator().await?;
     app.get(&overview).acting_as(&ada).await.assert_not_found();
     app.post(&resolution).acting_as(&ada).await.assert_not_found();
     assert_eq!(state(group).await?, IssueState::Open);
 
-    // Switched off, the monitor is gone for the super admin too, and its errors stay...
+    // Switched off, the monitor is gone for the super admin too, and its errors stay.
     let sam = super_admin().await?;
     app.get(&overview).acting_as(&sam).await.assert_not_found();
     app.post(&resolution).acting_as(&sam).await.assert_not_found();
@@ -232,7 +232,7 @@ async fn the_super_admin_switches_the_recording(app: Application) -> laravel::Re
         flashed(&off, "toast"),
         Some(json!({ "type": "success", "message": "app.super_admin.monitoring.off" }))
     );
-    // The test remembers the switch as it read it first; a request reads it as stored...
+    // The test remembers the switch as it read it first; a request reads it as stored.
     app.get(route!(modules::index)?)
         .acting_as(&sam)
         .await
@@ -252,7 +252,7 @@ async fn only_a_super_admins_ticked_token_sees_the_monitor(app: Application) -> 
     let ada = administrator().await?;
     let admins = mcp_token(&ada, &[Area::Profile, Area::Users], false).await?;
 
-    // Switched off, only the switch is there...
+    // Switched off, only the switch is there.
     let seen = mcp_tools(&app, &ticked).await;
     assert!(seen.iter().all(|tool| !tool.starts_with("monitor_")), "{seen:?}");
     assert!(seen.iter().any(|tool| tool == "monitoring_switch"), "{seen:?}");
@@ -284,7 +284,7 @@ async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Res
     let robots = mcp_token(&robot, &[Area::SuperAdmin], false).await?;
     let invalid = json!({ "id": "x", "period": "jahr", "recording": "ja", "page": 0 });
 
-    // A service account reaches the area, but the monitor names a person who resolved a group, so it finds nothing...
+    // A service account reaches the area, but the monitor names a person who resolved a group, so it finds nothing.
     for tool in READING
         .iter()
         .chain(&WRITING)
@@ -299,7 +299,7 @@ async fn the_right_is_checked_before_the_input(app: Application) -> laravel::Res
         );
     }
 
-    // Without the super admin's right, no tool even reads the input...
+    // Without the super admin's right, no tool even reads the input.
     update!(sam { is_super_admin: false }).await?;
     for tool in READING.iter().chain(&WRITING) {
         mcp(

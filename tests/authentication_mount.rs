@@ -30,7 +30,7 @@ fn with_a_way_around() -> Application {
 }
 
 // A session signed in past the package has no second factor behind it: the package's check in the `web` group ends
-// it on the application's own pages too...
+// it on the application's own pages too.
 #[laravel::test(app = with_a_way_around)]
 async fn an_app_route_is_guarded_by_the_marker(app: Application) -> laravel::Result<()> {
     let _mail = mail::fake();
@@ -59,7 +59,7 @@ async fn an_app_route_is_guarded_by_the_marker(app: Application) -> laravel::Res
 }
 
 // ASVS 8.2.1: the package's pages that show a secret once (the setup's secret, recovery codes, a link's token in the
-// fragment) carry the application's `no-store`, for guests and for the signed in alike...
+// fragment) carry the application's `no-store`, for guests and for the signed in alike.
 #[laravel::test]
 async fn pages_with_secrets_are_no_store(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "ada@example.com", password: "ein-langes-passwort" }).await?;

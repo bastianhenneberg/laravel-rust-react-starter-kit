@@ -179,7 +179,7 @@ async fn the_pages_keep_the_search_and_the_sorting(app: Application) -> laravel:
     Ok(())
 }
 
-// Accounts of the same name keep one order, the id's, so none of them moves to another page between two visits...
+// Accounts of the same name keep one order, the id's, so none of them moves to another page between two visits.
 #[laravel::test]
 async fn accounts_of_the_same_name_keep_their_order(app: Application) -> laravel::Result<()> {
     let admin = create!(User::factory() { name: "Mia Admin", email: "mia@example.com" }).await?;
@@ -219,7 +219,7 @@ async fn the_list_costs_the_same_queries_for_one_user_or_a_full_page(app: Applic
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
-    // The first visit stores the default of each switch...
+    // The first visit stores the default of each switch, which the counted visits then only read.
     app.get(route!(users::index)?).acting_as(&admin).await.assert_ok();
     let queries = app::testing::count_queries();
 
@@ -234,7 +234,7 @@ async fn the_list_costs_the_same_queries_for_one_user_or_a_full_page(app: Applic
     queries.store(0, Ordering::SeqCst);
     app.get(route!(users::index)?).acting_as(&admin).await.assert_ok();
     let full = queries.swap(0, Ordering::SeqCst);
-    // Narrowed by a search, a status and a role, the list asks no more of the database...
+    // Narrowed by a search, a status and a role, the list asks no more of the database.
     app.get(format!(
         "{}?search=%40&status=active&role={}&sort=email",
         route!(users::index)?,
@@ -268,7 +268,7 @@ async fn a_user_is_created_with_roles_and_extra_permissions(app: Application) ->
     MailStatus::passed_test().await?;
     let mail = mail::fake();
     let sales = create!(Role { name: "Vertrieb" }).await?;
-    // What the account gets, its creator holds...
+    // What the account gets, its creator holds.
     let admin = administrator().await?;
     admin.give_permission(&MANAGE_ROLES).await?;
 
@@ -295,7 +295,7 @@ async fn a_user_is_created_with_roles_and_extra_permissions(app: Application) ->
     assert_eq!(ada.roles().await?.len(), 1);
     assert!(ada.has_permission(&MANAGE_ROLES).await?);
     assert!(ada.is_active);
-    // Its owner chooses the password through the link, which confirms the address...
+    // Its owner chooses the password through the link, which confirms the address.
     assert!(ada.email_verified_at.is_none());
     mail.assert_queued_where::<SetPassword>(|queued| queued.has_to("ada@example.com"));
 
@@ -303,7 +303,7 @@ async fn a_user_is_created_with_roles_and_extra_permissions(app: Application) ->
 }
 
 // A new account speaks its creator's language until its owner chooses one: the mail with the link to its password,
-// and every mail of the sign-in after it...
+// and every mail of the sign-in after it.
 #[laravel::test(app = app::testing::working_in_german)]
 async fn a_new_account_speaks_its_creators_language_until_it_chooses_one(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -346,11 +346,11 @@ async fn a_new_account_speaks_its_creators_language_until_it_chooses_one(app: Ap
         assert_eq!(links[0].subject(), subject, "{locale}");
     }
 
-    // An account that never said, from before or from elsewhere, speaks the installation's language, not English...
+    // An account that never said, from before or from elsewhere, speaks the installation's language, not English.
     let silent = create!(User::factory() { locale: None::<StoredLocale> }).await?;
     assert_eq!(silent.mail_locale, None);
     assert_eq!(AuthenticationUser::mail_locale(&silent), AuthenticationLocale::German);
-    // ...also when an English browser asks for its reset link...
+    // ...also when an English browser asks for its reset link.
     app.post("/forgot-password")
         .header("accept-language", "en")
         .json(json!({ "email": silent.email }))
@@ -362,7 +362,7 @@ async fn a_new_account_speaks_its_creators_language_until_it_chooses_one(app: Ap
 }
 
 // The owner chooses the password through the link, so without working mail nobody creates an account in the
-// browser either...
+// browser either.
 #[laravel::test(app = app::testing::working_in_german)]
 async fn a_new_account_needs_working_email(app: Application) -> laravel::Result<()> {
     let mail = mail::fake();
@@ -386,7 +386,7 @@ async fn a_new_account_needs_working_email(app: Application) -> laravel::Result<
 }
 
 // No administrator sets someone else's password, a new account's owner chooses it through the
-// link. A password the form sends anyway goes nowhere...
+// link. A password the form sends anyway goes nowhere.
 #[laravel::test(app = app::testing::with_sessions)]
 async fn no_administrator_sets_a_password(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
@@ -434,7 +434,7 @@ async fn no_administrator_sets_a_password(app: Application) -> laravel::Result<(
 }
 
 // Giving or taking access in the browser needs whoever does it to have confirmed who they are,
-// so a stranger at an open screen hands out none; the rest of the form needs nothing...
+// so a stranger at an open screen hands out none; the rest of the form needs nothing.
 #[laravel::test]
 async fn access_changes_need_the_administrators_sudo(app: Application) -> laravel::Result<()> {
     let admin = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;
@@ -447,7 +447,7 @@ async fn access_changes_need_the_administrators_sudo(app: Application) -> larave
     let sales_id = sales.id.to_string();
     let message = "Bestätige zuerst dein Passwort.";
 
-    // A new account gets the link to its first password, with or without access...
+    // A new account gets the link to its first password, with or without access.
     for permissions in [vec![MANAGE_ROLES.name()], vec![]] {
         app.post(route!(users::store)?)
             .acting_as(&admin)
@@ -455,7 +455,7 @@ async fn access_changes_need_the_administrators_sudo(app: Application) -> larave
             .await
             .assert_invalid_messages(&[("confirmation", message)]);
     }
-    // Taking access counts as giving it, as the form sends what is ticked...
+    // Taking access counts as giving it, as the form sends what is ticked.
     for (roles, permissions) in [
         (json!([]), json!([])),
         (json!([sales.id]), json!([MANAGE_ROLES.name()])),
@@ -520,7 +520,7 @@ async fn a_stolen_session_moves_no_account_to_another_mailbox(app: Application) 
         .json(json!({ "name": "Bob", "email": "attacker@evil.test" }))
         .await
         .assert_invalid_messages(&[("confirmation", "Bestätige zuerst dein Passwort.")]);
-    // The reset goes to the address the account still has; links go out after the answer, in the order asked...
+    // The reset goes to the address the account still has; links go out after the answer, in the order asked.
     for email in ["attacker@evil.test", "bob@example.com"] {
         app.post("/forgot-password")
             .json(json!({ "email": email }))
@@ -724,7 +724,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
         .await
         .assert_invalid_messages(&[("email", "Ein anderes Konto nutzt diese E-Mail-Adresse schon.")]);
 
-    // Typed with capitals, it's still the other's address, and keeping your own isn't taking one...
+    // Typed with capitals, it's still the other's address, and keeping your own isn't taking one.
     let shouting = other.email.to_uppercase();
     app.put(route!(users::update, &admin)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
@@ -748,7 +748,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
         .assert_redirect();
     assert_eq!(User::find_or_fail(admin.id).await?.email, admin.email);
 
-    // Reported under the list, where the form shows it, and not as roles.0...
+    // Reported under the list, where the form shows it, and not as roles.0.
     app.post(route!(users::store)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -894,7 +894,7 @@ async fn wrong_input_creates_nobody_and_is_explained_in_both_languages(app: Appl
     Ok(())
 }
 
-// The owner's password and sessions are the owner's: saving the account leaves both, whatever the request sends...
+// The owner's password and sessions are the owner's: saving the account leaves both, whatever the request sends.
 #[laravel::test]
 async fn saving_an_account_leaves_its_password_and_sessions(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "bob@example.com", password: "das-alte-passwort" }).await?;
@@ -912,7 +912,7 @@ async fn saving_an_account_leaves_its_password_and_sessions(app: Application) ->
         .await
         .assert_ok();
 
-    // The checkbox of the form sends "1" while ticked...
+    // The checkbox of the form sends "1" while ticked.
     app.put(route!(users::update, &bob)?)
         .acting_as(&administrator().await?)
         .form([
@@ -988,7 +988,7 @@ async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> l
         .await
         .assert_not_found();
 
-    // Wrong input must not give away that the account exists either...
+    // Wrong input must not give away that the account exists either.
     app.put(route!(users::update, &operator)?)
         .acting_as(&admin)
         .form([("name", ""), ("email", "kaputt")])
@@ -1001,7 +1001,7 @@ async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> l
     )
     .await;
 
-    // Whoever runs the installation sees and edits everyone, without the permission of their own...
+    // Whoever runs the installation sees and edits everyone, without the permission of their own.
     app.get(route!(users::index)?)
         .acting_as(&operator)
         .await
@@ -1084,7 +1084,7 @@ async fn nobody_takes_the_user_management_from_themselves(app: Application) -> l
         .await
         .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst nehmen.")]);
 
-    // Nothing of the request is kept, not even the new name...
+    // Nothing of the request is kept, not even the new name.
     app.assert_database_has("users", json!({ "id": admin.id, "name": admin.name }))
         .await;
     assert_eq!(admin.roles().await?.len(), 1);
@@ -1098,7 +1098,7 @@ async fn nobody_takes_the_user_management_from_themselves(app: Application) -> l
         .await
         .assert_invalid_messages(&[("permissions", "You cannot take this permission from yourself.")]);
 
-    // Holding it directly instead of through the role is fine...
+    // Holding it directly instead of through the role is fine.
     app.put(route!(users::update, &admin)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -1148,7 +1148,7 @@ async fn nobody_takes_the_role_management_from_themselves(app: Application) -> l
     Ok(())
 }
 
-// Whoever oversees MCP keeps that too: without it, nobody might see or end tokens any more...
+// Whoever oversees MCP keeps that too: without it, nobody might see or end tokens any more.
 #[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::in_german)]
 async fn nobody_takes_the_mcp_management_from_themselves(app: Application) -> laravel::Result<()> {
@@ -1223,7 +1223,7 @@ async fn a_deactivated_account_is_signed_out_on_its_next_request(app: Applicatio
     let signed_out = app.get(route!(profile::edit)?).with_cookies_from(&bobs_browser).await;
     signed_out.assert_redirect_to(route!(sessions::create)?);
 
-    // ...and the login says why...
+    // ...and the login says why.
     app.get(route!(sessions::create)?)
         .with_cookies_from(&signed_out)
         .await
@@ -1287,7 +1287,7 @@ async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Ap
     app::testing::with_fixture().await?;
     let administrators = app::testing::administrator_role().await?;
     let ada = User::factory().create().await?;
-    // Only who holds everything hands out the role that brings everything...
+    // Only who holds everything hands out the role that brings everything.
     let root = create!(User::factory() { is_super_admin: true }).await?;
     app::testing::with_second_factor(&root).await?;
 
@@ -1305,7 +1305,7 @@ async fn the_administrator_role_brings_every_permission_to_the_user_form(app: Ap
 
     assert!(ada.has_all_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?);
 
-    // Managing others now, she sets up her second factor first, on a page that opens for her...
+    // Managing others now, she sets up her second factor first, on a page that opens for her.
     app.get(route!(users::edit, &ada)?)
         .acting_as(&ada)
         .await
@@ -1371,7 +1371,7 @@ async fn nobody_grants_more_than_they_hold_on_the_page(app: Application) -> lara
     let sales = create!(Role { name: "Vertrieb" }).await?;
     sales.grant(&MANAGE_USERS).await?;
 
-    // Not to themselves, through a role that brings everything...
+    // Not to themselves, through a role that brings everything.
     app.put(route!(users::update, &admin)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -1386,7 +1386,7 @@ async fn nobody_grants_more_than_they_hold_on_the_page(app: Application) -> lara
         .assert_invalid_messages(&[("roles", "Du kannst nur vergeben, was du selbst hast.")]);
     assert!(admin.roles().await?.is_empty());
 
-    // ...nor to a new account, directly...
+    // ...nor to a new account, directly.
     app.post(route!(users::store)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -1401,7 +1401,7 @@ async fn nobody_grants_more_than_they_hold_on_the_page(app: Application) -> lara
     app.assert_database_missing("users", json!({ "email": "eve@example.com" }))
         .await;
 
-    // What they hold themselves, they may hand on...
+    // What they hold themselves, they may hand on.
     app.post(route!(users::store)?)
         .with_cookies_from(&common::with_sudo(&app, &admin, "password").await)
         .acting_as(&admin)
@@ -1444,7 +1444,7 @@ async fn an_address_taken_at_the_same_moment_is_a_field_error(app: Application) 
     })
     .await?;
 
-    // One account, and every other save sent back to the form, never an error page...
+    // One account, and every other save sent back to the form, never an error page.
     assert_eq!(
         User::query().filter(User::email.eq("eve@example.com")).count().await?,
         1
@@ -1529,7 +1529,7 @@ async fn a_change_without_the_lists_leaves_roles_and_permissions(app: Applicatio
     assert_eq!(bob.roles().await?.len(), 1);
     assert_eq!(names(&bob.direct_permissions().await?), [MANAGE_ROLES.name()]);
 
-    // Your own name, without a word about what you hold, takes nothing from you either...
+    // Your own name, without a word about what you hold, takes nothing from you either.
     app.put(route!(users::update, &admin)?)
         .acting_as(&admin)
         .json(json!({ "name": "Ada", "email": admin.email }))
@@ -1552,7 +1552,7 @@ async fn a_change_without_the_lists_leaves_roles_and_permissions(app: Applicatio
 
 // A user manager still learns that an address is taken, by a super admin hidden from them too: an answer that hid it
 // would claim a save that didn't happen. Running into a hidden account is written down for the super admins, and after
-// ten taken addresses in an hour the manager checks no further one...
+// ten taken addresses in an hour the manager checks no further one.
 #[laravel::test(app = app::testing::in_german)]
 async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
@@ -1597,7 +1597,7 @@ async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: A
             .assert_invalid(&["email"]);
     }
     // With none of the ten left, a free address fails as a taken one does, so it tells nothing either; one more comes
-    // back every six minutes...
+    // back every six minutes.
     app.post(route!(users::store)?)
         .acting_as(&admin)
         .form([("name", "Neu"), ("email", "frei@example.com")])
@@ -1616,7 +1616,7 @@ async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: A
         .await;
     assert_eq!(tried().await?, 2);
 
-    // Another manager has ten of their own...
+    // Another manager has ten of their own.
     let other = administrator().await?;
     app.post(route!(users::store)?)
         .acting_as(&other)
@@ -1652,7 +1652,7 @@ async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> 
 #[laravel::test(app = app::testing::in_german)]
 async fn waiting_too_long_for_ones_own_checks_reads_as_throttled(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
-    // Another request of the same administrator is checking, and goes on checking...
+    // Another request of the same administrator is checking, and goes on checking.
     let checking = laravel::cache::lock(
         &format!("taken-addresses:user_roles:{}:checking", admin.id),
         1.minutes(),

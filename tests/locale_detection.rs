@@ -413,7 +413,7 @@ async fn without_a_list_the_default_needs_no_folder(app: Application) -> laravel
     Ok(())
 }
 
-// A JSON client that has to wait reads why in its language, as a browser does on the form...
+// A JSON client that has to wait reads why in its language, as a browser does on the form.
 #[laravel::test]
 async fn a_client_that_has_to_wait_reads_why_in_its_language(app: Application) -> laravel::Result<()> {
     create!(User::factory() { email: "anna@example.com" }).await?;

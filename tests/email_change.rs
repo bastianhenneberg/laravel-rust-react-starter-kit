@@ -73,7 +73,7 @@ async fn guests_change_nothing_and_a_link_brings_them_back_after_signing_in(app:
     let opened = app.get(&url).await;
     opened.assert_redirect_to(route!(sessions::create)?);
 
-    // Signing in with the address still in use leads back to the link...
+    // Signing in with the address still in use leads back to the link.
     app.post(route!(sessions::store::<User>)?)
         .with_cookies_from(&opened)
         .form([("email", "anna@example.com"), ("password", PASSWORD)])
@@ -128,7 +128,7 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
             && text.contains("verwirf die Änderung im Profil und ändere dein Passwort")
     }));
 
-    // Until the link is confirmed, the old address signs in...
+    // Until the link is confirmed, the old address signs in.
     app.post(route!(sessions::store::<User>)?)
         .form([("email", "neu@example.com"), ("password", PASSWORD)])
         .await
@@ -154,7 +154,7 @@ async fn changing_the_address_needs_sudo(app: Application) -> laravel::Result<()
     let anna = anna().await?;
     create!(User::factory() { email: "vergeben@example.com" }).await?;
 
-    // Without it, nothing tells whether the address is taken...
+    // Without it, nothing tells whether the address is taken.
     for address in ["neu@example.com", "vergeben@example.com"] {
         ask(&app, &anna, address, None)
             .await
@@ -211,7 +211,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
     verification_on().await?;
     let mail = mail::fake();
     let anna = anna().await?;
-    // A reset link the old address got before the move...
+    // A reset link the old address got before the move, to try once the address has moved.
     app.post("/forgot-password")
         .json(json!({ "email": "anna@example.com" }))
         .await
@@ -223,7 +223,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
     let url = link(&mail).expect("a link");
     let anna = fresh(&anna).await?;
 
-    // Opening it shows what it does and changes nothing, as a mail scanner may open it...
+    // Opening it shows what it does and changes nothing, as a mail scanner may open it.
     app.get(&url)
         .acting_as(&anna)
         .await
@@ -251,7 +251,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         .assert_inertia()
         .component("profile/EmailLinkInvalid");
 
-    // The move is a query, which fires no model event: it writes its entry itself, once...
+    // The move is a query, which fires no model event: it writes its entry itself, once.
     let root = User::factory().super_admin().create().await?;
     let entries = audit_trail(&root, "user", anna.id).await?;
     let confirmed = &entries[0];
@@ -320,7 +320,7 @@ async fn only_the_newest_untouched_link_of_the_same_account_works(app: Applicati
     app.put(&first).acting_as(&anna).await.assert_invalid(&["email"]);
     app.put(&tampered).acting_as(&anna).await.assert_redirect_to(&tampered);
 
-    // Another account signed in can't use it...
+    // Another account signed in can't use it.
     app.get(&second)
         .acting_as(&bob)
         .await
@@ -334,7 +334,7 @@ async fn only_the_newest_untouched_link_of_the_same_account_works(app: Applicati
         .await
         .assert_inertia()
         .component("profile/EmailLinkInvalid");
-    // Expired while its page stood open, the click lands on the page that says so...
+    // Expired while its page stood open, the click lands on the page that says so.
     app.put(&second)
         .acting_as(&anna)
         .follow_redirects()
@@ -396,7 +396,7 @@ async fn the_link_goes_again_and_the_change_can_be_discarded(app: Application) -
         .assert_redirect();
     let anna = fresh(&anna).await?;
 
-    // Right after asking, a second email waits a minute...
+    // Right after asking, a second email waits a minute.
     app.post(route!(pending_email::store)?)
         .acting_as(&anna)
         .await
@@ -447,7 +447,7 @@ async fn an_address_the_administrator_sets_ends_the_wait(app: Application) -> la
         .assert_redirect();
     let url = link(&mail).expect("a link");
 
-    // Saving without a new address leaves the wait alone...
+    // Saving without a new address leaves the wait alone.
     app.put(route!(users::update, &anna)?)
         .acting_as(&admin)
         .form([("name", "Anna"), ("email", "anna@example.com"), ("is_active", "1")])
@@ -505,7 +505,7 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     verification_on().await?;
     let mail = mail::fake();
     let anna = anna().await?;
-    // The first request stores the defaults of switches nobody saved yet, which production did long ago...
+    // The first request stores the defaults of switches nobody saved yet, which production did long ago.
     app.get(route!(profile::edit)?).acting_as(&anna).await.assert_ok();
     let browser = common::with_sudo(&app, &anna, PASSWORD).await;
     let queries = app::testing::count_queries();
@@ -526,7 +526,7 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     let confirmed = queries.load(Ordering::SeqCst);
 
     assert!(asked <= 8, "ask took {asked} queries");
-    // One each asks whether everyone has to use a second factor, as on every page of an account without one...
+    // One each asks whether everyone has to use a second factor, as on every page of an account without one.
     assert!(shown <= 6, "show took {shown} queries");
     assert!(confirmed <= 7, "confirm took {confirmed} queries");
 
@@ -543,7 +543,7 @@ async fn a_link_stays_with_the_account_that_asked(app: Application) -> laravel::
         .await
         .assert_redirect();
     let annas = link(&mail).expect("a link");
-    // Two accounts may wait for the same address; only the mailbox's link of the one that asked counts...
+    // Two accounts may wait for the same address; only the mailbox's link of the one that asked counts.
     ask(&app, &bob, "neu@example.com", Some(PASSWORD))
         .await
         .assert_redirect();

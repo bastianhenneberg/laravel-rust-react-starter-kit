@@ -182,7 +182,7 @@ async fn only_the_super_admin_chooses_the_theme(app: Application) -> laravel::Re
 
     assert_eq!(Theme::current().await?, Theme::Warm);
 
-    // Everyone sees the same, signed in or not...
+    // Everyone sees the same, signed in or not.
     app.get(route!(profile::edit)?)
         .acting_as(&admin)
         .await

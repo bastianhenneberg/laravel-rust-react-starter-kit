@@ -21,7 +21,7 @@ async fn administrator() -> laravel::Result<(User, Role)> {
 async fn no_form_makes_a_role_a_system_role(app: Application) -> laravel::Result<()> {
     let (admin, _) = administrator().await?;
 
-    // Sent as the role page sends its form, as JSON...
+    // Sent as the role page sends its form, as JSON.
     app.post("/administration/roles")
         .acting_as(&admin)
         .json(json!({ "name": "Vertrieb", "permissions": [], "is_system": true }))
@@ -104,7 +104,7 @@ async fn whoever_holds_everything_through_the_system_role_keeps_it(app: Applicat
 
     assert_eq!(admin.roles().await?.len(), 1);
 
-    // Another role granting the same may still go, the system role covers it...
+    // Another role granting the same may still go, the system role covers it.
     let leads = create!(Role { name: "Leitung" }).await?;
     leads.grant(&MANAGE_ROLES).await?;
     admin.assign_role(&leads).await?;

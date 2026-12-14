@@ -79,7 +79,7 @@ async fn only_those_who_manage_mcp_get_in(app: Application) -> laravel::Result<(
         app.delete(revoke).await.assert_redirect_to("/login");
     }
 
-    // Managing users or roles is not enough...
+    // Managing users or roles is not enough.
     let admin = User::factory().create().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
@@ -139,7 +139,7 @@ async fn everyones_tokens_are_listed_with_their_holder_client_and_status(app: Ap
         expires_at: laravel::now().minus(1.days()).timestamp()
     })
     .await?;
-    // Bob holds what Olga lacks, so she sees his token but may not end it...
+    // Bob holds what Olga lacks, so she sees his token but may not end it.
     bob.give_permission(&MANAGE_ROLES).await?;
 
     let list = route!(tokens::index)?;
@@ -184,7 +184,7 @@ async fn everyones_tokens_are_listed_with_their_holder_client_and_status(app: Ap
         .await
         .assert_inertia()
         .equals("revoke_all", json!(null));
-    // Asking for the super admin by id tells neither their name nor their tokens...
+    // Asking for the super admin by id tells neither their name nor their tokens.
     app.get(format!("{list}?holder=user:{}", root.id))
         .acting_as(&olga)
         .await
@@ -195,7 +195,7 @@ async fn everyones_tokens_are_listed_with_their_holder_client_and_status(app: Ap
             holders.iter().all(|holder| holder["name"] != "Root")
         });
 
-    // The super admin sees their own as well, and where to find each account if they manage those...
+    // The super admin sees their own as well, and where to find each account if they manage those.
     root.give_permission(&MANAGE_MCP).await?;
     root.give_permission(&MANAGE_USERS).await?;
     app.get(&list)
@@ -273,7 +273,7 @@ async fn the_token_list_sorts_as_asked_and_ignores_a_column_it_cannot_sort(app: 
     Ok(())
 }
 
-// Tokens of the same name keep one order, the id's, so none of them moves to another page between two visits...
+// Tokens of the same name keep one order, the id's, so none of them moves to another page between two visits.
 #[laravel::test]
 async fn tokens_of_the_same_name_keep_their_order(app: Application) -> laravel::Result<()> {
     let olga = overseer("de").await?;
@@ -322,7 +322,7 @@ async fn the_token_list_reads_the_same_however_many_holders(app: Application) ->
     let many = queries.load(Ordering::SeqCst);
 
     assert_eq!(many, one, "one holder: {one} queries, six: {many}");
-    // The switches with one query, as in production...
+    // The switches with one query, as in production.
     assert!(one <= 8, "{one} queries");
 
     Ok(())
@@ -363,7 +363,7 @@ async fn a_token_or_all_of_a_holder_are_revoked_with_a_toast(app: Application) -
         app.assert_database_missing("api_tokens", json!({ "id": gone })).await;
     }
     app.assert_database_has("api_tokens", json!({ "id": bobs })).await;
-    // Without a token, Ada is nobody Olga may name by her id, as she manages MCP and not users...
+    // Without a token, Ada is nobody Olga may name by her id, as she manages MCP and not users.
     let filtered = format!("{list}?holder=user:{}", ada.id);
     app.get(&filtered)
         .acting_as(&olga)
@@ -375,7 +375,7 @@ async fn a_token_or_all_of_a_holder_are_revoked_with_a_toast(app: Application) -
         .satisfies("holders", |holders: Vec<Value>| {
             holders.iter().all(|holder| holder["id"] != format!("user:{}", ada.id))
         });
-    // ...while whoever manages users anyway sees her stay chosen, though she holds no token anymore...
+    // ...while whoever manages users anyway sees her stay chosen, though she holds no token anymore.
     olga.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&olga).await?;
     app.get(&filtered)
@@ -387,7 +387,7 @@ async fn a_token_or_all_of_a_holder_are_revoked_with_a_toast(app: Application) -
             holders.iter().any(|holder| holder["id"] == format!("user:{}", ada.id))
         });
 
-    // Nobody ends the access of an account holding more, nor learns of a super admin's...
+    // Nobody ends the access of an account holding more, nor learns of a super admin's.
     bob.give_permission(&MANAGE_ROLES).await?;
     app.delete(route!(tokens::destroy, bobs)?)
         .acting_as(&olga)
@@ -475,7 +475,7 @@ async fn the_log_of_everyone_is_filtered_and_paged(app: Application) -> laravel:
         .has_count("actions", 0)
         .equals("tokens", json!([]));
 
-    // The super admin sees theirs, and a gone account's entries stay readable without a link...
+    // The super admin sees theirs, and a gone account's entries stay readable without a link.
     root.give_permission(&MANAGE_MCP).await?;
     app.get(&log)
         .acting_as(&root)
@@ -522,7 +522,7 @@ async fn the_log_comes_in_pages_of_fifty_reading_the_same_for_each(app: Applicat
         logged(&ada, token, "users_update", Outcome::Done, minutes).await?;
     }
     let log = route!(actions::index)?;
-    // The first visit stores the default of each switch...
+    // The first visit stores the default of each switch, which the counted visits then only read.
     app.get(&log).acting_as(&olga).await.assert_ok();
 
     let queries = count_queries();
@@ -544,7 +544,7 @@ async fn the_log_comes_in_pages_of_fifty_reading_the_same_for_each(app: Applicat
     assert_eq!(first, second);
     assert!(first <= 7, "{first} queries");
 
-    // The pages keep the filters and the sorting, oldest first when asked...
+    // The pages keep the filters and the sorting, oldest first when asked.
     app.get(format!("{log}?outcome=done&sort=created&direction=asc"))
         .acting_as(&olga)
         .await
@@ -672,7 +672,7 @@ async fn the_mcp_tools_read_as_the_pages_and_only_with_the_right(app: Applicatio
         "claude-code 2.1.0"
     );
     let all = mcp_call(&app, &token, "mcp_tokens_list", json!({})).await;
-    // Olga's own two and Ada's, but not the super admin's...
+    // Olga's own two and Ada's, but not the super admin's.
     assert_eq!(all["structuredContent"]["tokens"].as_array().map(Vec::len), Some(3));
 
     let log = mcp_call(&app, &token, "mcp_actions_list", json!({ "tool": "users_update" })).await;
@@ -694,7 +694,7 @@ async fn the_mcp_tools_read_as_the_pages_and_only_with_the_right(app: Applicatio
         everyone["structuredContent"]["actions"].as_array().map(Vec::len),
         Some(1)
     );
-    // Days up to the last a timestamp holds answer like any other...
+    // Days up to the last a timestamp holds answer like any other.
     for (days, found) in [
         (json!({ "from": "9999-12-31" }), 0),
         (json!({ "to": "9999-12-30" }), 1),
@@ -717,7 +717,7 @@ async fn the_mcp_tools_read_as_the_pages_and_only_with_the_right(app: Applicatio
     .await;
     assert_eq!(wrong["isError"], json!(true));
 
-    // Without the right, neither tool even reads its input...
+    // Without the right, neither tool even reads its input.
     olga.revoke_permission(&MANAGE_MCP).await?;
     for tool in ["mcp_tokens_list", "mcp_actions_list"] {
         mcp(

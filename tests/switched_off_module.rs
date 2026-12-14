@@ -100,7 +100,7 @@ async fn saving_while_the_module_is_off_keeps_its_permission_for_when_it_is_back
         .json(json!({ "name": "Redaktion neu", "permissions": [], "current_password": "password" }))
         .await
         .assert_ok();
-    // Without the module's permission, nobody changes an account storing it, switched off or not...
+    // Without the module's permission, nobody changes an account storing it, switched off or not.
     let eve = User::factory().create().await?;
     eve.give_permission(&MANAGE_USERS).await?;
     with_second_factor(&eve).await?;
