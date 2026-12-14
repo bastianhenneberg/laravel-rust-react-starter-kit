@@ -7,9 +7,8 @@ use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::url;
 use laravel::validation::invalid;
-use laravel_rust_localization::{in_locale_of, trans, trans_with};
-
 use laravel_rust_authentication::{Methods, Sudo, security_log, sessions};
+use laravel_rust_localization::{in_locale_of, trans, trans_with};
 
 use crate::features::MailStatus;
 use crate::http::handlers::profile;
@@ -57,11 +56,13 @@ pub async fn request(
     let mail_works = MailStatus::current().await?.is_working();
     if !Methods::in_effect().await?.email_verification() || !mail_works {
         let from = user.email.clone();
-        change_now(user, name, email).await?;
-        security_log::address_changed(&*user, sudo, request).await?;
-        if mail_works {
-            tell_old_address(user, &from, None).await?;
-        }
+        // A move without its log entry would be the silent move the entry exists to prevent.
+        db::transaction(async |_| {
+            change_now(user, name, email).await?;
+            security_log::address_changed(&*user, sudo, request).await
+        })
+        .await?;
+        tell_old_address(user, &from, None).await?;
         return Ok(Requested::Changed);
     }
 
@@ -173,9 +174,14 @@ async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result
     }
 }
 
-/// Tells the old address `from` that `user` signs in with another one now: if nobody there expected it, someone else may
-/// reset the password at the new one. `by` names whoever moved someone else's account; their owner gets no name.
+/// Tells the old address `from`, while mail works, that `user` signs in with another one now: if nobody there expected
+/// it, someone else may reset the password at the new one. `by` names whoever moved someone else's account; their owner
+/// gets no name.
 pub(crate) async fn tell_old_address(user: &User, from: &str, by: Option<String>) -> laravel::Result<()> {
+    if !MailStatus::current().await?.is_working() {
+        return Ok(());
+    }
+
     in_locale_of(
         user,
         mail::to(from).queue(AddressMoved {
@@ -235,7 +241,6 @@ async fn send_link(user: &User, email: &str) -> laravel::Result<()> {
 }
 
 /// `anna@example.com` as `a…@example.com`: enough to recognize one's own address, too little to learn a new one.
-/// `email` with only the first letter and the domain shown, for a mail to another address.
 pub(crate) fn masked(email: &str) -> String {
     let (local, domain) = email.split_once('@').unwrap_or((email, ""));
     let first: String = local.chars().take(1).collect();

@@ -545,8 +545,40 @@ async fn a_stolen_session_moves_no_account_to_another_mailbox(app: Application) 
     Ok(())
 }
 
-#[laravel::test]
+#[laravel::test(app = app::testing::working)]
+async fn without_working_mail_a_moved_account_is_logged_and_its_old_address_gets_nothing(
+    app: Application,
+) -> laravel::Result<()> {
+    let admin = create!(User::factory() { name: "Mia Admin" }).await?;
+    admin.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&admin).await?;
+    let owner = create!(User::factory() { email: "bob@example.com" }).await?;
+    let mail = mail::fake();
+    let sudo = common::with_sudo(&app, &admin, "password").await;
+
+    app.put(route!(users::update, &owner)?)
+        .with_cookies_from(&sudo)
+        .acting_as(&admin)
+        .json(json!({ "name": owner.name, "email": "robert@example.org" }))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+
+    assert_eq!(User::find_or_fail(owner.id).await?.email, "robert@example.org");
+    mail.assert_queued_times::<AddressMoved>(0);
+    assert!(
+        SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(owner.id))
+            .filter(SecurityEvent::kind.eq(Kind::AddressChanged))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
 async fn a_moved_accounts_old_address_hears_who_moved_it_in_its_language(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
     let admin = create!(User::factory() { name: "Mia Admin", locale: StoredLocale::stored("en") }).await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
