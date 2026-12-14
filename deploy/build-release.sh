@@ -5,7 +5,11 @@
 #   deploy/build-release.sh myapp
 #
 # The name is the app's on the server, add-app.sh's APP_NAME: the package Cargo.toml names is built and called that
-# in the release.
+# in the release. RELEASE_FEATURES builds it with these Cargo features besides the default ones, such as
+# `RELEASE_FEATURES=tenancy` for an app with tenants (deploy/README.md, "An app with tenants").
+#
+# A crate Cargo.toml finds by path outside the checkout is built as it lies beside it, mounted read-only; from a
+# second worktree, beside the main one. Such a release is no longer built from a commit alone.
 #
 # Debian 12 has glibc 2.36, older than the server's (Ubuntu 26.04: 2.43), so the binary starts there; the check at the
 # end refuses a binary that asks for more than OLDEST_GLIBC, because such a binary dies at startup before writing
@@ -42,13 +46,24 @@ mkdir -p "$cache/cargo" "$cache/target" "$cache/npm" dist
 
 git archive HEAD | tar -x -C "$stage"
 
+checkout=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
+dependencies=()
+while IFS= read -r relative; do
+    dependency=$(realpath -m "$checkout/$relative")
+    [[ $dependency == "$checkout" || $dependency == "$checkout"/* ]] && continue
+    [[ -d $dependency ]] || { echo "Cargo.toml finds $relative by path, and $dependency doesn't exist." >&2; exit 1; }
+    dependencies+=(-v "$dependency:$(realpath -m "/work/$relative"):ro")
+done < <(grep -oP '^[^#]*\bpath\s*=\s*"\K[^"]+' Cargo.toml || true)
+features=()
+[[ -z ${RELEASE_FEATURES:-} ]] || features=(--features "$RELEASE_FEATURES")
+
 echo "== binary (rust:$rust-bookworm)"
 docker run --rm --user "$(id -u):$(id -g)" \
-    -v "$stage:/work" -w /work \
+    -v "$stage:/work" -w /work "${dependencies[@]}" \
     -v "$cache/cargo:/cache/cargo" -v "$cache/target:/cache/target" \
     -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
     -e HOME=/tmp -e CARGO_TERM_COLOR=always \
-    "rust:$rust-bookworm" cargo build --release --locked --bin "$crate"
+    "rust:$rust-bookworm" cargo build --release --locked --bin "$crate" "${features[@]}"
 cp "$cache/target/release/$crate" "$stage/$binary"
 
 echo "== assets (node:24-bookworm)"
