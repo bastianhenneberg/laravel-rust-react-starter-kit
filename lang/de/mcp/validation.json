@@ -12,5 +12,7 @@
     "api_tokens_too_many_tokens": "Es gibt schon so viele Tokens wie erlaubt. Widerrufe zuerst eines.",
     "api_tokens_unknown_ability": "Diese Fähigkeit gibt es nicht.",
     "api_tokens_ability_not_grantable": "Diese Fähigkeit darfst du keinem Token geben.",
-    "api_tokens_lifetime_out_of_range": "Wähle eine Laufzeit, die die Anwendung erlaubt."
+    "api_tokens_lifetime_out_of_range": "Wähle eine Laufzeit, die die Anwendung erlaubt.",
+    "api_tokens_issuing_throttled": "Zu viele Versuche, ein Token auszustellen. Versuche es in :seconds Sekunden noch einmal.",
+    "api_tokens_issuing_throttled_one_second": "Zu viele Versuche, ein Token auszustellen. Versuche es in 1 Sekunde noch einmal."
 }

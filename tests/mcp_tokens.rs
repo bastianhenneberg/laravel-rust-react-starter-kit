@@ -234,7 +234,15 @@ async fn the_seventh_try_in_a_minute_issues_nothing(app: Application) -> laravel
         issue(&app, &user, &wrong).await?.assert_invalid(&["current_password"]);
     }
 
-    issue(&app, &user, &everyday("Laptop")).await?.assert_status(429);
+    let refused = issue(&app, &user, &everyday("Laptop")).await?;
+    refused.assert_invalid(&["name"]);
+    let errors = refused.session("errors").cloned().unwrap_or_default();
+    assert!(
+        errors
+            .to_string()
+            .contains("Too many tries to issue a token. Please try again in "),
+        "{errors}"
+    );
     assert!(tokens_of(&user).await?.is_empty());
 
     Ok(())

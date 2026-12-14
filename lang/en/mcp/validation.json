@@ -12,5 +12,7 @@
     "api_tokens_too_many_tokens": "There are as many tokens as allowed. Revoke one first.",
     "api_tokens_unknown_ability": "This ability doesn't exist.",
     "api_tokens_ability_not_grantable": "You may not give a token this ability.",
-    "api_tokens_lifetime_out_of_range": "Choose a lifetime the application allows."
+    "api_tokens_lifetime_out_of_range": "Choose a lifetime the application allows.",
+    "api_tokens_issuing_throttled": "Too many tries to issue a token. Please try again in :seconds seconds.",
+    "api_tokens_issuing_throttled_one_second": "Too many tries to issue a token. Please try again in 1 second."
 }

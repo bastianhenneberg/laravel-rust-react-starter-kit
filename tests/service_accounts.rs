@@ -855,7 +855,15 @@ async fn a_deleted_accounts_token_stops_and_wrong_passwords_are_throttled(app: A
     }
     // Six tries a minute issue a token, counted before the password is checked: the seventh doesn't get that far, not
     // even with the right password.
-    try_with(PASSWORD).await.assert_status(429);
+    let refused = try_with(PASSWORD).await;
+    refused.assert_redirect_back_with_errors(&["name"]);
+    let errors = refused.session("errors").cloned().unwrap_or_default();
+    assert!(
+        errors
+            .to_string()
+            .contains("Zu viele Versuche, ein Token auszustellen."),
+        "{errors}"
+    );
     assert!(other.tokens().await?.is_empty());
 
     Ok(())

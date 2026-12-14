@@ -91,6 +91,8 @@ const lookedUpByPackages = [
     'validation.api_tokens_unknown_ability',
     'validation.api_tokens_ability_not_grantable',
     'validation.api_tokens_lifetime_out_of_range',
+    'validation.api_tokens_issuing_throttled',
+    'validation.api_tokens_issuing_throttled_one_second',
     'validation.permissions_unknown_role',
     'validation.permissions_permissions_as_list',
     'validation.authentication_failed',
