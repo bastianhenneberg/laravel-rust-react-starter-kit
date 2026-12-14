@@ -289,7 +289,7 @@ check_tenants_backed_up_and_restored() {
     grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
     restored=$(tenants_state)
     [[ $restored == "$before" ]] || fail "after the restore: $restored, before: $before"
-    grep -q "Named by no tenant of the restored app, left as they are: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" ||
+    grep -q "Databases no tenant of the restored app names, kept: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" ||
         fail "the restore doesn't name delta's database"
     [[ -z $(in_database "$tenants" "SELECT slug FROM tenants WHERE slug = 'delta'") ]] || fail "delta is a tenant after the restore"
     # Each tenant's role signs in with its password again, beta's made anew from the backup's verifier.
@@ -298,10 +298,11 @@ check_tenants_backed_up_and_restored() {
     printf '   after the restore, as before it:\n%s\n' "$(sed 's/^/     /' <<< "$restored")"
 }
 
-# The provisioning connection reaches only the command that makes a tenant: not the app's .env, which every process of
-# the app reads, not its user, not a service, not a tenant's process; and a service sees no process but its own.
+# The provisioning connection reaches only the commands that make and delete a tenant and the worker that runs them for
+# the console: not the app's .env, which every process of the app reads, not its user, no other service, not a
+# tenant's process; and a service sees no process but its own.
 check_provisioner_url_kept_to_its_process() {
-    local unit pid sweep inside
+    local unit pid sweep inside provision
     if vps grep -q '^TENANCY_PROVISION' "/srv/$tenants/shared/.env"; then fail "the provisioning URL is in the app's .env"; fi
     if vps runuser -u "$tenants" -- cat "/etc/$tenants/provision.env" > /dev/null 2>&1; then
         fail "the app's user reads /etc/$tenants/provision.env"
@@ -310,6 +311,21 @@ check_provisioner_url_kept_to_its_process() {
         pid=$(vps systemctl show -P MainPID "$tenants-$unit")
         if vps grep -qza '^TENANCY_PROVISION' "/proc/$pid/environ"; then fail "$tenants-$unit has the provisioning URL"; fi
     done
+    # The console's worker has it, works the queue `tenancy` and no other, and the app's worker never that one: the
+    # jobs that make and delete tenants run there alone, and a tenant's jobs, in the tenant's database, never do.
+    provision=$(vps systemctl show -P MainPID "$tenants-tenants-provision")
+    vps grep -qza '^TENANCY_PROVISION' "/proc/$provision/environ" || fail "$tenants-tenants-provision has no provisioning URL"
+    [[ $(vps sh -c "tr '\\0' ' ' < /proc/$provision/cmdline") == *" queue:work --queue tenancy " ]] ||
+        fail "$tenants-tenants-provision works another queue than tenancy"
+    pid=$(vps systemctl show -P MainPID "$tenants-queue")
+    if vps sh -c "tr '\\0' ' ' < /proc/$pid/cmdline" | grep -q -- '--queue'; then
+        fail "$tenants-queue works a queue other than its default"
+    fi
+    # Not dumpable: even inside its own service, where it is process 1, a process of the app's user doesn't read its
+    # environment.
+    if vps nsenter -t "$provision" -p -m -- runuser -u "$tenants" -- cat /proc/1/environ > /dev/null 2>&1; then
+        fail "a process of the app's user reads the environment of $tenants-tenants-provision"
+    fi
     # The tenants' schedulers start each minute and end within a second: what each one starts with and reads, its
     # environment and the app's .env, as strace sees it. A tenant runs at its moment in the first 50 seconds of each
     # minute, a new one from the next minute on: 130 seconds see each of them.
@@ -326,7 +342,8 @@ check_provisioner_url_kept_to_its_process() {
     if as_tenants tenants:create probe --name Probe > /dev/null 2>&1; then fail "tenants:create made a tenant without sudo"; fi
     echo "   the provisioning URL: in /etc/$tenants/provision.env for root alone, not in .env; none of web, queue,"
     echo "   tenants-work, tenants-schedule and no process of $(grep -c '^TENANCY_TENANT_SLUG=' <<< "$sweep") tenants has it in 130 s; tenants-work"
-    echo "   sees only its own processes; tenants:create without sudo $tenants-tenants makes nothing"
+    echo "   sees only its own processes; tenants:create without sudo $tenants-tenants makes nothing; tenants-provision has"
+    echo "   it, works only the queue tenancy, which queue never works, and the app's user can't read it from its process"
 }
 
 # The deploy key uploads, deploys and rolls back; a stolen one does nothing else.
@@ -949,7 +966,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     [[ $(status /login shop.kunde.test) == 200 ]] || fail "tenant acme after a reboot"
     [[ $(status /up "$domain") == 200 && $(status /up "$second_domain") == 200 ]] || fail "the other apps after the reboot"
     show vps systemctl is-active "$tenants-web" "$tenants-queue" "$tenants-tenants-work" "$tenants-tenants-schedule" \
-        "$tenants-schedule.timer"
+        "$tenants-tenants-provision" "$tenants-schedule.timer"
     echo "8. after a reboot: tenant acme at its domain, the other apps, every service of $tenants"
 
     step "8. Measured"
@@ -957,7 +974,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
         echo "$unit: $(($(vps systemctl show -P MemoryCurrent "$unit") / 1024 / 1024)) MiB"
     done
     https -o /dev/null -w '/login over Caddy: %{time_total} s\n' "https://$domain/login"
-    for unit in "$tenants-web" "$tenants-tenants-work" "$tenants-tenants-schedule"; do
+    for unit in "$tenants-web" "$tenants-tenants-work" "$tenants-tenants-schedule" "$tenants-tenants-provision"; do
         echo "$unit: $(($(vps systemctl show -P MemoryCurrent "$unit") / 1024 / 1024)) MiB"
     done
     https -o /dev/null -w "/login of a tenant over Caddy: %{time_total} s\n" https://shop.kunde.test/login

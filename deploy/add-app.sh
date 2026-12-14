@@ -197,8 +197,9 @@ if [[ -n $tenancy ]]; then
     provision=$etc/provision.env
     sql() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtAc "$1"; }
     # Not a superuser, but its URL opens every tenant's database (CREATEROLE): a file only root reads, which
-    # `sudo <app>-tenants` hands to the command that makes a tenant. Never the app's .env, which every process of the
-    # app reads, a tenant's too; an earlier run put it there.
+    # `sudo <app>-tenants` hands to the commands that make and delete a tenant, and systemd to `<app>-tenants-provision`,
+    # the console's worker for them. Never the app's .env, which every process of the app reads, a tenant's too; an
+    # earlier run put it there.
     sed -i '/^TENANCY_PROVISION_DATABASE_URL=/d' "$root/shared/.env"
     if [[ ! -s $provision || $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") != 1 ]]; then
         password=$(openssl rand -hex 24)
@@ -246,9 +247,9 @@ services=(web queue schedule)
 units=(web.service queue.service schedule.service schedule.timer backup.service backup.timer)
 enabled=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
 if [[ -n $tenancy ]]; then
-    services+=(tenants-work tenants-schedule)
-    units+=(tenants-work.service tenants-schedule.service)
-    enabled+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+    services+=(tenants-work tenants-schedule tenants-provision)
+    units+=(tenants-work.service tenants-schedule.service tenants-provision.service)
+    enabled+=("$app-tenants-work.service" "$app-tenants-schedule.service" "$app-tenants-provision.service")
 fi
 for unit in "${services[@]}"; do
     install -d "/etc/systemd/system/$app-$unit.service.d"

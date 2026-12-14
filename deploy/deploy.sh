@@ -100,7 +100,8 @@ ln -sfn "releases/$revision" "$root/current.new"
 mv -T "$root/current.new" "$root/current"
 
 services=("$app-web.service" "$app-queue.service")
-[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+[[ ${APP_TENANCY:-0} == 1 ]] &&
+    services+=("$app-tenants-work.service" "$app-tenants-schedule.service" "$app-tenants-provision.service")
 systemctl restart "${services[@]}"
 # add-app.sh only enables the timer: before the first release there is nothing for it to run. Started here, the
 # scheduler runs from the first deploy on, not only after the next reboot.

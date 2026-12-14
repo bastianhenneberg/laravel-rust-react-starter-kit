@@ -1,0 +1,23 @@
+[Unit]
+Description=@APP@: the worker that makes and deletes tenants
+After=network-online.target postgresql.service
+Wants=network-online.target
+# Restarts every two seconds for as long as it takes, such as while PostgreSQL is being upgraded.
+StartLimitIntervalSec=0
+
+[Service]
+# The queue `tenancy` alone, on the central database: the jobs that make, delete and discard tenants, queued by the
+# console. The only service with the provisioning connection, which systemd reads as root from a file only root reads;
+# `<app>-queue` and the tenants' workers never get it, nor work this queue, so a tenant's job never runs here. Its
+# processes are its own (PrivatePIDs in hardening.conf), and the program makes itself not dumpable when it holds the
+# connection, so no other process of the app's user, nor a child of this one, reads it from /proc.
+EnvironmentFile=/etc/@APP@/provision.env
+ExecStart=/srv/@APP@/current/@BINARY@ queue:work --queue tenancy
+Restart=on-failure
+RestartSec=2
+# After SIGTERM a job may run out its timeout (30 min for making or deleting a tenant) and its failed hook: twice that,
+# as the queue docs ask.
+TimeoutStopSec=3600
+
+[Install]
+WantedBy=multi-user.target

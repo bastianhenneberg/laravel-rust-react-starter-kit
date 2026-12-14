@@ -28,7 +28,8 @@ dumps=/var/backups/$app
 now=$(date +%Y%m%d-%H%M%S)
 work=$(mktemp -d -p /var/tmp)
 services=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
-[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+[[ ${APP_TENANCY:-0} == 1 ]] &&
+    services+=("$app-tenants-work.service" "$app-tenants-schedule.service" "$app-tenants-provision.service")
 trap 'rm -rf -- "${work:?}"' EXIT
 
 if [[ -f $source ]]; then
@@ -120,7 +121,7 @@ if [[ -n ${restored_tenants:-} ]]; then
     while IFS= read -r database; do
         grep -qxF "$database" <<< "$named" || unnamed+=("$database")
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
-    [[ ${#unnamed[@]} == 0 ]] || echo "   Named by no tenant of the restored app, left as they are: ${unnamed[*]}"
+    [[ ${#unnamed[@]} == 0 ]] || echo "   Databases no tenant of the restored app names, kept: ${unnamed[*]}"
 fi
 
 if [[ -n $restored_shared ]]; then

@@ -33,7 +33,8 @@ ln -sfn "$current" "$root/previous"
 ln -sfn "$target" "$root/current.new"
 mv -T "$root/current.new" "$root/current"
 services=("$app-web.service" "$app-queue.service")
-[[ ${APP_TENANCY:-0} == 1 ]] && services+=("$app-tenants-work.service" "$app-tenants-schedule.service")
+[[ ${APP_TENANCY:-0} == 1 ]] &&
+    services+=("$app-tenants-work.service" "$app-tenants-schedule.service" "$app-tenants-provision.service")
 systemctl restart "${services[@]}"
 
 for _ in $(seq 60); do
