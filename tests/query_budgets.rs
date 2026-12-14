@@ -219,12 +219,13 @@ async fn audit_and_security_log_readers(app: Application) -> laravel::Result<()>
         .into_items()
         .remove(0);
 
+    // The log asks for the super admins it hides from this administrator, as the user list does.
     assert_budgets(
         &app,
         Some(&admin),
         &[
-            ("/administration/audit", 4),
-            (&format!("/administration/audit/{}", entry.id), 4),
+            ("/administration/audit", 5),
+            (&format!("/administration/audit/{}", entry.id), 5),
             ("/administration/security-log", 5),
         ],
     )

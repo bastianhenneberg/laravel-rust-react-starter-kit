@@ -23,7 +23,7 @@ use laravel::db;
 use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::testing::prelude::*;
-use laravel_rust_audit::{Action, Actor, Auditable, http};
+use laravel_rust_audit::{Action, Actor, AuditEntry, Auditable, http};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
@@ -72,7 +72,8 @@ async fn super_admin() -> laravel::Result<User> {
 async fn only_who_holds_the_right_reads_the_log(app: Application) -> laravel::Result<()> {
     let index = route!(http::index::<User>)?;
     let root = super_admin().await?;
-    let entry = audit_trail(&root, "user", root.id).await?[0].id;
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+    let entry = audit_trail(&root, "user", bob.id).await?[0].id;
     let shown = route!(http::show::<User>, entry)?;
 
     app.get(&index).await.assert_redirect_to("/login");
@@ -102,6 +103,74 @@ async fn only_who_holds_the_right_reads_the_log(app: Application) -> laravel::Re
         .component("vendor/audit/Show");
 
     app.get(&index).acting_as(&root).await.assert_ok();
+
+    Ok(())
+}
+
+// The super admins stay out of sight in the log as in the user list: an entry about one of them, or one they made,
+// isn't there for a reader who doesn't see them...
+#[laravel::test]
+async fn the_log_names_no_super_admin_to_whom_the_user_list_hides_them(app: Application) -> laravel::Result<()> {
+    let root = super_admin().await?;
+    let bob = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    app.put(route!(users::update, bob.id)?)
+        .acting_as(&root)
+        .json(
+            json!({ "name": "Robert", "email": "bob@example.com", "is_active": true, "roles": [], "permissions": [] }),
+        )
+        .await
+        .assert_redirect();
+    let olga = auditor().await?;
+
+    let actions = |entries: Vec<AuditEntry>| -> Vec<String> { entries.into_iter().map(|entry| entry.action).collect() };
+    assert_eq!(
+        actions(audit_trail(&olga, "user", root.id).await?),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        actions(audit_trail(&olga, "user", bob.id).await?),
+        [Action::CREATED.name()]
+    );
+    let about_root = audit_trail(&root, "user", root.id).await?[0].id;
+    app.get(route!(http::show::<User>, about_root)?)
+        .acting_as(&olga)
+        .await
+        .assert_not_found();
+
+    // ...while another super admin sees them all.
+    let sam = super_admin().await?;
+    assert_ne!(actions(audit_trail(&sam, "user", root.id).await?), Vec::<String>::new());
+    assert_eq!(
+        actions(audit_trail(&sam, "user", bob.id).await?),
+        [Action::UPDATED.name(), Action::CREATED.name()]
+    );
+
+    Ok(())
+}
+
+// A super admin's everyday token works as a customer administrator would, in the log too.
+#[cfg(feature = "mcp")]
+#[laravel::test]
+async fn a_super_admins_everyday_token_reads_of_no_other_super_admin(app: Application) -> laravel::Result<()> {
+    let root = super_admin().await?;
+    let sam = super_admin().await?;
+    sam.give_permission(&USE_MCP).await?;
+    let about_root = audit_trail(&sam, "user", root.id).await?[0].id;
+    let subject = json!({ "subject": format!("user:{}", root.id) });
+
+    let everyday = mcp_token(&sam, &[Area::Audit], false).await?;
+    let listed = mcp_call(&app, &everyday, "audit_entries_list", subject.clone()).await;
+    assert_eq!(listed["structuredContent"]["entries"], json!([]), "{listed}");
+    let shown = mcp_call(&app, &everyday, "audit_entry_show", json!({ "id": about_root })).await;
+    assert_eq!(shown["isError"], json!(true), "{shown}");
+
+    let as_super_admin = mcp_token(&sam, &[Area::Audit, Area::SuperAdmin], false).await?;
+    let listed = mcp_call(&app, &as_super_admin, "audit_entries_list", subject).await;
+    assert_eq!(
+        listed["structuredContent"]["entries"].as_array().map(Vec::len),
+        Some(1),
+        "{listed}"
+    );
 
     Ok(())
 }

@@ -1,7 +1,7 @@
 //! The audit log here: what it watches, who may read it, and who acts through MCP.
 //!
-//! Whoever holds `audit.view` reads it, super admins always, and sees everything in it, the super admins' own
-//! changes included.
+//! Whoever holds `audit.view` reads it, super admins always. The other super admins' entries stay out of sight of
+//! those the user list hides them from.
 
 #[cfg(feature = "mcp")]
 use std::sync::Arc;
@@ -24,7 +24,7 @@ use crate::mcp::{Actor, Area};
 use crate::models::Note;
 #[cfg(feature = "mcp")]
 use crate::models::ServiceAccount;
-use crate::models::User;
+use crate::models::{User, sees_super_admins};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
 
@@ -181,6 +181,27 @@ impl Auditable for ServiceAccount {
 impl AuditViewer for User {
     async fn may_read_audit(&self) -> laravel::Result<bool> {
         Ok(self.is_active && self.has_permission(&VIEW_AUDIT).await?)
+    }
+
+    /// The other super admins, for a reader the user list hides them from, by the same rule: everyone but a super
+    /// admin, and a super admin through a token without the area `super_admin`.
+    async fn hidden_in_audit(&self) -> laravel::Result<Vec<Subject>> {
+        // In the browser, or through a token with the area `super_admin`.
+        #[cfg(feature = "mcp")]
+        let with_all_a_super_admin_may = laravel_rust_api_tokens::current_token()
+            .await
+            .is_none_or(|token| token.can(Area::SuperAdmin.ability()));
+        #[cfg(not(feature = "mcp"))]
+        let with_all_a_super_admin_may = true;
+        if sees_super_admins(self) && with_all_a_super_admin_may {
+            return Ok(Vec::new());
+        }
+        let hidden = User::query()
+            .filter(User::is_super_admin.eq(true) & User::id.ne(self.id))
+            .get()
+            .await?;
+
+        Ok(hidden.iter().map(Subject::of).collect())
     }
 
     fn translate(&self, term: AuditTerm<'_>) -> String {
