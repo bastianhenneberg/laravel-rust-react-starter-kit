@@ -5,12 +5,13 @@ use laravel::crypt::{Cipher, Encrypter};
 use laravel::testing::prelude::*;
 
 /// The app as a server runs it, with nothing the tests change about it but the key, the place of `.env`, and stores
-/// production accepts.
+/// production accepts; debug mode off, whatever a local `.env` says.
 fn installed(environment: &str, key: &str) -> Application {
     app::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", environment),
+            ("APP_DEBUG", "false"),
             ("APP_KEY", key),
             ("CACHE_STORE", "database"),
             ("SESSION_DRIVER", "database"),

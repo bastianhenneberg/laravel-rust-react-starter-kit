@@ -59,6 +59,7 @@ fn in_production(database: &str) -> Application {
         .for_testing(env!("CARGO_MANIFEST_DIR"))
         .with_envs([
             ("APP_ENV", "production"),
+            ("APP_DEBUG", "false"),
             ("APP_KEY", key.as_str()),
             ("DATABASE_URL", url.as_str()),
             ("CACHE_STORE", "database"),

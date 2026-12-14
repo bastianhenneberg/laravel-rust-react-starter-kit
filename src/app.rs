@@ -167,7 +167,10 @@ pub fn configure() -> ApplicationBuilder {
                 laravel_rust_oauth::client_routes(route);
             });
         })
-        .booted(async |_| ensure_key_works())
+        .booted(async |_| {
+            ensure_key_works()?;
+            ensure_no_debug_mode()
+        })
         .with_middleware(|middleware, config| {
             middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
             // The sidebar writes this cookie itself in the browser...
@@ -249,6 +252,20 @@ fn ensure_key_works() -> laravel::Result<()> {
             "outside local and testing the app needs a working APP_KEY to start, `key:generate` included: set it to \
              `base64:` followed by what `openssl rand -base64 32` prints",
         )?;
+    }
+
+    Ok(())
+}
+
+/// Debug mode answers a failing request with its source, configuration and stack, to whoever sent it: outside local
+/// and testing the app doesn't boot with it, as with a key that doesn't work.
+fn ensure_no_debug_mode() -> laravel::Result<()> {
+    let app = &laravel::config().app;
+    if app.debug && !matches!(app.env, Environment::Local | Environment::Testing) {
+        return Err(laravel::Error::msg(
+            "outside local and testing the app doesn't start with APP_DEBUG=true, which shows every visitor the \
+             details of a failing request: set APP_DEBUG=false",
+        ));
     }
 
     Ok(())

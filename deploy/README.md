@@ -112,6 +112,9 @@ Then fill in the mail settings (`MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `
 `sudo systemctl restart myapp-web myapp-queue`. `add-app.sh` generated the `APP_KEY`. **Copy it into your password
 manager:** without it, the two-factor secrets and all sessions of a restored backup can't be read.
 
+Leave `APP_DEBUG=false`: with `true` the app refuses to start outside `local` and `testing`, as it would show every
+visitor the details of a failing request. The same goes for an `APP_KEY` that doesn't work.
+
 ## 2b. Another app on the same server
 
 Point the new domain's DNS to the server, then from your own machine:
