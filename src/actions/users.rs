@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::{email_change, registration, super_admin};
+use crate::actions::{email_change, first_password, super_admin};
 use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
@@ -166,7 +166,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     ensure_email_free_for(me, &email, None).await?;
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
-    // Once before saving, and once more under the lock.
+    // Once before saving, and once more in the transaction, which holds the rows of the roles until it ends.
     ensure_may_grant(me, &roles, &permissions).await?;
     // The link to the first password goes out only after the administrator confirmed who they are, and only if it
     // arrives.
@@ -176,16 +176,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     let user = db::transaction(async |_| {
         ensure_may_grant(me, &roles, &permissions).await?;
 
-        let user = create!(User {
-            name: input.name,
-            email,
-            email_verified_at: None::<laravel::time::Timestamp>,
-            is_active: true,
-            // Until its owner chooses, the account speaks its creator's language.
-            mail_locale: StoredLocale::offered(&locale().tag()),
-            password: registration::unusable_password()?,
-        })
-        .await?;
+        let user = create_awaiting_first_password(input.name, email, false).await?;
 
         user.sync_roles(&roles).await?;
         user.sync_permissions(&permissions).await?;
@@ -196,6 +187,21 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     .or_else(email_taken_meanwhile)?;
 
     Ok(user)
+}
+
+/// A switched on account whose owner chooses its password through a link, which also confirms its address. Until then
+/// it speaks its creator's language.
+async fn create_awaiting_first_password(name: String, email: String, is_super_admin: bool) -> laravel::Result<User> {
+    create!(User {
+        name,
+        email,
+        email_verified_at: None::<laravel::time::Timestamp>,
+        is_active: true,
+        is_super_admin,
+        mail_locale: StoredLocale::offered(&locale().tag()),
+        password: first_password::unusable_password()?,
+    })
+    .await
 }
 
 /// The advisory lock under which `users:create` checks for a super admin and creates the first one.
@@ -220,16 +226,7 @@ pub async fn create_first_super_admin(_console: &mut Console, input: FirstSuperA
         ensure_no_super_admin().await?;
         ensure_email_free(&email).await?;
 
-        create!(User {
-            name: input.name,
-            email,
-            email_verified_at: None::<laravel::time::Timestamp>,
-            is_active: true,
-            is_super_admin: true,
-            mail_locale: StoredLocale::offered(&locale().tag()),
-            password: registration::unusable_password()?,
-        })
-        .await
+        create_awaiting_first_password(input.name, email, true).await
     })
     .await
     .or_else(email_taken_meanwhile)
@@ -302,7 +299,7 @@ pub async fn update(
     let (roles, permissions) = chosen_access(changes.roles, changes.permissions).await?;
     let roles_given = roles.as_deref().unwrap_or_default();
     let permissions_given = permissions.as_deref().unwrap_or_default();
-    // As in `create`: refused before saving, and checked once more under the lock.
+    // As in `create`: refused before saving, and checked once more in the transaction that holds the roles' rows.
     ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
     if changes_access(user, roles.as_deref(), permissions.as_deref()).await? {
         through.confirm_access_change()?;
@@ -416,12 +413,10 @@ pub async fn send_password_link(
     if user.account_state() != AccountState::AwaitingPassword {
         invalid!(password_link => trans("validation.password_link_not_waiting"));
     }
-    if !MailStatus::current().await?.is_working() {
-        invalid!(password_link => trans("validation.activation_needs_mail"));
-    }
+    ensure_mail_works("password_link", "validation.activation_needs_mail").await?;
     let proof = through.manage_proof(user).await?;
 
-    registration::send_password_link(&proof, passwords, request).await
+    first_password::send_password_link(&proof, passwords, request).await
 }
 
 /// Deletes the account of someone else for `me`, who may [change](UserPolicy::update) it.

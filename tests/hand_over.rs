@@ -27,7 +27,7 @@ async fn administrator() -> laravel::Result<User> {
 
 /// An account an administrator made and switched off before anyone chose its first password.
 async fn switched_off_before_its_first_password(email: &str) -> laravel::Result<User> {
-    let password = app::actions::registration::unusable_password()?;
+    let password = app::actions::first_password::unusable_password()?;
     create!(User::factory().unverified().inactive() { name: "Ada", email: email, password: password }).await
 }
 

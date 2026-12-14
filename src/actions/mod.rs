@@ -1,11 +1,11 @@
 pub mod current_password;
 pub mod email_change;
+pub mod first_password;
 #[cfg(feature = "mcp")]
 pub mod mcp;
 #[cfg(feature = "notes")]
 pub mod notes;
 pub mod profile;
-pub mod registration;
 #[cfg(feature = "mcp")]
 pub mod roles;
 #[cfg(feature = "mcp")]
