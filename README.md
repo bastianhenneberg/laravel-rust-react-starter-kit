@@ -244,10 +244,11 @@ anew under the same key: each set is laid over the groups and the sets before it
 
 ### A build with tenants
 
-The feature `tenancy`, off by default, turns the app into one that serves tenants, through `laravel-rust-multi-tenant`:
-each tenant has a database and a role of its own and runs the whole app at its subdomain of `APP_URL`'s host, or at
-a domain of its own once its DNS proves it. The app's own host stays the operator's. Build and test it with
-`--features tenancy`; CI does both in the job Rust (tenants).
+The feature `tenancy`, off by default, turns the app into one that serves tenants, through
+[`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant): each tenant has a database and a role
+of its own and runs the whole app at its subdomain of `APP_URL`'s host, or at a domain of its own once its DNS proves
+it. The app's own host stays the operator's. Build and test it with `--features tenancy`; CI does both in the job Rust
+(tenants).
 
 - `tenants:create <slug> --name <name> --admin <email>` makes a tenant: its database, its role and its tables, and then
   `tenant:setup` in the tenant's process, which makes the e-mail its first super admin and sends the link to the first

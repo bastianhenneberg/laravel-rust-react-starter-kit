@@ -3380,6 +3380,8 @@ dependencies = [
 [[package]]
 name = "laravel-rust-multi-tenant"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ad2250e9ecfea788e4ddcc60dad0968999aebd7698e3af0e87c4034fb747992f"
 dependencies = [
  "hickory-resolver",
  "laravel-rust",
