@@ -4,7 +4,7 @@ import { type ToastKey as McpToast, toasts as mcp } from '@/vendor/mcp-access/to
 import { type ToastKey as MonitorToast, toasts as monitor } from '@/vendor/monitor/toasts';
 import { type ToastKey as OAuthToast, toasts as oauth } from '@/vendor/oauth/toasts';
 import { type ToastKey as PermissionsToast, toasts as permissions } from '@/vendor/permissions/toasts';
-import { type ToastKey as TenantsToast, toasts as tenants } from '@/vendor/tenants/toasts';
+import { type ToastKey as TenantsToast, toasts as tenants } from '@/vendor/multi-tenant/toasts';
 import { usePage } from '@inertiajs/react';
 
 import { choose, type Message, written } from './choose';

@@ -19,7 +19,7 @@ export default defineConfig({
             // Rust (tenants) generates them and checks these files with `WITH_TENANTS=1`.
             ...(process.env.WITH_TENANTS
                 ? []
-                : ['resources/js/pages/vendor/tenants/**', 'resources/js/vendor/tenants/frame.tsx']),
+                : ['resources/js/pages/vendor/multi-tenant/**', 'resources/js/vendor/multi-tenant/frame.tsx']),
         ],
         // No leftovers: debug output, TODO notes and silenced checks without a reason.
         rules: {

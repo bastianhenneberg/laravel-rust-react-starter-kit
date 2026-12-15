@@ -7,7 +7,7 @@ import { type McpTableFilter, type McpTableProps, McpAccessUi } from '@/vendor/m
 import { MonitorUi } from '@/vendor/monitor/ui';
 import { OAuthUi } from '@/vendor/oauth/ui';
 import { PermissionsUi } from '@/vendor/permissions/ui';
-import { type TenantsTableFilter, TenantsUi } from '@/vendor/tenants/ui';
+import { type TenantsTableFilter, TenantsUi } from '@/vendor/multi-tenant/ui';
 import { type ReactNode } from 'react';
 
 // The packages hand over their filters as data, so they look like the filters of every other list.

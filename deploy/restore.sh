@@ -95,7 +95,7 @@ if [[ -n ${restored_tenants:-} ]]; then
     for dump in "$restored_tenants"/*.dump; do
         [[ -e $dump ]] || continue
         database=$(basename "$dump" .dump)
-        # Each tenant's database is its role's, named alike (laravel-rust-tenants).
+        # Each tenant's database is its role's, named alike (laravel-rust-multi-tenant).
         if [[ -z $(in_postgres "SELECT 1 FROM pg_roles WHERE rolname = '$database'") ]]; then
             # A name of a to z, 0 to 9 and _ stands bare, one with a - in quotes.
             grep -E "^CREATE ROLE \"?$database\"? " "$restored_tenants/roles.sql" | runuser -u postgres -- psql \

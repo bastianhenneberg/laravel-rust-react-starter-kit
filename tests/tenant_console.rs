@@ -21,8 +21,8 @@ use laravel::time::Timestamp;
 use laravel_rust_audit::Actor;
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpHolder;
+use laravel_rust_multi_tenant::{DeleteTenant, DomainKind, ProvisionTenant, Tenant, TenantDomain, TenantStatus};
 use laravel_rust_permissions::HasPermissions;
-use laravel_rust_tenants::{DeleteTenant, DomainKind, ProvisionTenant, Tenant, TenantDomain, TenantStatus};
 
 async fn super_admin() -> laravel::Result<User> {
     let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("de") }).await?;
@@ -86,7 +86,7 @@ async fn only_a_super_admin_finds_the_console(app: Application) -> laravel::Resu
         .acting_as(&sam)
         .await
         .assert_inertia()
-        .component("vendor/tenants/Index")
+        .component("vendor/multi-tenant/Index")
         .equals("tenants.0.slug", "acme")
         .equals(&format!("super_admin_menu.{entry}.title"), "Mandanten")
         .equals(&format!("super_admin_menu.{entry}.href"), "/super-admin/tenants");
@@ -107,7 +107,7 @@ async fn a_new_tenant_is_made_on_the_tenancy_queue_and_logged(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .component("vendor/tenants/Create")
+        .component("vendor/multi-tenant/Create")
         .has("errors.slug")
         .has("errors.name");
     queue.assert_nothing_pushed();
@@ -118,7 +118,7 @@ async fn a_new_tenant_is_made_on_the_tenancy_queue_and_logged(app: Application) 
         .follow_redirects()
         .await
         .assert_inertia()
-        .component("vendor/tenants/Show")
+        .component("vendor/multi-tenant/Show")
         .flash(
             "toast",
             json!({ "type": "success", "message": "tenants.toasts.created" }),
@@ -159,7 +159,7 @@ async fn an_active_tenant_is_not_deleted_on_the_page(app: Application) -> larave
         .follow_redirects()
         .await
         .assert_inertia()
-        .component("vendor/tenants/Show")
+        .component("vendor/multi-tenant/Show")
         .flash(
             "toast",
             json!({ "type": "error", "message": "tenants.toasts.not_possible" }),
@@ -176,7 +176,7 @@ async fn an_active_tenant_is_not_deleted_on_the_page(app: Application) -> larave
         .follow_redirects()
         .await
         .assert_inertia()
-        .component("vendor/tenants/Index")
+        .component("vendor/multi-tenant/Index")
         .flash(
             "toast",
             json!({ "type": "success", "message": "tenants.toasts.deleting" }),

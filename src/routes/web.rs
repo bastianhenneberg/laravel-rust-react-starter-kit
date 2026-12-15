@@ -56,7 +56,7 @@ pub fn routes(route: &mut Router) {
         .group(|route| {
             // Answers 404 at a tenant's host, and asks `TenantOperator` itself.
             #[cfg(feature = "tenancy")]
-            laravel_rust_tenants::routes::<User>(route);
+            laravel_rust_multi_tenant::routes::<User>(route);
             // The process's, which every tenant's requests run in: the operator's alone.
             route.middleware(central_only).group(|route| {
                 #[cfg(feature = "monitor")]

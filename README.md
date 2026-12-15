@@ -244,7 +244,7 @@ anew under the same key: each set is laid over the groups and the sets before it
 
 ### A build with tenants
 
-The feature `tenancy`, off by default, turns the app into one that serves tenants, through `laravel-rust-tenants`:
+The feature `tenancy`, off by default, turns the app into one that serves tenants, through `laravel-rust-multi-tenant`:
 each tenant has a database and a role of its own and runs the whole app at its subdomain of `APP_URL`'s host, or at
 a domain of its own once its DNS proves it. The app's own host stays the operator's. Build and test it with
 `--features tenancy`; CI does both in the job Rust (tenants).
@@ -278,7 +278,7 @@ a domain of its own once its DNS proves it. The app's own host stays the operato
 - Super admins at the app's own host run the tenants from the console, `/super-admin/tenants` (menu entry Tenants), or
   through the same MCP tools, with a token of the area Tenants, which no service account reaches: make, suspend,
   activate and delete a tenant, its domains, and which modules it has. Each change goes into the central audit log.
-- The console's pages, `resources/js/pages/vendor/tenants`, need the props and routes only this build has, while the
+- The console's pages, `resources/js/pages/vendor/multi-tenant`, need the props and routes only this build has, while the
   generated files in git are the default build's, so `npm run types:check` and the lint of `vp check` leave them out;
   its format check covers them in every build. To work on them, generate this build's files and check them as CI's
   job Rust (tenants) does, then put `tsconfig.json` back and generate the default build's files again before

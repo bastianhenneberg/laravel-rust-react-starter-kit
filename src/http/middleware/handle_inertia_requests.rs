@@ -201,10 +201,10 @@ async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
 /// The tenants' console, at the application's own hosts: a tenant's super admin looks after their tenant only.
 #[cfg(feature = "tenancy")]
 fn with_tenants(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
-    if laravel_rust_tenants::current().is_none() {
+    if laravel_rust_multi_tenant::current().is_none() {
         menu.push(NavItem::new(
             "app.nav.tenants",
-            route!(laravel_rust_tenants::http::index::<User>)?,
+            route!(laravel_rust_multi_tenant::http::index::<User>)?,
             NavIcon::Building,
         ));
     }
@@ -214,7 +214,7 @@ fn with_tenants(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
 
 #[cfg(feature = "tenancy")]
 fn frame_name() -> String {
-    laravel_rust_tenants::current().map_or_else(|| laravel::config().app.name.clone(), |tenant| tenant.name)
+    laravel_rust_multi_tenant::current().map_or_else(|| laravel::config().app.name.clone(), |tenant| tenant.name)
 }
 
 #[cfg(not(feature = "tenancy"))]

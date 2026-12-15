@@ -20,5 +20,5 @@
     // The console's pages come only with the build with tenants (`--features tenancy`), and so do their props, which
     // `wayfinder:generate` writes for that build alone; the files in git are the default build's. CI's job Rust
     // (tenants) generates them for its build, takes this line out and checks every file.
-    "exclude": ["resources/js/pages/vendor/tenants", "resources/js/vendor/tenants/frame.tsx"]
+    "exclude": ["resources/js/pages/vendor/multi-tenant", "resources/js/vendor/multi-tenant/frame.tsx"]
 }

@@ -15,8 +15,8 @@ use laravel::db::{self, AssertSqlSafe, Connection};
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
+use laravel_rust_multi_tenant::{NewTenant, Tenant, run};
 use laravel_rust_permissions::HasPermissions;
-use laravel_rust_tenants::{NewTenant, Tenant, run};
 
 /// One key for the test and its tenants' processes: a tenant's password one encrypts, another decrypts.
 const KEY: &str = "base64:c3RhcnRlciB0ZW5hbmN5IHRlc3RzIHNoYXJlIGl0ISE=";
@@ -96,7 +96,7 @@ async fn a_tenant_runs_at_its_host_with_its_first_super_admin(app: Application) 
     let central = Central::make(&app).await;
     let operator = User::factory().create().await?;
 
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme").admin("boss@acme.example")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme").admin("boss@acme.example")).await?;
     let database = Central::server(&central.tenant("acme"));
     let admins: Vec<String> = database.query("SELECT email FROM users").select_as::<String>().await?;
     let queued: Vec<String> = database
@@ -159,7 +159,7 @@ async fn a_super_admin_switches_a_module_for_one_tenant_alone(app: Application) 
     let central = Central::make(&app).await;
     let sam = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&sam).await?;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let notes = Module::named("notes").expect("the notes module");
     let page = format!("/super-admin/tenants/{}", tenant.id);
 
@@ -183,10 +183,10 @@ async fn a_super_admin_switches_a_module_for_one_tenant_alone(app: Application) 
 
     shown
         .assert_inertia()
-        .component("vendor/tenants/Show")
+        .component("vendor/multi-tenant/Show")
         .equals("shown.settings.0.name", "notes")
         .equals("shown.settings.0.value", "on");
-    switched.assert_inertia().component("vendor/tenants/Show").flash(
+    switched.assert_inertia().component("vendor/multi-tenant/Show").flash(
         "toast",
         json!({ "type": "success", "message": "tenants.toasts.setting_changed" }),
     );
@@ -213,7 +213,7 @@ async fn a_tenants_agents_use_its_mcp_endpoint_with_its_tokens(app: Application)
     use laravel_rust_permissions::HasPermissions;
 
     let central = Central::make(&app).await;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let token = run(
         &tenant,
         Box::pin(async {
@@ -245,7 +245,7 @@ async fn a_tenants_account_holds_its_own_permissions_where_a_central_one_has_its
     let central = Central::make(&app).await;
     let operator = User::factory().create().await?;
     operator.give_permission(&MANAGE_USERS).await?;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
 
     let operator_may = operator.has_permission(&MANAGE_USERS).await?;
     let (same_id, member_may) = run(&tenant, async {
@@ -267,7 +267,7 @@ async fn a_tenants_account_holds_its_own_permissions_where_a_central_one_has_its
 #[laravel::test(app = with_tenants)]
 async fn a_page_at_a_tenants_host_costs_one_query_more_than_at_the_operators(app: Application) -> laravel::Result<()> {
     let central = Central::make(&app).await;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let anna = run(&tenant, Box::pin(async { User::factory().create().await })).await??;
     let operator = User::factory().create().await?;
     let at_tenant = app
@@ -316,7 +316,7 @@ async fn the_monitor_and_the_developer_tools_are_the_operators_alone(app: Applic
     use app::testing::{mcp_at, mcp_token, mcp_tools_at};
 
     let central = Central::make(&app).await;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let (boss, boss_token) = run(
         &tenant,
         Box::pin(async {
@@ -412,7 +412,7 @@ async fn the_monitor_and_the_developer_tools_are_the_operators_alone(app: Applic
 #[laravel::test(app = with_tenants_asking_the_gate)]
 async fn only_the_operators_super_admins_pass_the_developer_tools_gate(app: Application) -> laravel::Result<()> {
     let central = Central::make(&app).await;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let boss = run(&tenant, Box::pin(super_admin())).await??;
     let sam = super_admin().await?;
 
@@ -438,7 +438,7 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
     use laravel::http::header::WWW_AUTHENTICATE;
 
     let central = Central::make(&app).await;
-    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let (boss, robot, boss_token) = run(
         &tenant,
         Box::pin(async {
@@ -539,7 +539,7 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
 #[laravel::test(app = with_tenants)]
 async fn a_tenants_host_answers_every_spelling_of_oauth_not_found(app: Application) -> laravel::Result<()> {
     let central = Central::make(&app).await;
-    laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
     let spellings = [
         "/.well-known/oauth-protected-resource/mcp",
         "/.well-known/oauth-protected-resource/mcp/",
@@ -696,7 +696,7 @@ impl Central {
 
     async fn drop(self) {
         for tenant in Tenant::query().get().await.unwrap_or_default() {
-            laravel_rust_tenants::forget(tenant.id);
+            laravel_rust_multi_tenant::forget(tenant.id);
         }
         db::manager().disconnect(&laravel::config().database.default);
         let admin = Self::server("postgres");

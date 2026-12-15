@@ -819,7 +819,7 @@ fn every_write_to_accounts_by_query_is_written_down() {
 /// The words of the tenants' console's entries: its actions, a tenant, its status, domains and modules.
 #[cfg(feature = "tenancy")]
 fn tenant_words() -> Vec<String> {
-    use laravel_rust_tenants::{TenantAction, TenantStatus};
+    use laravel_rust_multi_tenant::{TenantAction, TenantStatus};
 
     let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
     let mut words = Vec::new();

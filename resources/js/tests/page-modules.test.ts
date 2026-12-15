@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test';
 // checks with `WITH_TENANTS=1`.
 const pageFiles = Object.keys(import.meta.glob('../pages/**/*.tsx'))
     .map((path) => path.replace(/^\.\.\/pages\//, '').replace(/\.tsx$/, ''))
-    .filter((page) => process.env.WITH_TENANTS || !page.startsWith('vendor/tenants/'))
+    .filter((page) => process.env.WITH_TENANTS || !page.startsWith('vendor/multi-tenant/'))
     .sort();
 
 describe('the pages of this build', () => {

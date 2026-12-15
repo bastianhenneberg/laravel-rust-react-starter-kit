@@ -139,7 +139,7 @@ impl DeleteAvatar {
 /// Where a picture's file lies: a tenant's under a folder of its own, as all tenants share the disk.
 pub fn path(name: &str) -> String {
     #[cfg(feature = "tenancy")]
-    if let Some(tenant) = laravel_rust_tenants::current() {
+    if let Some(tenant) = laravel_rust_multi_tenant::current() {
         return format!("tenants/{}/avatars/{name}", tenant.id);
     }
     format!("avatars/{name}")

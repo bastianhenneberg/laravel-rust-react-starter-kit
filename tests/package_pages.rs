@@ -11,4 +11,6 @@ fn the_pages_of_the_packages_are_current() {
     laravel_rust_audit::assert_ui_current("resources/js");
     #[cfg(feature = "oauth")]
     laravel_rust_oauth::assert_ui_current("resources/js");
+    #[cfg(feature = "tenancy")]
+    laravel_rust_multi_tenant::assert_ui_current("resources/js");
 }

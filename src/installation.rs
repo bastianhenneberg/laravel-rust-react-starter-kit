@@ -7,7 +7,7 @@
 /// Whether this runs for the installation: at one of the application's own hosts, in its own process.
 #[cfg(feature = "tenancy")]
 pub async fn is_central() -> laravel::Result<bool> {
-    laravel_rust_tenants::is_central().await
+    laravel_rust_multi_tenant::is_central().await
 }
 
 /// Without tenants, everything runs for the installation.

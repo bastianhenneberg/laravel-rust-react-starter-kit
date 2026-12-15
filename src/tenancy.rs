@@ -10,8 +10,8 @@ use laravel::feature;
 use laravel_rust_audit::{Action, Subject, audit};
 use laravel_rust_localization::trans;
 #[cfg(feature = "mcp")]
-use laravel_rust_tenants::mcp::TenantHolder;
-use laravel_rust_tenants::{TenancyServiceProvider, TenantAction, TenantChange, TenantOperator, TenantSetting};
+use laravel_rust_multi_tenant::mcp::TenantHolder;
+use laravel_rust_multi_tenant::{TenancyServiceProvider, TenantAction, TenantChange, TenantOperator, TenantSetting};
 
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;

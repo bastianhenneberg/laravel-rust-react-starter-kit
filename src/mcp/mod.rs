@@ -257,7 +257,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
             .map(Central::tool),
     );
     #[cfg(feature = "tenancy")]
-    tools.extend(laravel_rust_tenants::mcp::tools::<Actor>(Area::Tenants));
+    tools.extend(laravel_rust_multi_tenant::mcp::tools::<Actor>(Area::Tenants));
     tools.extend(crate::audit::tools());
     if devtools {
         tools.extend([
