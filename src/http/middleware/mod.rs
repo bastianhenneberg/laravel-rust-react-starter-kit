@@ -1,4 +1,5 @@
 mod built_assets;
+mod central;
 mod features;
 mod handle_inertia_requests;
 mod locale;
@@ -8,6 +9,9 @@ mod super_admin;
 mod unknown_addresses;
 
 pub use built_assets::cache_built_assets;
+pub use central::central_only;
+#[cfg(feature = "mcp")]
+pub use central::mcp_without_oauth_at_tenants;
 pub use features::LoadFeaturesFirst;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::{offered_to_browser, user_locale};

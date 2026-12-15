@@ -117,7 +117,16 @@ async fn request(
 
 /// The names of the tools the token sees.
 pub async fn mcp_tools(app: &Application, token: &str) -> Vec<String> {
-    let response = mcp(app, token, "tools/list", json!({})).await.json();
+    tool_names(&mcp(app, token, "tools/list", json!({})).await)
+}
+
+/// [`mcp_tools`] at `host`.
+pub async fn mcp_tools_at(app: &Application, host: &str, token: &str) -> Vec<String> {
+    tool_names(&mcp_at(app, host, token, "tools/list", json!({})).await)
+}
+
+fn tool_names(listed: &TestResponse) -> Vec<String> {
+    let response = listed.json();
 
     response["result"]["tools"]
         .as_array()

@@ -167,9 +167,14 @@ pub fn configure() -> ApplicationBuilder {
             routing.web(routes::web::routes).api_prefix("").health("/up");
             #[cfg(feature = "mcp")]
             routing.api(|route| {
-                laravel_rust_mcp_access::routes::<mcp::Actor>(route);
+                // A tenant's agents sign in with a personal token: OAuth is the operator's, at its own hosts.
+                route
+                    .middleware(crate::http::middleware::mcp_without_oauth_at_tenants)
+                    .group(laravel_rust_mcp_access::routes::<mcp::Actor>);
                 #[cfg(feature = "oauth")]
-                laravel_rust_oauth::client_routes(route);
+                route
+                    .middleware(crate::http::middleware::central_only)
+                    .group(laravel_rust_oauth::client_routes);
             });
         })
         .booted(async |_| {

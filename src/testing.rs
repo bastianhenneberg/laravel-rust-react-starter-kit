@@ -36,7 +36,7 @@ pub use budgets::assert_budgets;
 #[cfg(feature = "mcp")]
 pub use budgets::assert_mcp_budgets;
 #[cfg(feature = "mcp")]
-pub use mcp::{mcp, mcp_at, mcp_call, mcp_call_in, mcp_token, mcp_tools};
+pub use mcp::{mcp, mcp_at, mcp_call, mcp_call_in, mcp_token, mcp_tools, mcp_tools_at};
 
 /// What a test program's tenants run as their process instead of the test program itself, which takes no commands.
 #[cfg(feature = "tenancy")]

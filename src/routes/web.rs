@@ -5,7 +5,7 @@ use laravel::routing::{Action, resource};
 #[cfg(feature = "mcp")]
 use crate::http::handlers::service_accounts;
 use crate::http::handlers::{avatars, home, profile, super_admin, users};
-use crate::http::middleware::{OnlyWith, ensure_super_admin};
+use crate::http::middleware::{OnlyWith, central_only, ensure_super_admin};
 use crate::models::User;
 use crate::permissions::MANAGE_USERS;
 #[cfg(feature = "mcp")]
@@ -54,16 +54,19 @@ pub fn routes(route: &mut Router) {
         .prefix("/super-admin")
         .middleware(ensure_super_admin)
         .group(|route| {
-            #[cfg(feature = "monitor")]
-            laravel_rust_monitor::routes::<User>(route);
             // Answers 404 at a tenant's host, and asks `TenantOperator` itself.
             #[cfg(feature = "tenancy")]
             laravel_rust_tenants::routes::<User>(route);
+            // The process's, which every tenant's requests run in: the operator's alone.
+            route.middleware(central_only).group(|route| {
+                #[cfg(feature = "monitor")]
+                laravel_rust_monitor::routes::<User>(route);
+                #[cfg(feature = "monitor")]
+                route.put("/monitoring", super_admin::monitoring::update);
+                route.put("/devtools", super_admin::devtools::update);
+            });
             route.get("/modules", super_admin::modules::index);
             route.put("/modules/{module}", super_admin::modules::update);
-            route.put("/devtools", super_admin::devtools::update);
-            #[cfg(feature = "monitor")]
-            route.put("/monitoring", super_admin::monitoring::update);
             route.get("/theme", super_admin::theme::edit);
             route.put("/theme", super_admin::theme::update);
             route.get("/mail", super_admin::mail::show);
@@ -109,7 +112,7 @@ fn administration(route: &mut Router) {
         });
 }
 
-/// The signed-in user's own MCP tokens, and the agents they connected.
+/// The signed-in user's own MCP tokens, and the agents they connected at the application's own hosts.
 #[cfg(feature = "mcp")]
 fn own_mcp(route: &mut Router) {
     route
@@ -117,7 +120,7 @@ fn own_mcp(route: &mut Router) {
         .middleware(IssuingLimit);
     route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
     #[cfg(feature = "oauth")]
-    laravel_rust_oauth::routes(route);
+    route.middleware(central_only).group(laravel_rust_oauth::routes);
 }
 
 /// The service accounts, with their tokens and the clients that get tokens for them.
@@ -135,10 +138,11 @@ fn service_account_pages(route: &mut Router) {
         service_accounts::mcp_tokens::destroy,
     );
     #[cfg(feature = "oauth")]
-    service_account_clients(route);
+    route.middleware(central_only).group(service_account_clients);
 }
 
-/// A service account's clients, which get tokens with their secret, in a build with OAuth.
+/// A service account's clients, which get tokens with their secret, in a build with OAuth: at the application's own
+/// hosts, where its authorization server is.
 #[cfg(feature = "oauth")]
 fn service_account_clients(route: &mut Router) {
     route.post(

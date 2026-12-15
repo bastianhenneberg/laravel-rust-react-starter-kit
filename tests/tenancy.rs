@@ -12,6 +12,8 @@ use app::modules::Module;
 use app::permissions::MANAGE_USERS;
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, AssertSqlSafe, Connection};
+use laravel::foundation::ApplicationBuilder;
+use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 use laravel_rust_tenants::{NewTenant, Tenant, run};
@@ -23,6 +25,11 @@ const PROVISIONER_PASSWORD: &str = "provisioner secret";
 
 /// The operator's instance, on a central database of the test's own, whose tenants run in this test program.
 fn with_tenants() -> Application {
+    with_tenants_through(|app| app)
+}
+
+/// [`with_tenants`], built further by `more`.
+fn with_tenants_through(more: impl FnOnce(ApplicationBuilder) -> ApplicationBuilder) -> Application {
     let central = std::env::var("STARTER_TENANCY_CENTRAL").unwrap_or_else(|_| central_name());
     let program = std::env::current_exe().expect("the test program has a path");
     app::testing::run_tenants_with(vec![
@@ -34,17 +41,35 @@ fn with_tenants() -> Application {
         .into(),
         program.into_os_string(),
     ]);
-    app::testing::settings()
-        .with_envs([
-            ("APP_KEY", KEY),
-            ("APP_URL", "http://central.test"),
-            ("DATABASE_URL", &url_of(&central, None)),
-            (
-                "TENANCY_PROVISION_DATABASE_URL",
-                &url_of(&central, Some((&provisioner(&central), PROVISIONER_PASSWORD))),
-            ),
-        ])
-        .create()
+    more(app::testing::settings().with_envs([
+        ("APP_KEY", KEY),
+        ("APP_URL", "http://central.test"),
+        ("DATABASE_URL", &url_of(&central, None)),
+        (
+            "TENANCY_PROVISION_DATABASE_URL",
+            &url_of(&central, Some((&provisioner(&central), PROVISIONER_PASSWORD))),
+        ),
+    ]))
+    .create()
+}
+
+/// Where [`with_tenants_asking_the_gate`] answers what the developer tools' gate says of the request.
+const GATE: &str = "/gate";
+
+/// [`with_tenants`] with a page that asks the developer tools' gate.
+fn with_tenants_asking_the_gate() -> Application {
+    use app::features::Devtools;
+    use laravel_rust_devtools::DevtoolsGate;
+
+    with_tenants_through(|app| {
+        app.with_routing(|routing, _| {
+            routing.web(|route| {
+                route.get(GATE, async |request: Request| -> laravel::Result<Json<bool>> {
+                    Ok(Json(Devtools.allows(&request).await?))
+                });
+            });
+        })
+    })
 }
 
 /// What a tenant's process runs: the command the package started this test program with. Does nothing in a test run.
@@ -279,6 +304,252 @@ async fn a_page_at_a_tenants_host_costs_one_query_more_than_at_the_operators(app
     central.drop().await;
 
     Ok(())
+}
+
+/// The monitor records every tenant's requests in the operator's database, and the developer tools' traces are the
+/// process's: at a tenant's host neither is there for the tenant's super admin, in the browser or through MCP, while the
+/// operator's super admin keeps both.
+#[cfg(all(feature = "monitor", feature = "mcp"))]
+#[laravel::test(app = with_tenants)]
+async fn the_monitor_and_the_developer_tools_are_the_operators_alone(app: Application) -> laravel::Result<()> {
+    use app::mcp::Area;
+    use app::testing::{mcp_at, mcp_token, mcp_tools_at};
+
+    let central = Central::make(&app).await;
+    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let (boss, boss_token) = run(
+        &tenant,
+        Box::pin(async {
+            let boss = super_admin().await?;
+            laravel_rust_monitor::activate().await?;
+            laravel_rust_devtools::activate().await?;
+            let token = mcp_token(&boss, &[Area::SuperAdmin], false).await?;
+            Ok::<_, laravel::Error>((boss, token))
+        }),
+    )
+    .await??;
+    let sam = super_admin().await?;
+    laravel_rust_monitor::activate().await?;
+    laravel_rust_devtools::activate().await?;
+    let sams_token = mcp_token(&sam, &[Area::SuperAdmin], false).await?;
+
+    let tenant_modules = at_acme(app.get("/super-admin/modules")).acting_as(&boss).await;
+    let tenant_monitor = at_acme(app.get("/super-admin/monitor")).acting_as(&boss).await;
+    let tenant_switch = at_acme(app.put("/super-admin/monitoring"))
+        .acting_as(&boss)
+        .json(json!({ "recording": false }))
+        .await;
+    let tenant_devtools = at_acme(app.put("/super-admin/devtools"))
+        .acting_as(&boss)
+        .json(json!({ "shown": false }))
+        .await;
+    let tenant_tools = mcp_tools_at(&app, "acme.central.test", &boss_token).await;
+    let tenant_call = mcp_at(
+        &app,
+        "acme.central.test",
+        &boss_token,
+        "tools/call",
+        json!({ "name": "monitoring_switch", "arguments": { "recording": false } }),
+    )
+    .await;
+    let operator_modules = app.get("/super-admin/modules").acting_as(&sam).await;
+    let operator_monitor = app.get("/super-admin/monitor").acting_as(&sam).await;
+    let operator_tools = mcp_tools_at(&app, "central.test", &sams_token).await;
+
+    tenant_modules
+        .assert_ok()
+        .assert_inertia()
+        .component("super-admin/Modules")
+        .equals("devtools", json!(null))
+        .missing("monitoring")
+        .has_count("super_admin_menu", 5)
+        .equals("super_admin_menu.4.href", "/super-admin/mcp/settings");
+    tenant_monitor.assert_not_found();
+    tenant_switch.assert_not_found();
+    tenant_devtools.assert_not_found();
+    for tool in ["monitoring_get", "monitoring_switch", "devtools_get", "devtools_switch"] {
+        assert!(!tenant_tools.iter().any(|it| it == tool), "{tool}: {tenant_tools:?}");
+        assert!(operator_tools.iter().any(|it| it == tool), "{tool}: {operator_tools:?}");
+    }
+    assert!(
+        tenant_tools.iter().all(|tool| !tool.starts_with("monitor_")),
+        "{tenant_tools:?}"
+    );
+    assert!(
+        tenant_tools.iter().any(|tool| tool == "modules_list"),
+        "{tenant_tools:?}"
+    );
+    assert!(
+        operator_tools.iter().any(|tool| tool == "monitor_overview"),
+        "{operator_tools:?}"
+    );
+    assert!(
+        tenant_call.json()["error"]["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("Unknown tool")),
+        "{}",
+        tenant_call.json()
+    );
+    assert!(
+        laravel_rust_monitor::is_active().await?,
+        "the operator's recording goes on"
+    );
+    operator_modules
+        .assert_ok()
+        .assert_inertia()
+        .equals("devtools.shown", true)
+        .equals("monitoring.recording", true)
+        .has_count("super_admin_menu", 7)
+        .equals("super_admin_menu.6.href", "/super-admin/monitor");
+    operator_monitor.assert_ok();
+    central.drop().await;
+
+    Ok(())
+}
+
+/// The developer tools' traces are the process's, every tenant's requests among them: their gate lets in the
+/// operator's super admins alone, at the application's own hosts.
+#[laravel::test(app = with_tenants_asking_the_gate)]
+async fn only_the_operators_super_admins_pass_the_developer_tools_gate(app: Application) -> laravel::Result<()> {
+    let central = Central::make(&app).await;
+    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let boss = run(&tenant, Box::pin(super_admin())).await??;
+    let sam = super_admin().await?;
+
+    let tenants = at_acme(app.get(GATE)).acting_as(&boss).await;
+    let operators = app.get(GATE).acting_as(&sam).await;
+
+    tenants.assert_json(json!(false));
+    operators.assert_json(json!(true));
+    central.drop().await;
+
+    Ok(())
+}
+
+/// OAuth is the operator's, at the application's own hosts: at a tenant's host there is no authorization server to
+/// point an agent to, no metadata, no sign-in and no page of connected agents, and the endpoint's challenge names none.
+/// A tenant's agents use personal tokens, whose dialog doesn't offer the tenants' area there either.
+#[cfg(feature = "oauth")]
+#[laravel::test(app = with_tenants)]
+async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) -> laravel::Result<()> {
+    use app::mcp::Area;
+    use app::models::ServiceAccount;
+    use app::testing::{mcp_at, mcp_token, mcp_tools_at};
+    use laravel::http::header::WWW_AUTHENTICATE;
+
+    let central = Central::make(&app).await;
+    let tenant = laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let (boss, robot, boss_token) = run(
+        &tenant,
+        Box::pin(async {
+            let boss = super_admin().await?;
+            let robot = ServiceAccount::factory().create().await?;
+            let token = mcp_token(&boss, &[Area::Profile, Area::ServiceAccounts], false).await?;
+            Ok::<_, laravel::Error>((boss, robot, token))
+        }),
+    )
+    .await??;
+    let sam = super_admin().await?;
+    let sams_robot = ServiceAccount::factory().create().await?;
+    let sams_token = mcp_token(&sam, &[Area::Profile, Area::ServiceAccounts], false).await?;
+
+    let resource = at_acme(app.get("/.well-known/oauth-protected-resource/mcp")).await;
+    let server = at_acme(app.get("/.well-known/oauth-authorization-server")).await;
+    let token = at_acme(app.post("/oauth/token"))
+        .form([("grant_type", "client_credentials")])
+        .await;
+    let consent = at_acme(app.get("/oauth/authorize?response_type=code"))
+        .acting_as(&boss)
+        .await;
+    let connections = at_acme(app.get("/oauth/connections")).acting_as(&boss).await;
+    let clients = at_acme(app.post(format!("/administration/service-accounts/{}/oauth-clients", robot.id)))
+        .acting_as(&boss)
+        .json(json!({ "name": "Robot" }))
+        .await;
+    let missing = at_acme(app.post("/mcp"))
+        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }))
+        .await;
+    let wrong = mcp_at(&app, "acme.central.test", "app_1_wrong", "tools/list", json!({})).await;
+    let profile = at_acme(app.get("/profile")).acting_as(&boss).await;
+    let account = at_acme(app.get(format!("/administration/service-accounts/{}/edit", robot.id)))
+        .acting_as(&boss)
+        .await;
+    let tools = mcp_tools_at(&app, "acme.central.test", &boss_token).await;
+    let operators_resource = app.get("/.well-known/oauth-protected-resource/mcp").await;
+    let operators_missing = app
+        .post("/mcp")
+        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }))
+        .await;
+    let operators_profile = app.get("/profile").acting_as(&sam).await;
+    let operators_account = app
+        .get(format!("/administration/service-accounts/{}/edit", sams_robot.id))
+        .acting_as(&sam)
+        .await;
+    let operators_tools = mcp_tools_at(&app, "central.test", &sams_token).await;
+
+    for refused in [&resource, &server, &token, &consent, &connections, &clients] {
+        refused.assert_not_found();
+    }
+    missing
+        .assert_unauthorized()
+        .assert_header(WWW_AUTHENTICATE.as_str(), "Bearer");
+    wrong
+        .assert_unauthorized()
+        .assert_header(WWW_AUTHENTICATE.as_str(), r#"Bearer error="invalid_token""#);
+    profile.assert_ok().assert_inertia().missing("agents");
+    let offered = offered_areas(&profile);
+    assert!(offered.iter().any(|area| area == "super_admin"), "{offered:?}");
+    assert!(!offered.iter().any(|area| area == "tenants"), "{offered:?}");
+    account.assert_ok().assert_inertia().missing("clients");
+    for tool in ["agents_list", "agents_disconnect", "service_account_clients_delete"] {
+        assert!(!tools.iter().any(|it| it == tool), "{tool}: {tools:?}");
+        assert!(
+            operators_tools.iter().any(|it| it == tool),
+            "{tool}: {operators_tools:?}"
+        );
+    }
+    operators_resource.assert_ok();
+    assert!(
+        operators_missing
+            .header(WWW_AUTHENTICATE.as_str())
+            .is_some_and(|challenge| challenge.contains("resource_metadata=")),
+        "the operator's endpoint names its authorization server"
+    );
+    operators_profile.assert_ok().assert_inertia().has("agents");
+    let offered = offered_areas(&operators_profile);
+    assert!(offered.iter().any(|area| area == "tenants"), "{offered:?}");
+    operators_account.assert_ok().assert_inertia().has("clients.clients");
+    central.drop().await;
+
+    Ok(())
+}
+
+/// `request` to the tenant `acme`'s host.
+fn at_acme(request: TestRequest) -> TestRequest {
+    request.header("host", "acme.central.test")
+}
+
+/// The areas the profile's dialog offers for a new token.
+#[cfg(feature = "mcp")]
+fn offered_areas(profile: &laravel::testing::TestResponse) -> Vec<String> {
+    profile
+        .assert_inertia()
+        .prop("mcp.areas")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|area| area["name"].as_str().map(str::to_owned))
+        .collect()
+}
+
+/// A super admin with a second factor and, in a build with MCP, the right to use it.
+async fn super_admin() -> laravel::Result<User> {
+    let user = User::factory().super_admin().create().await?;
+    #[cfg(feature = "mcp")]
+    user.give_permission(&app::permissions::USE_MCP).await?;
+    app::testing::with_second_factor(&user).await?;
+
+    Ok(user)
 }
 
 /// The mail a queued job sends, as its payload has it encrypted.

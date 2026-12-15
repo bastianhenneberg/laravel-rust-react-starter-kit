@@ -30,7 +30,8 @@ use laravel_rust_audit::AuditViewer;
 use laravel_rust_devtools::DevtoolsServiceProvider;
 use laravel_rust_localization::{Scope, trans, trans_choice};
 use laravel_rust_mcp_access::{
-    Access, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, Tool, access_of,
+    Access, Called, Effect, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, SwitchedOn, Tool,
+    access_of,
 };
 use laravel_rust_permissions::HasPermissions;
 use serde_json::{Map, Value};
@@ -200,9 +201,9 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(profile::DevicesList),
         Arc::new(profile::SecurityLogList),
         #[cfg(feature = "oauth")]
-        Arc::new(agents::List),
+        Central::tool(Arc::new(agents::List)),
         #[cfg(feature = "oauth")]
-        Arc::new(agents::Disconnect),
+        Central::tool(Arc::new(agents::Disconnect)),
         Arc::new(users::List),
         Arc::new(users::Get),
         Arc::new(users::Create),
@@ -223,7 +224,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(service_accounts::Update),
         Arc::new(service_accounts::Delete),
         #[cfg(feature = "oauth")]
-        Arc::new(service_accounts::DeleteClient),
+        Central::tool(Arc::new(service_accounts::DeleteClient)),
         Arc::new(overview::TokensList),
         Arc::new(overview::ActionsList),
         Arc::new(super_admin::ModulesList),
@@ -235,9 +236,9 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(super_admin::TestMailSend),
         Arc::new(super_admin::McpSettingsGet),
         #[cfg(feature = "monitor")]
-        Arc::new(super_admin::MonitoringGet),
+        Central::tool(Arc::new(super_admin::MonitoringGet)),
         #[cfg(feature = "monitor")]
-        Arc::new(super_admin::MonitoringSwitch),
+        Central::tool(Arc::new(super_admin::MonitoringSwitch)),
         #[cfg(feature = "notes")]
         Arc::new(notes::List),
         #[cfg(feature = "notes")]
@@ -250,19 +251,63 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(notes::Delete),
     ];
     #[cfg(feature = "monitor")]
-    tools.extend(laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin));
+    tools.extend(
+        laravel_rust_monitor::mcp::tools::<Actor>(Area::SuperAdmin)
+            .into_iter()
+            .map(Central::tool),
+    );
     #[cfg(feature = "tenancy")]
     tools.extend(laravel_rust_tenants::mcp::tools::<Actor>(Area::Tenants));
     tools.extend(crate::audit::tools());
     if devtools {
         tools.extend([
-            Arc::new(super_admin::DevtoolsGet) as Arc<dyn Tool<Actor>>,
-            Arc::new(super_admin::DevtoolsSwitch),
+            Central::tool(Arc::new(super_admin::DevtoolsGet)),
+            Central::tool(Arc::new(super_admin::DevtoolsSwitch)),
         ]);
     }
 
     // Every tool names the token and its holder as who acts, for the audit log.
     laravel_rust_audit::mcp::attributed(tools)
+}
+
+/// A tool of the whole installation, there only at the application's own hosts: at a tenant's host it is missing
+/// from the list, and a call answers as for a tool that doesn't exist.
+struct Central(Arc<dyn Tool<Actor>>);
+
+impl Central {
+    fn tool(tool: Arc<dyn Tool<Actor>>) -> Arc<dyn Tool<Actor>> {
+        Arc::new(Self(tool))
+    }
+}
+
+impl Tool<Actor> for Central {
+    fn name(&self) -> &'static str {
+        self.0.name()
+    }
+
+    fn area(&self) -> Area {
+        self.0.area()
+    }
+
+    fn effect(&self) -> Effect {
+        self.0.effect()
+    }
+
+    fn description(&self, actor: &Actor) -> String {
+        self.0.description(actor)
+    }
+
+    fn input_schema(&self) -> Map<String, Value> {
+        self.0.input_schema()
+    }
+
+    fn call<'a>(&'a self, actor: &'a Actor, arguments: Value, request: &'a McpRequest) -> Called<'a> {
+        self.0.call(actor, arguments, request)
+    }
+
+    fn is_switched_on(&self) -> SwitchedOn<'_> {
+        Box::pin(async move { Ok(crate::installation::is_central().await? && self.0.is_switched_on().await?) })
+    }
 }
 
 impl HasApiTokens for User {
@@ -348,7 +393,7 @@ impl McpHolder for User {
             #[cfg(feature = "notes")]
             Area::Notes => may_keep_notes(self).await?,
             #[cfg(feature = "tenancy")]
-            Area::Tenants => self.is_super_admin,
+            Area::Tenants => self.is_super_admin && crate::installation::is_central().await?,
         })
     }
 

@@ -1457,7 +1457,7 @@ export type ServiceAccountsForm = {
     super_admin: boolean;
     /** What giving access asks for first. */
     confirmation: AuthenticationConfirmation;
-    /** The clients of an account that exists, in a build with OAuth. */
+    /** The clients of an account that exists, in a build with OAuth, at the application's own hosts. */
     clients?: AccountClients;
     action: string;
     back: string;
@@ -1481,9 +1481,9 @@ export type SuperAdminMail = {
 /** The modules the installation has, each with its switch. */
 export type SuperAdminModules = {
     modules: Array<ListedModule>;
-    /** Only a build with the developer tools has their switch. */
+    /** Only a build with the developer tools has their switch, at the application's own hosts. */
     devtools: Switched | null;
-    /** Only a build with the monitor has its switch. */
+    /** Only a build with the monitor has its switch, at the application's own hosts. */
     monitoring?: Monitoring;
 };
 

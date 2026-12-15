@@ -83,10 +83,14 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
     .render())
 }
 
-/// The page of the agents connected in the browser, for who may use MCP while the OAuth server is on.
+/// The page of the agents connected in the browser, for who may use MCP while the OAuth server is on, at the
+/// application's own hosts.
 #[cfg(feature = "oauth")]
 async fn agents(may_use_mcp: bool) -> laravel::Result<Option<String>> {
-    if !may_use_mcp || !feature::active(laravel_rust_oauth::authorization_server).await? {
+    if !may_use_mcp
+        || !crate::installation::is_central().await?
+        || !feature::active(laravel_rust_oauth::authorization_server).await?
+    {
         return Ok(None);
     }
 

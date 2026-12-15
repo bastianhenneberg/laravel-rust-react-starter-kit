@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::audit;
+use crate::installation::is_central;
 use crate::models::User;
 
 /// Whether this installation can send email: a real mailer, and a test email that went through it
@@ -177,9 +178,13 @@ impl Devtools {
     }
 }
 
-/// The package asks only while the developer tools are switched on.
+/// The package asks only while the developer tools are switched on. Their traces are the process's, every tenant's
+/// requests among them, so only the operator's super admins see them, at the application's own hosts.
 impl DevtoolsGate for Devtools {
     async fn allows(&self, request: &Request) -> laravel::Result<bool> {
+        if !is_central().await? {
+            return Ok(false);
+        }
         let user: Option<User> = request.user().await?;
         Ok(user.is_some_and(|user| user.is_super_admin))
     }

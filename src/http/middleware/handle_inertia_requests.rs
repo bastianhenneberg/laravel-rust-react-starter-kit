@@ -184,10 +184,10 @@ fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
     ])
 }
 
-/// The monitor's pages at the end of the menu, while it records.
+/// The monitor's pages at the end of the menu, while it records, at the application's own hosts.
 #[cfg(feature = "monitor")]
 async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
-    if laravel_rust_monitor::is_active().await? {
+    if crate::installation::is_central().await? && laravel_rust_monitor::is_active().await? {
         menu.push(NavItem::new(
             "app.nav.monitor",
             route!(laravel_rust_monitor::http::overview::<User>)?,

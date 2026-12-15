@@ -7,6 +7,7 @@ pub mod config;
 mod console;
 pub mod features;
 pub mod http;
+pub mod installation;
 pub mod listeners;
 pub mod mail;
 #[cfg(feature = "mcp")]

@@ -267,8 +267,14 @@ a domain of its own once its DNS proves it. The app's own host stays the operato
 - Beside `queue:work` and the scheduler, `tenants:work` runs a worker for each tenant with jobs due and
   `tenants:schedule` each tenant's scheduler; a deploy runs `tenants:migrate` after `migrate`. The package's README
   explains them; `deploy/README.md`, "2c. An app with tenants", sets all of it up on a server.
-- Agents reach a tenant's MCP endpoint at the tenant's host with a token made there. Signing in with OAuth works only
-  at the app's own host, whose `APP_URL` names the resource and the issuer.
+- Agents reach a tenant's MCP endpoint at the tenant's host with a personal token made there. OAuth is the
+  operator's, at the app's own host, whose `APP_URL` names the resource and the issuer: a tenant's host offers no
+  metadata, no sign-in, no page of connected agents and no clients of service accounts, and its endpoint asks for a
+  token without naming an authorization server.
+- The monitor and the developer tools belong to the installation: the monitor records every tenant's requests in the
+  app's own database, and the developer tools' traces span the process. Only the super admins at the app's own host
+  have their pages, menu entry, switches and MCP tools; at a tenant's host they answer `404`, and the token dialog
+  there doesn't offer the area Tenants either.
 - Super admins at the app's own host run the tenants from the console, `/super-admin/tenants` (menu entry Tenants), or
   through the same MCP tools, with a token of the area Tenants, which no service account reaches: make, suspend,
   activate and delete a tenant, its domains, and which modules it has. Each change goes into the central audit log.

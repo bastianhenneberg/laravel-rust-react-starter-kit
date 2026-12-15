@@ -76,7 +76,7 @@ struct Form {
     super_admin: bool,
     /// What giving access asks for first.
     confirmation: Confirmation,
-    /// The clients of an account that exists, in a build with OAuth.
+    /// The clients of an account that exists, in a build with OAuth, at the application's own hosts.
     #[cfg(feature = "oauth")]
     #[page(omit_if_none)]
     clients: Option<AccountClients>,
@@ -252,7 +252,11 @@ pub async fn edit(
         super_admin: me.is_super_admin,
         confirmation: Confirmation::of(&me, &session).await?,
         #[cfg(feature = "oauth")]
-        clients: Some(client_section(&account, locked, may_make).await?),
+        clients: if crate::installation::is_central().await? {
+            Some(client_section(&account, locked, may_make).await?)
+        } else {
+            None
+        },
         action: route!(update, &account)?,
         back: route!(index)?,
     }
