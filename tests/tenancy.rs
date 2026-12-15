@@ -455,6 +455,7 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
 
     let resource = at_acme(app.get("/.well-known/oauth-protected-resource/mcp")).await;
     let server = at_acme(app.get("/.well-known/oauth-authorization-server")).await;
+    let resource_with_slash = at_acme(app.get("/.well-known/oauth-protected-resource/mcp/")).await;
     let token = at_acme(app.post("/oauth/token"))
         .form([("grant_type", "client_credentials")])
         .await;
@@ -487,7 +488,15 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
         .await;
     let operators_tools = mcp_tools_at(&app, "central.test", &sams_token).await;
 
-    for refused in [&resource, &server, &token, &consent, &connections, &clients] {
+    for refused in [
+        &resource,
+        &resource_with_slash,
+        &server,
+        &token,
+        &consent,
+        &connections,
+        &clients,
+    ] {
         refused.assert_not_found();
     }
     missing
@@ -519,6 +528,49 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
     let offered = offered_areas(&operators_profile);
     assert!(offered.iter().any(|area| area == "tenants"), "{offered:?}");
     operators_account.assert_ok().assert_inertia().has("clients.clients");
+    central.drop().await;
+
+    Ok(())
+}
+
+/// However a client writes OAuth's paths, a tenant's host answers them `404`, a guest included, before the sign-in;
+/// the operator's host still serves what the router takes.
+#[cfg(feature = "oauth")]
+#[laravel::test(app = with_tenants)]
+async fn a_tenants_host_answers_every_spelling_of_oauth_not_found(app: Application) -> laravel::Result<()> {
+    let central = Central::make(&app).await;
+    laravel_rust_tenants::create(NewTenant::new("acme", "Acme")).await?;
+    let spellings = [
+        "/.well-known/oauth-protected-resource/mcp",
+        "/.well-known/oauth-protected-resource/mcp/",
+        "/.well-known/oauth-protected-resource/mcp//",
+        "/.well-known/oauth-protected-resource/mcp///",
+        "//.well-known//oauth-protected-resource//mcp",
+        "/.well-known/oauth-protected-resource%2Fmcp",
+        "/.WELL-KNOWN/OAUTH-PROTECTED-RESOURCE/MCP",
+        "/.well-known/oauth-authorization-server",
+        "/.well-known/oauth-authorization-server/",
+        "/oauth/authorize",
+        "/oauth/authorize/",
+        "//oauth//connections",
+        "/oauth/connections/",
+        "/OAuth/Connections",
+        "/oauth%2Fconnections",
+    ];
+
+    let mut answered = Vec::new();
+    for path in spellings {
+        let status = at_acme(app.get(path)).await.status().as_u16();
+        if status != 404 {
+            answered.push((path, status));
+        }
+    }
+    let operators_metadata = app.get("/.well-known/oauth-protected-resource/mcp/").await;
+    let operators_consent = app.get("/oauth/authorize").await;
+
+    assert_eq!(answered, [], "only 404 at the tenant's host");
+    operators_metadata.assert_ok();
+    operators_consent.assert_redirect_to("/login");
     central.drop().await;
 
     Ok(())

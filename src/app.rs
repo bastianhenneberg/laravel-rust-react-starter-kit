@@ -172,9 +172,7 @@ pub fn configure() -> ApplicationBuilder {
                     .middleware(crate::http::middleware::mcp_without_oauth_at_tenants)
                     .group(laravel_rust_mcp_access::routes::<mcp::Actor>);
                 #[cfg(feature = "oauth")]
-                route
-                    .middleware(crate::http::middleware::central_only)
-                    .group(laravel_rust_oauth::client_routes);
+                laravel_rust_oauth::client_routes(route);
             });
         })
         .booted(async |_| {
@@ -186,6 +184,9 @@ pub fn configure() -> ApplicationBuilder {
             // The sidebar writes this cookie itself in the browser, so it stays unencrypted.
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
             middleware.append(cache_built_assets);
+            // Before routing and the sign-in, so that a tenant's host doesn't even send a guest to the login.
+            #[cfg(feature = "mcp")]
+            middleware.append(crate::http::middleware::oauth_only_central);
             middleware.append(find_no_page_in_the_visitors_language);
 
             middleware.web(|web| {

@@ -119,8 +119,9 @@ fn own_mcp(route: &mut Router) {
         .post("/profile/mcp-tokens", profile::mcp_tokens::store)
         .middleware(IssuingLimit);
     route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
+    // At a tenant's host `oauth_only_central` answers them 404 first.
     #[cfg(feature = "oauth")]
-    route.middleware(central_only).group(laravel_rust_oauth::routes);
+    laravel_rust_oauth::routes(route);
 }
 
 /// The service accounts, with their tokens and the clients that get tokens for them.
