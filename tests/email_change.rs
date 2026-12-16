@@ -9,7 +9,8 @@ use app::mail::{AddressMoved, ConfirmNewEmail, EmailChangeRequested, EmailTaken}
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::flashed;
-use app::testing::{SESSION_READ, audit_trail, fresh, reset_token};
+use app::testing::{SESSION_READ, SESSION_WRITE, audit_trail, fresh, reset_token};
+use laravel::db;
 use laravel::mail::{self, MailFake};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -652,6 +653,125 @@ async fn an_address_changed_right_away_is_told_to_the_old_one_and_logged(app: Ap
     }
 
     Ok(())
+}
+
+/// Moved right away, the account costs as many queries as asking for a link does.
+#[laravel::test(app = app::testing::working)]
+async fn changing_the_address_right_away_stays_within_its_query_budget(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let _mail = mail::fake();
+    let anna = anna().await?;
+    app.get(route!(profile::edit)?).acting_as(&anna).await.assert_ok();
+    let browser = common::with_sudo(&app, &anna, PASSWORD).await;
+    let queries = app::testing::count_queries();
+
+    app.put(route!(profile::update)?)
+        .with_cookies_from(&browser)
+        .acting_as(&anna)
+        .form([("name", "Anna"), ("email", "new@example.com")])
+        .await
+        .assert_redirect();
+    let changed = queries.load(Ordering::SeqCst);
+
+    assert_eq!(fresh(&anna).await?.email, "new@example.com");
+    assert_eq!(
+        changed,
+        8 + SESSION_READ + SESSION_WRITE,
+        "changing right away took {changed} queries"
+    );
+
+    Ok(())
+}
+
+/// Refuses every new entry of the security log, as a full disk or a lost connection would.
+async fn refuse_security_log_entries() -> laravel::Result<()> {
+    db::query!(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+         CREATE TRIGGER refuse_logging BEFORE INSERT ON authentication_events FOR EACH ROW EXECUTE FUNCTION refuse();"
+    )
+    .unprepared()
+    .await?;
+
+    Ok(())
+}
+
+/// A move whose security log entry can't be written doesn't happen: right away or through the link, the account keeps
+/// its address, its log and its audit trail stay as they were, and the old address hears of nothing.
+#[laravel::test(app = app::testing::working)]
+async fn a_move_the_security_log_cannot_record_does_not_happen(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let mail = mail::fake();
+    let anna = anna().await?;
+    let reader = create!(User::factory().super_admin() { name: "Rita" }).await?;
+    let browser = common::with_sudo(&app, &anna, PASSWORD).await;
+    refuse_security_log_entries().await?;
+
+    let right_away = app
+        .put(route!(profile::update)?)
+        .with_cookies_from(&browser)
+        .acting_as(&anna)
+        .form([("name", "Anna"), ("email", "new@example.com")])
+        .await;
+
+    assert!(right_away.status().is_server_error(), "{}", right_away.status());
+    let kept = fresh(&anna).await?;
+    assert_eq!((kept.email.as_str(), kept.pending_email), ("anna@example.com", None));
+    mail.assert_queued_times::<AddressMoved>(0);
+    assert_eq!(logged_moves(&anna).await?, 0);
+    assert!(
+        audit_trail(&reader, "user", anna.id)
+            .await?
+            .iter()
+            .all(|entry| entry.action != "updated")
+    );
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn a_confirmation_the_security_log_cannot_record_moves_nothing(app: Application) -> laravel::Result<()> {
+    verification_on().await?;
+    let mail = mail::fake();
+    let anna = anna().await?;
+    let reader = create!(User::factory().super_admin() { name: "Rita" }).await?;
+    ask(&app, &anna, "new@example.com", Some(PASSWORD))
+        .await
+        .assert_redirect();
+    let url = link(&mail).expect("a link");
+    let anna = fresh(&anna).await?;
+    let audited = audit_trail(&reader, "user", anna.id).await?.len();
+    refuse_security_log_entries().await?;
+
+    let confirmed = app.put(&url).acting_as(&anna).await;
+
+    assert!(confirmed.status().is_server_error(), "{}", confirmed.status());
+    let kept = fresh(&anna).await?;
+    assert_eq!(
+        (
+            kept.email.as_str(),
+            kept.pending_email.as_deref(),
+            kept.email_verified_at.is_some()
+        ),
+        (
+            "anna@example.com",
+            Some("new@example.com"),
+            anna.email_verified_at.is_some()
+        )
+    );
+    assert_eq!(logged_moves(&anna).await?, 0);
+    assert_eq!(audit_trail(&reader, "user", anna.id).await?.len(), audited);
+
+    Ok(())
+}
+
+/// How many moves of `user`'s address their security log shows.
+async fn logged_moves(user: &User) -> laravel::Result<usize> {
+    Ok(SecurityEvent::query()
+        .filter(SecurityEvent::user_id.eq(user.id))
+        .filter(SecurityEvent::kind.is_in([Kind::AddressChanged, Kind::AddressConfirmed]))
+        .get()
+        .await?
+        .len())
 }
 
 #[laravel::test(app = app::testing::working)]
