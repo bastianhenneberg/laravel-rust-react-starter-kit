@@ -18,6 +18,10 @@ updates:
       groups:
           npm:
               patterns: ['*']
+      ignore:
+          # The types follow the oldest Node in package.json's engines, not the newest Node.
+          - dependency-name: '@types/node'
+            update-types: ['version-update:semver-major']
 
     - package-ecosystem: github-actions
       directory: /
