@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+mod common;
+
 use app::actions::users::FIRST_SUPER_ADMIN_LOCK;
 use app::models::{AccountState, StoredLocale, User};
 use app::testing::{audit_trail, with_second_factor};
@@ -330,6 +332,54 @@ async fn a_second_run_waits_until_the_first_is_done(app: Application) -> laravel
         .map_err(|failed| laravel::Error::msg(failed.to_string()))??;
     second.await.assert_successful();
     assert_eq!(accounts().await?, 1);
+
+    Ok(())
+}
+
+/// Choosing the first password through the link confirms the address too: the log keeps both as one change of the
+/// account, not a change of the password and another of the address.
+#[laravel::test]
+async fn the_first_password_and_the_confirmed_address_are_one_entry(app: Application) -> laravel::Result<()> {
+    let ran = create_super_admin(&app, "ada@example.com", "Ada").await;
+    choose_password(&app, &printed_link(&ran)).await.assert_no_content();
+    let ada = User::query()
+        .filter(User::email.eq("ada@example.com"))
+        .first_or_fail()
+        .await?;
+
+    let entries = audit_trail(&ada, "user", ada.id).await?;
+    let updates: Vec<Vec<&str>> = entries
+        .iter()
+        .filter(|entry| entry.action == "updated")
+        .map(|entry| entry.changes.iter().map(|change| change.field.as_str()).collect())
+        .collect();
+
+    assert!(ada.email_verified_at.is_some());
+    assert_eq!(updates, [["email_verified_at", "password"]], "{entries:?}");
+
+    Ok(())
+}
+
+/// Only the first password confirms the address: an unconfirmed account that changes a password of its own choice
+/// has proven nothing of its mailbox.
+#[laravel::test]
+async fn a_new_password_in_place_of_a_chosen_one_confirms_no_address(app: Application) -> laravel::Result<()> {
+    let carla = create!(User::factory() { name: "Carla", email_verified_at: None }).await?;
+
+    app.put("/profile/password")
+        .with_cookies_from(&common::with_sudo(&app, &carla, "password").await)
+        .acting_as(&carla)
+        .json(json!({ "password": "a new and long password", "password_confirmation": "a new and long password" }))
+        .await
+        .assert_no_content();
+
+    let changed = User::find_or_fail(carla.id).await?;
+    assert_ne!(
+        changed.password.as_str(),
+        carla.password.as_str(),
+        "the password changed"
+    );
+    assert_eq!(changed.email_verified_at, None);
 
     Ok(())
 }

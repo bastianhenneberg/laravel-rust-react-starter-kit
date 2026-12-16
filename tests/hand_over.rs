@@ -119,13 +119,16 @@ async fn switching_on_hands_the_account_to_whoever_reads_the_mailbox(app: Applic
         "the link proved the mailbox"
     );
     let root = User::factory().super_admin().create().await?;
-    let confirmed = &audit_trail(&root, "user", ada.id).await?[0];
+    // The password and the address it confirms are one change of the account.
+    let trail = audit_trail(&root, "user", ada.id).await?;
+    let confirmed = &trail[0];
     assert_eq!(confirmed.action, Action::UPDATED.name());
     assert_eq!(confirmed.actor, Actor::Guest);
-    assert_eq!(confirmed.changes.len(), 1, "{confirmed:?}");
-    assert_eq!(confirmed.changes[0].field, "email_verified_at");
+    let fields: Vec<&str> = confirmed.changes.iter().map(|change| change.field.as_str()).collect();
+    assert_eq!(fields, ["email_verified_at", "password"], "{confirmed:?}");
     assert_eq!(confirmed.changes[0].old, None);
     assert!(confirmed.changes[0].new.is_some());
+    assert_ne!(trail[1].action, Action::UPDATED.name(), "{trail:?}");
     assert!(can_log_in(&app, "ada@example.com", "das-eigene-passwort").await?);
     // The same link chooses no second password.
     choose_password(&app, &token, "yet-another-password")

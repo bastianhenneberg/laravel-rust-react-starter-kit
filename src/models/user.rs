@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use laravel::auth::{Access, Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
 use laravel::mail::Address;
-use laravel::model::{Faker, Hooks, IntoCreate, create, factory, model};
+use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::prelude::{Enum, Newtype};
 use laravel::time::Timestamp;
 #[cfg(feature = "mcp")]
@@ -14,6 +14,7 @@ use laravel_rust_permissions::{HasPermissions, HolderTables, RoleManager, may_ch
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+use crate::actions::first_password;
 use crate::modules::Module;
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
@@ -171,6 +172,20 @@ impl User {
 }
 
 impl Hooks for User {
+    /// The first password confirms the address in the same write: only a link sent there replaces the unusable one,
+    /// as no check of a password accepts it. The log keeps one change of the account.
+    fn updating(&mut self, changes: &Changes<Self>) -> impl Future<Output = laravel::Result<()>> + Send {
+        if changes.has(User::password)
+            && first_password::is_unusable(changes.old(User::password))
+            && self.email_verified_at.is_none()
+            && self.is_active
+        {
+            self.email_verified_at = Some(laravel::now().into());
+        }
+
+        std::future::ready(Ok(()))
+    }
+
     // Before the row goes, while the tokens still find their holder by name for the log.
     #[cfg(feature = "mcp")]
     async fn deleting(&self) -> laravel::Result<()> {

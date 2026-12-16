@@ -20,6 +20,12 @@ pub fn unusable_password() -> laravel::Result<PasswordHash> {
     Ok(PasswordHash::from(format!("!{}", random_token(40)?)))
 }
 
+/// Whether `password` is one [`unusable_password`] made, which no hash is.
+#[must_use]
+pub fn is_unusable(password: &PasswordHash) -> bool {
+    password.as_str().starts_with('!')
+}
+
 /// Sends the proof's target, a switched on account, a link to choose its password, which also confirms its address:
 /// whoever chooses it reads the mailbox.
 ///

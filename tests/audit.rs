@@ -994,11 +994,7 @@ fn every_write_to_accounts_by_query_is_written_down() {
         .filter(|(_, writes, _)| *writes > 0)
         .collect();
 
-    assert_eq!(
-        writing.len(),
-        2,
-        "the email change and the first password write by query"
-    );
+    assert_eq!(writing.len(), 1, "the email change writes by query");
     for (path, writes, entries) in writing {
         assert!(
             entries >= writes,

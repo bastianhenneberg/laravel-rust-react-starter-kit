@@ -68,31 +68,6 @@ pub async fn revoke_mcp_tokens_after_a_new_password(event: Event<PasswordChanged
     Ok(())
 }
 
-/// A password chosen through a link proves the mailbox, so an account that waited for its first one is confirmed.
-#[listener(at_dispatch)]
-pub async fn confirm_the_address_with_the_first_password(event: Event<PasswordChanged>) -> laravel::Result<()> {
-    if event.by_link {
-        let now = laravel::now();
-        let confirmed = db::query!(
-            "UPDATE users SET email_verified_at = {now}, updated_at = {now}
-                WHERE id = {event.user_id} AND email_verified_at IS NULL AND is_active
-                RETURNING *"
-        )
-        .select_as::<User>()
-        .await?;
-        for user in &confirmed {
-            // The update chose only an account whose address wasn't confirmed.
-            let before = User {
-                email_verified_at: None,
-                ..user.clone()
-            };
-            laravel_rust_audit::audit_updated(&before, user).await?;
-        }
-    }
-
-    Ok(())
-}
-
 /// A sign-in setting opened, such as managers no longer needing a second factor, goes by mail to every active super
 /// admin, each in their language: the log notes it too, but nobody reads a log unasked.
 #[listener(at_dispatch)]
