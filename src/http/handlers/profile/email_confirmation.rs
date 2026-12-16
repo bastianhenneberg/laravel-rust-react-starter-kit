@@ -63,7 +63,7 @@ pub async fn update(
         return Ok(Redirect::to(request.uri().to_string()));
     }
 
-    email_change::confirm(&me, &email).await?;
+    email_change::confirm(&me, &email, &request).await?;
 
     Toast::success("app.email_change.confirmed").flash()?;
 

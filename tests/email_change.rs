@@ -275,6 +275,14 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
         ]
     );
     assert_eq!(entries.len(), 3, "created, asked for, moved: {entries:?}");
+    // The security log shows the move too, once, as one the owner confirmed through the link.
+    let logged = SecurityEvent::query()
+        .filter(SecurityEvent::user_id.eq(anna.id))
+        .filter(SecurityEvent::kind.eq(Kind::AddressConfirmed))
+        .get()
+        .await?;
+    assert_eq!(logged.len(), 1, "{logged:?}");
+    assert_eq!(logged[0].by_user_id, None);
 
     for email in ["anna@example.com", "new@example.com"] {
         app.put("/reset-password")
@@ -528,7 +536,8 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     assert!(asked <= 8, "ask took {asked} queries");
     // One each asks whether everyone has to use a second factor, as on every page of an account without one.
     assert!(shown <= 6, "show took {shown} queries");
-    assert!(confirmed <= 7 + SESSION_READ, "confirm took {confirmed} queries");
+    // The eighth writes the move into the security log.
+    assert!(confirmed <= 8 + SESSION_READ, "confirm took {confirmed} queries");
 
     Ok(())
 }

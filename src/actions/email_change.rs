@@ -120,8 +120,9 @@ pub fn is_link_valid(user: &User, email: &str) -> bool {
 /// Makes the waiting `email` the account's address, verified, if it is still the one waiting and no other account took
 /// it meanwhile.
 ///
-/// Reset links sent to the old address die with it, as the framework ties them to the address.
-pub async fn confirm(user: &User, email: &str) -> laravel::Result<()> {
+/// Reset links sent to the old address die with it, as the framework ties them to the address. The account's security
+/// log shows the move, as it shows one made right away: the link stands in for the sudo asked for then.
+pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Result<()> {
     if !is_link_valid(user, email) {
         invalid!(email => trans("app.email_change.link_invalid"));
     }
@@ -151,7 +152,8 @@ pub async fn confirm(user: &User, email: &str) -> laravel::Result<()> {
             invalid!(email => trans("app.email_change.link_invalid"));
         };
 
-        laravel_rust_audit::audit_updated(user, &moved).await
+        laravel_rust_audit::audit_updated(user, &moved).await?;
+        security_log::address_confirmed(&moved, request).await
     })
     .await
 }
