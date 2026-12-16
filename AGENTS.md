@@ -75,6 +75,14 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
   - Measure query count, response time and bundle size of a change; `tests/query_budgets.rs` holds every page to its number of queries.
 - Clean code: follow `rust-best-practices` in addition to the Laravel for Rust skills (which win on conflict). No dead code, leftovers or comments that narrate the code. Justify every new dependency (license, maintenance, why the framework doesn't cover it); `cargo deny check` and `npm audit` stay green.
 
+## Dependencies
+
+Dependabot raises the crates, the npm packages and the pinned actions every Monday, with three exceptions in `.github/dependabot.yml`:
+
+- `vite-plus` and `@voidzero-dev/vite-plus-core` are raised by hand and together: vite-plus wants exactly one core, which the `vite` alias names in `dependencies` and in `overrides`.
+- `@types/node` stays on the major version of the oldest Node in `engines`.
+- `nodemon` stays on 3.1.11 until a newer one depends on minimatch 11.0.8 or newer: the minimatch 10 that nodemon 3.1.12 and later bring has advisories that fail `npm audit`.
+
 ## Quality gates
 
 - Lints live in `[lints]` in `Cargo.toml`: no `unsafe`, no `unwrap`/`expect` outside tests, clippy `pedantic`. Fix a lint rather than silencing it; when silencing is right, use `#[expect(...)]` with the reason.
