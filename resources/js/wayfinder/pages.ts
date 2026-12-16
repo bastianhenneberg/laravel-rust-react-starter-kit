@@ -1458,7 +1458,7 @@ export type ServiceAccountsForm = {
     super_admin: boolean;
     /** What giving access asks for first. */
     confirmation: AuthenticationConfirmation;
-    /** The clients of an account that exists, in a build with OAuth, at the application's own hosts. */
+    /** The clients of an account that exists, in a build with OAuth. */
     clients?: AccountClients;
     action: string;
     back: string;

@@ -53,7 +53,8 @@ resource policies.
 ## OAuth for agents
 
 The OAuth server names itself by `APP_URL` (its issuer, RFC 8414): agents compare it with the address they reached,
-so `APP_URL` must be the public HTTPS address, as the proxy serves it, not the app's own port.
+so `APP_URL` must be the public HTTPS address, as the proxy serves it, not the app's own port. In a build with tenants,
+each tenant's host is an issuer of its own, with `APP_URL`'s scheme: the proxy hands the app the host the agent reached.
 
 Each address may send 30 requests a minute to the token and revocation endpoints, an IPv6 address by its /64. Agents
 that run on a provider's servers, such as a chat assistant's connectors, reach the app from a few addresses for all

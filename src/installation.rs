@@ -1,8 +1,8 @@
 //! What belongs to the whole installation rather than to one tenant.
 //!
-//! In a build with tenants: the monitor, which records every tenant's requests in the operator's database; the
-//! developer tools, whose traces span the process; and OAuth, which signs agents in at the application's own host. At
-//! a tenant's host none of them is there: no route, no menu entry, no switch and no MCP tool.
+//! In a build with tenants: the monitor, which records every tenant's requests in the operator's database, and the
+//! developer tools, whose traces span the process. At a tenant's host neither is there: no route, no menu entry, no
+//! switch and no MCP tool.
 
 /// Whether this runs for the installation: at one of the application's own hosts, in its own process.
 #[cfg(feature = "tenancy")]

@@ -449,15 +449,14 @@ async fn only_the_operators_super_admins_pass_the_developer_tools_gate(app: Appl
     Ok(())
 }
 
-/// OAuth is the operator's, at the application's own hosts: at a tenant's host there is no authorization server to
-/// point an agent to, no metadata, no sign-in and no page of connected agents, and the endpoint's challenge names none.
-/// A tenant's agents use personal tokens, whose dialog doesn't offer the tenants' area there either.
+/// Each tenant's host is an OAuth issuer of its own, as the application's own host is: its metadata, its consent and
+/// its endpoint's challenge name it, its people connect agents there, and its service accounts have clients.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = with_tenants)]
-async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) -> laravel::Result<()> {
+async fn a_tenants_host_is_an_oauth_issuer_of_its_own(app: Application) -> laravel::Result<()> {
     use app::mcp::Area;
     use app::models::ServiceAccount;
-    use app::testing::{mcp_at, mcp_token, mcp_tools_at};
+    use app::testing::{mcp_token, mcp_tools_at};
     use laravel::http::header::WWW_AUTHENTICATE;
 
     let central = Central::make(&app).await;
@@ -473,135 +472,338 @@ async fn a_tenants_host_offers_no_oauth_and_no_tenants_area(app: Application) ->
     )
     .await??;
     let sam = super_admin().await?;
-    let sams_robot = ServiceAccount::factory().create().await?;
     let sams_token = mcp_token(&sam, &[Area::Profile, Area::ServiceAccounts], false).await?;
 
     let resource = at_acme(app.get("/.well-known/oauth-protected-resource/mcp")).await;
     let server = at_acme(app.get("/.well-known/oauth-authorization-server")).await;
-    let resource_with_slash = at_acme(app.get("/.well-known/oauth-protected-resource/mcp/")).await;
-    let token = at_acme(app.post("/oauth/token"))
-        .form([("grant_type", "client_credentials")])
-        .await;
-    let consent = at_acme(app.get("/oauth/authorize?response_type=code"))
-        .acting_as(&boss)
-        .await;
-    let connections = at_acme(app.get("/oauth/connections")).acting_as(&boss).await;
-    let clients = at_acme(app.post(format!("/administration/service-accounts/{}/oauth-clients", robot.id)))
-        .acting_as(&boss)
-        .json(json!({ "name": "Robot" }))
-        .await;
-    let missing = at_acme(app.post("/mcp"))
+    let challenge = at_acme(app.post("/mcp"))
         .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }))
         .await;
-    let wrong = mcp_at(&app, "acme.central.test", "app_1_wrong", "tools/list", json!({})).await;
     let profile = at_acme(app.get("/profile")).acting_as(&boss).await;
     let account = at_acme(app.get(format!("/administration/service-accounts/{}/edit", robot.id)))
         .acting_as(&boss)
         .await;
     let tools = mcp_tools_at(&app, "acme.central.test", &boss_token).await;
     let operators_resource = app.get("/.well-known/oauth-protected-resource/mcp").await;
-    let operators_missing = app
-        .post("/mcp")
-        .json(json!({ "jsonrpc": "2.0", "id": 1, "method": "ping" }))
-        .await;
-    let operators_profile = app.get("/profile").acting_as(&sam).await;
-    let operators_account = app
-        .get(format!("/administration/service-accounts/{}/edit", sams_robot.id))
-        .acting_as(&sam)
-        .await;
+    let operators_server = app.get("/.well-known/oauth-authorization-server").await;
     let operators_tools = mcp_tools_at(&app, "central.test", &sams_token).await;
 
-    for refused in [
-        &resource,
-        &resource_with_slash,
-        &server,
-        &token,
-        &consent,
-        &connections,
-        &clients,
-    ] {
-        refused.assert_not_found();
-    }
-    missing
-        .assert_unauthorized()
-        .assert_header(WWW_AUTHENTICATE.as_str(), "Bearer");
-    wrong
-        .assert_unauthorized()
-        .assert_header(WWW_AUTHENTICATE.as_str(), r#"Bearer error="invalid_token""#);
-    profile.assert_ok().assert_inertia().missing("agents");
-    let offered = offered_areas(&profile);
-    assert!(offered.iter().any(|area| area == "super_admin"), "{offered:?}");
-    assert!(!offered.iter().any(|area| area == "tenants"), "{offered:?}");
-    account.assert_ok().assert_inertia().missing("clients");
+    resource
+        .assert_ok()
+        .assert_json_path("resource", "http://acme.central.test/mcp")
+        .assert_json_path("authorization_servers.0", "http://acme.central.test");
+    server
+        .assert_ok()
+        .assert_json_path("issuer", "http://acme.central.test")
+        .assert_json_path("authorization_endpoint", "http://acme.central.test/oauth/authorize")
+        .assert_json_path("token_endpoint", "http://acme.central.test/oauth/token");
+    let named = challenge
+        .header(WWW_AUTHENTICATE.as_str())
+        .unwrap_or_default()
+        .to_owned();
+    assert!(
+        named.contains(r#"resource_metadata="http://acme.central.test/.well-known/oauth-protected-resource/mcp""#),
+        "{named}"
+    );
+    operators_resource
+        .assert_ok()
+        .assert_json_path("resource", "http://central.test/mcp")
+        .assert_json_path("authorization_servers.0", "http://central.test");
+    operators_server
+        .assert_ok()
+        .assert_json_path("issuer", "http://central.test");
+    profile.assert_ok().assert_inertia().has("agents");
+    account.assert_ok().assert_inertia().has("clients.clients");
     for tool in ["agents_list", "agents_disconnect", "service_account_clients_delete"] {
-        assert!(!tools.iter().any(|it| it == tool), "{tool}: {tools:?}");
+        assert!(tools.iter().any(|it| it == tool), "{tool}: {tools:?}");
         assert!(
             operators_tools.iter().any(|it| it == tool),
             "{tool}: {operators_tools:?}"
         );
     }
-    operators_resource.assert_ok();
-    assert!(
-        operators_missing
-            .header(WWW_AUTHENTICATE.as_str())
-            .is_some_and(|challenge| challenge.contains("resource_metadata=")),
-        "the operator's endpoint names its authorization server"
-    );
-    operators_profile.assert_ok().assert_inertia().has("agents");
-    let offered = offered_areas(&operators_profile);
-    assert!(offered.iter().any(|area| area == "tenants"), "{offered:?}");
-    operators_account.assert_ok().assert_inertia().has("clients.clients");
     central.drop().await;
 
     Ok(())
 }
 
-/// However a client writes OAuth's paths, a tenant's host answers them `404`, a guest included, before the sign-in;
-/// the operator's host still serves what the router takes.
+/// What one tenant's host gives out, only that host takes back: a code from its consent, the token it is exchanged
+/// for and the refresh token are refused at another tenant's host and at the application's own, and a consent asked
+/// for another host's endpoint isn't given.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = with_tenants)]
-async fn a_tenants_host_answers_every_spelling_of_oauth_not_found(app: Application) -> laravel::Result<()> {
+async fn a_code_or_a_token_from_one_tenants_host_counts_at_no_other(app: Application) -> laravel::Result<()> {
+    use app::mcp::Area;
+    use app::testing::{mcp_at, mcp_token};
+    use laravel_rust_oauth::Client;
+
     let central = Central::make(&app).await;
-    laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
-    let spellings = [
-        "/.well-known/oauth-protected-resource/mcp",
-        "/.well-known/oauth-protected-resource/mcp/",
-        "/.well-known/oauth-protected-resource/mcp//",
-        "/.well-known/oauth-protected-resource/mcp///",
-        "//.well-known//oauth-protected-resource//mcp",
-        "/.well-known/oauth-protected-resource%2Fmcp",
-        "/.WELL-KNOWN/OAUTH-PROTECTED-RESOURCE/MCP",
-        "/.well-known/oauth-authorization-server",
-        "/.well-known/oauth-authorization-server/",
-        "/oauth/authorize",
-        "/oauth/authorize/",
-        "//oauth//connections",
-        "/oauth/connections/",
-        "/OAuth/Connections",
-        "/oauth%2Fconnections",
-    ];
+    let acme = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
+    let beta = laravel_rust_multi_tenant::create(NewTenant::new("beta", "Beta")).await?;
+    let (boss, client) = run(
+        &acme,
+        Box::pin(async {
+            let boss = super_admin().await?;
+            let client = Client::public("Claude Code", ["http://127.0.0.1/callback"])
+                .await?
+                .client;
+            Ok::<_, laravel::Error>((boss, client))
+        }),
+    )
+    .await??;
+    // Beta's own token, which proves its endpoint answers a token it gave out itself.
+    let betas_token = run(
+        &beta,
+        Box::pin(async {
+            let boss = super_admin().await?;
+            mcp_token(&boss, &[Area::Profile], false).await
+        }),
+    )
+    .await??;
 
-    let mut answered = Vec::new();
-    for path in spellings {
-        let status = at_acme(app.get(path)).await.status().as_u16();
-        if status != 404 {
-            answered.push((path, status));
-        }
+    let elsewhere = consent(&app, ACME, &boss, &client, "http://beta.central.test/mcp").await;
+    let code = code_from(&consent(&app, ACME, &boss, &client, "http://acme.central.test/mcp").await);
+    let code_at_beta = exchange(&app, BETA, &client, &code).await;
+    let code_at_the_operator = exchange(&app, "central.test", &client, &code).await;
+    let tokens = exchange(&app, ACME, &client, &code).await.json();
+    let access = tokens["access_token"].as_str().unwrap_or_default().to_owned();
+    let refresh = tokens["refresh_token"].as_str().unwrap_or_default().to_owned();
+    let used_at_acme = mcp_at(&app, ACME, &access, "ping", json!({})).await;
+    let used_at_beta = mcp_at(&app, BETA, &access, "ping", json!({})).await;
+    let used_at_the_operator = mcp_at(&app, "central.test", &access, "ping", json!({})).await;
+    let refresh_at_beta = refresh_at(&app, BETA, &client, &refresh).await;
+    let refresh_at_the_operator = refresh_at(&app, "central.test", &client, &refresh).await;
+    let refreshed = refresh_at(&app, ACME, &client, &refresh).await;
+    let betas_own = mcp_at(&app, BETA, &betas_token, "ping", json!({})).await;
+
+    assert_ne!(
+        elsewhere.status().as_u16(),
+        200,
+        "a consent for beta's endpoint at acme"
+    );
+    for refused in [
+        &code_at_beta,
+        &code_at_the_operator,
+        &refresh_at_beta,
+        &refresh_at_the_operator,
+    ] {
+        assert!(refused.status().is_client_error(), "{}", refused.text());
+        assert!(refused.json()["access_token"].is_null(), "{}", refused.text());
     }
-    let operators_metadata = app.get("/.well-known/oauth-protected-resource/mcp/").await;
-    let operators_consent = app.get("/oauth/authorize").await;
-
-    assert_eq!(answered, [], "only 404 at the tenant's host");
-    operators_metadata.assert_ok();
-    operators_consent.assert_redirect_to("/login");
+    assert!(!access.is_empty() && !refresh.is_empty(), "{tokens}");
+    refreshed.assert_ok();
+    used_at_acme.assert_ok();
+    used_at_beta.assert_unauthorized();
+    used_at_the_operator.assert_unauthorized();
+    betas_own.assert_ok();
     central.drop().await;
 
     Ok(())
+}
+
+/// However a client spells a tenant's host, in capitals or with a port, the tenant answers under its one issuer, a port
+/// that isn't the scheme's own included. Behind a trusted proxy the forwarded host decides, for the tenant and the
+/// issuer alike; from any other client it changes nothing. A host no tenant has gets `404` before OAuth.
+#[cfg(feature = "oauth")]
+#[laravel::test(app = with_tenants)]
+async fn a_tenants_issuer_is_its_host_however_it_is_spelled(app: Application) -> laravel::Result<()> {
+    const PROXY: [u8; 4] = [127, 0, 0, 1];
+    const STRANGER: [u8; 4] = [203, 0, 113, 9];
+    let central = Central::make(&app).await;
+    laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
+    let issuer_at = async |from: [u8; 4], host: &str, forwarded: Option<&str>| {
+        let mut request = app
+            .get("/.well-known/oauth-authorization-server")
+            .with_ip(from)
+            .header("host", host);
+        if let Some(forwarded) = forwarded {
+            request = request.header("x-forwarded-host", forwarded);
+        }
+        let response = request.await;
+        let metadata: serde_json::Value = serde_json::from_str(&response.text()).unwrap_or_default();
+        let issuer = metadata["issuer"].as_str().unwrap_or_default().to_owned();
+        (response.status().as_u16(), issuer)
+    };
+
+    let answers = [
+        issuer_at(STRANGER, "ACME.Central.Test", None).await,
+        issuer_at(STRANGER, "acme.central.test:80", None).await,
+        issuer_at(STRANGER, "acme.central.test:8080", None).await,
+        issuer_at(STRANGER, "acme.central.test", Some("central.test")).await,
+        issuer_at(STRANGER, "central.test", Some("acme.central.test")).await,
+        issuer_at(PROXY, "central.test", Some("ACME.central.test")).await,
+        issuer_at(PROXY, "acme.central.test", Some("central.test")).await,
+        issuer_at(PROXY, "acme.central.test", Some("nobody.central.test")).await,
+        issuer_at(STRANGER, "nobody.central.test", None).await,
+        issuer_at(STRANGER, "nobody.central.test", Some("acme.central.test")).await,
+        // The tenancy package finds no tenant under a name with the dot that may end it: refused, not misnamed.
+        issuer_at(STRANGER, "acme.central.test.", None).await,
+    ];
+
+    assert_eq!(
+        answers
+            .iter()
+            .map(|(status, issuer)| (*status, issuer.as_str()))
+            .collect::<Vec<_>>(),
+        [
+            (200, "http://acme.central.test"),
+            (200, "http://acme.central.test"),
+            (200, "http://acme.central.test:8080"),
+            (200, "http://acme.central.test"),
+            (200, "http://central.test"),
+            (200, "http://acme.central.test"),
+            (200, "http://central.test"),
+            (404, ""),
+            (404, ""),
+            (404, ""),
+            (404, ""),
+        ],
+    );
+    central.drop().await;
+
+    Ok(())
+}
+
+/// The hosts of the tenants `acme` and `beta`.
+#[cfg(feature = "oauth")]
+const ACME: &str = "acme.central.test";
+#[cfg(feature = "oauth")]
+const BETA: &str = "beta.central.test";
+
+/// The verifier and its S256 challenge of RFC 7636's example.
+#[cfg(feature = "oauth")]
+const VERIFIER: &str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+#[cfg(feature = "oauth")]
+const CHALLENGE: &str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM";
+#[cfg(feature = "oauth")]
+const REDIRECT_URI: &str = "http://127.0.0.1:33418/callback";
+
+/// `user` at `host` allows `client` to read their profile for the endpoint `resource`.
+#[cfg(feature = "oauth")]
+async fn consent(
+    app: &Application,
+    host: &str,
+    user: &User,
+    client: &laravel_rust_oauth::Client,
+    resource: &str,
+) -> laravel::testing::TestResponse {
+    let query = format!(
+        "response_type=code&client_id={}&redirect_uri=http%3A%2F%2F127.0.0.1%3A33418%2Fcallback\
+         &code_challenge={CHALLENGE}&code_challenge_method=S256&scope=profile&state=s&resource={}",
+        client.client_id,
+        resource.replace(':', "%3A").replace('/', "%2F"),
+    );
+    let page = app
+        .get(format!("/oauth/authorize?{query}"))
+        .header("host", host)
+        .header("accept", "application/json")
+        .acting_as(user)
+        .await;
+    if page.status().as_u16() != 200 {
+        return page;
+    }
+
+    app.post("/oauth/authorize")
+        .header("host", host)
+        .acting_as(user)
+        .with_cookies_from(&page)
+        .json(json!({ "authorization": page.json()["authorization"], "scopes": ["profile"] }))
+        .await
+}
+
+/// The code in the address the consent sends the agent back to.
+#[cfg(feature = "oauth")]
+fn code_from(answer: &laravel::testing::TestResponse) -> String {
+    let location = answer.json()["redirect_to"].as_str().unwrap_or_default().to_owned();
+    let code = location
+        .split(['?', '&'])
+        .find_map(|pair| pair.strip_prefix("code="))
+        .unwrap_or_default()
+        .to_owned();
+    assert!(!code.is_empty(), "{}", answer.text());
+
+    code
+}
+
+#[cfg(feature = "oauth")]
+async fn exchange(
+    app: &Application,
+    host: &str,
+    client: &laravel_rust_oauth::Client,
+    code: &str,
+) -> laravel::testing::TestResponse {
+    app.post("/oauth/token")
+        .header("host", host)
+        .form([
+            ("grant_type", "authorization_code"),
+            ("code", code),
+            ("redirect_uri", REDIRECT_URI),
+            ("code_verifier", VERIFIER),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await
+}
+
+#[cfg(feature = "oauth")]
+async fn refresh_at(
+    app: &Application,
+    host: &str,
+    client: &laravel_rust_oauth::Client,
+    refresh_token: &str,
+) -> laravel::testing::TestResponse {
+    app.post("/oauth/token")
+        .header("host", host)
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", refresh_token),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await
 }
 
 /// `request` to the tenant `acme`'s host.
 fn at_acme(request: TestRequest) -> TestRequest {
     request.header("host", "acme.central.test")
+}
+
+/// The tenants are the operator's: at a tenant's host its super admin's dialog for a new token doesn't offer their
+/// area, and its endpoint has none of their tools.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = with_tenants)]
+async fn the_tenants_area_stays_the_operators(app: Application) -> laravel::Result<()> {
+    use app::mcp::Area;
+    use app::testing::{mcp_token, mcp_tools_at};
+
+    let central = Central::make(&app).await;
+    let tenant = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
+    let (boss, boss_token) = run(
+        &tenant,
+        Box::pin(async {
+            let boss = super_admin().await?;
+            let token = mcp_token(&boss, &[Area::Profile, Area::SuperAdmin], false).await?;
+            Ok::<_, laravel::Error>((boss, token))
+        }),
+    )
+    .await??;
+    let sam = super_admin().await?;
+    let sams_token = mcp_token(&sam, &[Area::Profile, Area::Tenants], false).await?;
+
+    let profile = at_acme(app.get("/profile")).acting_as(&boss).await;
+    let tools = mcp_tools_at(&app, "acme.central.test", &boss_token).await;
+    let operators_profile = app.get("/profile").acting_as(&sam).await;
+    let operators_tools = mcp_tools_at(&app, "central.test", &sams_token).await;
+
+    let offered = offered_areas(&profile);
+    assert!(offered.iter().any(|area| area == "super_admin"), "{offered:?}");
+    assert!(!offered.iter().any(|area| area == "tenants"), "{offered:?}");
+    assert!(!tools.iter().any(|it| it.starts_with("tenants_")), "{tools:?}");
+    assert!(offered_areas(&operators_profile).iter().any(|area| area == "tenants"));
+    assert!(
+        operators_tools.iter().any(|it| it.starts_with("tenants_")),
+        "{operators_tools:?}"
+    );
+    central.drop().await;
+
+    Ok(())
 }
 
 /// The areas the profile's dialog offers for a new token.

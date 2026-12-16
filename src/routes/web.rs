@@ -112,14 +112,13 @@ fn administration(route: &mut Router) {
         });
 }
 
-/// The signed-in user's own MCP tokens, and the agents they connected at the application's own hosts.
+/// The signed-in user's own MCP tokens, and the agents they connected.
 #[cfg(feature = "mcp")]
 fn own_mcp(route: &mut Router) {
     route
         .post("/profile/mcp-tokens", profile::mcp_tokens::store)
         .middleware(IssuingLimit);
     route.delete("/profile/mcp-tokens/{api_token}", profile::mcp_tokens::destroy);
-    // At a tenant's host `oauth_only_central` answers them 404 first.
     #[cfg(feature = "oauth")]
     laravel_rust_oauth::routes(route);
 }
@@ -139,11 +138,10 @@ fn service_account_pages(route: &mut Router) {
         service_accounts::mcp_tokens::destroy,
     );
     #[cfg(feature = "oauth")]
-    route.middleware(central_only).group(service_account_clients);
+    service_account_clients(route);
 }
 
-/// A service account's clients, which get tokens with their secret, in a build with OAuth: at the application's own
-/// hosts, where its authorization server is.
+/// A service account's clients, which get tokens with their secret, in a build with OAuth.
 #[cfg(feature = "oauth")]
 fn service_account_clients(route: &mut Router) {
     route.post(

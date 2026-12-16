@@ -504,4 +504,3 @@ management") and the documentation of each tool.
 - An app with tenants (2c): a restore brings back all tenants at once, from one snapshot; one tenant alone, beside the
   others as they are, can't be restored yet. The dump `deploy` keeps before a release migrates is only of the app's
   own database, not of the tenants' that `tenants:migrate` changes after it.
-- An app with tenants signs agents in with OAuth only at its own host; at a tenant's host they use a token made there.

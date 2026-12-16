@@ -268,10 +268,11 @@ it. The app's own host stays the operator's. Build and test it with `--features 
 - Beside `queue:work` and the scheduler, `tenants:work` runs a worker for each tenant with jobs due and
   `tenants:schedule` each tenant's scheduler; a deploy runs `tenants:migrate` after `migrate`. The package's README
   explains them; `deploy/README.md`, "2c. An app with tenants", sets all of it up on a server.
-- Agents reach a tenant's MCP endpoint at the tenant's host with a personal token made there. OAuth is the
-  operator's, at the app's own host, whose `APP_URL` names the resource and the issuer: a tenant's host offers no
-  metadata, no sign-in, no page of connected agents and no clients of service accounts, and its endpoint asks for a
-  token without naming an authorization server.
+- Each tenant's host is an OAuth issuer of its own, beside the app's own host that `APP_URL` names: its metadata, its
+  consent page and its MCP endpoint name the host the agent reached, its people connect agents there, and its service
+  accounts get clients. Clients, codes and tokens lie in the tenant's database, so what one host gave out counts at no
+  other. The server trusts every host (`trust_hosts(["*"])` in `src/app.rs`) only because the tenancy package turns a
+  host no tenant has away before it; behind a proxy, its forwarded host counts only from `TRUSTED_PROXIES`.
 - The monitor and the developer tools belong to the installation: the monitor records every tenant's requests in the
   app's own database, and the developer tools' traces span the process. Only the super admins at the app's own host
   have their pages, menu entry, switches and MCP tools; at a tenant's host they answer `404`, and the token dialog

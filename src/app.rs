@@ -164,10 +164,7 @@ pub fn configure() -> ApplicationBuilder {
             routing.web(routes::web::routes).api_prefix("").health("/up");
             #[cfg(feature = "mcp")]
             routing.api(|route| {
-                // A tenant's agents sign in with a personal token: OAuth is the operator's, at its own hosts.
-                route
-                    .middleware(crate::http::middleware::mcp_without_oauth_at_tenants)
-                    .group(laravel_rust_mcp_access::routes::<mcp::Actor>);
+                laravel_rust_mcp_access::routes::<mcp::Actor>(route);
                 #[cfg(feature = "oauth")]
                 laravel_rust_oauth::client_routes(route);
             });
@@ -181,9 +178,6 @@ pub fn configure() -> ApplicationBuilder {
             // The sidebar writes this cookie itself in the browser, so it stays unencrypted.
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
             middleware.append(cache_built_assets);
-            // Before routing and the sign-in, so that a tenant's host doesn't even send a guest to the login.
-            #[cfg(feature = "mcp")]
-            middleware.append(crate::http::middleware::oauth_only_central);
             middleware.append(find_no_page_in_the_visitors_language);
             // First of all, before a tenant's host is checked, whose refusals then come in the visitor's language.
             middleware.prepend(refusals_in_the_visitors_language);
@@ -206,11 +200,15 @@ fn add_mcp(providers: &mut laravel::foundation::Providers) {
             .abilities(Abilities::new(laravel_rust_mcp_access::abilities::<mcp::Area>())),
     );
     #[cfg(feature = "oauth")]
-    providers.add(
-        OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
-            .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
-            .service_accounts::<ServiceAccount>(),
-    );
+    let oauth = OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
+        .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
+        .service_accounts::<ServiceAccount>();
+    // Each tenant's hosts are issuers of their own, with the clients, people and tokens of the tenant's database. Every
+    // host, because the tenancy package turned every host that isn't one of them away before this.
+    #[cfg(all(feature = "oauth", feature = "tenancy"))]
+    let oauth = oauth.trust_hosts(["*"]);
+    #[cfg(feature = "oauth")]
+    providers.add(oauth);
     providers.add(mcp::McpProvider);
 }
 

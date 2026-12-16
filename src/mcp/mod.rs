@@ -19,6 +19,7 @@ use std::sync::Arc;
 use laravel::axum::body::Body;
 use laravel::axum::http::request::Parts;
 use laravel::config::Config;
+#[cfg(not(feature = "oauth"))]
 use laravel::config::app::App;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
@@ -161,11 +162,13 @@ pub struct McpProvider;
 
 impl McpProvider {
     fn package(config: &Config) -> McpAccessServiceProvider<Actor> {
-        let issuer = config.section::<App>().url.trim_end_matches('/').to_owned();
-
-        let package = McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::runs_with(config)))
-            .administered_by(Oversight)
-            .authorized_by(issuer);
+        let package =
+            McpAccessServiceProvider::new(tools(DevtoolsServiceProvider::runs_with(config))).administered_by(Oversight);
+        // The application's own OAuth server, an issuer under each host it trusts as the endpoint does.
+        #[cfg(feature = "oauth")]
+        let package = package.authorized_here();
+        #[cfg(not(feature = "oauth"))]
+        let package = package.authorized_by(config.section::<App>().url.trim_end_matches('/'));
         // Each tenant's hosts as well: the tenancy package turned every other host away before this.
         #[cfg(feature = "tenancy")]
         let package = package.trust_hosts(["*"]);
@@ -203,9 +206,9 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(profile::DevicesList),
         Arc::new(profile::SecurityLogList),
         #[cfg(feature = "oauth")]
-        Central::tool(Arc::new(agents::List)),
+        Arc::new(agents::List),
         #[cfg(feature = "oauth")]
-        Central::tool(Arc::new(agents::Disconnect)),
+        Arc::new(agents::Disconnect),
         Arc::new(users::List),
         Arc::new(users::Get),
         Arc::new(users::Create),
@@ -226,7 +229,7 @@ fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(service_accounts::Update),
         Arc::new(service_accounts::Delete),
         #[cfg(feature = "oauth")]
-        Central::tool(Arc::new(service_accounts::DeleteClient)),
+        Arc::new(service_accounts::DeleteClient),
         Arc::new(overview::TokensList),
         Arc::new(overview::ActionsList),
         Arc::new(super_admin::ModulesList),
