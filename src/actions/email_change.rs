@@ -62,7 +62,9 @@ pub async fn request(
             security_log::address_changed(&*user, sudo, request).await
         })
         .await?;
-        tell_old_address(user, &from, None).await?;
+        if mail_works {
+            queue_address_moved(user, &from, None).await?;
+        }
         return Ok(Requested::Changed);
     }
 
@@ -184,6 +186,10 @@ pub(crate) async fn tell_old_address(user: &User, from: &str, by: Option<String>
         return Ok(());
     }
 
+    queue_address_moved(user, from, by).await
+}
+
+async fn queue_address_moved(user: &User, from: &str, by: Option<String>) -> laravel::Result<()> {
     in_locale_of(
         user,
         mail::to(from).queue(AddressMoved {
