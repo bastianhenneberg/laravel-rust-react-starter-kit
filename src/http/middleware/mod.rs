@@ -18,4 +18,4 @@ pub use locale::{offered_to_browser, user_locale};
 pub use modules::{ensure_enabled, remember};
 pub use permission::OnlyWith;
 pub use super_admin::ensure_super_admin;
-pub use unknown_addresses::find_no_page_in_the_visitors_language;
+pub use unknown_addresses::{find_no_page_in_the_visitors_language, refusals_in_the_visitors_language};

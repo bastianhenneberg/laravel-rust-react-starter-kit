@@ -1,0 +1,5 @@
+{% extends "errors.layout" %}
+
+{# A suspended tenant, and maintenance: answered before Inertia, outside every page. #}
+{% block heading %}503{% endblock %}
+{% block message %}{{ t("app.errors.503") }}{% endblock %}

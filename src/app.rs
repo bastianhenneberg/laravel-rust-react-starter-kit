@@ -23,7 +23,8 @@ use crate::config::proxies::Proxies;
 use crate::features::{Devtools, MailStatus};
 use crate::http::handlers::home;
 use crate::http::middleware::{
-    HandleInertiaRequests, LoadFeaturesFirst, cache_built_assets, find_no_page_in_the_visitors_language, user_locale,
+    HandleInertiaRequests, LoadFeaturesFirst, cache_built_assets, find_no_page_in_the_visitors_language,
+    refusals_in_the_visitors_language, user_locale,
 };
 use crate::http::security_headers;
 use crate::http::toast::Toast;
@@ -184,6 +185,8 @@ pub fn configure() -> ApplicationBuilder {
             #[cfg(feature = "mcp")]
             middleware.append(crate::http::middleware::oauth_only_central);
             middleware.append(find_no_page_in_the_visitors_language);
+            // First of all, before a tenant's host is checked, whose refusals then come in the visitor's language.
+            middleware.prepend(refusals_in_the_visitors_language);
 
             middleware.web(|web| {
                 // Before Inertia, so the shared props already speak the user's language.
