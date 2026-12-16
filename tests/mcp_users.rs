@@ -578,6 +578,19 @@ async fn a_persons_writing_token_sends_the_link_again(app: Application) -> larav
         "{refused}"
     );
 
+    // Nor does one that holds more than Ada: her token proves who she is, not that she may look after everyone.
+    let keeper = create!(User::factory().unverified() { name: "Keeper", email: "keeper@example.com" }).await?;
+    keeper.give_permission(&MANAGE_MCP).await?;
+    let refused = mcp_call(&app, &writing, "users_password_link_send", json!({ "user": keeper.id })).await;
+    assert_eq!(refused["isError"], json!(true), "{refused}");
+    mail.assert_queued_times::<SetPassword>(1);
+    assert!(
+        !SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(keeper.id))
+            .exists()
+            .await?
+    );
+
     Ok(())
 }
 
