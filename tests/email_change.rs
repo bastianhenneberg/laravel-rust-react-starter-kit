@@ -9,8 +9,7 @@ use app::mail::{AddressMoved, ConfirmNewEmail, EmailChangeRequested, EmailTaken}
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::flashed;
-use app::testing::{SESSION_READ, SESSION_WRITE, audit_trail, fresh, reset_token};
-use laravel::db;
+use app::testing::{SESSION_READ, SESSION_WRITE, audit_trail, fresh, refuse_security_log_entries, reset_token};
 use laravel::mail::{self, MailFake};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
@@ -679,18 +678,6 @@ async fn changing_the_address_right_away_stays_within_its_query_budget(app: Appl
         8 + SESSION_READ + SESSION_WRITE,
         "changing right away took {changed} queries"
     );
-
-    Ok(())
-}
-
-/// Refuses every new entry of the security log, as a full disk or a lost connection would.
-async fn refuse_security_log_entries() -> laravel::Result<()> {
-    db::query!(
-        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
-         CREATE TRIGGER refuse_logging BEFORE INSERT ON authentication_events FOR EACH ROW EXECUTE FUNCTION refuse();"
-    )
-    .unprepared()
-    .await?;
 
     Ok(())
 }

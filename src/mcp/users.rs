@@ -314,7 +314,8 @@ impl Tool<Actor> for Update {
             };
             // A token switches nobody on, so the account is never handed over through a link here, and never moved:
             // a token changes no address.
-            let _ = users::update(me, Through::token(request, me.holder()), &mut user, changes).await?;
+            let through = Through::token(request, me.holder());
+            let _ = users::update(me, through, &mut user, changes, &http_request(request).await?).await?;
 
             Ok(json!({ "message": trans("app.users.saved"), "user": described(me, &user).await? }))
         })

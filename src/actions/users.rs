@@ -269,11 +269,16 @@ pub struct Saved {
 /// through a new link to choose that password: nobody sets someone else's password. A token changes
 /// neither address nor access, switches nobody back on, as that gives their access back, and doesn't switch a super
 /// admin on or off: only a person in the browser does.
+///
+/// A move goes into the account's security log under whoever confirmed it in the browser, in the transaction that saves
+/// it: whoever took over a session of a manager can't move an account to their own mailbox, reset its password and sign
+/// in unseen (OWASP ASVS 6.3.7), and a move the log can't record doesn't happen.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
     user: &mut User,
     changes: ChangedUser,
+    request: &Request,
 ) -> laravel::Result<Saved> {
     let email = changes.email.to_lowercase();
     let is_active = changes.is_active.present().copied().unwrap_or(user.is_active);
@@ -287,9 +292,15 @@ pub async fn update(
 
     // The address leads to the password through a reset link: moving it is a change of access.
     let moved_from = (email != user.email).then(|| user.email.clone());
-    if moved_from.is_some() {
-        through.confirm_access_change()?;
-    }
+    let moved_by = match moved_from {
+        Some(_) => {
+            let Some(sudo) = through.sudo() else {
+                invalid!(confirmation => trans("validation.authentication_confirm_first"));
+            };
+            Some(sudo)
+        }
+        None => None,
+    };
     let handing_over = is_active && user.account_state() == AccountState::SwitchedOffBeforeFirstPassword;
     if handing_over {
         ensure_mail_works("is_active", "validation.activation_needs_mail").await?;
@@ -339,6 +350,9 @@ pub async fn update(
         if let Some(permissions) = &permissions {
             user.sync_permissions(permissions).await?;
         }
+        if let Some(sudo) = &moved_by {
+            security_log::address_changed(&*user, sudo, request).await?;
+        }
 
         kept.ensure_still_held_by(me, &held).await
     })
@@ -387,16 +401,10 @@ async fn chosen_access(
 }
 
 /// Tells the old address `from` that `user` signs in with another one now, and who moved it.
-///
-/// The move goes into the account's security log under whoever confirmed it in the browser: whoever took over a session
-/// of a manager can't move an account to their own mailbox, reset its password and sign in unseen (OWASP ASVS 6.3.7).
-pub async fn announce_move(through: Through<'_>, user: &User, from: &str, request: &Request) -> laravel::Result<()> {
-    let Some(sudo) = through.sudo() else {
-        invalid!(confirmation => trans("validation.authentication_confirm_first"));
-    };
-    security_log::address_changed(user, &sudo, request).await?;
+pub async fn announce_move(through: Through<'_>, user: &User, from: &str) -> laravel::Result<()> {
+    let by = through.person().map(|person| person.name.clone());
 
-    email_change::tell_old_address(user, from, Some(sudo.user().name.clone())).await
+    email_change::tell_old_address(user, from, by).await
 }
 
 /// Sends `user`, switched on and still waiting for its first password, a link to choose it: when the account was just

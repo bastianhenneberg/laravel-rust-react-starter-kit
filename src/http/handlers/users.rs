@@ -261,9 +261,9 @@ pub async fn update(
     let Saved {
         handed_over,
         moved_from,
-    } = users::update(&*session, through, &mut user, input).await?;
+    } = users::update(&*session, through, &mut user, input, &request).await?;
     if let Some(from) = moved_from {
-        users::announce_move(through, &user, &from, &request).await?;
+        users::announce_move(through, &user, &from).await?;
     }
     if handed_over {
         users::send_password_link(through, &passwords, &user, &request).await?;

@@ -16,7 +16,7 @@ use app::models::{StoredLocale, User};
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
-use app::testing::{audit_trail, reset_links};
+use app::testing::{audit_trail, flashed, fresh, refuse_security_log_entries, reset_links};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
@@ -569,6 +569,60 @@ async fn without_working_mail_a_moved_account_is_logged_and_its_old_address_gets
         SecurityEvent::query()
             .filter(SecurityEvent::user_id.eq(owner.id))
             .filter(SecurityEvent::kind.eq(Kind::AddressChanged))
+            .exists()
+            .await?
+    );
+
+    Ok(())
+}
+
+/// As in production, where a failure shows the error page rather than its cause.
+fn without_debug() -> Application {
+    app::testing::working_with([("APP_DEBUG", "false")])
+}
+
+/// A move whose security log entry can't be written doesn't happen: the account keeps its name and address and gets no
+/// log entry, its old address hears of nothing, and the administrator sees the error page in their language instead
+/// of the toast that it was saved.
+#[laravel::test(app = without_debug)]
+async fn a_move_the_security_log_cannot_record_does_not_happen(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let owner = create!(User::factory() { name: "Bob", email: "bob@example.com" }).await?;
+    let mail = mail::fake();
+    refuse_security_log_entries().await?;
+
+    for (locale, says) in [
+        ("de", "Auf dem Server ist ein Fehler aufgetreten."),
+        ("en", "Something went wrong on the server."),
+    ] {
+        let admin = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
+        admin.give_permission(&MANAGE_USERS).await?;
+        app::testing::with_second_factor(&admin).await?;
+        let sudo = common::with_sudo(&app, &admin, "password").await;
+
+        let refused = app
+            .put(route!(users::update, &owner)?)
+            .with_cookies_from(&sudo)
+            .acting_as(&admin)
+            .header("X-Inertia", "true")
+            .form([("name", "Robert"), ("email", "robert@example.org")])
+            .await;
+
+        assert_eq!(flashed(&refused, "toast"), None, "{locale}");
+        refused
+            .assert_status(500)
+            .assert_inertia()
+            .component("Error")
+            .equals("error.status", 500)
+            .equals("translations.app.errors.500", says);
+    }
+
+    let kept = fresh(&owner).await?;
+    assert_eq!((kept.name.as_str(), kept.email.as_str()), ("Bob", "bob@example.com"));
+    mail.assert_queued_times::<AddressMoved>(0);
+    assert!(
+        !SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(owner.id))
             .exists()
             .await?
     );

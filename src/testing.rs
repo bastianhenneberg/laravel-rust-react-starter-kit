@@ -207,6 +207,18 @@ pub async fn fresh(user: &User) -> laravel::Result<User> {
     User::find_or_fail(user.id).await
 }
 
+/// Refuses every new entry of the security log, as a full disk or a lost connection would.
+pub async fn refuse_security_log_entries() -> laravel::Result<()> {
+    db::query!(
+        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+         CREATE TRIGGER refuse_logging BEFORE INSERT ON authentication_events FOR EACH ROW EXECUTE FUNCTION refuse();"
+    )
+    .unprepared()
+    .await?;
+
+    Ok(())
+}
+
 /// Switches the example module on, where an app with modules of its own keeps it off, without a line in the audit
 /// log that would differ between the two.
 #[cfg(feature = "notes")]
