@@ -7,13 +7,20 @@ use laravel::mail::Address;
 use laravel_rust_localization::{in_locale_of, trans_choice, trans_with};
 #[cfg(feature = "mcp")]
 use laravel_rust_monitor::mcp::MonitorHolder;
-use laravel_rust_monitor::{MonitorText, MonitorViewer};
+use laravel_rust_monitor::{MonitorServiceProvider, MonitorText, MonitorViewer};
 
 use crate::actions::super_admin;
 use crate::audit;
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;
 use crate::models::User;
+
+/// The monitor, without the developer tools' own requests: their bar asks for its traces with every page, which are no
+/// page of the application and would crowd the slowest pages.
+#[must_use]
+pub fn provider() -> MonitorServiceProvider<User> {
+    MonitorServiceProvider::new().ignore_route("/_devtools-routes/*")
+}
 
 /// Switches the monitor's recording on or off for every server of the installation, and writes the change to the audit
 /// log in the same transaction.

@@ -465,3 +465,12 @@ async fn a_super_admins_token_stops_watching_a_sign_of_life(app: Application) ->
 
     Ok(())
 }
+
+// The bar of the developer tools asks for its traces with every page: the monitor leaves those requests out of its
+// routes, as the package leaves out `/up`.
+#[test]
+fn the_developer_tools_requests_are_no_route_of_the_monitor() {
+    let provider = format!("{:?}", app::monitor::provider());
+
+    assert!(provider.contains(r#""/up", "/_devtools-routes/*""#), "{provider}");
+}
