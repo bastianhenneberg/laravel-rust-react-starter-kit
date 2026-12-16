@@ -3149,9 +3149,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-devtools"
-version = "0.6.2"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "19cc14dba74d16ed2ad60a5b6dd4269b1a2bc75dd877ecd0ed8630846e792329"
+checksum = "daed6d1690f666106a71149d59c9ec9d39b5d4efbf86a7cf8ff8ecbd0d76bb02"
 dependencies = [
  "axum",
  "hex",
@@ -3361,9 +3361,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4856310789085fd2f1f47a682814d3c067607a17852a43c82b9efda20d0d5b0"
+checksum = "a95402a3651dfe00fd2d467ead7fc6d59a7ab5a93873231ef0f7a628977bad43"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3380,9 +3380,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-multi-tenant"
-version = "0.2.0"
+version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e9f702691938bfb604231c3250ba57c5b3588466c812c7f1a3cd0aef41081687"
+checksum = "54ac514aa31b234ba6ec55316f8198b2e435960ef0a623ced54757de0e3996f8"
 dependencies = [
  "hickory-resolver",
  "laravel-rust",

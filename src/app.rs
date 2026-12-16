@@ -11,6 +11,8 @@ use laravel::{inertia, model};
 use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
 use laravel_rust_devtools::DevtoolsServiceProvider;
 use laravel_rust_localization::{LocalizationExt, Scope, ValidationTranslator};
+#[cfg(feature = "monitor")]
+use laravel_rust_monitor::MonitorServiceProvider;
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::OAuthServiceProvider;
 use laravel_rust_permissions::{PermissionsServiceProvider, roles};
@@ -142,7 +144,7 @@ pub fn configure() -> ApplicationBuilder {
             #[cfg(feature = "mcp")]
             add_mcp(providers);
             #[cfg(feature = "monitor")]
-            providers.add(crate::monitor::provider());
+            providers.add(MonitorServiceProvider::<User>::new());
             providers.add(crate::audit::provider());
             modules::register(providers);
             providers.add(DevtoolsServiceProvider::new().with_admitting_gate(Devtools));

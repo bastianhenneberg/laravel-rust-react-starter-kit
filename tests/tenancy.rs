@@ -600,9 +600,10 @@ async fn a_code_or_a_token_from_one_tenants_host_counts_at_no_other(app: Applica
     Ok(())
 }
 
-/// However a client spells a tenant's host, in capitals or with a port, the tenant answers under its one issuer, a port
-/// that isn't the scheme's own included. Behind a trusted proxy the forwarded host decides, for the tenant and the
-/// issuer alike; from any other client it changes nothing. A host no tenant has gets `404` before OAuth.
+/// However a client spells a tenant's host, in capitals, with a port or with the dot that ends a full name, the tenant
+/// answers under its one issuer, a port that isn't the scheme's own included. Behind a trusted proxy the forwarded
+/// host decides, for the tenant and the issuer alike; from any other client it changes nothing. A host no tenant has
+/// gets `404` before OAuth.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = with_tenants)]
 async fn a_tenants_issuer_is_its_host_however_it_is_spelled(app: Application) -> laravel::Result<()> {
@@ -635,7 +636,6 @@ async fn a_tenants_issuer_is_its_host_however_it_is_spelled(app: Application) ->
         issuer_at(PROXY, "acme.central.test", Some("nobody.central.test")).await,
         issuer_at(STRANGER, "nobody.central.test", None).await,
         issuer_at(STRANGER, "nobody.central.test", Some("acme.central.test")).await,
-        // The tenancy package finds no tenant under a name with the dot that may end it: refused, not misnamed.
         issuer_at(STRANGER, "acme.central.test.", None).await,
     ];
 
@@ -655,7 +655,7 @@ async fn a_tenants_issuer_is_its_host_however_it_is_spelled(app: Application) ->
             (404, ""),
             (404, ""),
             (404, ""),
-            (404, ""),
+            (200, "http://acme.central.test"),
         ],
     );
     central.drop().await;

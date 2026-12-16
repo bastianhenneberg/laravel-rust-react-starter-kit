@@ -117,17 +117,17 @@ laravel-rust-authentication = { version = "0.16.0", default-features = false, fe
 laravel-rust-mcp-access = { version = "0.10.0", features = ["ui", "typescript"], optional = true }
 laravel-rust-oauth = { version = "0.7.0", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
-laravel-rust-monitor = { version = "0.10.0", features = ["ui", "typescript"], optional = true }
+laravel-rust-monitor = { version = "0.10.1", features = ["ui", "typescript"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
 laravel-rust-audit = { version = "0.10.1", features = ["ui"] }
 laravel-rust-permissions = { version = "0.8.0", features = ["ui", "typescript"] }
 # Tenants, the kit author's crate (MIT).
-laravel-rust-multi-tenant = { version = "0.2.0", optional = true }
+laravel-rust-multi-tenant = { version = "0.2.1", optional = true }
 # Browser security headers with a nonce-based Content Security Policy, the kit author's crate (MIT).
 laravel-rust-security-headers = "0.3.0"
 laravel-rust = { version = "0.3", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
-laravel-rust-devtools = "0.6.2"
+laravel-rust-devtools = "0.6.3"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
 laravel-rust-wayfinder = "0.3.5"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }
