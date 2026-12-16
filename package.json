@@ -27,7 +27,7 @@
         "cn": "^0.5.2",
         "get-nonce": "^1.0.1",
         "input-otp": "^1.5.0",
-        "lucide-react": "^1.92.0",
+        "lucide-react": "^1.93.0",
         "radix-ui": "^1.8.1",
         "react": "^19.3.0",
         "react-day-picker": "^10.0.3",
@@ -47,17 +47,17 @@
         "@vitejs/plugin-react": "^6.1.1",
         "concurrently": "^10.0.6",
         "happy-dom": "^21.0.4",
-        "knip": "6.56.0",
+        "knip": "6.56.2",
         "laravel-vite-plugin": "^3.2.0",
         "nodemon": "3.1.11",
         "tailwindcss": "^4.3.3",
         "tw-animate-css": "^1.5.0",
         "typescript": "^7.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-        "vite-plus": "1.10.0"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000",
+        "vite-plus": "1.11.0"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.4.4000"
     },
     "engines": {
         "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
