@@ -807,7 +807,7 @@ async fn nobody_deactivates_themselves_or_takes_a_used_address(app: Application)
 async fn guests_and_users_without_the_permission_change_nobody(app: Application) -> laravel::Result<()> {
     let bob = User::factory().create().await?;
     let outsider = User::factory().create().await?;
-    let changed = [("name", "Übernommen"), ("email", "new@example.com")];
+    let changed = [("name", "Taken over"), ("email", "new@example.com")];
 
     app.get(route!(users::create)?).await.assert_redirect_to("/login");
     app.get(route!(users::edit, &bob)?).await.assert_redirect_to("/login");
@@ -875,7 +875,7 @@ async fn the_form_for_a_new_user_starts_empty(app: Application) -> laravel::Resu
 #[laravel::test(app = app::testing::in_german)]
 async fn wrong_input_creates_nobody_and_is_explained_in_both_languages(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
-    let wrong = [("name", ""), ("email", "kaputt")];
+    let wrong = [("name", ""), ("email", "broken")];
 
     app.post(route!(users::store)?)
         .acting_as(&admin)
@@ -990,15 +990,15 @@ async fn the_menu_entry_for_users_speaks_english_too(app: Application) -> larave
 async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
     let operator = create!(User::factory() {
-        name: "Betreiber",
-        email: "betrieb@example.com",
+        name: "Operator",
+        email: "operator@example.com",
         is_super_admin: true,
     })
     .await?;
     app::testing::with_second_factor(&operator).await?;
     let takeover = [
-        ("name", "Übernommen"),
-        ("email", "admin-gehoert-mir@example.com"),
+        ("name", "Taken over"),
+        ("email", "mine-now@example.com"),
         ("is_active", "1"),
     ];
 
@@ -1023,13 +1023,13 @@ async fn super_admins_stay_out_of_reach_of_administrators(app: Application) -> l
     // Wrong input must not give away that the account exists either.
     app.put(route!(users::update, &operator)?)
         .acting_as(&admin)
-        .form([("name", ""), ("email", "kaputt")])
+        .form([("name", ""), ("email", "broken")])
         .await
         .assert_not_found();
 
     app.assert_database_has(
         "users",
-        json!({ "id": operator.id, "name": "Betreiber", "email": "betrieb@example.com" }),
+        json!({ "id": operator.id, "name": "Operator", "email": "operator@example.com" }),
     )
     .await;
 
@@ -1268,7 +1268,7 @@ async fn a_deactivated_account_is_signed_out_on_its_next_request(app: Applicatio
 #[laravel::test]
 async fn a_super_admin_is_marked_and_only_super_admins_get_the_switch(app: Application) -> laravel::Result<()> {
     let operator = create!(User::factory() {
-        name: "Betreiber",
+        name: "Operator",
         is_super_admin: true,
     })
     .await?;
@@ -1282,7 +1282,7 @@ async fn a_super_admin_is_marked_and_only_super_admins_get_the_switch(app: Appli
         .satisfies("users", |users: Vec<serde_json::Value>| {
             users
                 .iter()
-                .all(|user| (user["name"] == "Betreiber") == (user["is_super_admin"] == true))
+                .all(|user| (user["name"] == "Operator") == (user["is_super_admin"] == true))
         });
 
     app.get(route!(users::edit, &operator)?)
