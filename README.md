@@ -141,9 +141,9 @@ The kit's names are placeholders. Before your first release:
 
 - The package's name, `laravel-rust-react-starter-kit`, in `package.json` and twice in `Cargo.toml`: `[package] name`
   and the `app` dev-dependency, through which the tests use the app's test helpers (changing only the first breaks
-  `cargo test`). `cargo build` and `npm install --package-lock-only` carry it into the lock files. Keep `[lib] name = "app"`: `src/main.rs` and the
-  tests import the app as `app`. The name of the program on a server is chosen apart from it, by
-  `deploy/build-release.sh <name>` (see [deploy/](deploy/README.md)).
+  `cargo test`). `cargo build` and `npm install --package-lock-only` carry it into the lock files. Keep
+  `[lib] name = "app"`: `src/main.rs` and the tests import the app as `app`. The name of the program on a server is
+  chosen apart from it, by `deploy/build-release.sh <name>` (see [deploy/](deploy/README.md)).
 - `APP_NAME` in `.env`: the browser's tab, the mails and the name an agent's MCP command gives the server.
 - The logo and icons: `public/images/logo.svg`, `public/images/logo-dark.svg`, `public/favicon.svg` and
   `public/favicon.ico`.
@@ -191,8 +191,9 @@ says the mail works, and the steps above take mail.
 ## Development
 
 - `npm run dev` starts the app, a queue worker and Vite, and rebuilds on changes. With the
-  [Laravel CLI](https://laravel.com/rust/docs/installation) installed, `laravel dev` does the same, and `laravel <command>`
-  runs the app's console commands (`laravel route:list`, `laravel list`); without it, `cargo run -- <command>`.
+  [Laravel CLI](https://laravel.com/rust/docs/installation) installed, `laravel dev` does the same, and
+  `laravel <command>` runs the app's console commands (`laravel route:list`, `laravel list`); without it,
+  `cargo run -- <command>`.
 - Tests: `cargo test` against the database in `DATABASE_URL` (each test on its own copy), `npm test` for the pages.
 - Before a commit: `cargo fmt`, `cargo clippy --all-targets`, `npm run check`, `npm run types:check`, `npm run knip`,
   `scripts/check-clean.sh`. `scripts/rust-like-ci.sh` runs CI's Rust job locally, with CI's Rust version, in Docker.
@@ -236,10 +237,10 @@ files in git are the default build's, and for another build, run `wayfinder:gene
 `npm run build`. `npx tsc -p tsconfig.build.json --noEmit` checks what that build's frontend reaches.
 
 The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
-`lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load them.
-`TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with its
-feature and only with it. A text a build without the feature words differently stays where it is, and the set words it
-anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
+`lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load
+them. `TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with
+its feature and only with it. A text a build without the feature words differently stays where it is, and the set words
+it anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
 `mcp.tools.security_status` of the set `mcp` anew.
 
 ### A build with tenants
@@ -280,11 +281,11 @@ it. The app's own host stays the operator's. Build and test it with `--features 
 - Super admins at the app's own host run the tenants from the console, `/super-admin/tenants` (menu entry Tenants), or
   through the same MCP tools, with a token of the area Tenants, which no service account reaches: make, suspend,
   activate and delete a tenant, its domains, and which modules it has. Each change goes into the central audit log.
-- The console's pages, `resources/js/pages/vendor/multi-tenant`, need the props and routes only this build has, while the
-  generated files in git are the default build's, so `npm run types:check` and the lint of `vp check` leave them out;
-  its format check covers them in every build. To work on them, generate this build's files and check them as CI's
-  job Rust (tenants) does, then put `tsconfig.json` back and generate the default build's files again before
-  committing (the stores are named because this build refuses the `memory` ones):
+- The console's pages, `resources/js/pages/vendor/multi-tenant`, need the props and routes only this build has, while
+  the generated files in git are the default build's, so `npm run types:check` and the lint of `vp check` leave them
+  out; its format check covers them in every build. To work on them, generate this build's files and check them as CI's
+  job Rust (tenants) does, then put `tsconfig.json` back and generate the default build's files again before committing
+  (the stores are named because this build refuses the `memory` ones):
 
   ```sh
   APP_ENV=testing CACHE_STORE=database SESSION_DRIVER=database FEATURE_STORE=database QUEUE_CONNECTION=database \

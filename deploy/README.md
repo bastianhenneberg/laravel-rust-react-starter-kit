@@ -93,8 +93,8 @@ DEPLOY_KEY="ssh-ed25519 AAAA… ci@example" \
   (`deploy-myapp`). The script refuses names the server uses itself: an existing user or folder in `/etc`
   (`postgres`, `ssl`) and reserved ones such as `caddy` or `root`.
 - `APP_PORT` is the port the app listens on, locally only. Every app has its own.
-- `DEPLOY_KEY` is the public key that uploads this app's versions later, best one of its own, for the machine or CI job that deploys. Running the
-  script again with a new key replaces it.
+- `DEPLOY_KEY` is the public key that uploads this app's versions later, best one of its own, for the machine or CI job
+  that deploys. Running the script again with a new key replaces it.
 - `APP_BINARY` (optional) is the program's name in the package. It defaults to `APP_NAME`, the name the package is
   built under (section 3); a second installation of the same packages under another name sets it.
 
