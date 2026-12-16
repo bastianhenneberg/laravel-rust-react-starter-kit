@@ -158,17 +158,19 @@ pub async fn index(
     let (pages, found) = Pages::of(users::page(&me, &filter).await?)?;
     let (sort, direction) = filter.sorting();
     let ids: Vec<i64> = found.iter().map(|user| user.id).collect();
-    let mut roles = Role::of_holders(HolderTables::USERS, &ids).await?;
+    // Every role, which the filter offers anyway: each user's roles are picked from them, in their order by name.
+    let all_roles = Role::query().order_by(Role::name).get().await?;
+    let mut held = Role::ids_of_holders(HolderTables::USERS, &ids).await?;
     let two_factor = two_factor::second_factor_since(&ids).await?;
 
     let mut users = Vec::new();
     for user in found {
+        let held = held.remove(&user.id).unwrap_or_default();
         users.push(ListedUser {
-            roles: roles
-                .remove(&user.id)
-                .unwrap_or_default()
-                .into_iter()
-                .map(|role| role.name)
+            roles: all_roles
+                .iter()
+                .filter(|role| held.contains(&role.id))
+                .map(|role| role.name.clone())
                 .collect(),
             href: route!(edit, &user)?,
             avatar: user.avatar.as_deref().map(crate::avatar::url).transpose()?,
@@ -192,10 +194,7 @@ pub async fn index(
             direction,
         },
         statuses: &UserStatus::ALL,
-        roles: Role::query()
-            .order_by(Role::name)
-            .get()
-            .await?
+        roles: all_roles
             .into_iter()
             .map(|role| RoleChoice {
                 id: role.id,

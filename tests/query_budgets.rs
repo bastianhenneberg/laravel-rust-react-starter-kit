@@ -131,7 +131,7 @@ async fn administrators(app: Application) -> laravel::Result<()> {
             #[cfg(feature = "notes")]
             ("/notes", 5),
             ("/profile", PROFILE_OF_ADMINISTRATOR),
-            ("/administration/users", 9),
+            ("/administration/users", 8),
             ("/administration/users/create", 5),
             // With MCP, one query reads the clients of all of Bob's tokens at once.
             (&format!("/administration/users/{}/edit", bob.id), USERS_EDIT),
@@ -277,7 +277,7 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
             #[cfg(feature = "notes")]
             ("/notes", 4),
             ("/profile", PROFILE_OF_SUPER_ADMIN),
-            ("/administration/users", 8),
+            ("/administration/users", 7),
             #[cfg(feature = "mcp")]
             ("/administration/mcp/tokens", 4),
             ("/super-admin/modules", 2),
