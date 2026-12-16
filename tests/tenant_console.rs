@@ -20,7 +20,7 @@ use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel_rust_audit::Actor;
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::McpHolder;
+use laravel_rust_mcp_access::{McpHolder, Reach};
 use laravel_rust_multi_tenant::{DeleteTenant, DomainKind, ProvisionTenant, Tenant, TenantDomain, TenantStatus};
 use laravel_rust_permissions::HasPermissions;
 
@@ -217,7 +217,7 @@ async fn through_mcp_only_a_super_admin_finds_the_tools_and_an_active_tenant_sta
     laravel::model::update!(ben { is_super_admin: false }).await?;
     // A service account that acts as a super admin doesn't reach the tenants' area: the tools answer only a person.
     let robot = create!(ServiceAccount::factory() { name: "Wartung", may_act_as_super_admin: true }).await?;
-    assert!(!robot.may_reach(Area::Tenants).await?);
+    assert!(!robot.may_reach(Area::Tenants, Reach::Granting).await?);
     let robots = mcp_token(&robot, &[Area::SuperAdmin], false).await?;
     let supers = mcp_token(&sam, &[Area::Profile, Area::SuperAdmin], false).await?;
     for token in [&everyday, &ada_token, &bens_reading, &robots, &supers] {

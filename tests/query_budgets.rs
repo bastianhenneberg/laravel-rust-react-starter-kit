@@ -32,8 +32,10 @@ use laravel_rust_permissions::{HasPermissions, Role};
 // With MCP, the profile also reads one's own tokens and whether MCP is on, and an account's form its tokens and their
 // clients; a build without it asks neither.
 const PROFILE: usize = if cfg!(feature = "mcp") { 5 } else { 3 };
-const PROFILE_OF_ADMINISTRATOR: usize = if cfg!(feature = "mcp") { 6 } else { 4 };
-const USERS_EDIT: usize = if cfg!(feature = "mcp") { 13 } else { 11 };
+// One who has to have a second factor: whether they have one comes with the confirmation's query.
+const PROFILE_OF_SUPER_ADMIN: usize = if cfg!(feature = "mcp") { 4 } else { 2 };
+const PROFILE_OF_ADMINISTRATOR: usize = if cfg!(feature = "mcp") { 5 } else { 3 };
+const USERS_EDIT: usize = if cfg!(feature = "mcp") { 12 } else { 10 };
 
 async fn administrator() -> laravel::Result<User> {
     let admin = User::factory().create().await?;
@@ -130,8 +132,8 @@ async fn administrators(app: Application) -> laravel::Result<()> {
             ("/notes", 5),
             ("/profile", PROFILE_OF_ADMINISTRATOR),
             ("/administration/users", 9),
-            ("/administration/users/create", 6),
-            // With MCP, the eleventh reads the clients of all of Bob's tokens at once.
+            ("/administration/users/create", 5),
+            // With MCP, one query reads the clients of all of Bob's tokens at once.
             (&format!("/administration/users/{}/edit", bob.id), USERS_EDIT),
             ("/administration/roles", 5),
             ("/administration/roles/create", 3),
@@ -162,11 +164,11 @@ async fn administrators_of_mcp(app: Application) -> laravel::Result<()> {
         Some(&admin),
         &[
             ("/administration/service-accounts", 8),
-            // The twelfth asks whether the visitor's own second factor is on, as issuing tokens needs it; with OAuth,
-            // the thirteenth reads the account's clients.
+            // Whether the visitor's own second factor is on, as issuing tokens needs it, comes with the confirmation's
+            // query; with OAuth, the twelfth reads the account's clients.
             (
                 &format!("/administration/service-accounts/{}/edit", robot.id),
-                if cfg!(feature = "oauth") { 13 } else { 12 },
+                if cfg!(feature = "oauth") { 12 } else { 11 },
             ),
             // The ninth reads the clients of the whole page.
             ("/administration/mcp/tokens", 9),
@@ -274,13 +276,13 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
         &[
             #[cfg(feature = "notes")]
             ("/notes", 4),
-            ("/profile", PROFILE),
+            ("/profile", PROFILE_OF_SUPER_ADMIN),
             ("/administration/users", 8),
             #[cfg(feature = "mcp")]
             ("/administration/mcp/tokens", 4),
             ("/super-admin/modules", 2),
             ("/super-admin/theme", 2),
-            ("/super-admin/authentication", 3),
+            ("/super-admin/authentication", 2),
             ("/super-admin/mail", 2),
             #[cfg(feature = "mcp")]
             ("/super-admin/mcp/settings", 2),

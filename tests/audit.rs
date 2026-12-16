@@ -24,11 +24,15 @@ use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor, AuditEntry, Auditable, http};
+#[cfg(feature = "mcp")]
+use laravel_rust_audit::{Subject, audit};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
+#[cfg(all(feature = "mcp", feature = "tenancy"))]
+use laravel_rust_multi_tenant::Tenant;
 use laravel_rust_permissions::{HasPermissions, Permission};
 
 /// The log's tools, which come with MCP.
@@ -173,6 +177,194 @@ async fn a_super_admins_everyday_token_reads_of_no_other_super_admin(app: Applic
     );
 
     Ok(())
+}
+
+/// The kinds of the log's subjects with an area of their own, and that area.
+#[cfg(feature = "mcp")]
+const KINDS_OF_AREAS: &[(&str, Area)] = &[
+    ("role", Area::Roles),
+    ("service_account", Area::ServiceAccounts),
+    #[cfg(feature = "notes")]
+    ("note", Area::Notes),
+    #[cfg(feature = "tenancy")]
+    ("tenant", Area::Tenants),
+    ("module", Area::SuperAdmin),
+    ("feature", Area::SuperAdmin),
+    ("monitor_heartbeat", Area::SuperAdmin),
+];
+
+// A token reads nothing through the log of an area it doesn't reach, of each kind that has one, and all of it once it
+// does.
+#[cfg(feature = "mcp")]
+#[laravel::test]
+async fn a_token_reads_nothing_of_an_area_it_does_not_reach_through_the_log(app: Application) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    sam.give_permission(&USE_MCP).await?;
+    for (kind, _) in KINDS_OF_AREAS {
+        audit(Action::UPDATED).on(Subject::named(kind, "7")).await?;
+    }
+    let audit_only = mcp_token(&sam, &[Area::Audit], false).await?;
+
+    for (kind, area) in KINDS_OF_AREAS {
+        let subject = json!({ "subject": format!("{kind}:7") });
+        let hidden = mcp_call(&app, &audit_only, "audit_entries_list", subject.clone()).await;
+        assert_eq!(hidden["structuredContent"]["entries"], json!([]), "{kind}: {hidden}");
+        let reaching = mcp_token(&sam, &[Area::Audit, *area], false).await?;
+        let listed = mcp_call(&app, &reaching, "audit_entries_list", subject).await;
+        let entries = listed["structuredContent"]["entries"].clone();
+        assert_eq!(entries.as_array().map(Vec::len), Some(1), "{kind}: {listed}");
+        let shown = mcp_call(&app, &audit_only, "audit_entry_show", json!({ "id": entries[0]["id"] })).await;
+        assert_eq!(shown["isError"], json!(true), "{kind}: {shown}");
+    }
+
+    Ok(())
+}
+
+// A token without the tenants' area, a super admin's as anyone's, reads nothing of the tenants through the log.
+#[cfg(all(feature = "mcp", feature = "tenancy"))]
+#[laravel::test]
+async fn a_token_without_the_tenants_area_reads_nothing_of_them_through_the_log(
+    app: Application,
+) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    sam.give_permission(&USE_MCP).await?;
+    let ben = super_admin().await?;
+    ben.give_permission(&USE_MCP).await?;
+    let _queue = laravel::queue::fake();
+    app.post("/super-admin/tenants")
+        .acting_as(&sam)
+        .form([
+            ("slug", "globex"),
+            ("name", "Globex Secret Customer"),
+            ("admin", "hank@globex.test"),
+        ])
+        .await
+        .assert_redirect();
+    let globex = Tenant::query()
+        .filter(Tenant::slug.eq("globex"))
+        .first_or_fail()
+        .await?;
+    let subject = json!({ "subject": format!("tenant:{}", globex.id) });
+
+    for token in [
+        mcp_token(&sam, &[Area::Audit], false).await?,
+        mcp_token(&ben, &[Area::Audit, Area::SuperAdmin], false).await?,
+    ] {
+        let tools = mcp_tools(&app, &token).await;
+        assert!(!tools.iter().any(|tool| tool.starts_with("tenant")), "{tools:?}");
+        let listed = mcp_call(&app, &token, "audit_entries_list", subject.clone()).await;
+        assert_eq!(listed["structuredContent"]["entries"], json!([]), "{listed}");
+    }
+    let caretaker = mcp_token(&ben, &[Area::Audit, Area::SuperAdmin, Area::Tenants], false).await?;
+    let listed = mcp_call(&app, &caretaker, "audit_entries_list", subject).await;
+    assert_eq!(
+        listed["structuredContent"]["entries"].as_array().map(Vec::len),
+        Some(1),
+        "{listed}"
+    );
+
+    Ok(())
+}
+
+// After real changes of every kind, a token with only `audit` reads the entries about accounts alone.
+#[cfg(all(feature = "mcp", feature = "notes", feature = "monitor", feature = "tenancy"))]
+#[laravel::test]
+async fn a_token_with_only_audit_reads_the_entries_about_accounts_alone(app: Application) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    sam.give_permission(&USE_MCP).await?;
+    let _queue = laravel::queue::fake();
+    let everything = mcp_token(&sam, Area::ALL, false).await?;
+    for (tool, arguments) in [
+        ("roles_create", json!({ "name": "Sales", "permissions": [] })),
+        ("service_accounts_create", json!({ "name": "Robot" })),
+        ("notes_create", json!({ "title": "Secret note", "body": "x" })),
+        ("modules_switch", json!({ "module": "notes", "enabled": false })),
+        ("modules_switch", json!({ "module": "notes", "enabled": true })),
+        ("theme_set", json!({ "theme": "blue" })),
+        ("devtools_switch", json!({ "shown": false })),
+        ("monitoring_switch", json!({ "recording": false })),
+        (
+            "tenant_create",
+            json!({ "slug": "globex", "name": "Globex Secret Customer" }),
+        ),
+    ] {
+        let answer = mcp_call(&app, &everything, tool, arguments).await;
+        assert_ne!(answer["isError"], json!(true), "{tool}: {answer}");
+    }
+
+    let all = kinds_listed(&app, &everything).await;
+    let audit_only = kinds_listed(&app, &mcp_token(&sam, &[Area::Audit], false).await?).await;
+
+    assert_eq!(
+        all,
+        ["feature", "module", "note", "role", "service_account", "tenant", "user"]
+            .map(String::from)
+            .into(),
+    );
+    assert_eq!(audit_only, ["user".to_owned()].into());
+
+    Ok(())
+}
+
+// However many notes the log holds, a token without their area reads it at the same cost.
+#[cfg(all(feature = "mcp", feature = "notes"))]
+#[laravel::test]
+async fn a_token_without_the_notes_area_reads_the_log_at_one_cost_however_many_notes(
+    app: Application,
+) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    sam.give_permission(&USE_MCP).await?;
+    let everything = mcp_token(&sam, Area::ALL, false).await?;
+    let created = mcp_call(&app, &everything, "notes_create", json!({ "title": "n", "body": "x" })).await;
+    assert_ne!(created["isError"], json!(true), "{created}");
+    let audit_only = mcp_token(&sam, &[Area::Audit], false).await?;
+    // A token's first call also writes down when it was used.
+    listing_costs(&app, &audit_only).await;
+    let with_one = listing_costs(&app, &audit_only).await;
+
+    db::query!(
+        "INSERT INTO audit_entries SELECT (jsonb_populate_record(NULL::audit_entries, to_jsonb(entry)
+            || jsonb_build_object('id', nextval(pg_get_serial_sequence('audit_entries', 'id')), 'subject_id', copy::text))).*
+         FROM audit_entries entry, generate_series(2, 20000) copy WHERE entry.subject_type = 'note'"
+    )
+    .unprepared()
+    .await?;
+    let with_many = listing_costs(&app, &audit_only).await;
+
+    assert_eq!((with_one, with_many), (LISTING_QUERIES, LISTING_QUERIES));
+
+    Ok(())
+}
+
+/// What listing the log through MCP costs a token, in queries, after checking it answered without notes.
+#[cfg(all(feature = "mcp", feature = "notes"))]
+async fn listing_costs(app: &Application, token: &str) -> usize {
+    let queries = count_queries();
+    let listed = mcp_call(app, token, "audit_entries_list", json!({})).await;
+    let cost = queries.load(Ordering::SeqCst);
+    let kinds = listed["structuredContent"]["entries"].as_array().map(|entries| {
+        entries
+            .iter()
+            .map(|entry| entry["subject"]["kind"].clone())
+            .collect::<Vec<_>>()
+    });
+    assert!(kinds.is_some_and(|kinds| !kinds.contains(&json!("note"))), "{listed}");
+    cost
+}
+
+#[cfg(all(feature = "mcp", feature = "notes"))]
+const LISTING_QUERIES: usize = 7;
+
+/// The kinds of the entries a token lists.
+#[cfg(all(feature = "mcp", feature = "notes", feature = "monitor", feature = "tenancy"))]
+async fn kinds_listed(app: &Application, token: &str) -> std::collections::BTreeSet<String> {
+    let listed = mcp_call(app, token, "audit_entries_list", json!({})).await;
+    listed["structuredContent"]["entries"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry["subject"]["kind"].as_str().map(str::to_owned))
+        .collect()
 }
 
 #[laravel::test]

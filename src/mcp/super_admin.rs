@@ -385,6 +385,8 @@ impl TestMailSend {
     async fn run(me: &Actor, _: Value) -> laravel::Result<Value> {
         // A refused email is the test's answer, not the tool's failure: as an error, the call would be rolled back
         // and with it the mark that sending email doesn't work, and the attempt against the limit.
+        // It goes within the call, not in `db::after_commit`: whether it arrived is the answer. Should the database
+        // end the call for a conflict, the server runs it again and a second test email goes, which harms no one.
         let Actor::User(me) = me else {
             invalid!(mail => trans("mcp.test_mail.no_inbox"));
         };

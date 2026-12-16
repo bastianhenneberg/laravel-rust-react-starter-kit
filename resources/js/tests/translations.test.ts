@@ -68,6 +68,7 @@ const lookedUpByPackages = [
     'mcp-access.too_many_attempts',
     'mcp-access.try_again_in',
     'mcp-access.failed',
+    'mcp-access.conflict',
     'mcp-access.too_large',
     'mcp-access.needs_write',
     'mcp-access.tokens.write',

@@ -3,7 +3,7 @@ use laravel::feature;
 use laravel::time::Timestamp;
 use laravel::validation::InvalidInput;
 use laravel_rust_api_tokens::{Ability, HasApiTokens};
-use laravel_rust_mcp_access::{McpHolder, Notice};
+use laravel_rust_mcp_access::{McpHolder, Notice, Reach};
 use laravel_rust_permissions::{HasPermissions, HolderTables};
 
 use super::Area;
@@ -162,10 +162,10 @@ impl McpHolder for Actor {
         }
     }
 
-    async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
+    async fn may_reach(&self, area: Area, reach: Reach<'_>) -> laravel::Result<bool> {
         match self {
-            Actor::User(user) => user.may_reach(area).await,
-            Actor::Service(account) => account.may_reach(area).await,
+            Actor::User(user) => user.may_reach(area, reach).await,
+            Actor::Service(account) => account.may_reach(area, reach).await,
         }
     }
 

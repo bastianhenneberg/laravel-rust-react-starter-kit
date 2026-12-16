@@ -30,7 +30,7 @@ use laravel_rust_audit::AuditViewer;
 use laravel_rust_devtools::DevtoolsServiceProvider;
 use laravel_rust_localization::{Scope, trans, trans_choice};
 use laravel_rust_mcp_access::{
-    Access, Called, Effect, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, SwitchedOn, Tool,
+    Access, Called, Effect, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, Reach, SwitchedOn, Tool,
     access_of,
 };
 use laravel_rust_permissions::HasPermissions;
@@ -55,7 +55,9 @@ pub enum Area {
     Mcp,
     /// Changes the whole installation, so a token for everyday work doesn't reach it unless ticked.
     SuperAdmin,
-    /// Shows who changed what, everyone's changes, so a token for everyday work doesn't reach it unless ticked.
+    /// Shows who changed what, everyone's changes, so a token for everyday work doesn't reach it unless ticked. It
+    /// leaves out what belongs to an area the token doesn't reach, but not the accounts and their tokens: they are who
+    /// changed what, so a token without `users` or `mcp` still reads their entries.
     Audit,
     /// The example module's notes, while the module is switched on.
     #[cfg(feature = "notes")]
@@ -381,7 +383,8 @@ impl McpHolder for User {
             && (!two_factor::required_for(self).await? || two_factor::has_second_factor(self.id).await?))
     }
 
-    async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
+    // A token reaches what its holder reaches, no less: its areas already narrow it.
+    async fn may_reach(&self, area: Area, _reach: Reach<'_>) -> laravel::Result<bool> {
         Ok(match area {
             Area::Profile => true,
             Area::Users => self.has_permission(&MANAGE_USERS).await?,
@@ -469,7 +472,7 @@ impl McpHolder for ServiceAccount {
     // A service account has no profile of its own.
     // Nor does it read the audit log: the log names people, and only a person holds `audit.view`.
     // Nor does it look after the tenants: the console's tools answer only a person.
-    async fn may_reach(&self, area: Area) -> laravel::Result<bool> {
+    async fn may_reach(&self, area: Area, _reach: Reach<'_>) -> laravel::Result<bool> {
         Ok(match area {
             Area::Profile | Area::Audit => false,
             #[cfg(feature = "tenancy")]

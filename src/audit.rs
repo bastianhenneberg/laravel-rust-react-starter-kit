@@ -1,13 +1,15 @@
 //! The audit log here: what it watches, who may read it, and who acts through MCP.
 //!
 //! Whoever holds `audit.view` reads it, super admins always. The other super admins' entries stay out of sight of
-//! those the user list hides them from.
+//! those the user list hides them from, and a token reads nothing of an area it doesn't reach.
 
 #[cfg(feature = "mcp")]
 use std::sync::Arc;
 
 #[cfg(feature = "mcp")]
-use laravel_rust_audit::mcp::AuditHolder;
+use laravel_rust_api_tokens::ApiToken;
+#[cfg(feature = "mcp")]
+use laravel_rust_audit::mcp::{AuditHolder, Kind};
 use laravel_rust_audit::{
     Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, SecretNames, Subject, audit,
 };
@@ -187,24 +189,13 @@ impl AuditViewer for User {
     }
 
     /// The other super admins, for a reader the user list hides them from, by the same rule: everyone but a super
-    /// admin, and a super admin through a token without the area `super_admin`.
+    /// admin.
     async fn hidden_in_audit(&self) -> laravel::Result<Vec<Subject>> {
-        // In the browser, or through a token with the area `super_admin`.
-        #[cfg(feature = "mcp")]
-        let with_all_a_super_admin_may = laravel_rust_api_tokens::current_token()
-            .await
-            .is_none_or(|token| token.can(Area::SuperAdmin.ability()));
-        #[cfg(not(feature = "mcp"))]
-        let with_all_a_super_admin_may = true;
-        if sees_super_admins(self) && with_all_a_super_admin_may {
+        if sees_super_admins(self) {
             return Ok(Vec::new());
         }
-        let hidden = User::query()
-            .filter(User::is_super_admin.eq(true) & User::id.ne(self.id))
-            .get()
-            .await?;
 
-        Ok(hidden.iter().map(Subject::of).collect())
+        other_super_admins(self).await
     }
 
     fn translate(&self, term: AuditTerm<'_>) -> String {
@@ -224,9 +215,55 @@ impl AuditHolder for Actor {
         }
     }
 
+    /// The other super admins, for a super admin whose token lacks the area `super_admin`, as the user list hides
+    /// them there. Whom the person doesn't see the log leaves out anyway.
+    async fn hidden_through(&self, token: &ApiToken) -> laravel::Result<Vec<Subject>> {
+        match self {
+            Actor::User(user) if sees_super_admins(user.as_ref()) && !token.can(Area::SuperAdmin.ability()) => {
+                other_super_admins(user).await
+            }
+            Actor::User(_) | Actor::Service(_) => Ok(Vec::new()),
+        }
+    }
+
+    /// What belongs to an area the token doesn't reach. Accounts belong to none: the log is about who changed what,
+    /// and leaving out an account leaves out all it did too.
+    fn hidden_kinds_through(&self, token: &ApiToken) -> Vec<Kind> {
+        kinds_of_areas()
+            .into_iter()
+            .filter(|(_, area)| !token.can(area.ability()))
+            .map(|(kind, _)| kind)
+            .collect()
+    }
+
     fn describe(&self, term: AuditTerm<'_>) -> String {
         translate(term)
     }
+}
+
+/// The kinds of the log's subjects that belong to an area of their own, with that area.
+#[cfg(feature = "mcp")]
+fn kinds_of_areas() -> Vec<(Kind, Area)> {
+    vec![
+        (Kind::named("role"), Area::Roles),
+        (Kind::of::<ServiceAccount>(), Area::ServiceAccounts),
+        #[cfg(feature = "notes")]
+        (Kind::of::<Note>(), Area::Notes),
+        #[cfg(feature = "tenancy")]
+        (Kind::named("tenant"), Area::Tenants),
+        (Kind::named("module"), Area::SuperAdmin),
+        (Kind::named("feature"), Area::SuperAdmin),
+        (Kind::named("monitor_heartbeat"), Area::SuperAdmin),
+    ]
+}
+
+async fn other_super_admins(me: &User) -> laravel::Result<Vec<Subject>> {
+    let others = User::query()
+        .filter(User::is_super_admin.eq(true) & User::id.ne(me.id))
+        .get()
+        .await?;
+
+    Ok(others.iter().map(Subject::of).collect())
 }
 
 fn translate(term: AuditTerm<'_>) -> String {

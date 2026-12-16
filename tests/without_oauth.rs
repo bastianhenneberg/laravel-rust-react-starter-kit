@@ -262,7 +262,7 @@ async fn what_a_build_with_oauth_left_changes_nothing(app: Application) -> larav
     let agent = bob
         .create_token("Claude")
         .abilities([Area::Profile.ability()])
-        .for_resource(laravel_rust_mcp_access::resource())
+        .for_resource(laravel_rust_mcp_access::resource("http://localhost"))
         .expires_in_minutes(60)
         .await?;
     let agent = agent.plain_text_token.expose();
