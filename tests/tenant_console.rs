@@ -11,11 +11,13 @@ use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
+use app::tenancy::DeleteTenantFiles;
 use app::testing::audit_trail;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::model::create;
 use laravel::queue;
+use laravel::storage;
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use laravel_rust_audit::Actor;
@@ -290,5 +292,22 @@ async fn every_tool_of_the_console_is_described_in_both_languages(app: Applicati
         keys.sort();
         assert_eq!(keys, tools, "{path}");
     }
+    Ok(())
+}
+
+/// A deleted tenant's files go with it, and only its own: another tenant's folder stays, and a second run, as when the
+/// tenant is deleted once more, does no harm.
+#[laravel::test]
+async fn a_deleted_tenants_files_go_and_no_others(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    storage::put("tenants/7/avatars/anna.webp", b"webp".to_vec()).await?;
+    storage::put("tenants/8/avatars/bob.webp", b"webp".to_vec()).await?;
+
+    for _ in 0..2 {
+        app.job(DeleteTenantFiles { tenant_id: 7 }).await.assert_succeeded();
+        assert!(!storage::exists("tenants/7/avatars/anna.webp").await?);
+        assert!(storage::exists("tenants/8/avatars/bob.webp").await?);
+    }
+
     Ok(())
 }

@@ -10,9 +10,11 @@ use app::models::User;
 #[cfg(feature = "notes")]
 use app::modules::Module;
 use app::permissions::MANAGE_USERS;
+use app::tenancy::DeleteTenantFiles;
 use laravel::config::database::{ConnectionConfig, Source};
 use laravel::db::{self, AssertSqlSafe, Connection};
 use laravel::foundation::ApplicationBuilder;
+use laravel::queue;
 use laravel::testing::TestRequest;
 use laravel::testing::prelude::*;
 use laravel_rust_multi_tenant::{NewTenant, Tenant, run};
@@ -146,6 +148,27 @@ async fn a_tenant_runs_at_its_host_with_its_first_super_admin(app: Application) 
     operator_at_tenant.assert_redirect_to("/login");
     assert_eq!(pictures, format!("tenants/{}/avatars/picture.webp", tenant.id));
     assert_eq!(app::avatar::path("picture.webp"), "avatars/picture.webp");
+    central.drop().await;
+
+    Ok(())
+}
+
+/// Deleting a tenant queues the deletion of its files, which the package leaves to the application.
+#[laravel::test(app = with_tenants)]
+async fn deleting_a_tenant_queues_the_deletion_of_its_files(app: Application) -> laravel::Result<()> {
+    let central = Central::make(&app).await;
+    let acme = laravel_rust_multi_tenant::create(NewTenant::new("acme", "Acme")).await?;
+    app.command("tenants:suspend acme").await.assert_successful();
+    // Gone as an earlier try that failed after dropping it leaves it, so deleting it needs no `pg_dump`.
+    let admin = Central::server("postgres");
+    sql(&admin, format!("DROP DATABASE {} WITH (FORCE)", central.tenant("acme"))).await;
+    admin.disconnect();
+    let jobs = queue::fake().only::<DeleteTenantFiles>();
+
+    laravel_rust_multi_tenant::delete("acme", "acme").await?;
+
+    jobs.assert_pushed_times::<DeleteTenantFiles>(1);
+    jobs.assert_pushed_where::<DeleteTenantFiles>(|job| job.tenant_id == acme.id);
     central.drop().await;
 
     Ok(())

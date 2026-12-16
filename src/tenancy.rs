@@ -6,12 +6,17 @@
 //! central audit log; a module it switches for a tenant goes into the tenant's own flags, without an entry in the
 //! tenant's log, whose accounts aren't the operator's.
 
+use laravel::event::{Event, listener};
 use laravel::feature;
+use laravel::queue::{Queueable, job};
+use laravel::storage;
 use laravel_rust_audit::{Action, Subject, audit};
 use laravel_rust_localization::trans;
 #[cfg(feature = "mcp")]
 use laravel_rust_multi_tenant::mcp::TenantHolder;
-use laravel_rust_multi_tenant::{TenancyServiceProvider, TenantAction, TenantChange, TenantOperator, TenantSetting};
+use laravel_rust_multi_tenant::{
+    TenancyServiceProvider, TenantAction, TenantChange, TenantDeleted, TenantOperator, TenantSetting,
+};
 
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;
@@ -75,6 +80,38 @@ impl TenantOperator for User {
         }
 
         Ok(true)
+    }
+}
+
+/// Where a tenant's files lie on the disk all tenants share.
+pub fn files_of(tenant_id: i64) -> String {
+    format!("tenants/{tenant_id}")
+}
+
+/// Once a deleted tenant's database is gone, its files go too, in a job on the application's own queue: the event comes
+/// on the worker of the tenants' queue, which does no other work.
+#[listener]
+pub async fn delete_the_files_of_a_deleted_tenant(deleted: Event<TenantDeleted>) -> laravel::Result<()> {
+    DeleteTenantFiles {
+        tenant_id: deleted.tenant_id,
+    }
+    .dispatch()
+    .await?;
+
+    Ok(())
+}
+
+/// Deletes the folder of a deleted tenant's files. A folder that is gone already counts as deleted, so a retry, or the
+/// event again when the tenant is deleted once more, does no harm.
+#[derive(Debug, Queueable)]
+pub struct DeleteTenantFiles {
+    pub tenant_id: i64,
+}
+
+#[job(name = "tenants.delete_files", tries = 5, backoff = [10.seconds(), 1.minutes(), 10.minutes()])]
+impl DeleteTenantFiles {
+    async fn handle(self) -> laravel::Result<()> {
+        storage::delete_directory(&files_of(self.tenant_id)).await
     }
 }
 

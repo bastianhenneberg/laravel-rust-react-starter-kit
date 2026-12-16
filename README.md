@@ -254,8 +254,8 @@ it. The app's own host stays the operator's. Build and test it with `--features 
   `tenant:setup` in the tenant's process, which makes the e-mail its first super admin and sends the link to the first
   password, at the tenant's host.
 - A session, a user or an MCP token counts only where it was made: at the tenant's hosts for a tenant, at the app's
-  own host for the operator. An unknown host gets `404`.
-- Avatars of a tenant lie under `tenants/<id>/` on the shared disk.
+  own host for the operator. An unknown host gets `404`, a suspended tenant `503`, both in the visitor's language.
+- Avatars of a tenant lie under `tenants/<id>/` on the shared disk, which a job deletes once the tenant is deleted.
 - Cache, sessions, feature flags, the queue and the workflows' state stay in the database (`CACHE_STORE`,
   `SESSION_DRIVER`, `FEATURE_STORE`, `QUEUE_CONNECTION` and `WORKFLOW_STORE` `database`), each tenant's in its own: the
   package refuses a store the tenants would share.

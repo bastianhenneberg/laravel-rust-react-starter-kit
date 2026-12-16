@@ -140,7 +140,7 @@ impl DeleteAvatar {
 pub fn path(name: &str) -> String {
     #[cfg(feature = "tenancy")]
     if let Some(tenant) = laravel_rust_multi_tenant::current() {
-        return format!("tenants/{}/avatars/{name}", tenant.id);
+        return format!("{}/avatars/{name}", crate::tenancy::files_of(tenant.id));
     }
     format!("avatars/{name}")
 }
