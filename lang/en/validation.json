@@ -77,6 +77,7 @@
     "authentication_this_device": "Sign out to end the session of this browser.",
     "authentication_loosening_needs_sudo": "Opening a sign-in setting needs the password confirmed in the browser.",
     "authentication_off_while_managers_need_it": "Two-factor sign-in can't be off while those who manage accounts need it. Switch that off first.",
+    "authentication_passkeys_need_server_sessions": "Passkeys need sessions kept on the server, not in their cookie: set SESSION_DRIVER=database.",
     "authentication_passkeys_unavailable": "Passkeys need the passkeys feature, and APP_URL on HTTPS with a domain name or on localhost while developing.",
     "authentication_password_too_long": "This password is longer than 72 bytes, the most the password hash takes. Letters beyond plain ASCII count two to four bytes each: use fewer words.",
     "authentication_account_busy": "This account was changed by another request at the same moment. Try again.",

@@ -15,7 +15,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.3 |
+| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.4 |
 | Typed routes and page props | Every route is a TypeScript function in the frontend, every page knows the type of its data. A typo fails the build, not a user's request; CI checks that both sides match. | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) |
 | English and German throughout | Language from the profile, a link or the browser; pages, mails, errors and validation in both; a test fails when a text exists in only one language | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) |
 | One layout | The same frame, header and sections everywhere (explanation left, fields right), tables at full width, works on phones | app |
@@ -379,17 +379,17 @@ needs it granted again.
 
 | Package | Version | In one sentence |
 |---|---|---|
-| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.15 | Sign-in with second factor, passkeys and magic links, devices and security log |
-| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.7 | Roles and permissions, with permissions as types |
-| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.6 | Bearer tokens with abilities and an expiry |
-| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.9 | An MCP server that acts with its holder's permissions |
-| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.6 | OAuth 2.1 for agents and service accounts |
-| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.9 | Audit log of every change |
-| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.9 | Monitoring in production: errors, slow pages and queries, failed jobs |
-| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.5 | Languages, from the profile, a link or the browser |
-| [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.3 | Typed routes and page props for TypeScript |
-| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.3 | CSP with nonces, HSTS and the other security headers |
-| [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.6 | Developer toolbar with a request debugger |
+| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.17 | Sign-in with second factor, passkeys and magic links, devices and security log |
+| [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.9 | Roles and permissions, with permissions as types |
+| [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.7 | Bearer tokens with abilities and an expiry |
+| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.11 | An MCP server that acts with its holder's permissions |
+| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.8 | OAuth 2.1 for agents and service accounts |
+| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.11 | Audit log of every change |
+| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.11 | Monitoring in production: errors, slow pages and queries, failed jobs |
+| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.7 | Languages, from the profile, a link or the browser |
+| [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.4 | Typed routes and page props for TypeScript |
+| [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.4 | CSP with nonces, HSTS and the other security headers |
+| [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.7 | Developer toolbar with a request debugger |
 | [`laravel-rust-support`](https://crates.io/crates/laravel-rust-support) | 0.1 | What the packages share, such as random secrets and menu items; the app uses its `random_token` |
 
 ## Connecting over MCP

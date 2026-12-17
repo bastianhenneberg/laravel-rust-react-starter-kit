@@ -173,7 +173,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     through.confirm_access_change()?;
     ensure_mail_works("email", "validation.creation_needs_mail").await?;
 
-    let user = db::transaction(async |_| {
+    let user = Box::pin(db::transaction(async |_| {
         ensure_may_grant(me, &roles, &permissions).await?;
 
         let user = create_awaiting_first_password(input.name, email, false).await?;
@@ -182,7 +182,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
         user.sync_permissions(&permissions).await?;
 
         Ok(user)
-    })
+    }))
     .await
     .or_else(email_taken_meanwhile)?;
 
@@ -317,7 +317,7 @@ pub async fn update(
     }
     let kept = laravel::resolve::<KeptForSelf>().await?;
 
-    db::transaction(async |_| {
+    Box::pin(db::transaction(async |_| {
         ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
 
         let held = if is_same_holder(me, user) {
@@ -355,7 +355,7 @@ pub async fn update(
         }
 
         kept.ensure_still_held_by(me, &held).await
-    })
+    }))
     .await
     .or_else(email_taken_meanwhile)?;
 

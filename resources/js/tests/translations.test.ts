@@ -133,6 +133,7 @@ const lookedUpByPackages = [
     'validation.authentication_too_many_passkeys',
     'validation.authentication_invalid_passkey_name',
     'validation.authentication_last_passkey',
+    'validation.authentication_passkeys_need_server_sessions',
     'validation.authentication_passkeys_unavailable',
     'validation.authentication_password_too_long',
     'validation.authentication_account_busy',

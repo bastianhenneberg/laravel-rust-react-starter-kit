@@ -53,10 +53,10 @@ pub async fn destroy(
     me.authorize(ServiceAccountPolicy::update, &account).await?;
     laravel::abort_unless(token.is_held_by(&account), 404)?;
 
-    db::transaction(async |_| {
+    Box::pin(db::transaction(async |_| {
         service_accounts::record(&me, &account, Change::TokenDeleted, json!({ "name": token.name })).await?;
         token.revoke().await
-    })
+    }))
     .await?;
 
     Toast::success("app.mcp_tokens.revoked").flash()?;

@@ -161,7 +161,7 @@ pub async fn create(
         through.confirm_access_change()?;
     }
 
-    db::transaction(async |_| {
+    Box::pin(db::transaction(async |_| {
         ensure_may_grant(me, &roles, &permissions).await?;
 
         let account = create!(ServiceAccount {
@@ -177,7 +177,7 @@ pub async fn create(
         account.sync_permissions(&permissions).await?;
 
         Ok(account)
-    })
+    }))
     .await
     .or_else(name_taken_meanwhile)
 }
@@ -225,7 +225,7 @@ pub async fn update(
         through.confirm_access_change()?;
     }
 
-    db::transaction(async |_| {
+    Box::pin(db::transaction(async |_| {
         ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
 
         update!(account {
@@ -244,7 +244,7 @@ pub async fn update(
         }
 
         Ok(())
-    })
+    }))
     .await
     .or_else(name_taken_meanwhile)
 }
