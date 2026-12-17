@@ -66,6 +66,8 @@ export default defineConfig({
         // Outside pages/, whose every file Inertia bundles as a page, so no test ends up in the app's bundle.
         include: ['resources/js/tests/**/*.test.{ts,tsx}'],
         setupFiles: ['resources/js/tests/setup.ts'],
+        // Above the 10 seconds setup.ts lets a test wait for one part of a page, which may load another.
+        testTimeout: 30_000,
         // What the Laravel plugin, left out under Vitest, sets for the app.
         alias: { '@': '/resources/js' },
     },
