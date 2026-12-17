@@ -113,6 +113,10 @@ Then fill in the mail settings (`MAIL_HOST`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `
 `sudo systemctl restart myapp-web myapp-queue`. `add-app.sh` generated the `APP_KEY`. **Copy it into your password
 manager:** without it, the two-factor secrets and all sessions of a restored backup can't be read.
 
+An upload waits in `/tmp` until the app has it whole, and on Ubuntu 26.04 `/tmp` lies in memory. It counts towards the
+web server's limit (`MemoryMax`), so too many large uploads at once restart the web server. On a small server, lower
+how many connections it takes at a time: `SERVER_MAX_CONNECTIONS` in the `.env`, 8192 by default.
+
 Leave `APP_DEBUG=false`: with `true` the app refuses to start outside `local` and `testing`, as it would show every
 visitor the details of a failing request. The same goes for an `APP_KEY` that doesn't work.
 
