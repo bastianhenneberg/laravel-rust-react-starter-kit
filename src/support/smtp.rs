@@ -5,6 +5,7 @@ use std::time::Duration;
 use laravel::config::Env;
 use laravel::mail::{Email, SentMessage, Transport};
 use laravel::prelude::*;
+use laravel_rust_support::REMOVED;
 use lettre::address::Envelope;
 use lettre::transport::smtp::Error as SmtpError;
 use lettre::transport::smtp::authentication::{Credentials, DEFAULT_MECHANISMS};
@@ -188,7 +189,7 @@ impl fmt::Debug for Login {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Login")
             .field("username", &self.username)
-            .field("password", &"[redacted]")
+            .field("password", &REMOVED)
             .finish()
     }
 }

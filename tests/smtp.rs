@@ -818,3 +818,16 @@ async fn an_accepted_email_is_reported_before_the_worker_gives_up_on_quit(_app: 
 
     Ok(())
 }
+
+#[test]
+fn debug_output_of_the_settings_hides_the_password() {
+    let login = Login {
+        username: "mailer".to_owned(),
+        password: "correct horse".to_owned(),
+    };
+
+    assert_eq!(
+        format!("{login:?}"),
+        r#"Login { username: "mailer", password: "[removed]" }"#
+    );
+}
