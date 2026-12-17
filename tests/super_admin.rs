@@ -7,7 +7,7 @@ use app::mail::SignInSettingOpened;
 use app::models::{StoredLocale, User};
 use app::modules::{self as app_modules, fixture};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
-use laravel::db;
+use laravel::db::{self, AssertSqlSafe};
 use laravel::mail;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -545,4 +545,63 @@ fn position_of_fixture() -> usize {
         .iter()
         .position(|module| **module == fixture::MODULE)
         .unwrap_or_default()
+}
+
+/// When the database cancels saving the sign-in settings for another change at the same moment, after the mails for
+/// the first opened setting were already queued, nothing of it stays: not the settings, not their log entries, not the
+/// mails.
+#[laravel::test(app = app::testing::working)]
+async fn saving_the_database_cancels_keeps_nothing_and_sends_no_mail(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let root = create!(User::factory().super_admin().with_second_factor() { email: "root@example.com" }).await?;
+    let mut opened = serde_json::to_value(app.scope(Methods::current).await?)?;
+    opened["managers_need_second_factor"] = json!(false);
+    opened["new_device_mail"] = json!(false);
+    let sudo = common::with_sudo(&app, &root, "password").await;
+    let entries = || {
+        db::table("authentication_events")
+            .filter(db::col("kind").eq("setting_loosened"))
+            .count()
+    };
+    let audited = || {
+        db::table("audit_entries")
+            .filter(db::col("action").eq("sign_in.settings_changed"))
+            .count()
+    };
+
+    cancel_entries("nextval('log_entries') = 2").await?;
+    app.put("/super-admin/authentication")
+        .with_cookies_from(&sudo)
+        .acting_as(&root)
+        .json(opened)
+        .await
+        .assert_server_error();
+
+    let methods = app.scope(Methods::current).await?;
+    assert!(methods.managers_need_second_factor());
+    assert!(methods.new_device_mail());
+    assert_eq!(entries().await?, 0);
+    assert_eq!(audited().await?, 0);
+    mail.assert_queued_times::<SignInSettingOpened>(0);
+    Ok(())
+}
+
+/// Has Postgres cancel an entry in the security log `when`, as it cancels a transaction for another one; `log_entries`
+/// counts the entries from 1.
+async fn cancel_entries(when: &str) -> laravel::Result<()> {
+    db::default_connection()?
+        .query(AssertSqlSafe(format!(
+            "DROP TRIGGER IF EXISTS cancel_entry ON authentication_events; \
+         DROP SEQUENCE IF EXISTS log_entries; \
+         CREATE SEQUENCE log_entries; \
+         CREATE OR REPLACE FUNCTION cancel_entry() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN \
+         IF {when} THEN RAISE EXCEPTION 'canceled' USING ERRCODE = 'serialization_failure'; END IF; \
+         RETURN NEW; END $$; \
+         CREATE TRIGGER cancel_entry BEFORE INSERT ON authentication_events \
+         FOR EACH ROW EXECUTE FUNCTION cancel_entry()"
+        )))
+        .unprepared()
+        .await?;
+
+    Ok(())
 }
