@@ -118,6 +118,12 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
     assert_eq!(links[0].to()[0].email(), "new@example.com");
     assert_eq!(links[0].to()[0].name(), Some("Anna New"));
     assert_eq!(links[0].subject(), "Bestätige deine neue Adresse");
+    // The link is long: on a phone it breaks instead of widening the mail.
+    assert!(
+        links[0]
+            .html()
+            .is_some_and(|html| html.contains("overflow-wrap: anywhere"))
+    );
 
     let notices = mail.queued::<EmailChangeRequested>();
     assert_eq!(notices.len(), 1);
