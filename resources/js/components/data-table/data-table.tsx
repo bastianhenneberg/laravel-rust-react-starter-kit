@@ -207,6 +207,8 @@ export function DataTable<T extends object>({
     const choosable = query !== undefined && hideable.length > 1;
     const narrowed = Object.entries(current).some(([name, value]) => !NOT_FILTERS.has(name) && value !== null);
     const definition = (columnId: string) => byId.get(columnId);
+    // A phone leaves all of these out by itself, so there the menu would change nothing.
+    const onlyWider = hideable.every((column) => definition(column.id)?.showFrom);
     const responsive = (columnId: string) => {
         const from = definition(columnId)?.showFrom;
 
@@ -246,7 +248,7 @@ export function DataTable<T extends object>({
                                 <DropdownMenuTrigger asChild>
                                     <Button
                                         variant="outline"
-                                        className="col-span-2 sm:ml-auto"
+                                        className={cn('col-span-2 sm:ml-auto', onlyWider && 'max-sm:hidden')}
                                         aria-label={t('app.data_table.columns_label')}
                                     >
                                         <Columns3 />

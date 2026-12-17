@@ -11,6 +11,22 @@ import { type ListedUser, type PageProps } from '@/wayfinder/pages';
 export default function Index({ users, pages, query, statuses, roles, create }: PageProps<'users/Index'>) {
     const { t } = useTranslation();
 
+    const status = (user: ListedUser) => {
+        if (!user.verified) {
+            return (
+                <Badge variant="outline">
+                    {t(user.is_active ? 'app.users.awaiting_badge' : 'app.users.unverified')}
+                </Badge>
+            );
+        }
+
+        return user.is_active ? (
+            <span className="text-muted-foreground">{t('app.users.active')}</span>
+        ) : (
+            <Badge variant="secondary">{t('app.users.inactive')}</Badge>
+        );
+    };
+
     const columns: DataTableColumn<ListedUser>[] = [
         {
             id: 'name',
@@ -24,6 +40,7 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
                             <DataTableRowLink href={user.href}>{user.name}</DataTableRowLink>
                             {user.is_super_admin && <Badge variant="secondary">{t('app.users.super_admin')}</Badge>}
                             {user.two_factor && <Badge variant="outline">{t('app.users.two_factor.badge')}</Badge>}
+                            <span className="md:hidden">{status(user)}</span>
                         </div>
                         <span className="block text-muted-foreground wrap-anywhere md:hidden">
                             {[user.email, ...user.roles].join(' · ')}
@@ -50,17 +67,9 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
         {
             id: 'status',
             header: t('app.users.status'),
+            showFrom: 'md',
             className: 'text-right',
-            cell: (user) =>
-                !user.verified ? (
-                    <Badge variant="outline">
-                        {t(user.is_active ? 'app.users.awaiting_badge' : 'app.users.unverified')}
-                    </Badge>
-                ) : user.is_active ? (
-                    <span className="text-muted-foreground">{t('app.users.active')}</span>
-                ) : (
-                    <Badge variant="secondary">{t('app.users.inactive')}</Badge>
-                ),
+            cell: status,
         },
     ];
 

@@ -39,11 +39,28 @@ describe.each(locales)('users/Index (%s)', (locale) => {
         const table = screen.getByRole('table', { name: t('title') });
         expect(within(table).getByRole('link', { name: 'Ada Lovelace' }).getAttribute('href')).toBe(ada.href);
         expect(within(table).getAllByRole('columnheader')[0].getAttribute('aria-sort')).toBe('ascending');
-        expect(within(table).getByText(t('inactive'))).toBeTruthy();
         expect(screen.getByLabelText(t('search'))).toBeTruthy();
         expect(screen.getByRole('combobox', { name: t('status') })).toBeTruthy();
         expect(screen.getByRole('combobox', { name: t('role') })).toBeTruthy();
         expect(screen.getByText({ de: '2 Einträge', en: '2 entries' }[locale])).toBeTruthy();
+        // On a phone there is only the name's column, so nothing to choose from.
+        const choice = screen.getByRole('button', { name: text(locale, 'app.data_table.columns_label') });
+        expect(choice.className).toContain('max-sm:hidden');
+    });
+
+    it.each([
+        [{ is_active: true, verified: true }, 'active'],
+        [{ is_active: false, verified: true }, 'inactive'],
+        [{ is_active: true, verified: false }, 'awaiting_badge'],
+        [{ is_active: false, verified: false }, 'unverified'],
+    ])('says what state %o is in, on a phone beside the name instead of in a column', (state, word) => {
+        setPage(locale);
+        render(<Index {...props} users={[{ ...ada, ...state }]} />);
+
+        const [name, , , status] = within(screen.getByRole('table')).getAllByRole('cell');
+        expect(within(name).getByText(t(word)).closest('.md\\:hidden')).toBeTruthy();
+        expect(within(status).getByText(t(word))).toBeTruthy();
+        expect(status.className).toContain('hidden md:table-cell');
     });
 
     it('says when no user matches', () => {
