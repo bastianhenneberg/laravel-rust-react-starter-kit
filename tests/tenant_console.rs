@@ -15,6 +15,7 @@ use app::tenancy::DeleteTenantFiles;
 use app::testing::audit_trail;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
+use laravel::db;
 use laravel::model::create;
 use laravel::queue;
 use laravel::storage;
@@ -197,6 +198,32 @@ async fn an_active_tenant_is_not_deleted_on_the_page(app: Application) -> larave
         .map(|entry| entry.action)
         .collect();
     assert_eq!(actions, ["tenants.deleted", "tenants.suspended"]);
+    Ok(())
+}
+
+/// The note goes into the audit log inside the change's own transaction, so a change the log can't take isn't made.
+#[laravel::test]
+async fn a_change_the_audit_log_cannot_take_is_not_made(app: Application) -> laravel::Result<()> {
+    let sam = super_admin().await?;
+    let acme = tenant("acme", TenantStatus::Active).await?;
+    let queue = queue::fake();
+    db::query!("ALTER TABLE audit_entries ADD CONSTRAINT takes_nothing CHECK (false) NOT VALID")
+        .update()
+        .await?;
+
+    app.post(format!("/super-admin/tenants/{}/suspension", acme.id))
+        .acting_as(&sam)
+        .await
+        .assert_server_error();
+    app.post("/super-admin/tenants")
+        .acting_as(&sam)
+        .form([("slug", "globex"), ("name", "Globex")])
+        .await
+        .assert_server_error();
+
+    assert_eq!(status_of(acme.id).await?, TenantStatus::Active);
+    assert!(!Tenant::query().filter(Tenant::slug.eq("globex")).exists().await?);
+    queue.assert_nothing_pushed();
     Ok(())
 }
 
