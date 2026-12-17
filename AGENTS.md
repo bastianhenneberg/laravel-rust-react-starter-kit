@@ -13,7 +13,7 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - `src/console/` — Console commands.
 - `database/migrations/` — SQL migrations.
 - `resources/js/pages/` — Inertia React page components.
-- `resources/js/pages/vendor/` and `resources/js/vendor/` — the pages of laravel-rust-permissions, laravel-rust-mcp-access and laravel-rust-authentication, written by `laravel permissions:ui`, `laravel mcp-access:ui` and `laravel authentication:ui`. Don't edit them; run the commands again after updating the crates (`tests/package_pages.rs` fails until then).
+- `resources/js/pages/vendor/` and `resources/js/vendor/` — the pages of the laravel-rust-* packages, written by `laravel <package>:ui` (`audit`, `authentication`, `mcp-access`, `monitor`, `oauth`, `permissions`, and `multi-tenant` in a build with tenants). Don't edit them; run the commands again after updating the crates (`tests/package_pages.rs` fails until then).
 - `tests/` — Feature and direct component tests (`#[laravel::test]`).
 
 ## Commands
