@@ -48,8 +48,8 @@ function emptyGroups(translations: Translations, prefix = ''): string[] {
     });
 }
 
-// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/mcp` for the group `mcp` of the text set
-// `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do.
+// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/mcp` for the group `mcp` of the text
+// set `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do.
 function group(locale: string, name: string) {
     return files[`/lang/${locale}/${name}.json`] ?? {};
 }
@@ -59,9 +59,9 @@ function prefix(name: string) {
 }
 
 // What the packages look up in the application's translations themselves: laravel-rust-mcp-access the answers of its
-// endpoint, laravel-rust-oauth the label of mcp-access's `WRITE` scope on its consent page, and every package its errors
-// by the names in its `MESSAGES`. Their sources are crates', out of this
-// test's sight; `tests/languages.rs` checks that every name of `MESSAGES` is here.
+// endpoint, laravel-rust-oauth the label of mcp-access's `WRITE` scope on its consent page, and every package its
+// errors by the names in its `MESSAGES`. Their sources are crates', out of this test's sight; `tests/languages.rs`
+// checks that every name of `MESSAGES` is here.
 const lookedUpByPackages = [
     'mcp-access.not_found',
     'mcp-access.forbidden',
@@ -144,8 +144,8 @@ const lookedUpByPackages = [
     'validation.oauth_too_many_grants',
 ];
 
-// The `monitor` group is what laravel-rust-monitor looks up through `MonitorText`, its mails and the descriptions of its
-// MCP tools; `tests/languages.rs` checks it against `MonitorText::KEYS` both ways.
+// The `monitor` group is what laravel-rust-monitor looks up through `MonitorText`, its mails and the descriptions of
+// its MCP tools; `tests/languages.rs` checks it against `MonitorText::KEYS` both ways.
 const lookedUpByMonitor = (key: string) => key.startsWith('monitor.');
 
 // The `audit` group is what laravel-rust-audit looks up through `AuditTerm`: actions, kinds, columns and its MCP tools,

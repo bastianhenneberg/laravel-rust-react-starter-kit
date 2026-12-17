@@ -162,7 +162,7 @@ pub fn configure() -> ApplicationBuilder {
             providers.add(security_headers::provider());
         })
         .with_routing(|routing, _| {
-            // The packages' addresses for clients, `/mcp`, `/oauth/token` and `/csp-reports`, without `/api` before them.
+            // The packages' addresses for clients, `/mcp`, `/oauth/token` and `/csp-reports`, without an `/api` prefix.
             routing.web(routes::web::routes).api_prefix("").health("/up");
             #[cfg(feature = "mcp")]
             routing.api(|route| {

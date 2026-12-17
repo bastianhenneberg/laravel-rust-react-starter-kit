@@ -26,7 +26,8 @@ async fn reader() -> laravel::Result<User> {
     create!(User::factory().super_admin() { name: "Rita" }).await
 }
 
-/// Who manages roles, users and service accounts, in English, in the browser and through MCP: the entries keep the installation's German.
+/// Who manages roles, users and service accounts, in English, in the browser and through MCP: the entries keep the
+/// installation's German.
 async fn manager() -> laravel::Result<User> {
     let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored("en") }).await?;
     for permission in [MANAGE_ROLES, MANAGE_USERS, MANAGE_SERVICE_ACCOUNTS, USE_MCP] {

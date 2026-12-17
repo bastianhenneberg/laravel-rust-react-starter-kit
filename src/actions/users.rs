@@ -526,9 +526,9 @@ impl fmt::Display for HiddenAddressTried {
 
 impl std::error::Error for HiddenAddressTried {}
 
-// Checked against every account, the super admins hidden from `me` included: an address belongs to one account only.
-// So whoever manages users can still tell that some account uses an address they guessed; an answer that hid it would
-// have to claim a save that didn't happen. It doesn't go unseen, though: running into a hidden account is written to the
+// Checked against every account, the super admins hidden from `me` included: an address belongs to one account only. So
+// whoever manages users can still tell that some account uses an address they guessed; an answer that hid it would have
+// to claim a save that didn't happen. It doesn't go unseen, though: running into a hidden account is written to the
 // audit log and reported to the super admins through the monitor, and `TAKEN_ADDRESSES` slows the guessing down. While
 // `me` has none left, they check no address at all, free or taken, so a free one can't be told apart either.
 async fn ensure_email_free_for(me: &impl HasPermissions, email: &str, except: Option<i64>) -> laravel::Result<()> {

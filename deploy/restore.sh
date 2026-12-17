@@ -14,8 +14,8 @@
 # its database, which no tenant of the restored app names any more. One tenant alone isn't restored yet.
 set -euo pipefail
 
-# Installed as /usr/local/sbin/<app>-restore by add-app.sh: the name says which app, so no argument can point a sudo rule
-# at another one.
+# Installed as /usr/local/sbin/<app>-restore by add-app.sh: the name says which app, so no argument can point a sudo
+# rule at another one.
 app=${0##*/}
 app=${app%-restore}
 [[ -f /etc/$app/app.env ]] || { echo "No app $app on this server (add-app.sh)." >&2; exit 1; }

@@ -789,7 +789,8 @@ const SIGN_IN_SETTINGS: &[&str] = &[
     "passkeys",
 ];
 
-/// What the packages' events write on an account: its roles and permissions, and with MCP its tokens and with OAuth its agents.
+/// What the packages' events write on an account: its roles and permissions, and with MCP its tokens and with OAuth its
+/// agents.
 const HOLDER_FIELDS: &[&str] = &[
     "roles",
     "direct_permissions",

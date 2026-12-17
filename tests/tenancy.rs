@@ -330,8 +330,8 @@ async fn a_page_at_a_tenants_host_costs_one_query_more_than_at_the_operators(app
 }
 
 /// The monitor records every tenant's requests in the operator's database, and the developer tools' traces are the
-/// process's: at a tenant's host neither is there for the tenant's super admin, in the browser or through MCP, while the
-/// operator's super admin keeps both.
+/// process's: at a tenant's host neither is there for the tenant's super admin, in the browser or through MCP, while
+/// the operator's super admin keeps both.
 #[cfg(all(feature = "monitor", feature = "mcp"))]
 #[laravel::test(app = with_tenants)]
 async fn the_monitor_and_the_developer_tools_are_the_operators_alone(app: Application) -> laravel::Result<()> {

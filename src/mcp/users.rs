@@ -38,8 +38,8 @@ async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
     Ok(user)
 }
 
-/// As [`found`], if `me` may also [change](UserPolicy::changing) it. Seen but not to be changed, it holds something `me`
-/// lacks, which the agent hears on the field that named it.
+/// As [`found`], if `me` may also [change](UserPolicy::changing) it. Seen but not to be changed, it holds something
+/// `me` lacks, which the agent hears on the field that named it.
 async fn chosen(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
     let user = found(me, input).await?;
     if !UserPolicy::changing(me, &user).await?.allowed() {

@@ -66,7 +66,10 @@ class Loading<Props extends object> extends Component<{ name: string; props: Pro
     }
 }
 
-/** The part `name` of `resources/js/pages/parts` with the page's props, loaded on first use; nothing in a build without it. */
+/**
+ * The part `name` of `resources/js/pages/parts` with the page's props, loaded on first use; nothing in a build
+ * without it.
+ */
 export function BuildPart<Props extends object>({ name, props }: { name: string; props: Props }) {
     return modules[name] ? <Loading name={name} props={props} /> : null;
 }

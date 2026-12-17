@@ -419,7 +419,8 @@ async fn an_accepted_email_counts_as_sent_even_if_the_server_ignores_quit(_app: 
     Ok(())
 }
 
-/// Answers one connection until the client hangs up, and never replies to QUIT, nor after `DATA` when `accept` is false.
+/// Answers one connection until the client hangs up, and never replies to QUIT, nor after `DATA` when `accept` is
+/// false.
 async fn a_server_that_holds_on(accept: bool) -> laravel::Result<(u16, tokio::task::JoinHandle<()>)> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();

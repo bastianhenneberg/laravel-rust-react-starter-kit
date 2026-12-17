@@ -442,8 +442,8 @@ impl HasApiTokens for ServiceAccount {
         self.id
     }
 
-    // Without this, a deactivated service account's tokens would pass every guard that asks only the token, and the token
-    // endpoint would still hand it new ones.
+    // Without this, a deactivated service account's tokens would pass every guard that asks only the token, and the
+    // token endpoint would still hand it new ones.
     fn may_use_tokens(&self) -> impl Future<Output = laravel::Result<bool>> + Send {
         std::future::ready(Ok(self.is_active))
     }

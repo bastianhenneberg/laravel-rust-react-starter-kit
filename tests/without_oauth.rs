@@ -1,6 +1,6 @@
 //! A build with MCP and without the `oauth` feature: no authorization server, no agent and no client of a service
-//! account, no page section or text of them, while MCP takes its personal tokens as before; and an installation that had
-//! OAuth, with its clients, grants and audit entries still in the database, keeps working.
+//! account, no page section or text of them, while MCP takes its personal tokens as before; and an installation that
+//! had OAuth, with its clients, grants and audit entries still in the database, keeps working.
 
 #![cfg(all(feature = "mcp", not(feature = "oauth")))]
 
@@ -248,8 +248,8 @@ async fn oauth_brings_no_table_or_migration(app: Application) -> laravel::Result
     Ok(())
 }
 
-// An installation that ran a build with OAuth keeps its clients, grants and switch; this build leaves them alone, and its
-// pages, the log with the entries about agents and clients, and deleting accounts work as before.
+// An installation that ran a build with OAuth keeps its clients, grants and switch; this build leaves them alone, and
+// its pages, the log with the entries about agents and clients, and deleting accounts work as before.
 #[laravel::test]
 async fn what_a_build_with_oauth_left_changes_nothing(app: Application) -> laravel::Result<()> {
     let ada = administrator().await?;

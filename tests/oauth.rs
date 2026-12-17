@@ -522,9 +522,9 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
     measure("connections");
 
     // The token is one transaction: the code under a lock, the holder with when their credentials changed, a lock for
-    // the holder and the agents they gave since counted under it, the holder, the access token, the grant, the log's entry naming the holder, the code
-    // marked used and the refresh token, besides the switch and the client before it, and the application's other
-    // switches, read together once the holder is found.
+    // the holder and the agents they gave since counted under it, the holder, the access token, the grant, the log's
+    // entry naming the holder, the code marked used and the refresh token, besides the switch and the client before it,
+    // and the application's other switches, read together once the holder is found.
     assert_eq!(
         used,
         [

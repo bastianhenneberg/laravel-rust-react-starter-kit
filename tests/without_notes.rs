@@ -137,7 +137,8 @@ async fn the_notes_bring_no_migration(app: Application) -> laravel::Result<()> {
 }
 
 // An installation that ran a build with the notes keeps their table and rows; this build leaves them alone and serves
-// its pages as before, and the notes, remembered as the module used last, give way to the first module open to the user.
+// its pages as before, and the notes, remembered as the module used last, give way to the first module open to the
+// user.
 #[laravel::test]
 async fn what_a_build_with_notes_left_changes_nothing(app: Application) -> laravel::Result<()> {
     let user = app::testing::fixture_user().await?;

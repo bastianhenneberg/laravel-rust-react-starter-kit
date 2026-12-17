@@ -60,7 +60,8 @@ pub fn create() -> Application {
 
 /// The app as a server runs it, on the database the running test borrowed, outside the test's transaction.
 ///
-/// What it writes stays, as the framework refreshes a database only under `testing`, and what it locks, others wait for.
+/// What it writes stays, as the framework refreshes a database only under `testing`, and what it locks, others wait
+/// for.
 pub async fn in_production_on_this_database() -> laravel::Result<Application> {
     let database: String = db::query!("SELECT current_database()")
         .scalar()

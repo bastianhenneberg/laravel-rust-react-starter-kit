@@ -197,9 +197,9 @@ if [[ -n $tenancy ]]; then
     provision=$etc/provision.env
     sql() { runuser -u postgres -- psql -v ON_ERROR_STOP=1 -qtAc "$1"; }
     # Not a superuser, but its URL opens every tenant's database (CREATEROLE): a file only root reads, which
-    # `sudo <app>-tenants` hands to the commands that make and delete a tenant, and systemd to `<app>-tenants-provision`,
-    # the console's worker for them. Never the app's .env, which every process of the app reads, a tenant's too; an
-    # earlier run put it there.
+    # `sudo <app>-tenants` hands to the commands that make and delete a tenant, and systemd to
+    # `<app>-tenants-provision`, the console's worker for them. Never the app's .env, which every process of the app
+    # reads, a tenant's too; an earlier run put it there.
     sed -i '/^TENANCY_PROVISION_DATABASE_URL=/d' "$root/shared/.env"
     if [[ ! -s $provision || $(sql "SELECT 1 FROM pg_roles WHERE rolname = '$provisioner'") != 1 ]]; then
         password=$(openssl rand -hex 24)

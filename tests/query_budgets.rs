@@ -5,9 +5,9 @@
 //! none, and for whoever manages others, who needs a second factor, whether it is on; each MCP call reads its own
 //! switch, its token and holder, the other switches, the holder's permissions and, for a manager, the second factor. A
 //! form that asks for a confirmed password first reads whether that takes a code as well, and each list of people reads
-//! whose second factor is on with one query. A guest's sign-in page reads its settings one by one. Sessions and the cache
-//! stay in memory: their queries are the framework's, the same on every request, and the lottery that prunes them would
-//! make the counts vary.
+//! whose second factor is on with one query. A guest's sign-in page reads its settings one by one. Sessions and the
+//! cache stay in memory: their queries are the framework's, the same on every request, and the lottery that prunes them
+//! would make the counts vary.
 
 #[cfg(feature = "mcp")]
 use app::mcp::Area;

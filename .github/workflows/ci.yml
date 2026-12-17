@@ -54,9 +54,9 @@ jobs:
                   sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
                   df -h /
 
-            # The Rust in .github/rust-version, held still so a new clippy can't turn main red overnight; raising
-            # it is a commit of its own, after scripts/like-ci.sh passed with the new version. scripts/rust-like-ci.sh runs this job's steps locally
-            # with the same version.
+            # The Rust in .github/rust-version, held still so a new clippy can't turn main red overnight; raising it is
+            # a commit of its own, after scripts/like-ci.sh passed with the new version. scripts/rust-like-ci.sh runs
+            # this job's steps locally with the same version.
             - name: Rust version
               run: echo "RUST_VERSION=$(cat .github/rust-version)" >> "$GITHUB_ENV"
 
@@ -401,8 +401,8 @@ jobs:
 
             - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
 
-            # `shell: bash` adds pipefail, so a failing setup.sh fails the step behind `tee`. The first run stops before the
-            # account, as a run that broke off there would: the next one still makes it.
+            # `shell: bash` adds pipefail, so a failing setup.sh fails the step behind `tee`. The first run stops before
+            # the account, as a run that broke off there would: the next one still makes it.
             - name: Setup without an address makes no account
               shell: bash
               run: |
