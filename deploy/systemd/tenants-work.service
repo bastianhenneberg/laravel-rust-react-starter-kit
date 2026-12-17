@@ -10,6 +10,9 @@ StartLimitIntervalSec=0
 ExecStart=/srv/@APP@/current/@BINARY@ tenants:work
 Restart=on-failure
 RestartSec=2
+# A tenant's process that takes too much memory ends alone and is tried again later: systemd would otherwise stop the
+# service, and every other tenant's with it.
+OOMPolicy=continue
 # The tenants' workers get SIGTERM with it and may each run out a job's timeout (60 s by default) and its failed hook.
 TimeoutStopSec=150
 

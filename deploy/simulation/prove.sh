@@ -135,6 +135,57 @@ check_log_keeps_no_secrets() {
     echo "   secrets in the URL, five spellings: blacked out in Caddy's access log"
 }
 
+# Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.
+check_memory_limits() {
+    local unit limit together
+    together=$(vps systemctl show -P MemoryMax apps.slice)
+    [[ $together =~ ^[0-9]+$ ]] || fail "the apps together may take all the memory"
+    for unit in "$@"; do
+        limit=$(vps systemctl show -P MemoryMax "$unit")
+        [[ $limit =~ ^[0-9]+$ ]] || fail "$unit may take all the memory"
+        ((limit < together)) || fail "$unit alone may take what the apps share"
+        [[ $(vps systemctl show -P Slice "$unit") == apps.slice ]] || fail "$unit is outside the apps' shared limit"
+    done
+    echo "$* at most $limit bytes each, all apps together at most $together"
+}
+
+# The apps at their shared limit, with the worker of the second app as the one that takes too much: it ends and starts
+# again, while everything else keeps its process and both apps answer.
+check_largest_ends_alone() {
+    local hog="$second-queue" others before after restarts
+    others=('postgresql@*' caddy myapp-web myapp-queue "$second-web")
+    # Far below the real limit, and without the swap this machine may have and a server by default has not. The worker
+    # stops growing at 1 GiB, so a limit that doesn't hold fails the check instead of filling this machine.
+    vps systemctl set-property --runtime apps.slice MemoryMax=700M MemorySwapMax=0
+    vps install -d "/run/systemd/system/$hog.service.d"
+    vps sh -c "cat > '/run/systemd/system/$hog.service.d/hog.conf'" <<'HOG'
+[Service]
+ExecStart=
+ExecStart=/usr/bin/python3 -c "import time; taken = [bytearray(8 << 20) for _ in range(128)]; time.sleep(600)"
+HOG
+    vps systemctl daemon-reload
+    before=$(vps systemctl show -P MainPID "${others[@]}")
+    keep_asking "$domain" during-memory-limit.txt
+    keep_asking "$second_domain" during-memory-limit-second.txt
+    vps systemctl restart "$hog"
+    wait
+    after=$(vps systemctl show -P MainPID "${others[@]}")
+    restarts=$(vps systemctl show -P NRestarts "$hog")
+    vps rm -r "/run/systemd/system/$hog.service.d"
+    vps systemctl revert --runtime apps.slice 2>/dev/null || vps rm -rf /run/systemd/system.control/apps.slice.d
+    vps systemctl daemon-reload
+    vps systemctl restart "$hog"
+    ((restarts > 0)) || fail "the worker that took too much was not ended"
+    grep -q "Failed with result 'oom-kill'" <<< "$(vps journalctl -u "$hog" --since -2min --no-pager -o cat)" ||
+        fail "the worker ended for another reason than its memory"
+    [[ $before == "$after" ]] || fail "another service ended with it: ${before//$'\n'/ } before, ${after//$'\n'/ } after"
+    none_failed during-memory-limit.txt
+    none_failed during-memory-limit-second.txt
+    [[ $(vps systemctl show -P MemoryMax apps.slice) != $((700 * 1024 * 1024)) ]] || fail "the small limit stayed"
+    echo "$hog at the apps' shared limit: ended and started again $restarts times; PostgreSQL, Caddy and the other"
+    echo "   services kept their processes; $(cat "$SIM_WORK/during-memory-limit.txt" "$SIM_WORK/during-memory-limit-second.txt" | tr '\n' ' ')"
+}
+
 # A host no app serves, over the TLS connection of one that is served or over plain HTTP, and one app's host over the
 # other's TLS connection: each gets 421 Misdirected Request, not an empty 200 and not the other app.
 check_misdirected_refused() {
@@ -896,9 +947,8 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     show vps ufw status
     show vps sh -c 'install --version | head -1; sudo --version | head -1; systemctl is-active ssh.socket; dpkg -s snapd 2>&1 | head -1' 
     show vps systemd-analyze security myapp-web.service --no-pager | tail -1
-    memory_max=$(vps systemctl show -P MemoryMax myapp-web)
-    echo "the web server's memory: at most $memory_max bytes"
-    [[ $memory_max =~ ^[0-9]+$ ]] || fail "the web server may take all the memory"
+    check_memory_limits myapp-web myapp-queue myapp-schedule "$second-web" "$second-queue" "$second-schedule"
+    check_largest_ends_alone
     show vps journalctl -u myapp-web -n 3 --no-pager -o cat
     show vps journalctl -u caddy -n 1 --no-pager -o cat
     show vps unattended-upgrades --dry-run
@@ -961,6 +1011,9 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "the deploy of $(release tenancy2) migrated $tenants and the databases of acme and beta"
     echo "7. backups of every tenant's database, and a restore of all of them from one snapshot:"
     check_tenants_backed_up_and_restored
+
+    check_memory_limits "$tenants-web" "$tenants-queue" "$tenants-schedule" "$tenants-tenants-work" \
+        "$tenants-tenants-schedule" "$tenants-tenants-provision"
 
     compose restart vps
     sleep 3

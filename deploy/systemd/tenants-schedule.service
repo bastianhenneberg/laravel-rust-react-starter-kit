@@ -11,6 +11,9 @@ StartLimitIntervalSec=0
 ExecStart=/srv/@APP@/current/@BINARY@ tenants:schedule
 Restart=on-failure
 RestartSec=2
+# A tenant's process that takes too much memory ends alone and is tried again later: systemd would otherwise stop the
+# service, and every other tenant's with it.
+OOMPolicy=continue
 TimeoutStopSec=150
 
 [Install]

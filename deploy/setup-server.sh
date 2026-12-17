@@ -88,6 +88,10 @@ install -d /etc/systemd/journald.conf.d
 install -m 644 "$here/server/journald.conf" /etc/systemd/journald.conf.d/recipe.conf
 systemctl restart systemd-journald
 
+echo "== the memory the apps share"
+install -m 644 "$here/systemd/apps.slice" /etc/systemd/system/apps.slice
+systemctl daemon-reload
+
 echo "== database"
 systemctl enable --now postgresql
 

@@ -11,11 +11,6 @@ Restart=on-failure
 RestartSec=2
 # The server lets running requests finish for SERVER_SHUTDOWN_TIMEOUT (20 s) after SIGTERM.
 TimeoutStopSec=30
-# A share of the memory, as PostgreSQL and the other apps on the server need theirs: a web server that runs away is
-# slowed, then restarted, before the kernel's OOM killer picks among every process on the machine. A share and not a
-# size, as servers differ; half of even 2 GB holds the two profile pictures drawn at once, 128 MiB each at most.
-MemoryHigh=40%
-MemoryMax=50%
 
 [Install]
 WantedBy=multi-user.target
