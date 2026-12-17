@@ -268,6 +268,8 @@ async fn a_photo_taken_upright_is_kept_upright(app: Application) -> laravel::Res
         )
         .await?
         .assert_redirect();
+        // An account may upload five pictures a minute, one more every twelve seconds.
+        app.travel(12.seconds());
 
         let picture = image::load_from_memory(&stored_picture(&disk, &user).await?)?.to_rgb8();
         assert_eq!(
@@ -741,6 +743,56 @@ async fn pictures_are_only_served_from_their_own_folder(app: Application) -> lar
     ] {
         app.get(path).acting_as(&user).await.assert_not_found();
     }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn an_account_uploads_at_most_five_pictures_a_minute(app: Application) -> laravel::Result<()> {
+    let disk = storage::fake("local")?;
+    let user = User::factory().create().await?;
+    app.freeze_time();
+
+    for _ in 0..5 {
+        upload(
+            &app,
+            &fresh(&user).await?,
+            Attachment::from_data(png(300, 300)?, "me.png"),
+        )
+        .await?
+        .assert_redirect_to(route!(profile::edit)?);
+    }
+    let fifth = avatar_of(&user).await?.expect("the fifth picture is saved");
+
+    app.post(route!(profile::avatar::store)?)
+        .acting_as(&fresh(&user).await?)
+        .from(&route!(profile::edit)?)
+        .attach("avatar", Attachment::from_data(png(300, 300)?, "sixth.png"))
+        .follow_redirects()
+        .await
+        .assert_inertia()
+        .component("profile/Edit")
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "app.profile.avatar_throttled", "replace": { "seconds": 12 } }),
+        );
+    assert_eq!(avatar_of(&user).await?, Some(fifth.clone()));
+    disk.assert_exists(&format!("avatars/{fifth}")).await;
+    assert_eq!(pictures(&disk).await?.len(), 1, "the sixth picture left no file");
+
+    // Every account counts on its own.
+    let colleague = User::factory().create().await?;
+    upload(&app, &colleague, Attachment::from_data(png(300, 300)?, "me.png")).await?;
+    assert!(avatar_of(&colleague).await?.is_some());
+
+    app.travel(12.seconds());
+    upload(
+        &app,
+        &fresh(&user).await?,
+        Attachment::from_data(png(300, 300)?, "later.png"),
+    )
+    .await?;
+    assert_ne!(avatar_of(&user).await?, Some(fifth));
 
     Ok(())
 }

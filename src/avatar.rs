@@ -13,15 +13,29 @@ use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel_rust_support::random_token;
 use serde::{Serialize, Serializer};
+use tokio::sync::Semaphore;
 
 use crate::http::handlers::avatars;
 use crate::models::User;
 
 const SIZE: u32 = 256;
 
+/// Decoding may take up to `MAX_ALLOC` of memory, so only two pictures are drawn at a time, however many are uploaded.
+static DRAWING: Semaphore = Semaphore::const_new(2);
+
+const MAX_ALLOC: u64 = 128 * 1024 * 1024;
+
 /// Draws the picture to keep from an uploaded image, or `None` when it can't be read as one.
 pub async fn render(upload: Vec<u8>) -> laravel::Result<Option<Vec<u8>>> {
-    Ok(tokio::task::spawn_blocking(move || draw(&upload)).await?)
+    let turn = DRAWING.acquire().await?;
+
+    // The turn goes with the drawing: an upload whose request is cancelled stops waiting, but its picture is still
+    // being drawn, so the turn is given back only once the drawing ends.
+    Ok(tokio::task::spawn_blocking(move || {
+        let _turn = turn;
+        draw(&upload)
+    })
+    .await?)
 }
 
 fn draw(upload: &[u8]) -> Option<Vec<u8>> {
@@ -30,7 +44,7 @@ fn draw(upload: &[u8]) -> Option<Vec<u8>> {
     let mut limits = Limits::default();
     limits.max_image_width = Some(4096);
     limits.max_image_height = Some(4096);
-    limits.max_alloc = Some(128 * 1024 * 1024);
+    limits.max_alloc = Some(MAX_ALLOC);
 
     let mut reader = ImageReader::new(Cursor::new(upload)).with_guessed_format().ok()?;
     reader.limits(limits.clone());
@@ -155,4 +169,56 @@ pub fn serialize_url<S: Serializer>(name: &Option<String>, serializer: S) -> Res
         .transpose()
         .map_err(serde::ser::Error::custom)?
         .serialize(serializer)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Cursor;
+    use std::time::Duration;
+
+    use image::{ImageBuffer, ImageFormat, Rgba};
+
+    use super::{DRAWING, render};
+
+    /// The largest and deepest kind of picture a browser could send, which takes a while to draw.
+    fn deep_picture() -> Vec<u8> {
+        let mut deep = Vec::new();
+        ImageBuffer::from_pixel(1024, 1024, Rgba([1000_u16, 2000, 3000, 65535]))
+            .write_to(&mut Cursor::new(&mut deep), ImageFormat::Png)
+            .unwrap();
+
+        deep
+    }
+
+    // One test, as every upload of the process shares the turns.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn two_pictures_are_drawn_at_a_time_and_a_cancelled_upload_keeps_its_turn() {
+        let deep = deep_picture();
+
+        let uploads: Vec<_> = (0..8).map(|_| tokio::spawn(render(deep.clone()))).collect();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            while DRAWING.available_permits() > 0 {
+                tokio::time::sleep(Duration::from_millis(1)).await;
+            }
+        })
+        .await
+        .expect("eight uploads at once take both turns");
+        for upload in uploads {
+            assert!(
+                upload.await.unwrap().unwrap().is_some(),
+                "every upload waits for its turn and is drawn"
+            );
+        }
+        assert_eq!(DRAWING.available_permits(), 2, "every turn is given back");
+
+        for _ in 0..8 {
+            let cancelled = tokio::time::timeout(Duration::from_millis(2), render(deep.clone())).await;
+            assert!(cancelled.is_err(), "drawn within 2 ms, the test needs a slower picture");
+        }
+        assert_eq!(
+            DRAWING.available_permits(),
+            0,
+            "the two pictures still being drawn hold both turns after their uploads gave up"
+        );
+    }
 }

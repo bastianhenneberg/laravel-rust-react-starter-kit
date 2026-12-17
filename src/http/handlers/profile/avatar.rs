@@ -1,11 +1,16 @@
 use laravel::http::UploadedFile;
 use laravel::prelude::*;
+use laravel::rate_limit::Limit;
 use laravel::validation::invalid;
 use laravel_rust_localization::trans;
 
 use crate::avatar;
 use crate::http::toast::Toast;
 use crate::models::User;
+use crate::support::throttle;
+
+/// People pick a new picture now and then, and drawing one takes a moment and some memory.
+const UPLOADS_PER_ACCOUNT: Limit = Limit::per_minute(5);
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -19,6 +24,16 @@ pub async fn store(
     Authenticated(mut user): Authenticated<User>,
     Valid(input): Valid<NewAvatar>,
 ) -> laravel::Result<Redirect> {
+    // Counted once the body is read, not in a middleware before: a browser still sending the file when the answer
+    // comes reports a broken connection instead of the message.
+    if let Some(seconds) = throttle::attempt(&format!("avatar-uploads:{}", user.id), UPLOADS_PER_ACCOUNT).await? {
+        Toast::error("app.profile.avatar_throttled")
+            .replacing("seconds", seconds)
+            .flash()?;
+
+        return Ok(Redirect::back());
+    }
+
     let Some(picture) = avatar::render(input.avatar.bytes().await?).await? else {
         invalid!(avatar => trans("validation.avatar_unreadable"));
     };

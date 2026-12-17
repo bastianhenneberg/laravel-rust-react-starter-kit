@@ -896,6 +896,9 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     show vps ufw status
     show vps sh -c 'install --version | head -1; sudo --version | head -1; systemctl is-active ssh.socket; dpkg -s snapd 2>&1 | head -1' 
     show vps systemd-analyze security myapp-web.service --no-pager | tail -1
+    memory_max=$(vps systemctl show -P MemoryMax myapp-web)
+    echo "the web server's memory: at most $memory_max bytes"
+    [[ $memory_max =~ ^[0-9]+$ ]] || fail "the web server may take all the memory"
     show vps journalctl -u myapp-web -n 3 --no-pager -o cat
     show vps journalctl -u caddy -n 1 --no-pager -o cat
     show vps unattended-upgrades --dry-run

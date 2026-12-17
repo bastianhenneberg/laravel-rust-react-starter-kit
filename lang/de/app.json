@@ -127,6 +127,7 @@
         "avatar_removed": "Profilbild entfernt.",
         "avatar_unreadable": "Das Bild lässt sich nicht lesen. Bitte wähle ein anderes.",
         "avatar_failed": "Das Bild konnte nicht hochgeladen werden. Bitte versuche es noch einmal.",
+        "avatar_throttled": "Zu viele Bilder in kurzer Zeit. Bitte in :seconds s erneut versuchen.",
         "security": "Sicherheit",
         "security_hint": "Passwort, Zwei-Faktor-Anmeldung, angemeldete Geräte und das Protokoll deines Kontos.",
         "security_open": "Sicherheit öffnen",
