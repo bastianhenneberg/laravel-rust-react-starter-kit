@@ -21,13 +21,12 @@ use serde_json::Value;
 const PASSWORD: &str = "mein-langes-passwort";
 
 async fn administrator() -> laravel::Result<User> {
-    let olga =
-        create!(User::factory() { name: "Olga", locale: StoredLocale::stored("de"), password: PASSWORD }).await?;
-    olga.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
-    olga.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&olga).await?;
-
-    Ok(olga)
+    create!(
+        User::factory()
+            .with_permissions([MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS])
+            .with_second_factor() { name: "Olga", locale: StoredLocale::stored("de"), password: PASSWORD }
+    )
+    .await
 }
 
 async fn tried(app: &Application, me: &User, fields: Vec<(&str, &str)>) -> laravel::Result<TestResponse> {

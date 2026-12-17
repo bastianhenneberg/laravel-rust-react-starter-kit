@@ -78,12 +78,16 @@ fn settings() -> laravel::Result<Vec<Setting>> {
 
 /// A super admin who speaks English, in an installation that speaks German: the entries name the settings in German.
 async fn super_admin() -> laravel::Result<User> {
-    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
-    with_second_factor(&sam).await?;
-    #[cfg(feature = "mcp")]
-    sam.give_permission(&USE_MCP).await?;
-
-    Ok(sam)
+    create!(
+        User::factory()
+            .super_admin()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Sam", locale: StoredLocale::stored("en") }
+    )
+    .await
 }
 
 #[laravel::test(app = app::testing::working)]

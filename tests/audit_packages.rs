@@ -29,13 +29,12 @@ async fn reader() -> laravel::Result<User> {
 /// Who manages roles, users and service accounts, in English, in the browser and through MCP: the entries keep the
 /// installation's German.
 async fn manager() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored("en") }).await?;
-    for permission in [MANAGE_ROLES, MANAGE_USERS, MANAGE_SERVICE_ACCOUNTS, USE_MCP] {
-        ada.give_permission(&permission).await?;
-    }
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([MANAGE_ROLES, MANAGE_USERS, MANAGE_SERVICE_ACCOUNTS, USE_MCP])
+            .with_second_factor() { name: "Ada", locale: StoredLocale::stored("en") }
+    )
+    .await
 }
 
 fn changes(entry: &AuditEntry) -> Vec<(&str, Option<&Value>, Option<&Value>)> {

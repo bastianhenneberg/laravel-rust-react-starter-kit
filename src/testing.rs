@@ -16,12 +16,12 @@ use laravel::routing::Router;
 use laravel::testing::TestResponse;
 use laravel_rust_audit::{AuditEntry, AuditFilter};
 use laravel_rust_authentication::ResetPasswordLink;
-use laravel_rust_permissions::{HasPermissions, Role};
+use laravel_rust_permissions::{HasPermissions, Permission, Role};
 use serde_json::Value;
 use totp_rs::{Builder, Secret};
 
 use crate::http::toast::INERTIA_FLASH;
-use crate::models::User;
+use crate::models::{User, UserFactory};
 use crate::modules::fixture::{self, USE_FIXTURE};
 #[cfg(feature = "notes")]
 use crate::modules::notes;
@@ -329,6 +329,27 @@ pub fn flashed(response: &TestResponse, key: &str) -> Option<Value> {
 
 /// The secret of the second factor [`with_second_factor`] sets up.
 const SECOND_FACTOR: &str = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+
+/// The accounts of the tests: what one holds, and the second factor the app asks of whoever manages others.
+impl UserFactory {
+    /// Holding `permissions`, each directly and through no role.
+    #[must_use]
+    pub fn with_permissions<const N: usize>(self, permissions: [Permission; N]) -> Self {
+        self.after_creating(move |user| async move {
+            for permission in permissions {
+                user.give_permission(&permission).await?;
+            }
+
+            Ok(())
+        })
+    }
+
+    /// With the second factor of [`with_second_factor`], whose codes [`second_factor_code`] makes.
+    #[must_use]
+    pub fn with_second_factor(self) -> Self {
+        self.after_creating(|user| async move { with_second_factor(&user).await })
+    }
+}
 
 /// `user` with a confirmed second factor, as every super admin and manager of users needs one before anything else.
 ///

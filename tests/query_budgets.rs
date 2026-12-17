@@ -38,22 +38,20 @@ const PROFILE_OF_ADMINISTRATOR: usize = if cfg!(feature = "mcp") { 5 } else { 3 
 const USERS_EDIT: usize = if cfg!(feature = "mcp") { 12 } else { 10 };
 
 async fn administrator() -> laravel::Result<User> {
-    let admin = User::factory().create().await?;
-    for permission in [
-        MANAGE_USERS,
-        MANAGE_ROLES,
-        #[cfg(feature = "mcp")]
-        MANAGE_SERVICE_ACCOUNTS,
-        #[cfg(feature = "mcp")]
-        MANAGE_MCP,
-        #[cfg(feature = "mcp")]
-        USE_MCP,
-    ] {
-        admin.give_permission(&permission).await?;
-    }
-    app::testing::with_second_factor(&admin).await?;
-
-    Ok(admin)
+    User::factory()
+        .with_permissions([
+            MANAGE_USERS,
+            MANAGE_ROLES,
+            #[cfg(feature = "mcp")]
+            MANAGE_SERVICE_ACCOUNTS,
+            #[cfg(feature = "mcp")]
+            MANAGE_MCP,
+            #[cfg(feature = "mcp")]
+            USE_MCP,
+        ])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 #[laravel::test(app = app::testing::working)]

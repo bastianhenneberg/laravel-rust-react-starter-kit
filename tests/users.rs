@@ -26,11 +26,11 @@ use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, PermissionGroup, Role};
 
 async fn administrator() -> laravel::Result<User> {
-    let user = User::factory().create().await?;
-    user.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&user).await?;
-
-    Ok(user)
+    User::factory()
+        .with_permissions([MANAGE_USERS])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 #[laravel::test(app = app::testing::in_german)]

@@ -27,12 +27,16 @@ use laravel_rust_multi_tenant::{DeleteTenant, DomainKind, ProvisionTenant, Tenan
 use laravel_rust_permissions::HasPermissions;
 
 async fn super_admin() -> laravel::Result<User> {
-    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("de") }).await?;
-    #[cfg(feature = "mcp")]
-    sam.give_permission(&USE_MCP).await?;
-    app::testing::with_second_factor(&sam).await?;
-
-    Ok(sam)
+    create!(
+        User::factory()
+            .super_admin()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Sam", locale: StoredLocale::stored("de") }
+    )
+    .await
 }
 
 /// A tenant's row as the console finds it, without a database behind it: the console only reads and queues.

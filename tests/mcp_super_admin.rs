@@ -30,11 +30,13 @@ const TOOLS: [&str; 10] = [
 ];
 
 async fn super_admin(locale: &str) -> laravel::Result<User> {
-    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored(locale) }).await?;
-    app::testing::with_second_factor(&sam).await?;
-    sam.give_permission(&USE_MCP).await?;
-
-    Ok(sam)
+    create!(
+        User::factory()
+            .super_admin()
+            .with_permissions([USE_MCP])
+            .with_second_factor() { name: "Sam", locale: StoredLocale::stored(locale) }
+    )
+    .await
 }
 
 /// A token of `user` that reaches the super admin's area.

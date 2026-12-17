@@ -9,7 +9,6 @@ use app::mcp::Area;
 use app::models::User;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
-use app::testing::with_second_factor;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_token, mcp_tools};
 use laravel::db;
@@ -18,8 +17,6 @@ use laravel_rust_audit::http;
 use laravel_rust_localization::{Locale, Translator};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
-#[cfg(feature = "mcp")]
-use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
 const MIGRATIONS: [&str; 2] = [
@@ -28,12 +25,15 @@ const MIGRATIONS: [&str; 2] = [
 ];
 
 async fn super_admin() -> laravel::Result<User> {
-    let root = User::factory().super_admin().create().await?;
-    with_second_factor(&root).await?;
-    #[cfg(feature = "mcp")]
-    root.give_permission(&USE_MCP).await?;
-
-    Ok(root)
+    User::factory()
+        .super_admin()
+        .with_permissions([
+            #[cfg(feature = "mcp")]
+            USE_MCP,
+        ])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// What a build with the monitor left behind: a table of it with a recorded error, its migrations, its switch on, and

@@ -24,14 +24,12 @@ const PASSWORD: &str = "mein-langes-passwort";
 
 /// Olga looks after service accounts and may use MCP herself, so she may make their clients.
 async fn administrator() -> laravel::Result<User> {
-    let olga =
-        create!(User::factory() { name: "Olga", locale: StoredLocale::stored("de"), password: PASSWORD }).await?;
-    olga.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
-    olga.give_permission(&MANAGE_USERS).await?;
-    olga.give_permission(&USE_MCP).await?;
-    app::testing::with_second_factor(&olga).await?;
-
-    Ok(olga)
+    create!(
+        User::factory()
+            .with_permissions([MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP])
+            .with_second_factor() { name: "Olga", locale: StoredLocale::stored("de"), password: PASSWORD }
+    )
+    .await
 }
 
 /// An account whose programs look after users, as Olga may too.

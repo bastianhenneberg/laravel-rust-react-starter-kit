@@ -24,27 +24,33 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Actor, AuditEntry, FieldChange};
 use laravel_rust_authentication::Methods;
-use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
 async fn super_admin() -> laravel::Result<User> {
-    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("en") }).await?;
-    with_second_factor(&sam).await?;
-    #[cfg(feature = "mcp")]
-    sam.give_permission(&USE_MCP).await?;
-
-    Ok(sam)
+    create!(
+        User::factory()
+            .super_admin()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Sam", locale: StoredLocale::stored("en") }
+    )
+    .await
 }
 
 /// Who looks after users, in the browser and through MCP.
 async fn manager() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
-    #[cfg(feature = "mcp")]
-    ada.give_permission(&USE_MCP).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+                MANAGE_USERS,
+            ])
+            .with_second_factor() { name: "Ada", email: "ada@example.com" }
+    )
+    .await
 }
 
 fn changes(entry: &AuditEntry) -> Vec<(&str, Option<&Value>, Option<&Value>)> {

@@ -16,10 +16,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 
 async fn super_admin() -> laravel::Result<User> {
-    let super_admin = User::factory().super_admin().create().await?;
-    app::testing::with_second_factor(&super_admin).await?;
-
-    Ok(super_admin)
+    User::factory().super_admin().with_second_factor().create().await
 }
 
 async fn is_super_admin(user: &User) -> laravel::Result<bool> {

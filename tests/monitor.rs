@@ -25,7 +25,6 @@ use laravel_rust_audit::Actor;
 use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_monitor::http;
 use laravel_rust_monitor::issue::IssueState;
-use laravel_rust_permissions::HasPermissions;
 
 /// The monitor's tools, which come with MCP.
 #[cfg(feature = "mcp")]
@@ -48,22 +47,29 @@ const WRITING: [&str; 4] = [
 ];
 
 async fn super_admin() -> laravel::Result<User> {
-    let sam = create!(User::factory().super_admin() { name: "Sam", locale: StoredLocale::stored("de") }).await?;
-    #[cfg(feature = "mcp")]
-    sam.give_permission(&USE_MCP).await?;
-    app::testing::with_second_factor(&sam).await?;
-
-    Ok(sam)
+    create!(
+        User::factory()
+            .super_admin()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Sam", locale: StoredLocale::stored("de") }
+    )
+    .await
 }
 
 async fn administrator() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada" }).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    #[cfg(feature = "mcp")]
-    ada.give_permission(&USE_MCP).await?;
-    app::testing::with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([
+                MANAGE_USERS,
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Ada" }
+    )
+    .await
 }
 
 /// Switches the monitor on, off until then: its pages and tools are there only while it records.

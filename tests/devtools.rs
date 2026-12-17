@@ -14,6 +14,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_devtools::DevtoolsGate;
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::oversight::actions;
+#[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 
 /// Where a test asks the developer tools' gate, in the `web` group as the package does, once the session has started.
@@ -34,12 +35,11 @@ fn asking_the_gate() -> Application {
 }
 
 async fn administrator() -> laravel::Result<User> {
-    let admin = User::factory().create().await?;
-    admin.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&admin).await?;
-    admin.give_permission(&MANAGE_ROLES).await?;
-
-    Ok(admin)
+    User::factory()
+        .with_permissions([MANAGE_USERS, MANAGE_ROLES])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// The gate lets in only super admins; whether the developer tools are there at all is the package's switch, which

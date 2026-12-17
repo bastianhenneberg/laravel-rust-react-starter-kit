@@ -24,13 +24,12 @@ const TOOLS: &[&str] = &[
 ];
 
 async fn manager() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored("de") }).await?;
-    ada.give_permission(&USE_MCP).await?;
-    ada.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([USE_MCP, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS])
+            .with_second_factor() { name: "Ada", locale: StoredLocale::stored("de") }
+    )
+    .await
 }
 
 fn refusal(result: &Value) -> (Value, Value) {

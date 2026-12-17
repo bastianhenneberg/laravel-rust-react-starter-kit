@@ -15,20 +15,24 @@ use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::{Action, Actor};
 use laravel_rust_authentication::{Methods, sessions};
-use laravel_rust_permissions::HasPermissions;
 
 async fn administrator() -> laravel::Result<User> {
-    let admin = User::factory().create().await?;
-    admin.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&admin).await?;
-
-    Ok(admin)
+    User::factory()
+        .with_permissions([MANAGE_USERS])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// An account an administrator made and switched off before anyone chose its first password.
 async fn switched_off_before_its_first_password(email: &str) -> laravel::Result<User> {
     let password = app::actions::first_password::unusable_password()?;
-    create!(User::factory().unverified().inactive() { name: "Ada", email: email, password: password }).await
+    create!(
+        User::factory()
+            .unverified()
+            .inactive() { name: "Ada", email: email, password: password }
+    )
+    .await
 }
 
 async fn fresh(user: &User) -> laravel::Result<User> {

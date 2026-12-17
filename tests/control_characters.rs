@@ -30,18 +30,17 @@ const REFUSED_DE: &str = "Das Feld Name darf keine Steuerzeichen oder unsichtbar
 const PASSWORD: &str = "a-long-enough-password";
 
 async fn administrator(locale: &str) -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored(locale) }).await?;
-    for permission in [
-        #[cfg(feature = "mcp")]
-        USE_MCP,
-        MANAGE_USERS,
-        MANAGE_ROLES,
-    ] {
-        ada.give_permission(&permission).await?;
-    }
-    app::testing::with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+                MANAGE_USERS,
+                MANAGE_ROLES,
+            ])
+            .with_second_factor() { name: "Ada", locale: StoredLocale::stored(locale) }
+    )
+    .await
 }
 
 // A NUL in a name used to reach the database, which refused it with an error page or an internal error.

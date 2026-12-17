@@ -16,7 +16,6 @@ use app::models::User;
 use app::modules::fixture;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::with_second_factor;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
@@ -34,12 +33,15 @@ use serde_json::Value;
 const MIGRATION: &str = "2026_12_08_100000_create_notes_table";
 
 async fn super_admin() -> laravel::Result<User> {
-    let root = User::factory().super_admin().create().await?;
-    with_second_factor(&root).await?;
-    #[cfg(feature = "mcp")]
-    root.give_permission(&USE_MCP).await?;
-
-    Ok(root)
+    User::factory()
+        .super_admin()
+        .with_permissions([
+            #[cfg(feature = "mcp")]
+            USE_MCP,
+        ])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// What a build with the notes left behind: their table and its migration, a note, the module switched on, and the

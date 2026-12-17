@@ -35,13 +35,16 @@ use laravel_rust_permissions::{HasPermissions, Role};
 const PASSWORD: &str = "password";
 
 async fn administrator(locale: &str) -> laravel::Result<User> {
-    let olga = create!(User::factory() { name: "Olga", locale: StoredLocale::stored(locale) }).await?;
-    olga.give_permission(&MANAGE_USERS).await?;
-    #[cfg(feature = "mcp")]
-    olga.give_permission(&USE_MCP).await?;
-    app::testing::with_second_factor(&olga).await?;
-
-    Ok(olga)
+    create!(
+        User::factory()
+            .with_permissions([
+                MANAGE_USERS,
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Olga", locale: StoredLocale::stored(locale) }
+    )
+    .await
 }
 
 /// Bob with everything an account gathers: a role, a picture, an MCP token he used, an agent he connected, a

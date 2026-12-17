@@ -22,10 +22,7 @@ use laravel_rust_permissions::HasPermissions;
 use serde_json::Value;
 
 async fn super_admin() -> laravel::Result<User> {
-    let super_admin = User::factory().super_admin().create().await?;
-    app::testing::with_second_factor(&super_admin).await?;
-
-    Ok(super_admin)
+    User::factory().super_admin().with_second_factor().create().await
 }
 
 #[cfg(feature = "mcp")]

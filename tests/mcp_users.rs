@@ -19,13 +19,12 @@ use laravel_rust_permissions::{HasPermissions, Role};
 use serde_json::Value;
 
 async fn manager(locale: &str) -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", email: "ada@example.com", locale: StoredLocale::stored(locale) })
-        .await?;
-    ada.give_permission(&USE_MCP).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([USE_MCP, MANAGE_USERS])
+            .with_second_factor() { name: "Ada", email: "ada@example.com", locale: StoredLocale::stored(locale) }
+    )
+    .await
 }
 
 fn outcomes(log: &[McpAction]) -> Vec<(&str, Outcome)> {

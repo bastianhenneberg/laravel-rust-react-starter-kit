@@ -16,7 +16,7 @@ use app::modules::fixture;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
 use app::permissions::{MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{SESSION_READ, audit_trail, count_queries, with_second_factor};
+use app::testing::{SESSION_READ, audit_trail, count_queries};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db;
@@ -56,20 +56,20 @@ async fn auditor() -> laravel::Result<User> {
 }
 
 async fn administrator() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada" }).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    #[cfg(feature = "mcp")]
-    ada.give_permission(&USE_MCP).await?;
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([
+                MANAGE_USERS,
+                #[cfg(feature = "mcp")]
+                USE_MCP,
+            ])
+            .with_second_factor() { name: "Ada" }
+    )
+    .await
 }
 
 async fn super_admin() -> laravel::Result<User> {
-    let root = User::factory().super_admin().create().await?;
-    with_second_factor(&root).await?;
-
-    Ok(root)
+    User::factory().super_admin().with_second_factor().create().await
 }
 
 #[laravel::test]

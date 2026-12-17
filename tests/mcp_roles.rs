@@ -14,11 +14,11 @@ use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_permissions::{HasPermissions, Role};
 
 async fn manager(locale: &str) -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada", locale: StoredLocale::stored(locale) }).await?;
-    ada.give_permission(&USE_MCP).await?;
-    ada.give_permission(&MANAGE_ROLES).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([USE_MCP, MANAGE_ROLES]) { name: "Ada", locale: StoredLocale::stored(locale) }
+    )
+    .await
 }
 
 fn outcomes(log: &[McpAction]) -> Vec<(&str, Outcome)> {

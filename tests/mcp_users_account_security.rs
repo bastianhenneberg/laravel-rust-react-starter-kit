@@ -18,13 +18,12 @@ use serde_json::{Map, Value};
 use std::sync::Arc;
 
 async fn manager() -> laravel::Result<User> {
-    let ada =
-        create!(User::factory() { name: "Ada", email: "ada@example.com", locale: StoredLocale::stored("de") }).await?;
-    ada.give_permission(&USE_MCP).await?;
-    ada.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([USE_MCP, MANAGE_USERS])
+            .with_second_factor() { name: "Ada", email: "ada@example.com", locale: StoredLocale::stored("de") }
+    )
+    .await
 }
 
 // Access and passwords change only in the browser: a token changes the address and password of no existing account,

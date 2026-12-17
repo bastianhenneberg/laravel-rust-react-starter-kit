@@ -8,12 +8,11 @@ use laravel_rust_permissions::{HasPermissions, Role, roles};
 
 /// A role manager without a language of their own, so `accept-language` picks the messages' language.
 async fn admin() -> laravel::Result<User> {
-    let admin = User::factory().create().await?;
-    admin.give_permission(&MANAGE_USERS).await?;
-    app::testing::with_second_factor(&admin).await?;
-    admin.give_permission(&MANAGE_ROLES).await?;
-
-    Ok(admin)
+    User::factory()
+        .with_permissions([MANAGE_USERS, MANAGE_ROLES])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// "Vertrieb", granting nothing yet, and Bob, who holds it.

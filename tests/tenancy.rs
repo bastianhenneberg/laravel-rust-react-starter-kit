@@ -821,12 +821,15 @@ fn offered_areas(profile: &laravel::testing::TestResponse) -> Vec<String> {
 
 /// A super admin with a second factor and, in a build with MCP, the right to use it.
 async fn super_admin() -> laravel::Result<User> {
-    let user = User::factory().super_admin().create().await?;
-    #[cfg(feature = "mcp")]
-    user.give_permission(&app::permissions::USE_MCP).await?;
-    app::testing::with_second_factor(&user).await?;
-
-    Ok(user)
+    User::factory()
+        .super_admin()
+        .with_permissions([
+            #[cfg(feature = "mcp")]
+            app::permissions::USE_MCP,
+        ])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 /// The mail a queued job sends, as its payload has it encrypted.

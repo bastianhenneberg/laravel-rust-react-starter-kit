@@ -12,13 +12,12 @@ mod create_service_accounts_tables;
 use app::http::handlers::{profile, users};
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::with_second_factor;
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
 use laravel_rust_localization::{Locale, Translator};
-use laravel_rust_permissions::{HasPermissions, Role, roles};
+use laravel_rust_permissions::{Role, roles};
 use serde_json::Value;
 
 const MIGRATION: &str = "2026_12_04_150000_create_service_accounts_tables";
@@ -27,21 +26,17 @@ const MIGRATION: &str = "2026_12_04_150000_create_service_accounts_tables";
 const MCP_RIGHTS: [&str; 3] = ["mcp.use", "mcp.manage", "administration.service_accounts"];
 
 async fn super_admin() -> laravel::Result<User> {
-    let root = User::factory().super_admin().create().await?;
-    with_second_factor(&root).await?;
-
-    Ok(root)
+    User::factory().super_admin().with_second_factor().create().await
 }
 
 /// Who manages users and roles and reads the log, the pages that showed MCP's tokens, rights and entries.
 async fn administrator() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada" }).await?;
-    for permission in [MANAGE_USERS, MANAGE_ROLES, VIEW_AUDIT] {
-        ada.give_permission(&permission).await?;
-    }
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([MANAGE_USERS, MANAGE_ROLES, VIEW_AUDIT])
+            .with_second_factor() { name: "Ada" }
+    )
+    .await
 }
 
 /// What a build with MCP left behind: the service accounts' tables with an account `user` created and its migration,

@@ -10,7 +10,7 @@ use app::http::handlers::{profile, service_accounts, users};
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
 use app::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT};
-use app::testing::{mcp_call, mcp_token, mcp_tools, with_second_factor};
+use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -30,13 +30,12 @@ const MIGRATIONS: [&str; 4] = [
 
 /// Ada looks after users and service accounts, uses MCP and reads the log.
 async fn administrator() -> laravel::Result<User> {
-    let ada = create!(User::factory() { name: "Ada" }).await?;
-    for permission in [MANAGE_USERS, MANAGE_SERVICE_ACCOUNTS, USE_MCP, VIEW_AUDIT] {
-        ada.give_permission(&permission).await?;
-    }
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    create!(
+        User::factory()
+            .with_permissions([MANAGE_USERS, MANAGE_SERVICE_ACCOUNTS, USE_MCP, VIEW_AUDIT])
+            .with_second_factor() { name: "Ada" }
+    )
+    .await
 }
 
 /// What a build with OAuth left behind: its migrations, a client of `account` and one `user` connected as an agent with

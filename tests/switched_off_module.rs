@@ -27,21 +27,19 @@ const REMOVED: &str = "fixture.export";
 /// Who manages roles and accounts, holding the module's permission too: changing what someone stores of a switched-off
 /// module needs it, as when the module is on.
 async fn manager() -> laravel::Result<User> {
-    let ada = User::factory().create().await?;
-    for permission in [
-        MANAGE_ROLES,
-        MANAGE_USERS,
-        USE_FIXTURE,
-        #[cfg(feature = "mcp")]
-        MANAGE_SERVICE_ACCOUNTS,
-        #[cfg(feature = "mcp")]
-        USE_MCP,
-    ] {
-        ada.give_permission(&permission).await?;
-    }
-    with_second_factor(&ada).await?;
-
-    Ok(ada)
+    User::factory()
+        .with_permissions([
+            MANAGE_ROLES,
+            MANAGE_USERS,
+            USE_FIXTURE,
+            #[cfg(feature = "mcp")]
+            MANAGE_SERVICE_ACCOUNTS,
+            #[cfg(feature = "mcp")]
+            USE_MCP,
+        ])
+        .with_second_factor()
+        .create()
+        .await
 }
 
 async fn grants_fixture(table: &str, key: &str, id: i64) -> laravel::Result<bool> {
