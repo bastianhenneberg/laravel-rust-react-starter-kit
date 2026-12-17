@@ -2,16 +2,20 @@
 
 mod common;
 
+use app::actions::through::Through;
 use app::features::MailStatus;
 use app::http::handlers::users;
-use app::mcp::Area;
+use app::mcp::{Actor, Area};
 use app::models::{ServiceAccount, StoredLocale, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
 use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
+use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, Tools, arguments};
 use laravel_rust_permissions::{HasPermissions, Role};
+use serde_json::{Map, Value};
+use std::sync::Arc;
 
 async fn manager() -> laravel::Result<User> {
     let ada =
@@ -372,6 +376,85 @@ async fn a_token_sets_no_password_for_an_account_it_creates(app: Application) ->
         assert!(
             !(signs_in && manages_users),
             "the token's holder signs in to a new account that changes others' address and password in the browser"
+        );
+    }
+
+    Ok(())
+}
+
+/// A tool that asks for nothing but the proof to look after an account, as one would that forgot to check the account
+/// first: what the app's own tools check before they act hides the proof's own refusal.
+struct Prove;
+
+#[laravel::input]
+struct Target {
+    user: i64,
+}
+
+impl Tool<Actor> for Prove {
+    fn name(&self) -> &'static str {
+        "prove"
+    }
+
+    fn area(&self) -> Area {
+        Area::Users
+    }
+
+    fn effect(&self) -> Effect {
+        Effect::Creates
+    }
+
+    fn description(&self, _: &Actor) -> String {
+        "Proves that the holder may look after an account.".to_owned()
+    }
+
+    fn input_schema(&self) -> Map<String, Value> {
+        Map::new()
+    }
+
+    fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
+        Box::pin(async move {
+            let Target { user } = arguments(input).await?;
+            let target = User::find_or_fail(user).await?;
+            let proof = Through::token(request, me).manage_proof(&target).await?;
+
+            Ok(json!({ "actor": proof.actor().id, "target": proof.target().id }))
+        })
+    }
+}
+
+fn with_the_proof_as_a_tool() -> Application {
+    app::testing::configure()
+        .with_services(|app| {
+            app.instance(Tools::<Actor>::new([Arc::new(Prove) as Arc<dyn Tool<Actor>>]));
+        })
+        .create()
+}
+
+// A writing token proves who its holder is, not that they may look after everyone.
+#[laravel::test(app = with_the_proof_as_a_tool)]
+async fn a_token_is_no_proof_for_an_account_its_holder_may_not_manage(app: Application) -> laravel::Result<()> {
+    let ada = manager().await?;
+    let token = mcp_token(&ada, &[Area::Users], false).await?;
+    let bob = User::factory().create().await?;
+    let keeper = User::factory().create().await?;
+    keeper.give_permission(&MANAGE_ROLES).await?;
+    let root = User::factory().super_admin().create().await?;
+
+    let proven = mcp_call(&app, &token, "prove", json!({ "user": bob.id })).await;
+    assert_eq!(
+        proven["structuredContent"],
+        json!({ "actor": ada.id, "target": bob.id }),
+        "{proven}"
+    );
+
+    for beyond_ada in [&keeper, &root, &ada] {
+        let refused = mcp_call(&app, &token, "prove", json!({ "user": beyond_ada.id })).await;
+        assert_eq!(refused["isError"], json!(true), "{refused}");
+        assert_eq!(
+            refused["content"][0]["text"],
+            json!("Das darfst du nicht."),
+            "{refused}"
         );
     }
 

@@ -630,6 +630,53 @@ async fn a_move_the_security_log_cannot_record_does_not_happen(app: Application)
     Ok(())
 }
 
+/// A move refused after the security log recorded it leaves no trace there: the entry goes with the transaction. Here
+/// the manager moves their own account and, in the same save, gives up the right to manage users, which is checked
+/// last.
+#[laravel::test(app = app::testing::working)]
+async fn a_move_refused_after_it_was_logged_leaves_no_entry(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let admin = create!(User::factory() { name: "Mia", email: "mia@example.com" }).await?;
+    admin.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&admin).await?;
+    let mail = mail::fake();
+    let sudo = common::with_sudo(&app, &admin, "password").await;
+    let moves = || {
+        SecurityEvent::query()
+            .filter(SecurityEvent::user_id.eq(admin.id))
+            .filter(SecurityEvent::kind.eq(Kind::AddressChanged))
+            .count()
+    };
+    let own_account = route!(users::update, &admin)?;
+    let move_with = async |permissions: &[&str]| {
+        app.put(&own_account)
+            .with_cookies_from(&sudo)
+            .acting_as(&admin)
+            .json(json!({
+                "name": "Mia", "email": "elsewhere@example.org", "roles": [], "permissions": permissions }))
+            .await
+    };
+
+    move_with(&[])
+        .await
+        .assert_invalid_messages(&[("permissions", "You cannot take this permission from yourself.")]);
+
+    assert_eq!(fresh(&admin).await?.email, "mia@example.com");
+    assert_eq!(moves().await?, 0);
+    mail.assert_queued_times::<AddressMoved>(0);
+
+    // The same move without giving up the right is saved, and logged.
+    move_with(&["administration.users"])
+        .await
+        .assert_redirect_to(route!(users::index)?);
+
+    assert_eq!(fresh(&admin).await?.email, "elsewhere@example.org");
+    assert_eq!(moves().await?, 1);
+    mail.assert_queued_times::<AddressMoved>(1);
+
+    Ok(())
+}
+
 #[laravel::test(app = app::testing::working)]
 async fn a_moved_accounts_old_address_hears_who_moved_it_in_its_language(app: Application) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
