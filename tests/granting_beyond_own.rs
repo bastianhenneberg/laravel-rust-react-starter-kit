@@ -454,7 +454,8 @@ fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giv
     let begin = transaction.as_ref().map(|(begin, _)| *begin);
     let lock = begin.and_then(|begin| {
         after(begin, &|statement| {
-            statement == r#"select "id" from "roles" where "id" in ($1) for share"#
+            // Whichever column it reads: that is the package's choice.
+            statement.ends_with(r#" from "roles" where "id" in ($1) for share"#)
         })
     });
     let checked = lock.and_then(|lock| {
