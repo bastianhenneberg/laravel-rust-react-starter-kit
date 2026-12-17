@@ -130,7 +130,15 @@ laravel-rust = { version = "0.4", features = ["database-postgres"] }
 laravel-rust-devtools = "0.7.0"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
 laravel-rust-wayfinder = "0.4.0"
-lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "hostname", "tokio1-rustls-tls"] }
+# The SMTP transport (`src/support/smtp.rs`) over rustls with aws-lc-rs, the crypto provider laravel-rust installs,
+# and the roots of webpki-roots.
+lettre = { version = "0.11", default-features = false, features = [
+    "smtp-transport",
+    "hostname",
+    "tokio1-rustls",
+    "aws-lc-rs",
+    "webpki-roots",
+] }
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
