@@ -5,6 +5,7 @@ Description=The apps of this server
 
 [Slice]
 # Each service has a limit of its own (hardening.conf), but two of them at theirs would fill the machine. Together they
-# leave 30 % for PostgreSQL, Caddy and the system; at the limit, the kernel ends the largest process among the apps and
-# systemd starts its service again. No MemoryHigh here: it would slow every app for what one of them takes.
+# leave 30 % for PostgreSQL, Caddy and the system, which are outside this slice. At the limit, the kernel ends the
+# largest process among the apps, now and then a neighbour with it, and systemd starts each again. No MemoryHigh here:
+# it would slow every app for what one of them takes.
 MemoryMax=70%

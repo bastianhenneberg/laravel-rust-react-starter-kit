@@ -149,11 +149,19 @@ check_memory_limits() {
     echo "$* at most $limit bytes each, all apps together at most $together"
 }
 
-# The apps at their shared limit, with the worker of the second app as the one that takes too much: it ends and starts
-# again, while everything else keeps its process and both apps answer.
-check_largest_ends_alone() {
-    local hog="$second-queue" others before after restarts
-    others=('postgresql@*' caddy myapp-web myapp-queue "$second-web")
+# The apps at their shared limit, with the worker of the second app as the largest process there: it ends and starts
+# again, PostgreSQL and Caddy keep their processes, and both apps answer. Now and then the kernel ends a neighbour in
+# the slice with it; such a neighbour must have ended for the apps' memory only, and every service in the slice runs
+# afterwards.
+check_apps_limit_spares_the_rest() {
+    local hog="$second-queue" unit since before after restarts results inside=() neighbours=()
+    local outside=('postgresql@*' caddy)
+    local -A restarts_before
+    # The long-running services in the slice beside the worker, as systemd has them; a scheduler's run comes and goes.
+    mapfile -t inside < <(vps sh -c 'for unit in $(systemctl list-units --type=service --state=running --no-legend \
+        --plain | cut -d " " -f 1); do [ "$(systemctl show -P Slice "$unit")" = apps.slice ] &&
+        [ "$(systemctl show -P Type "$unit")" != oneshot ] && echo "${unit%.service}"; done' | grep -vx "$hog")
+    ((${#inside[@]} > 0)) || fail "no service runs in apps.slice beside $hog"
     # Far below the real limit, and without the swap this machine may have and a server by default has not. The worker
     # stops growing at 1 GiB, so a limit that doesn't hold fails the check instead of filling this machine.
     vps systemctl set-property --runtime apps.slice MemoryMax=700M MemorySwapMax=0
@@ -164,26 +172,45 @@ ExecStart=
 ExecStart=/usr/bin/python3 -c "import time; taken = [bytearray(8 << 20) for _ in range(128)]; time.sleep(600)"
 HOG
     vps systemctl daemon-reload
-    before=$(vps systemctl show -P MainPID "${others[@]}")
+    since=$(vps date '+%Y-%m-%d %H:%M:%S')
+    before=$(vps systemctl show -P MainPID "${outside[@]}")
+    for unit in "${inside[@]}"; do restarts_before[$unit]=$(vps systemctl show -P NRestarts "$unit"); done
     keep_asking "$domain" during-memory-limit.txt
     keep_asking "$second_domain" during-memory-limit-second.txt
     vps systemctl restart "$hog"
     wait
-    after=$(vps systemctl show -P MainPID "${others[@]}")
+    after=$(vps systemctl show -P MainPID "${outside[@]}")
     restarts=$(vps systemctl show -P NRestarts "$hog")
+    # Ended while the small limit still holds: past it, a worker that took 1 GiB may take minutes to stop.
+    vps systemctl kill -s KILL "$hog"
+    vps systemctl stop "$hog"
     vps rm -r "/run/systemd/system/$hog.service.d"
     vps systemctl revert --runtime apps.slice 2>/dev/null || vps rm -rf /run/systemd/system.control/apps.slice.d
     vps systemctl daemon-reload
     vps systemctl restart "$hog"
     ((restarts > 0)) || fail "the worker that took too much was not ended"
-    grep -q "Failed with result 'oom-kill'" <<< "$(vps journalctl -u "$hog" --since -2min --no-pager -o cat)" ||
+    grep -q "Failed with result 'oom-kill'" <<< "$(vps journalctl -u "$hog" --since "$since" --no-pager -o cat)" ||
         fail "the worker ended for another reason than its memory"
-    [[ $before == "$after" ]] || fail "another service ended with it: ${before//$'\n'/ } before, ${after//$'\n'/ } after"
+    [[ $before == "$after" ]] ||
+        fail "PostgreSQL or Caddy ended with it: ${before//$'\n'/ } before, ${after//$'\n'/ } after"
+    for unit in "${inside[@]}"; do
+        if (($(vps systemctl show -P NRestarts "$unit") > restarts_before[$unit])); then
+            results=$(vps journalctl -u "$unit" --since "$since" --no-pager -o cat |
+                grep -o "Failed with result '[^']*'" | sort -u || true)
+            [[ $results == "Failed with result 'oom-kill'" ]] ||
+                fail "$unit ended for another reason than the apps' memory: ${results//$'\n'/, }"
+            neighbours+=("$unit")
+        fi
+        # A service that ended a moment ago waits RestartSec before it runs again.
+        for _ in {1..10}; do vps systemctl is-active --quiet "$unit" && break; sleep 1; done
+        vps systemctl is-active --quiet "$unit" || fail "$unit does not run after the apps' limit"
+    done
     none_failed during-memory-limit.txt
     none_failed during-memory-limit-second.txt
     [[ $(vps systemctl show -P MemoryMax apps.slice) != $((700 * 1024 * 1024)) ]] || fail "the small limit stayed"
-    echo "$hog at the apps' shared limit: ended and started again $restarts times; PostgreSQL, Caddy and the other"
-    echo "   services kept their processes; $(cat "$SIM_WORK/during-memory-limit.txt" "$SIM_WORK/during-memory-limit-second.txt" | tr '\n' ' ')"
+    echo "$hog at the apps' shared limit: ended and started again $restarts times; PostgreSQL and Caddy kept their"
+    echo "   processes; ${inside[*]} running after it; ended with it and running again: ${neighbours[*]:-none}"
+    echo "   $(cat "$SIM_WORK/during-memory-limit.txt" "$SIM_WORK/during-memory-limit-second.txt" | tr '\n' ' ')"
 }
 
 # A host no app serves, over the TLS connection of one that is served or over plain HTTP, and one app's host over the
@@ -948,7 +975,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     show vps sh -c 'install --version | head -1; sudo --version | head -1; systemctl is-active ssh.socket; dpkg -s snapd 2>&1 | head -1' 
     show vps systemd-analyze security myapp-web.service --no-pager | tail -1
     check_memory_limits myapp-web myapp-queue myapp-schedule "$second-web" "$second-queue" "$second-schedule"
-    check_largest_ends_alone
+    check_apps_limit_spares_the_rest
     show vps journalctl -u myapp-web -n 3 --no-pager -o cat
     show vps journalctl -u caddy -n 1 --no-pager -o cat
     show vps unattended-upgrades --dry-run

@@ -458,10 +458,11 @@ app run while the other answers without a single error. Adding an app reloads Ca
 running `add-app.sh` or `setup-server.sh` again, with nothing to change, leaves Caddy alone, and the other app answers
 without an error meanwhile. `add-app.sh` refuses a domain or port taken twice, an invalid or taken name and a Caddy site
 Caddy doesn't read, and then leaves nothing of the app behind; if it stops later, the new Caddy site goes again. Caddy's
-admin API has no port, and only root reaches its socket. When the apps together reach their memory limit, only the
-largest process ends and starts again: PostgreSQL, Caddy and every other service keep running, and both apps answer. A
-host no app serves gets 421 over HTTP and over an app's TLS connection, as does one app's host over the other's, and a
-name no app has gets no TLS handshake. The log is in `$SIM_WORK/proof.log`.
+admin API has no port, and only root reaches its socket. When the apps together reach their memory limit, the service
+that takes too much ends and starts again; now and then the kernel ends a neighbour in the same slice with it, which
+starts again too. PostgreSQL and Caddy, outside the slice, keep running, and both apps answer. A host no app serves gets
+421 over HTTP and over an app's TLS connection, as does one app's host over the other's, and a name no app has gets no
+TLS handshake. The log is in `$SIM_WORK/proof.log`.
 
 Only in the simulation, unlike on the server:
 
@@ -491,7 +492,7 @@ management") and the documentation of each tool.
 | Security headers come from the app, not from Caddy | One place for CSP with nonce, HSTS and the rest, the same in development and production, with tests in the app. | OWASP Secure Headers Project |
 | Tokens blanked in the access log | Reset links and signed links are credentials and don't belong in logs. | OWASP Logging Cheat Sheet |
 | systemd services with a sandbox (`hardening.conf`) | Least privilege: the app may write only to `storage`, can't gain new rights and can't run anything it wrote itself. `systemd-analyze security` gives 1.2. | systemd.exec(5), BSI SYS.1.3 |
-| Each service at most half the memory (`MemoryHigh=40%`, `MemoryMax=50%` in `hardening.conf`), all apps together at most 70 % (`apps.slice`) | A service that runs away, say the web server under many uploads at once, is slowed and then restarted on its own, instead of the kernel's OOM killer picking PostgreSQL or another app. Two services at their limit would still fill the machine, so the apps share one more: at it, the largest process among them ends and its service starts again, and PostgreSQL, Caddy and the system keep 30 %, over 1 GB on the 4 GB server. Shares fit every server size. | systemd.resource-control(5), systemd.slice(5), OWASP File Upload Cheat Sheet |
+| Each service at most half the memory (`MemoryHigh=40%`, `MemoryMax=50%` in `hardening.conf`), all apps together at most 70 % (`apps.slice`) | A service that runs away, say the web server under many uploads at once, is slowed and then restarted on its own, instead of the kernel's OOM killer picking PostgreSQL or another app. Two services at their limit would still fill the machine, so the apps share one more: at it, the kernel ends the largest process among the apps, now and then a neighbour with it, and systemd starts each again, while PostgreSQL, Caddy and the system, outside the slice, keep 30 %, over 1 GB on the 4 GB server. Shares fit every server size. | systemd.resource-control(5), systemd.slice(5), OWASP File Upload Cheat Sheet |
 | New versions as finished packages, switched with a symlink, `previous` for going back | No compiler runs on the server. Switching is atomic, going back takes seconds. The database is backed up before every migration. | BSI OPS.1.1.3 (fallback for changes) |
 | SSH with keys only, no root, no X11 forwarding, an admin login of your own | No password can be guessed. Root is never reachable directly, and every login belongs to a person. Nothing on the server draws windows, so X11 forwarding would only be one more channel. | BSI SYS.1.3, CIS Ubuntu Linux Benchmark (SSH) |
 | Admin `sudo` without a password | The login has no password, only the key. Whoever has the key is root: guard it like the root password, with a passphrase. | Deliberate trade-off, BSI SYS.1.3 |
