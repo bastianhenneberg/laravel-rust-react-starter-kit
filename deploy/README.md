@@ -421,13 +421,10 @@ deploy/simulation/prove.sh             # builds three versions, sets up, proves 
 KEEP=1 deploy/simulation/prove.sh      # keeps the containers to look around
 ```
 
-Its containers belong to the Compose project `deploy-sim`, and its work folder (releases, keys, the log
-`proof.log`) is a new folder under `$TMPDIR`, or `/tmp` without it. Two simulations on one machine each need their
-own: `COMPOSE_PROJECT_NAME` names the project, `SIM_WORK` the work folder.
-
-```sh
-COMPOSE_PROJECT_NAME=sim-2 SIM_WORK=/var/tmp/sim-2 deploy/simulation/prove.sh
-```
+Each run's containers belong to a Compose project of its own, `deploy-sim-<pid>`, and its work folder (releases,
+keys, the log `proof.log`) is a new folder under `$TMPDIR`, or `/tmp` without it, so two simulations on one machine
+leave each other alone. `COMPOSE_PROJECT_NAME` and `SIM_WORK` name them yourself; a run kept with `KEEP=1` says its
+two names at the end.
 
 The simulation is five containers:
 

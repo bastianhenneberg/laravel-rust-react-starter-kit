@@ -8,7 +8,9 @@
 #
 #   deploy/simulation/prove.sh            # everything is removed at the end
 #   KEEP=1 deploy/simulation/prove.sh     # keeps the containers to look around, and says how to remove them
-#   COMPOSE_PROJECT_NAME=sim-2 SIM_WORK=/var/tmp/sim-2 deploy/simulation/prove.sh   # a second one beside the first
+#
+# Each run is a Compose project of its own, deploy-sim-<pid> unless COMPOSE_PROJECT_NAME names one, so two runs on one
+# machine leave each other's containers alone.
 #
 # Needs a clean working tree (releases are built from commits) and Docker. The log is $SIM_WORK/proof.log. Sourced, it
 # only defines its helpers and checks: a counter-check runs a check against a simulation kept with KEEP=1, with the
@@ -20,6 +22,7 @@ root=$(git -C "$here" rev-parse --show-toplevel)
 SIM_WORK=${SIM_WORK:-$(mktemp -d)}
 mkdir -p "$SIM_WORK"
 export SIM_WORK
+export COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME:-deploy-sim-$$}
 domain=myapp.test
 # The second app is a second installation of the same release, under its own name, domain and port.
 second="second-app"
@@ -53,7 +56,8 @@ teardown() {
     if [[ ${KEEP:-} != 1 ]]; then
         compose down -v --rmi local >/dev/null 2>&1 || true
     else
-        echo "Kept. Remove it with: docker compose -p ${COMPOSE_PROJECT_NAME:-deploy-sim} down -v"
+        echo "Kept as COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME SIM_WORK=$SIM_WORK, which a counter-check sources it with."
+        echo "Remove it with: docker compose -p $COMPOSE_PROJECT_NAME down -v"
     fi
 }
 
