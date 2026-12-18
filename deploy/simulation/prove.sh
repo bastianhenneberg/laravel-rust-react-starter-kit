@@ -161,9 +161,10 @@ check_apps_limit_spares_the_rest() {
     local hog="$second-queue" unit since before after restarts results inside=() neighbours=()
     local outside=('postgresql@*' caddy)
     local -A restarts_before
-    # The long-running services in the slice beside the worker, as systemd has them; a scheduler's run comes and goes.
-    mapfile -t inside < <(vps sh -c 'for unit in $(systemctl list-units --type=service --state=running --no-legend \
-        --plain | cut -d " " -f 1); do [ "$(systemctl show -P Slice "$unit")" = apps.slice ] &&
+    # The long-running services in the slice beside the worker, as systemd has them, one that is just starting again
+    # included; a scheduler's run comes and goes.
+    mapfile -t inside < <(vps sh -c 'for unit in $(systemctl list-units --type=service --state=running,activating \
+        --no-legend --plain | cut -d " " -f 1); do [ "$(systemctl show -P Slice "$unit")" = apps.slice ] &&
         [ "$(systemctl show -P Type "$unit")" != oneshot ] && echo "${unit%.service}"; done' | grep -vx "$hog")
     ((${#inside[@]} > 0)) || fail "no service runs in apps.slice beside $hog"
     # Far below the real limit, and without the swap this machine may have and a server by default has not. The worker
