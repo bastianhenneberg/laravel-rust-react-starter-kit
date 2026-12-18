@@ -400,7 +400,7 @@ impl Tool<Actor> for Prove {
     }
 
     fn effect(&self) -> Effect {
-        Effect::Creates
+        Effect::Reads
     }
 
     fn description(&self, _: &Actor) -> String {
