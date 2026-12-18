@@ -21,10 +21,11 @@ where they stop:
 - **Sign-in that holds up**: a second factor with an authenticator app, passkeys, links by mail, sudo for sensitive
   changes, a list of devices and a security log.
 - **Roles and permissions**, with the permissions in code and nobody granting more than they hold.
-- **Administration**: users, service accounts, an audit log of every change, and the security log of all accounts.
+- **Administration**: users, service accounts, an audit log of the watched models' changes and of the actions it
+  records, and the security log of all accounts.
 - **Monitoring**: grouped errors, slow pages and queries, failed jobs, and a mail on a new error.
-- **MCP for AI agents**: every action of the interface is also an MCP tool, with the same permissions; agents connect
-  with a token or through OAuth 2.1.
+- **MCP for AI agents**: selected actions are MCP tools, under the permissions of the person the token belongs to;
+  making someone a super admin needs the browser or the console. Agents connect with a token or through OAuth 2.1.
 - **Tenants**, as an optional build: a database and a role per tenant, at a subdomain or a domain of its own.
 - **Deploy**: scripts that set up an Ubuntu server with PostgreSQL, Caddy and backups, and roll releases out and back.
 - **English and German** throughout, light and dark, three themes.
@@ -99,7 +100,7 @@ The kit is built from these community packages, each usable on its own:
 | [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.7 | Bearer tokens with abilities and an expiry |
 | [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.11 | An MCP server that acts with its holder's permissions |
 | [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.8 | OAuth 2.1 for agents and service accounts |
-| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.11 | Audit log of every change |
+| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.11 | Audit log of the watched models' changes and of recorded actions |
 | [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.11 | Monitoring in production: errors, slow pages and queries, failed jobs |
 | [`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant) | 0.4 | Tenants, in the optional build with tenants |
 | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.7 | Languages, from the profile, a link or the browser |

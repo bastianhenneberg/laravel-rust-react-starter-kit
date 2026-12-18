@@ -1,15 +1,17 @@
 # Connecting over MCP
 
-Programs such as Claude Code work with the app over MCP, with the same permissions as in the browser.
+Programs such as Claude Code work with the app over MCP: the tools act with the permissions of the person the token
+belongs to, and never beyond them. Not every action is a tool; making someone a super admin needs the browser or the
+console.
 
 1. A super admin keeps MCP switched on under Super admin → MCP (on by default) and gives the person the "Use MCP"
    permission. If the installation requires a second factor, they must have set it up.
 2. Connect the agent:
    - **OAuth:** `claude mcp add --transport http my-app https://<host>/mcp`. On first use the agent opens the
      browser, the person signs in and agrees; under Profile → Connected agents they disconnect it again.
-   - **Token:** in the profile under MCP access, the person creates a token (name, expiry of 30, 90 or 365 days or
-     never, areas, read-only if wanted), confirmed with their password. It is shown once, with the finished command,
-     which names the server after `APP_NAME`:
+   - **Token:** in the profile under MCP access, the person creates a token (name, expiry of 30, 90 or 365 days,
+     areas, read-only if wanted), confirmed with their password. It is shown once, with the finished command, which
+     names the server after `APP_NAME`:
 
      ```sh
      claude mcp add --transport http my-app https://<host>/mcp --header "Authorization: Bearer <token>"

@@ -66,11 +66,11 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Everything through MCP as well | Every action of the interface is also an MCP tool, with the same permissions and the same checks as in the browser | app, `laravel-rust-mcp-access` |
+| Much through MCP as well | Selected actions are MCP tools, under the permissions of the person the token belongs to and with the same checks as in the browser; making someone a super admin needs the browser or the console | app, `laravel-rust-mcp-access` |
 | Tokens | Personal tokens with an expiry, areas and read-only | `laravel-rust-api-tokens`, `laravel-rust-mcp-access` |
 | OAuth 2.1 | An agent such as Claude Code connects with one click and consent, without copying a token | `laravel-rust-oauth` |
 | The packages' tools | Audit log and monitor bring MCP tools of their own | `laravel-rust-audit`, `laravel-rust-monitor` |
-| Log | Every MCP action that changes something is logged with its token and holder, in the MCP log and the audit log | `laravel-rust-mcp-access`, `laravel-rust-audit` |
+| Log | Every MCP action that changes something is logged with its token and holder in the MCP log; the audit log names the token for the changes it records | `laravel-rust-mcp-access`, `laravel-rust-audit` |
 
 ## Operations and console
 
