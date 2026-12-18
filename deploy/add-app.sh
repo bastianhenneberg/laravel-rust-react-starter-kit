@@ -190,7 +190,7 @@ if [[ ! -f $root/shared/.env ]]; then
     sed -i -e "s|^APP_URL=.*|APP_URL=https://$APP_DOMAIN|" \
         -e "s|^SERVER_PORT=.*|SERVER_PORT=$APP_PORT|" \
         -e "s|^DATABASE_URL=.*|DATABASE_URL=postgres://$user@localhost/$user?host=/run/postgresql|" "$root/shared/.env"
-    # sed reads the line with the key from standard input: an argument every user sees in ps for a moment.
+    # sed reads the line with the key from standard input, not as an argument, which every user could see in ps.
     printf 's|^APP_KEY=.*|APP_KEY=base64:%s|\n' "$(openssl rand -base64 32)" | sed -i -f - "$root/shared/.env"
     echo "   $root/shared/.env written with a new APP_KEY: keep a copy of it in the password manager, set the mail settings"
 fi
