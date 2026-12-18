@@ -90,7 +90,7 @@ jobs:
               env:
                   APP_ENV: testing
 
-    # The app without the features a build may leave out (mcp, monitor, notes, passkeys, redis, sqs; README, "Leaving
+    # The app without the features a build may leave out (mcp, monitor, notes, passkeys, redis, sqs; docs/development.md, "Leaving
     # out what you don't use"): it lints and passes its tests, none of their crates is in its tree, and its frontend
     # builds without their pages. MCP, monitor, notes and passkeys have code of the app behind them, so this and the
     # Rust job see both of their sides. scripts/like-ci.sh rust-minimum runs it locally.
@@ -168,7 +168,7 @@ jobs:
                   npx tsc -p tsconfig.build.json --noEmit
                   npm run build
 
-    # The build with tenants (README, "A build with tenants"): its own process for each tenant, a central database and
+    # The build with tenants (docs/development.md, "A build with tenants"): its own process for each tenant, a central database and
     # every store in the database, which the Rust job's build never sees. Its tests make tenants, with a database and a
     # role each, on the job's Postgres. scripts/like-ci.sh rust-tenancy runs it locally.
     rust-tenancy:

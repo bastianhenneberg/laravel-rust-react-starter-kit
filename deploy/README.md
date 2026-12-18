@@ -146,7 +146,7 @@ again; a second run sets up the rest, and Caddy takes a changed site the stopped
 
 ## 2c. An app with tenants
 
-A build with the feature `tenancy` (README, "A build with tenants") serves tenants: each at a subdomain of its domain,
+A build with the feature `tenancy` (docs/development.md, "A build with tenants") serves tenants: each at a subdomain of its domain,
 such as `acme.example.com` under `example.com`, and at a domain of its own once its DNS proves it. Point the domain and
 a wildcard record (`*.example.com`) to the server, then:
 
