@@ -456,13 +456,14 @@ first, not even if it had a shell after all: neither hold its deploy lock nor ha
 read through links in its own incoming folder nor change what its key may do. Deploying, going back and restoring one
 app run while the other answers without a single error. Adding an app reloads Caddy, whose process stays the same;
 running `add-app.sh` or `setup-server.sh` again, with nothing to change, leaves Caddy alone, and the other app answers
-without an error meanwhile. `add-app.sh` refuses a domain or port taken twice, an invalid or taken name and a Caddy site
-Caddy doesn't read, and then leaves nothing of the app behind; if it stops later, the new Caddy site goes again. Caddy's
-admin API has no port, and only root reaches its socket. When the apps together reach their memory limit, the service
-that takes too much ends and starts again; now and then the kernel ends a neighbour in the same slice with it, which
-starts again too. PostgreSQL and Caddy, outside the slice, keep running, and both apps answer. A host no app serves gets
-421 over HTTP and over an app's TLS connection, as does one app's host over the other's, and a name no app has gets no
-TLS handshake. The log is in `$SIM_WORK/proof.log`.
+without an error meanwhile. `add-app.sh` refuses a domain or port taken twice, an invalid or taken name, a server
+without the apps' shared memory limit (`apps.slice`, which `setup-server.sh` installs) and a Caddy site Caddy doesn't
+read, and then leaves nothing of the app behind; if it stops later, the new Caddy site goes again. Caddy's admin API has
+no port, and only root reaches its socket. When the apps together reach their memory limit, the worker that takes too
+much, the largest there, ends and starts again; now and then the kernel ends a neighbour in the same slice with it,
+which starts again too, and every service in the slice runs afterwards. PostgreSQL and Caddy, outside the slice, keep
+running, and both apps answer. A host no app serves gets 421 over HTTP and over an app's TLS connection, as does one
+app's host over the other's, and a name no app has gets no TLS handshake. The log is in `$SIM_WORK/proof.log`.
 
 Only in the simulation, unlike on the server:
 

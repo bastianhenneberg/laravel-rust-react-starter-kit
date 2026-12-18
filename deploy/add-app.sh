@@ -43,6 +43,9 @@ if [[ ! $APP_PORT =~ ^[0-9]+$ ]] || ((APP_PORT < 1024 || APP_PORT > 65535)); the
     refuse "APP_PORT=$APP_PORT: a port from 1024 to 65535"
 fi
 [[ $APP_DOMAIN =~ ^[a-z0-9.-]+$ ]] || refuse "APP_DOMAIN=$APP_DOMAIN is no domain"
+# Every service of the app runs under the memory limit all apps share; without it, systemd would make the slice up
+# without a limit, and one app could take what PostgreSQL and Caddy need.
+[[ -f /etc/systemd/system/apps.slice ]] || refuse "/etc/systemd/system/apps.slice is missing: run setup-server.sh first"
 
 app=$APP_NAME
 user=${app//-/_}

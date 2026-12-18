@@ -738,6 +738,12 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     echo "   same port as myapp: $(cat "$SIM_WORK/refused.txt")"
     if add_app Third third.test 8002 >/dev/null 2>"$SIM_WORK/refused.txt"; then fail "an app named Third"; fi
     echo "   a name that is no system user: $(cat "$SIM_WORK/refused.txt")"
+    vps mv /etc/systemd/system/apps.slice /root/apps.slice.away
+    if add_app third third.test 8002 >/dev/null 2>"$SIM_WORK/refused.txt"; then fail "an app without apps.slice"; fi
+    vps mv /root/apps.slice.away /etc/systemd/system/apps.slice
+    grep -q 'run setup-server.sh first' "$SIM_WORK/refused.txt" ||
+        fail "without apps.slice: $(cat "$SIM_WORK/refused.txt")"
+    echo "   a server without the apps' shared memory limit: $(cat "$SIM_WORK/refused.txt")"
     check_taken_names
     # A site Caddy cannot read: the running Caddy keeps the others, and the site does not stay behind.
     vps sh -c 'rm -rf /root/deploy-broken && cp -a /root/deploy /root/deploy-broken && echo "@DOMAIN@ { reverse_proxy {" > /root/deploy-broken/app.caddy'
