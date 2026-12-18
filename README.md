@@ -15,8 +15,8 @@ This is a community starter kit. It is not made, maintained or endorsed by Larav
 
 ## What it brings
 
-Laravel's own Rust starters stop at a welcome page, or at login, registration and a password reset. This kit starts
-where they stop:
+It starts where [laravel/rust](https://github.com/laravel/rust), the blank application of Laravel for Rust, stops: a
+welcome page with Inertia and React. It adds:
 
 - **Sign-in that holds up**: a second factor with an authenticator app, passkeys, links by mail, sudo for sensitive
   changes, a list of devices and a security log.
@@ -37,7 +37,7 @@ where they stop:
 - [Rust](https://rustup.rs) (stable, 1.99 or newer)
 - [Node.js](https://nodejs.org) 22.18+, 24.11+ or 26+, with npm
 - [PostgreSQL](https://www.postgresql.org) 18; `.env` connects as `postgres` to `127.0.0.1` without a password, see
-  [The database](#the-database)
+  [The database](docs/development.md#the-database)
 - A C toolchain, which Rust links with: `build-essential` on Debian and Ubuntu, the Xcode Command Line Tools on macOS
 - git
 
