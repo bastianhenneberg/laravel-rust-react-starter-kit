@@ -9,6 +9,10 @@ This is a community starter kit. It is not made, maintained or endorsed by Larav
 [![CI](https://github.com/bastianhenneberg/laravel-rust-react-starter-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/bastianhenneberg/laravel-rust-react-starter-kit/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
+![The users of an installation, with their roles and status](https://raw.githubusercontent.com/bastianhenneberg/laravel-rust-react-starter-kit/main/docs/images/users.png)
+
+![An account's security page: a second factor, passkeys and the browsers it is signed in on](https://raw.githubusercontent.com/bastianhenneberg/laravel-rust-react-starter-kit/main/docs/images/security-page.png)
+
 ## What it brings
 
 Laravel's own Rust starters stop at a welcome page, or at login, registration and a password reset. This kit starts
