@@ -513,7 +513,8 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
 
     // MCP's switch, token and holder, the other switches at once, whether the holder's second factor is on, then the
     // tool's own reads and writes; switching a module, the theme, the developer tools, the monitor or the sign-in
-    // settings also reads it first and writes the audit log's entry with it in one transaction.
+    // settings also reads it first and writes the audit log's entry with it in one transaction. Saving the sign-in
+    // settings locks them first, so that two saves at once can't both decide on what the other is about to change.
     assert_eq!(
         used,
         [
@@ -522,7 +523,7 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
             ("theme_get", 5),
             ("theme_set", 12),
             ("authentication_get", 5),
-            ("authentication_update", 12),
+            ("authentication_update", 13),
             ("test_mail_send", 9),
             ("mcp_settings_get", 5),
             ("devtools_get", 5),
