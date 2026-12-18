@@ -4,7 +4,9 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 publish = false
+description = "Full-stack starter kit for Laravel for Rust: Inertia, React, TypeScript, Tailwind and shadcn, with sign-in, roles, audit log, monitoring and MCP. Community starter kit, not by Laravel."
 license = "MIT OR Apache-2.0"
+repository = "https://github.com/bastianhenneberg/laravel-rust-react-starter-kit"
 
 # Keep `app` as the library name when renaming the package.
 [lib]
