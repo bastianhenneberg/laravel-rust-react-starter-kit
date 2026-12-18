@@ -69,14 +69,16 @@ The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; i
 
 ## How it is checked
 
-- **Tests**: TESTCOUNT. Every endpoint is tested as a guest, without the permission, with invalid input and with
-  success, including the database state. `tests/query_budgets.rs` holds every page to its number of queries.
-- **CI** on every push: the tests with every feature and with none, the build with tenants, each feature linted on its
-  own, the frontend, unused code, `cargo deny` and `npm audit`, and a setup from a fresh clone.
-- **The packages** the kit is built from run their own tests on PostgreSQL, MySQL, MariaDB and SQLite.
-- **Deploy**: `deploy/simulation/prove.sh` sets up a throwaway copy of the production setup in Docker and checks the
-  recipe in [deploy/](deploy/README.md) end to end: HTTPS, restarts, migrations, a failed deploy, backup and restore,
-  going back a release, and an app with tenants.
+- **Tests**: 556 Rust tests with the default features, 338 with none, 940 in the build with tenants, and 335 frontend
+  tests, all passing in a run of every CI job on 18 December 2026. `tests/query_budgets.rs` holds pages to their
+  number of database queries.
+- **CI** on every push to `main` and on pull requests: the tests with every feature and with none, the build with
+  tenants, each feature linted on its own, the frontend, unused code, `cargo deny` and `npm audit`, and a setup from a
+  fresh clone. `scripts/like-ci.sh` runs the same jobs locally in Docker.
+- **The packages** the kit is built from run their own tests and CI.
+- **Deploy**: `deploy/simulation/prove.sh`, a local script outside CI, sets up a throwaway copy of the production setup
+  in Docker and checks the recipe in [deploy/](deploy/README.md) end to end: HTTPS, restarts, migrations, a failed
+  deploy, backup and restore, going back a release, and an app with tenants.
 
 ## Documentation
 
