@@ -25,9 +25,9 @@ and guess past the per-IP limits.
 Per address and IP, 5 attempts a minute; per address across all IPs, 20 an hour.
 
 A browser that once signed in completely (with the second factor where it is on), or set its password through a mail
-link, gets a device cookie (`known_device`) and counts on its own: 5 a minute and 20 an hour per device, from any IP.
-Whoever floods someone's account with wrong passwords, even from that person's IP (an office, a shared Wi-Fi), so only
-locks out new devices, never the person's own. The cookie lasts 400 days, but only for the password it was made
+link, gets a device cookie (`authentication_device`) and counts on its own: 5 a minute and 20 an hour per device, from
+any IP. Whoever floods someone's account with wrong passwords, even from that person's IP (an office, a shared Wi-Fi),
+so only locks out new devices, never the person's own. The cookie lasts 400 days, but only for the password it was made
 with: after a password change, every device is new again. A stolen cookie gives a thief no more attempts than a new
 device.
 
@@ -65,7 +65,7 @@ in `src/app.rs`.
 
 [`deploy/README.md`](../deploy/README.md) runs the app on a Hetzner Cloud server with Ubuntu, behind Caddy, next to
 other apps of this kind: setting up, building and deploying a release, going back, backups and restoring. A simulation
-in Docker (`deploy/simulation/prove.sh`) proves every step without a server.
+in Docker (`deploy/simulation/prove.sh`) checks every step without a server.
 
 ## Console commands in production
 

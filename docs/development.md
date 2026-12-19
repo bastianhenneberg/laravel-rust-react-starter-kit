@@ -25,11 +25,11 @@ The kit's names are placeholders. Before your first release:
 
 `DATABASE_URL` in `.env` names the database, `postgres://postgres@127.0.0.1/laravel` by default; `scripts/setup.sh`
 creates it if it is missing. A PostgreSQL installed from your system's packages asks for a password over TCP: put it
-into the URL (`postgres://postgres:secret@127.0.0.1/laravel`), or a user of your own and theirs. For development
-only, a PostgreSQL in Docker that lets every local connection in without one:
+into the URL (`postgres://postgres:secret@127.0.0.1/laravel`), or create a user of your own with a password. For
+development only, a PostgreSQL in Docker that lets every local connection in without one:
 
 ```sh
-docker run -d --name postgres -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
+docker run -d --name postgres -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
 ```
 
 ## Mail in development
@@ -39,10 +39,10 @@ docker run -d --name postgres -p 5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust po
 doesn't work, and says so: creating a user (who chooses their first password by a link in a mail), a forgotten
 password, registration and confirming a new email address. Super admin → Email shows the state.
 
-For development, [Mailpit](https://mailpit.axllent.org) catches every mail and shows it at `http://localhost:8025`:
+For development, [Mailpit](https://mailpit.axllent.org) catches every mail and shows it at `http://127.0.0.1:8025`:
 
 ```sh
-docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit
+docker run -d --name mailpit -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit
 ```
 
 Then in `.env`:

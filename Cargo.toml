@@ -38,9 +38,9 @@ tenancy = ["dep:laravel-rust-multi-tenant", "laravel-rust-multi-tenant/ui"]
 # The helpers of the app's tests, kept out of the binary that runs in production.
 testing = ["dep:totp-rs", "laravel-rust-authentication/testing"]
 
-# The lint table of the laravel-rust-* packages, which follow the Rust API Guidelines and Microsoft's Pragmatic Rust
-# Guidelines; the CI turns it into errors. Only two lints stay off: the app's functions are no public API to document,
-# nor to mark `#[must_use]` one by one.
+# The lint table of this author's laravel-rust-* packages, which follow the Rust API Guidelines and Microsoft's
+# Pragmatic Rust Guidelines; the CI turns it into errors. Only two lints stay off: the app's functions are no public API
+# to document, nor to mark `#[must_use]` one by one.
 [lints.rust]
 unsafe_code = "forbid"
 rust_2018_idioms = { level = "warn", priority = -1 }

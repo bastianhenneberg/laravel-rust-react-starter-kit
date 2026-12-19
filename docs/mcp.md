@@ -37,7 +37,7 @@ whoever looks after accounts and sessions ended from the console. The app notes 
 `users.credentials_changed_at`, with three listeners in `src/listeners.rs` that run in every build, with or without MCP.
 `User::tokens_valid_since` returns it, and `laravel-rust-api-tokens` refuses every token issued before it on every
 request, while `laravel-rust-oauth` gives a grant from before it no new token (`invalid_grant`, and the log says the
-sign-in changed). That is the security stamp of ASP.NET Identity, and RFC 9700 §4.14.2 asks it of OAuth: the check is
+sign-in changed). That is the security stamp of ASP.NET Identity, and RFC 9700 §4.14.2 allows it in OAuth: the check is
 made when a token is read, so it holds however the token survived the change, such as through a build without MCP or
 OAuth, whose listeners couldn't revoke what they didn't know. The profile and an account's page show such a token as
 ended. A token made right after the change, in the same moment, still works. A service account has no password, second

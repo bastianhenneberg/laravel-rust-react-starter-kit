@@ -18,9 +18,10 @@ This is a community starter kit. It is not made, maintained or endorsed by Larav
 It starts where [laravel/rust](https://github.com/laravel/rust), the blank application of Laravel for Rust, stops: a
 welcome page with Inertia and React. It adds:
 
-- **Sign-in that holds up**: a second factor with an authenticator app, passkeys, links by mail, sudo for sensitive
-  changes, a list of devices and a security log.
-- **Roles and permissions**, with the permissions in code and nobody granting more than they hold.
+- **Sign-in**: a second factor with an authenticator app, passkeys, links by mail, sudo for sensitive changes, a list of
+  devices and a security log.
+- **Roles and permissions**, with the permissions in code; the role pages refuse to grant more than the granting person
+  holds.
 - **Administration**: users, service accounts, an audit log of the watched models' changes and of the actions it
   records, and the security log of all accounts.
 - **Monitoring**: grouped errors, slow pages and queries, failed jobs, and a mail on a new error.
@@ -34,7 +35,8 @@ welcome page with Inertia and React. It adds:
 
 ## Requirements
 
-- [Rust](https://rustup.rs) (stable, 1.99 or newer)
+- [Rust](https://rustup.rs), stable: CI builds with 1.100.1 (`.github/rust-version`) and tries the newest stable;
+  `Cargo.toml` names 1.99 as `rust-version`, which no CI job tests
 - [Node.js](https://nodejs.org) 22.18+, 24.11+ or 26+, with npm
 - [PostgreSQL](https://www.postgresql.org) 18; `.env` connects as `postgres` to `127.0.0.1` without a password, see
   [The database](docs/development.md#the-database)
@@ -70,8 +72,8 @@ The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; i
 
 ## How it is checked
 
-- **Tests**: 556 Rust tests with the default features, 338 with none, 940 in the build with tenants, and 335 frontend
-  tests, all passing in a run of every CI job on 18 December 2026. `tests/query_budgets.rs` holds pages to their
+- **Tests**: 556 Rust tests with the default features, 338 with none, 579 in the build with tenants, and 335 frontend
+  tests, all passing in a run of every CI job on 19 December 2026. `tests/query_budgets.rs` holds pages to their
   number of database queries.
 - **CI** on every push to `main` and on pull requests: the tests with every feature and with none, the build with
   tenants, each feature linted on its own, the frontend, unused code, `cargo deny` and `npm audit`, and a setup from a
@@ -91,7 +93,7 @@ The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; i
 
 ## Packages
 
-The kit is built from these community packages, each usable on its own:
+The kit is built from these community packages, all by the same author, each usable on its own:
 
 | Package | Version | In one sentence |
 |---|---|---|

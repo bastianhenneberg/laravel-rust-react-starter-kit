@@ -1,9 +1,9 @@
 # Running the app on a server of your own
 
-This recipe puts the app on a small Hetzner Cloud server with Ubuntu 26.04 LTS, behind Caddy. The same server takes
-more apps of this kind, each on its own (section 2b). The recipe covers setting up, deploying, HTTPS, migrations, the
-queue and the scheduler, backups, logs, updates and going back to the previous version. Every step is proven in a
-throwaway copy of the server (`simulation/prove.sh`, see below) and ran on a real one.
+This recipe puts the app on a small Hetzner Cloud server with Ubuntu 26.04 LTS, behind Caddy. The same server takes more
+apps of this kind, each on its own (section 2b). The recipe covers setting up, deploying, HTTPS, migrations, the queue
+and the scheduler, backups, logs, updates and going back to the previous version. Every step is checked in a throwaway
+copy of the server (`simulation/prove.sh`, see below).
 
 The examples call the app `myapp` at `app.example.com`; use your own names.
 

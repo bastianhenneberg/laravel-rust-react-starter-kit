@@ -7,7 +7,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.4 |
+| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.4, starting from the blank application [laravel/rust](https://github.com/laravel/rust); the shadcn components live in the app |
 | Typed routes and page props | Every route is a TypeScript function in the frontend, every page knows the type of its data. A typo fails the build, not a user's request; CI checks that both sides match. | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) |
 | English and German throughout | Language from the profile, a link or the browser; pages, mails, errors and validation in both; a test fails when a text exists in only one language | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) |
 | One layout | The same frame, header and sections everywhere (explanation left, fields right), tables at full width, works on phones | app |
@@ -43,10 +43,10 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Feature | What it means for you | Delivered by |
 |---|---|---|
 | Users | Create, edit, deactivate, delete; remove a picture, send a password link, reset the second factor | app, `laravel-rust-authentication` |
-| Roles and permissions | Roles are yours to create, permissions are fixed in code; nobody grants more than they have; the Administrator system role comes with the migrations | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) |
+| Roles and permissions | Roles are yours to create, permissions are fixed in code; the role pages and routes refuse to grant more than the granting person has; the Administrator system role comes with the migrations | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) |
 | Service accounts | Accounts for machines and agents, with their own permissions, tokens and OAuth clients (secret can be rotated) | app, `laravel-rust-oauth`, `laravel-rust-api-tokens` |
 | MCP overview | See and revoke every token; log of every MCP action that changed something | `laravel-rust-mcp-access` |
-| Audit log | Who changed what and when, with old and new value, also through MCP; secrets are never stored | [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) |
+| Audit log | Who changed what and when, with old and new value, also through MCP; fields named like secrets are stored as `[removed]` | [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) |
 | Security log of all accounts | Sign-ins and security events of every account | `laravel-rust-authentication` |
 
 ## Super admin
@@ -66,9 +66,9 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Much through MCP as well | Selected actions are MCP tools, under the permissions of the person the token belongs to and with the same checks as in the browser; making someone a super admin needs the browser or the console | app, `laravel-rust-mcp-access` |
+| Actions over MCP | Selected actions are MCP tools, under the permissions of the person the token belongs to and with the same checks as in the browser; making someone a super admin needs the browser or the console | app, `laravel-rust-mcp-access` |
 | Tokens | Personal tokens with an expiry, areas and read-only | `laravel-rust-api-tokens`, `laravel-rust-mcp-access` |
-| OAuth 2.1 | An agent such as Claude Code connects with one click and consent, without copying a token | `laravel-rust-oauth` |
+| OAuth 2.1 | An agent such as Claude Code connects through the browser, after the person agrees, without copying a token | `laravel-rust-oauth` |
 | The packages' tools | Audit log and monitor bring MCP tools of their own | `laravel-rust-audit`, `laravel-rust-monitor` |
 | Log | Every MCP action that changes something is logged with its token and holder in the MCP log; the audit log names the token for the changes it records | `laravel-rust-mcp-access`, `laravel-rust-audit` |
 
@@ -83,11 +83,11 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Health check | `/up` | framework |
 | Database | PostgreSQL; queries per page measured and capped in tests | app |
 
-## Quality that comes along
+## Checks
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Tests | Feature tests for every endpoint (guest, missing permission, invalid input, success), Vitest for the pages | app |
+| Tests | Feature tests for the endpoints, Vitest for the pages | app |
 | Strict checks | clippy pedantic, no `unwrap` outside tests, `cargo deny`, `npm audit`, unused code found by knip and cargo-shear | app |
 | CI | GitHub Actions: Rust (pinned and latest stable, and without the build features), frontend, cleanliness, dependencies, setup from a fresh clone; also checks that the TypeScript routes are current | app |
 | The packages' pages current | A test fails when the packages' pages don't match the package version | app |
