@@ -45,7 +45,8 @@ if [[ ${APP_TENANCY:-0} == 1 ]]; then
     # its name.
     (umask 077 && in_postgres "SELECT format('CREATE ROLE %I LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT '
         'NOREPLICATION NOBYPASSRLS PASSWORD %L;', rolname, rolpassword) FROM pg_authid
-        WHERE rolname LIKE '${user}\_%' AND rolname <> '${user}__provisioner' ORDER BY rolname" > "$tenants.new/roles.sql")
+        WHERE rolname LIKE '${user}\_%' AND rolname NOT IN ('${user}__provisioner', '${user}__restore') ORDER BY rolname" \
+        > "$tenants.new/roles.sql")
     rm -rf -- "${tenants:?}"
     mv "$tenants.new" "$tenants"
     echo "== $count tenants' databases"

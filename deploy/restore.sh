@@ -71,14 +71,18 @@ SQL
 # can have its name: theirs are <user>_ and a slug, which starts with a letter or a digit (laravel-rust-multi-tenant).
 restorer=${user}__restore
 restorer_mark="made by $app-restore to load a tenant dump"
+# Makes the role for the tenant $1 and prints its password.
 make_restorer() {
-    restorer_password=$(openssl rand -hex 24)
-    runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction postgres >/dev/null <<SQL
-CREATE ROLE "$restorer" LOGIN PASSWORD '$(scram_verifier "$restorer_password")'
+    # In $( ), where set -e doesn't reach, so each failure ends it by hand.
+    local password
+    password=$(openssl rand -hex 24) || return
+    runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction postgres >/dev/null <<SQL || return
+CREATE ROLE "$restorer" LOGIN PASSWORD '$(scram_verifier "$password")'
     VALID UNTIL '$(date -u -d '+1 hour' '+%F %T+00')';
 COMMENT ON ROLE "$restorer" IS '$restorer_mark';
 GRANT "$1" TO "$restorer" WITH INHERIT TRUE, SET TRUE;
 SQL
+    echo "$password"
 }
 # SCRAM-SHA-256 as PostgreSQL stores it (RFC 5802, RFC 7677): 4096 iterations, a 16-byte salt. Perl comes with
 # PostgreSQL's own tools.
@@ -181,7 +185,7 @@ if [[ -n ${restored_tenants:-} ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
         fi
         as_made "$database"
-        make_restorer "$database"
+        restorer_password=$(make_restorer "$database")
         {
             printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
             echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'

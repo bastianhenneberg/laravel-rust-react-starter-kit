@@ -448,7 +448,7 @@ check_restore_runs_no_code_as_postgres() {
     [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = '${tenants}__restore'") ]] ||
         fail "the role the restore signed in with is still there"
     echo "   acme's CHECK, after RESET ROLE and RESET SESSION AUTHORIZATION, as the dump loaded:"
-    sed 's/^/     /' <<< "$attempts"
+    printf '     %s\n' "${attempts//$'\n'/$'\n'     }"
     echo "   the app's view tenants ran not as postgres either; acme's rows are back, the restore's own role is gone"
 }
 
