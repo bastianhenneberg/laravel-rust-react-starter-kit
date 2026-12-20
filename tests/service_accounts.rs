@@ -283,7 +283,7 @@ async fn a_super_admin_alone_lets_an_account_act_as_one(app: Application) -> lar
         .assert_not_found();
     app.put(route!(service_accounts::update, &account)?)
         .acting_as(&olga)
-        .form([("name", "Übernommen"), ("is_active", "1")])
+        .form([("name", "Taken over"), ("is_active", "1")])
         .await
         .assert_not_found();
 
@@ -485,7 +485,7 @@ async fn an_account_holding_more_is_only_looked_at(app: Application) -> laravel:
         .equals("account.mcp.tokens.0.revoke", Value::Null);
     app.put(route!(service_accounts::update, &stronger)?)
         .acting_as(&olga)
-        .form([("name", "Übernommen"), ("is_active", "1")])
+        .form([("name", "Taken over"), ("is_active", "1")])
         .await
         .assert_forbidden();
     app.delete(route!(service_accounts::destroy, &stronger)?)

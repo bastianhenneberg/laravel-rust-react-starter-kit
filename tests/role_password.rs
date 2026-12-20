@@ -125,6 +125,8 @@ async fn deleting_a_role_people_hold_takes_the_password(app: Application) -> lar
 async fn wrong_passwords_on_the_role_page_count_against_the_same_limit_as_everywhere(
     app: Application,
 ) -> laravel::Result<()> {
+    // The throttle gives tries back as time passes, which a slow run would otherwise reach.
+    app.freeze_time();
     let admin = admin().await?;
     let (sales, _) = sales_held_by_bob().await?;
 

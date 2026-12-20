@@ -4,7 +4,7 @@ use std::sync::atomic::Ordering;
 
 use app::http::handlers::{profile, users};
 use app::mcp::Area;
-use app::models::{StoredLocale, User};
+use app::models::{SERVICE_ACCOUNT, ServiceAccount, StoredLocale, User};
 use app::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_USERS, USE_MCP};
 use app::testing::{SESSION_READ, count_queries, flashed, mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db::Json;
@@ -572,6 +572,21 @@ async fn everyone_sees_their_own_last_actions_on_their_profile(app: Application)
         logged(&ada, token, "profile_update", Outcome::Done, minutes).await?;
     }
     logged(&bob, bobs, "profile_update", Outcome::Done, 0).await?;
+    // A service account whose id is Ada's: its entries are no more hers than Bob's.
+    let robot = ServiceAccount::factory().create().await?;
+    update!(ServiceAccount::query().filter(ServiceAccount::id.eq(robot.id)) { id: ada.id }).await?;
+    create!(McpAction {
+        holder_type: SERVICE_ACCOUNT.to_owned(),
+        holder_id: ada.id,
+        holder_name: robot.name,
+        token_id: None,
+        token_name: "Import".to_owned(),
+        tool: "users_update".to_owned(),
+        arguments: Json(json!({})),
+        outcome: Outcome::Done,
+        created_at: laravel::now().timestamp(),
+    })
+    .await?;
 
     app.get(route!(profile::edit)?)
         .acting_as(&ada)
@@ -579,7 +594,9 @@ async fn everyone_sees_their_own_last_actions_on_their_profile(app: Application)
         .assert_inertia()
         .has_count("mcp.actions", 50)
         .satisfies("mcp.actions", |actions: Vec<Value>| {
-            actions.iter().all(|action| action["holder"] == "Ada")
+            actions
+                .iter()
+                .all(|action| action["holder"] == "Ada" && action["tool"] == "profile_update")
         });
 
     Ok(())

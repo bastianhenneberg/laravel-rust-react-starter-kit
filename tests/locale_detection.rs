@@ -416,6 +416,8 @@ async fn without_a_list_the_default_needs_no_folder(app: Application) -> laravel
 // A JSON client that has to wait reads why in its language, as a browser does on the form.
 #[laravel::test]
 async fn a_client_that_has_to_wait_reads_why_in_its_language(app: Application) -> laravel::Result<()> {
+    // The throttle gives tries back as time passes, which a slow run would otherwise reach.
+    app.freeze_time();
     create!(User::factory() { email: "anna@example.com" }).await?;
     let guess = |language: &'static str| {
         app.post(route!(sessions::store::<User>).unwrap_or_default())
