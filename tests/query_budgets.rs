@@ -22,7 +22,7 @@ use app::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{SESSION_READ, assert_budgets};
+use app::testing::{SESSION_READ, assert_budgets, assert_json_budgets};
 #[cfg(feature = "mcp")]
 use app::testing::{assert_mcp_budgets, mcp_token};
 use laravel::model::create;
@@ -205,6 +205,29 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
             ("/profile/passkeys", 3),
             #[cfg(feature = "oauth")]
             ("/oauth/connections", 4),
+        ],
+    )
+    .await;
+
+    Ok(())
+}
+
+// A script that asks for JSON gets no frame, so it saves the read of the visitor's permissions for the navigation; the
+// devices and the security log read them for themselves.
+#[laravel::test(app = app::testing::working)]
+async fn json_requests(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    app::testing::with_second_factor(&user).await?;
+
+    assert_json_budgets(
+        &app,
+        Some(&user),
+        &[
+            ("/profile/security-log", 3),
+            ("/profile/devices", 3 + SESSION_READ),
+            ("/profile/two-factor", 3),
+            #[cfg(feature = "passkeys")]
+            ("/profile/passkeys", 2),
         ],
     )
     .await;

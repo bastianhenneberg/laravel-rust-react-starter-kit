@@ -11,12 +11,18 @@ use super::count_queries;
 use super::mcp;
 use crate::models::User;
 
-/// The queries of a second visit: the first stores what a first visit stores, such as a switch's default. The
-/// session's own read isn't the page's.
-async fn queries_of(app: &Application, queries: &Arc<AtomicUsize>, me: Option<&User>, path: &str) -> usize {
+/// The queries of a second visit that accepts `accept`: the first stores what a first visit stores, such as a switch's
+/// default. The session's own read isn't the page's.
+async fn queries_of(
+    app: &Application,
+    queries: &Arc<AtomicUsize>,
+    me: Option<&User>,
+    path: &str,
+    accept: &str,
+) -> usize {
     for _ in 0..2 {
         queries.swap(0, Ordering::SeqCst);
-        let request = app.get(path);
+        let request = app.get(path).header("accept", accept);
         let response = match me {
             Some(me) => request.acting_as(me).await,
             None => request.await,
@@ -33,10 +39,23 @@ async fn queries_of(app: &Application, queries: &Arc<AtomicUsize>, me: Option<&U
 ///
 /// When a page doesn't answer with success, or any is off its budget: naming every such page at once.
 pub async fn assert_budgets(app: &Application, me: Option<&User>, budgets: &[(&str, usize)]) {
+    assert_budgets_accepting(app, me, "text/html", budgets).await;
+}
+
+/// Holds each address to its budget when a script asks it for JSON, which brings no frame.
+///
+/// # Panics
+///
+/// As [`assert_budgets`].
+pub async fn assert_json_budgets(app: &Application, me: Option<&User>, budgets: &[(&str, usize)]) {
+    assert_budgets_accepting(app, me, "application/json", budgets).await;
+}
+
+async fn assert_budgets_accepting(app: &Application, me: Option<&User>, accept: &str, budgets: &[(&str, usize)]) {
     let queries = count_queries();
     let mut off = Vec::new();
     for &(path, budget) in budgets {
-        let used = queries_of(app, &queries, me, path).await;
+        let used = queries_of(app, &queries, me, path, accept).await;
         if used != budget {
             off.push(format!("{path}: {used} queries, budget {budget}"));
         }

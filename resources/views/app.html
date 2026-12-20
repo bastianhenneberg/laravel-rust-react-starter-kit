@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-{% set appearance = page.props.auth.user.appearance if page.props.auth.user else "system" -%}
-<html lang="{{ page.props.locale }}" dir="{{ page.props.dir }}" data-theme="{{ page.props.theme }}"{% if appearance == "dark" %} class="dark"{% endif %}>
+{# A request for data that still ends on a page brings no frame: no user, no theme. -#}
+{% set appearance = page.props.auth.user.appearance if page.props.auth and page.props.auth.user else "system" -%}
+<html lang="{{ locale() }}" dir="{{ dir() }}"{% if page.props.theme is defined %} data-theme="{{ page.props.theme }}"{% endif %}{% if appearance == "dark" %} class="dark"{% endif %}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
