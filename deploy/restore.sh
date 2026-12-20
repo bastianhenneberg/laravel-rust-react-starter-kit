@@ -100,7 +100,7 @@ scram_verifier() {
 # Startup options go before what a database's owner, the app or a tenant, set for it with ALTER DATABASE … SET: role,
 # which would make postgres's session the owner's, default_transaction_read_only or a timeout.
 over_owner_settings='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
-    -c transaction_timeout=0'
+    -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0'
 # The role goes, and what the tenant's code made or was given as it goes to the tenant. That is in the databases of
 # the tenant it is a member of, the only ones it could reach, also if the tenant took its own CONNECT away; the role
 # can't make a database or be given another tenant. A session of it that a killed run left still runs the tenant's
@@ -213,7 +213,7 @@ if [[ -n ${restored_tenants:-} ]]; then
         [[ -z $database || -e $restored_tenants/$database.dump ]] || undumped+=("$database")
     done <<< "$named"
     [[ ${#undumped[@]} == 0 ]] ||
-        echo "   Tenants whose dump failed at the backup, so not in the snapshot, kept as they are: ${undumped[*]}"
+        echo "   Tenants whose dump failed at the backup, so not in the snapshot, kept with their content: ${undumped[*]}"
 fi
 
 if [[ -n $restored_shared ]]; then

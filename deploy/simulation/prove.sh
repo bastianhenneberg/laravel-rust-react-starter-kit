@@ -31,8 +31,9 @@ second_domain=second.test
 tenants=tenants
 tenants_domain=tenants.test
 # Every release is built in a throwaway worktree; keyed by that worktree, its cache would start cold on each build
-# and stay behind. They share the cache of this checkout instead, which build-release.sh locks per build.
-export RELEASE_CACHE=${RELEASE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/myapp-release/simulation-$(printf %s "$root" | sha256sum | cut -c 1-8)}
+# and stay behind. Every simulation on this machine shares one cache instead, whichever checkout it runs from, and
+# build-release.sh locks it per build: one per checkout left a few gigabytes behind for each clone.
+export RELEASE_CACHE=${RELEASE_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/myapp-release/simulation}
 
 compose() { docker compose -f "$here/compose.yml" "$@"; }
 vps() { compose exec -T vps "$@"; }
@@ -56,8 +57,8 @@ teardown() {
     if [[ ${KEEP:-} != 1 ]]; then
         compose down -v --rmi local >/dev/null 2>&1 || true
     else
-        echo "Kept as COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME SIM_WORK=$SIM_WORK, which a counter-check sources it with."
-        echo "Remove it with: docker compose -p $COMPOSE_PROJECT_NAME down -v"
+        echo "Kept. A counter-check sources this script with COMPOSE_PROJECT_NAME=$COMPOSE_PROJECT_NAME SIM_WORK=$SIM_WORK."
+        echo "Remove it with: docker compose -p $COMPOSE_PROJECT_NAME down -v --rmi local"
     fi
 }
 
@@ -563,7 +564,7 @@ SQL
     in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta after the snapshot')" > /dev/null
     vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-without-beta.txt" 2>&1 ||
         fail "the restore of the snapshot without beta: $(tail -5 "$SIM_WORK/restore-without-beta.txt")"
-    grep -qx "   Tenants whose dump failed at the backup, so not in the snapshot, kept as they are: ${tenants}_beta" \
+    grep -qx "   Tenants whose dump failed at the backup, so not in the snapshot, kept with their content: ${tenants}_beta" \
         "$SIM_WORK/restore-without-beta.txt" || fail "$(cat "$SIM_WORK/restore-without-beta.txt")"
     [[ $(in_database "${tenants}_beta" "WITH kept AS (DELETE FROM deploy_probes WHERE note = 'beta after the snapshot'
         RETURNING 1) SELECT count(*) FROM kept") == 1 ]] ||

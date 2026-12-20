@@ -24,7 +24,8 @@ install -d -m 700 "$dumps"
 # FORCE ROW LEVEL SECURITY would stop it. Startup options go before what the database sets.
 dump() {
     PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
-        -c transaction_timeout=0' runuser -u postgres -- pg_dump --format=custom "$1"
+        -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0' \
+        runuser -u postgres -- pg_dump --format=custom "$1"
 }
 
 echo "== database"

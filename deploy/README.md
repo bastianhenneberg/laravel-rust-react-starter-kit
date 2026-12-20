@@ -204,8 +204,10 @@ the snapshot or the server has the role of each database it holds, and restores 
 database or role anew, and closes each tenant's database to every other role, one made by hand too. What was there
 before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to look into or bring back by
 hand with `pg_restore`: the script restores only from a snapshot. A database of the pattern `<user>_…` that no tenant
-of the restored app names, made after the snapshot or while the backup ran, it keeps and lists by name; the next
-backup takes it along until it is dropped by hand. One tenant alone can't be restored yet (Still open).
+of the restored app names, made after the snapshot or while the backup ran, it keeps with its content and lists by
+name; the next backup takes it along until it is dropped by hand. So does a tenant's database whose dump failed at
+the backup. Their content stays; their settings it sets back as they were made, as for every tenant's database
+(below). One tenant alone can't be restored yet (Still open).
 
 A dump holds its database's code, functions in a `CHECK` for one, which runs while it loads. Loaded by `postgres` it
 runs as the superuser, and `SET ROLE` or `SET SESSION AUTHORIZATION` is no wall, as the code can reset either. So the
@@ -220,7 +222,8 @@ of it, never as `postgres`.
 A tenant owns its database, and its code may limit it to no connections, take its own `CONNECT` away or set `role` or
 `default_transaction_read_only` for it while its dump loads. None of that stops the restore: it drops its role all the
 same, and before it reads or loads a tenant's database it sets it back as it was made, without such settings, which a
-dump doesn't carry either.
+dump doesn't carry either. What the code sets for its database while it loads stays on the restored database, for
+that tenant alone, until the next restore sets it back.
 
 Killed with `kill -9` while it loads, the script leaves the app stopped, its working folder
 `/var/tmp/tmp.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with the
@@ -449,8 +452,8 @@ KEEP=1 deploy/simulation/prove.sh      # keeps the containers to look around
 
 Each run's containers belong to a Compose project of its own, `deploy-sim-<pid>`, and its work folder (releases,
 keys, the log `proof.log`) is a new folder under `$TMPDIR`, or `/tmp` without it, so two simulations on one machine
-leave each other alone. `COMPOSE_PROJECT_NAME` and `SIM_WORK` name them yourself; a run kept with `KEEP=1` says its
-two names at the end.
+leave each other alone. To choose them yourself, set `COMPOSE_PROJECT_NAME` and `SIM_WORK`; a run kept with `KEEP=1`
+names both at the end.
 
 The simulation is five containers:
 

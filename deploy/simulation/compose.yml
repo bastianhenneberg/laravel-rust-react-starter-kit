@@ -6,8 +6,6 @@
 #   client      the machine releases are uploaded from and the app is looked at with
 #   dns         CoreDNS with the zones prove.sh writes: tenants.test, whose every name is the vps as a wildcard record
 #               makes it, and kunde.test, a customer's domain with its TXT record; every other name from Docker
-name: deploy-sim
-
 services:
     vps:
         build: { context: ., dockerfile: vps.Dockerfile }

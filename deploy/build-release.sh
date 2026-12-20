@@ -70,7 +70,7 @@ echo "== assets (node:24-bookworm)"
 docker run --rm --user "$(id -u):$(id -g)" \
     -v "$stage:/work" -w /work -v "$cache/npm:/cache/npm" \
     -e HOME=/tmp -e npm_config_cache=/cache/npm \
-    node:24-bookworm sh -c 'npm ci --no-audit --no-fund && npm run build'
+    node:24-bookworm sh -c 'timeout 30m npm ci --no-audit --no-fund && npm run build'
 
 echo "== glibc"
 newest=$(objdump -T "$stage/$binary" | grep -o 'GLIBC_[0-9.]*' | sed 's/GLIBC_//' | sort -uV | tail -1)
