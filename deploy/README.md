@@ -198,20 +198,34 @@ on a new server gives the provisioner a new password.
 
 `sudo tenants-restore` brings back the app's database and every tenant's from one snapshot. It first makes sure that
 the snapshot or the server has the role of each database it holds, and restores nothing otherwise; it makes a dropped
-database or role anew, and closes each tenant's database to every other role, one made by hand too. A dump holds its
-database's code, functions in a `CHECK` for one, which runs while it loads; loaded by `postgres` it runs as the
-superuser, and `SET ROLE` or `SET SESSION AUTHORIZATION` is no wall, as the code can reset either. So the app's dump
-loads as the app's role, and each tenant's signed in as a role made for that tenant and that run alone, which may act
-as the tenant and nothing more, with a random password only in the script's memory and psql's environment, of which
-the server gets only the SCRAM verifier; the role is dropped right after. Killed while it loads, the script leaves
-the role behind, still a member of that tenant, until the next restore drops it: it can't sign in after the hour, and
-before it only with the password, which went with the script. A role of that name the script didn't make stops the
-restore before anything changes. The names of the tenants it reads as the app, not as
-`postgres`. What was there before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to
-look into or bring back by hand with `pg_restore`: the script restores only from a snapshot. By hand, load a tenant's
-dump the same way, signed in as its role or a role of it, never as `postgres`. A database of the pattern `<user>_…` that no tenant
-of the restored app names, made after the snapshot or while the backup ran, it keeps and lists by name;
-the next backup takes it along until it is dropped by hand. One tenant alone can't be restored yet (Still open).
+database or role anew, and closes each tenant's database to every other role, one made by hand too. What was there
+before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to look into or bring back by
+hand with `pg_restore`: the script restores only from a snapshot. A database of the pattern `<user>_…` that no tenant
+of the restored app names, made after the snapshot or while the backup ran, it keeps and lists by name; the next
+backup takes it along until it is dropped by hand. One tenant alone can't be restored yet (Still open).
+
+A dump holds its database's code, functions in a `CHECK` for one, which runs while it loads. Loaded by `postgres` it
+runs as the superuser, and `SET ROLE` or `SET SESSION AUTHORIZATION` is no wall, as the code can reset either. So the
+app's dump loads as the app's role, and each tenant's signed in as a role made for that tenant and that run alone,
+`tenants__restore`, which may act as the tenant and nothing more. Its random password is only in the script's memory
+and psql's environment, and the server gets only its SCRAM verifier, so no log of the server holds it. The role is
+dropped right after the load; what the tenant's code made as it goes to the tenant. A role of that name the script
+didn't make stops the restore before anything changes. The names of the tenants it reads as the app, not as
+`postgres`. By hand, load a tenant's dump the same way: signed in as the tenant's role, or as a role that is a member
+of it, never as `postgres`.
+
+A tenant owns its database, and its code may limit it to no connections, take its own `CONNECT` away or set `role` or
+`default_transaction_read_only` for it while its dump loads. None of that stops the restore: it drops its role all the
+same, and before it reads or loads a tenant's database it sets it back as it was made, without such settings, which a
+dump doesn't carry either.
+
+Killed with `kill -9` while it loads, the script leaves the app stopped, its working folder
+`/var/tmp/tmp.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with the
+`APP_KEY`; root's alone), and its role, still a member of that tenant. Start the app again with `systemctl start
+tenants-web tenants-queue tenants-schedule.timer tenants-tenants-work tenants-tenants-schedule tenants-tenants-provision`
+and remove the folder; the next restore drops the role. Until then the role signs in for no longer than the hour it
+was made for and with no more than the tenant's rights: with the script's password, which went with it, or with one
+the tenant's code set for it while it loaded.
 
 ## What Ubuntu 26.04 does differently
 
