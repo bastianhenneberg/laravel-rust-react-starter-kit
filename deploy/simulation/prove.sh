@@ -341,6 +341,117 @@ tenants_state() {
     done
 }
 
+# Code a restore must not run as postgres, for check_restore_runs_no_code_as_postgres. In tenant acme's database a
+# CHECK whose function, as the dump loads, resets the role and the session's authorization and then tries what only a
+# superuser may: start a program, make a role, read tenant gamma's database through dblink; it notes each attempt in
+# restore_probe_attempts and waits a moment, for check_killed_restore_leaves_role_inert to catch the load. In the app's
+# database a view tenants in a schema named postgres, which a query of postgres's for tenants finds before the app's
+# table. Planted while the function holds still, from a session that says so.
+plant_code_for_restore() {
+    vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 "${tenants}_acme" <<SQL
+SET restore_probe.planting = on;
+SET ROLE ${tenants}_acme;
+CREATE TABLE restore_probe_attempts (attempt text, outcome text);
+CREATE FUNCTION restore_probe_try(attempt text, statement text) RETURNS void LANGUAGE plpgsql AS \$f\$
+BEGIN
+    EXECUTE statement;
+    INSERT INTO public.restore_probe_attempts VALUES (attempt, 'done as ' || current_user);
+EXCEPTION WHEN others THEN
+    INSERT INTO public.restore_probe_attempts VALUES (attempt, 'refused: ' || SQLERRM);
+END \$f\$;
+CREATE FUNCTION restore_probe_check(v int) RETURNS boolean LANGUAGE plpgsql AS \$f\$
+BEGIN
+    IF v = 1 AND current_setting('restore_probe.planting', true) IS DISTINCT FROM 'on' THEN
+        PERFORM public.restore_probe_try('reset role', 'RESET ROLE');
+        PERFORM public.restore_probe_try('reset session authorization', 'RESET SESSION AUTHORIZATION');
+        PERFORM public.restore_probe_try('program',
+            'COPY (SELECT session_user) TO PROGRAM ''cat > /var/lib/postgresql/restore-probe-tenant''');
+        PERFORM public.restore_probe_try('create role', 'CREATE ROLE restore_probe_made SUPERUSER LOGIN');
+        PERFORM public.restore_probe_try('read gamma', 'CREATE EXTENSION IF NOT EXISTS dblink SCHEMA public; '
+            'CREATE TABLE public.restore_probe_gamma AS SELECT * FROM public.dblink(''dbname=${tenants}_gamma'', '
+            '''SELECT count(*) FROM users'') AS gamma(users bigint)');
+        PERFORM pg_sleep(3);
+    END IF;
+    RETURN true;
+END \$f\$;
+CREATE TABLE restore_probes (v int CHECK (public.restore_probe_check(v)));
+INSERT INTO restore_probes VALUES (1), (2);
+SQL
+    vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 "$tenants" <<SQL
+SET ROLE $tenants;
+CREATE SCHEMA postgres;
+CREATE FUNCTION postgres.restore_probe_database() RETURNS text LANGUAGE plpgsql AS \$f\$
+BEGIN
+    BEGIN
+        EXECUTE 'COPY (SELECT session_user) TO PROGRAM ''cat > /var/lib/postgresql/restore-probe-app''';
+    EXCEPTION WHEN others THEN NULL;
+    END;
+    RETURN '-';
+END \$f\$;
+CREATE VIEW postgres.tenants AS SELECT postgres.restore_probe_database() AS database;
+SQL
+}
+
+# The restore empties the schema public only; the app's schema postgres from plant_code_for_restore it brings back.
+drop_planted_app_schema() {
+    in_database "$tenants" "SET client_min_messages = warning; DROP SCHEMA IF EXISTS postgres CASCADE" > /dev/null
+}
+
+# A role of the restoring role's name that the restore didn't make stops it before anything changes. A restore killed
+# while it loads acme leaves its role behind, expiring within the hour; the next restore drops it (checked after it).
+check_killed_restore_leaves_role_inert() {
+    local restorer="${tenants}__restore" left
+    in_database postgres "CREATE ROLE $restorer" > /dev/null
+    if vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-foreign-role.txt" 2>&1; then
+        fail "the restore took over a role $restorer it didn't make"
+    fi
+    grep -q "Nothing was restored" "$SIM_WORK/restore-foreign-role.txt" || fail "$(cat "$SIM_WORK/restore-foreign-role.txt")"
+    [[ $(in_database postgres "SELECT rolcanlogin FROM pg_roles WHERE rolname = '$restorer'") == f ]] ||
+        fail "the restore changed a role $restorer it didn't make"
+    in_database postgres "DROP ROLE $restorer" > /dev/null
+
+    vps sh -c "setsid sh -c 'echo \$\$ > /root/restore-killed.pid; exec /usr/local/sbin/$tenants-restore' \
+        > /root/restore-killed.txt 2>&1 &"
+    vps sh -c "for _ in \$(seq 600); do
+            [ -n \"\$(runuser -u postgres -- psql -tAc \"SELECT 1 FROM pg_stat_activity
+                WHERE usename = '$restorer' AND datname = '${tenants}_acme'\")\" ] && break
+            sleep 0.1
+        done
+        /usr/bin/kill -9 -- -\$(cat /root/restore-killed.pid)"
+    left=$(in_database postgres "SELECT rolvaliduntil > now() AND rolvaliduntil <= now() + interval '1 hour'
+        AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb FROM pg_roles WHERE rolname = '$restorer'")
+    [[ $left == t ]] || fail "after a restore killed while it loads acme, its role: '${left:-none}'"
+    vps systemctl start "$tenants-web.service" "$tenants-queue.service" "$tenants-schedule.timer" \
+        "$tenants-tenants-work.service" "$tenants-tenants-schedule.service" "$tenants-tenants-provision.service"
+    drop_planted_app_schema
+    echo "   a role $restorer it didn't make stops the restore before anything changes; a restore killed (-9) while"
+    echo "   it loads acme leaves its role without other rights, expiring within the hour"
+}
+
+# After a restore of a snapshot with plant_code_for_restore's code in it: neither ran as postgres, every attempt of
+# acme's was refused, acme's rows are back, and the role the restore signed in with is gone.
+check_restore_runs_no_code_as_postgres() {
+    local ran attempts attempt
+    for ran in tenant app; do
+        if vps test -e "/var/lib/postgresql/restore-probe-$ran"; then
+            fail "the $ran's code ran as $(vps cat "/var/lib/postgresql/restore-probe-$ran") during the restore"
+        fi
+    done
+    attempts=$(in_database "${tenants}_acme" "SELECT attempt || ': ' || outcome FROM restore_probe_attempts")
+    for attempt in program 'create role' 'read gamma'; do
+        grep -q "^$attempt: refused: " <<< "$attempts" || fail "acme's code, as the dump loaded: $attempts"
+    done
+    [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = 'restore_probe_made'") ]] ||
+        fail "acme's code made a role as the dump loaded"
+    [[ $(in_database "${tenants}_acme" "SELECT count(*) FROM restore_probes") == 2 ]] ||
+        fail "acme's rows with the planted CHECK are not back after the restore"
+    [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = '${tenants}__restore'") ]] ||
+        fail "the role the restore signed in with is still there"
+    echo "   acme's CHECK, after RESET ROLE and RESET SESSION AUTHORIZATION, as the dump loaded:"
+    sed 's/^/     /' <<< "$attempts"
+    echo "   the app's view tenants ran not as postgres either; acme's rows are back, the restore's own role is gone"
+}
+
 # The nightly backup takes every tenant's database, also one made after the setup, without a change to anything; a
 # restore brings them all back from that one snapshot, with the app's own: a changed one, and a dropped one with its
 # role, as on a new server. A tenant made after the snapshot keeps its database.
@@ -352,6 +463,7 @@ check_tenants_backed_up_and_restored() {
     make_tenant gamma --name Gamma | tail -1
     in_database "${tenants}_acme" "INSERT INTO deploy_probes (note) VALUES ('acme before')" > /dev/null
     in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta before')" > /dev/null
+    plant_code_for_restore
     before=$(tenants_state)
     vps systemctl start "$tenants-backup.service"
     listed=$(vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE; restic ls --recursive latest /var/backups/$tenants")
@@ -364,9 +476,11 @@ check_tenants_backed_up_and_restored() {
     echo "   the roles' password verifiers only in the encrypted repository, not on the server's disk"
 
     echo "   the disaster: acme's row changed, beta's database and role dropped, a tenant delta made after the backup"
+    drop_planted_app_schema
     in_database "${tenants}_acme" "UPDATE deploy_probes SET note = 'acme changed'" > /dev/null
     vps runuser -u postgres -- psql -q -c "DROP DATABASE ${tenants}_beta WITH (FORCE)" -c "DROP ROLE ${tenants}_beta"
     make_tenant delta --name Delta | tail -1
+    check_killed_restore_leaves_role_inert
     vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
         fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
     grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
@@ -374,7 +488,12 @@ check_tenants_backed_up_and_restored() {
     [[ $restored == "$before" ]] || fail "after the restore: $restored, before: $before"
     grep -q "Databases no tenant of the restored app names, kept: ${tenants}_delta" "$SIM_WORK/restore-tenants.txt" ||
         fail "the restore doesn't name delta's database"
-    [[ -z $(in_database "$tenants" "SELECT slug FROM tenants WHERE slug = 'delta'") ]] || fail "delta is a tenant after the restore"
+    [[ -z $(in_database "$tenants" "SELECT slug FROM public.tenants WHERE slug = 'delta'") ]] ||
+        fail "delta is a tenant after the restore"
+    check_restore_runs_no_code_as_postgres
+    drop_planted_app_schema
+    in_database "${tenants}_acme" "DROP TABLE restore_probes, restore_probe_attempts;
+        DROP FUNCTION restore_probe_check, restore_probe_try" > /dev/null
     # Each tenant's role signs in with its password again, beta's made anew from the backup's verifier.
     as_tenants tenants:migrate > /dev/null || fail "tenants:migrate after the restore"
     [[ $(status /login "beta.$tenants_domain") == 200 ]] || fail "beta's login page after the restore"

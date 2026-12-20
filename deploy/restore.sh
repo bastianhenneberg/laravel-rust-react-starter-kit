@@ -49,8 +49,60 @@ else
 fi
 in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" "${2:-postgres}"; }
 
+# A tenant's dump holds the tenant's code, which runs while it loads, as a CHECK does: loaded by postgres it could
+# RESET ROLE or RESET SESSION AUTHORIZATION back to the superuser. So it loads signed in as a role made for this one
+# tenant and run, which may be the tenant and nothing more. Its password lives only in this script's variables and
+# psql's environment; the server gets its SCRAM verifier, so no log of the server can hold the password. The role
+# expires within the hour even if this script is killed before it drops it, and the next run drops it then. No tenant
+# can have its name: theirs are <user>_ and a slug, which starts with a letter or a digit (laravel-rust-multi-tenant).
+restorer=${user}__restore
+restorer_mark="made by $app-restore to load a tenant dump"
+make_restorer() {
+    restorer_password=$(openssl rand -hex 24)
+    runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction postgres >/dev/null <<SQL
+CREATE ROLE "$restorer" LOGIN PASSWORD '$(scram_verifier "$restorer_password")'
+    VALID UNTIL '$(date -u -d '+1 hour' '+%F %T+00')';
+COMMENT ON ROLE "$restorer" IS '$restorer_mark';
+GRANT "$1" TO "$restorer" WITH INHERIT TRUE, SET TRUE;
+SQL
+}
+# SCRAM-SHA-256 as PostgreSQL stores it (RFC 5802, RFC 7677): 4096 iterations, a 16-byte salt. Perl comes with
+# PostgreSQL's own tools.
+scram_verifier() {
+    perl -MDigest::SHA=hmac_sha256,sha256 -MMIME::Base64 -e '
+        chomp(my $password = <STDIN>);
+        open my $random, "<:raw", "/dev/urandom" or die;
+        read($random, my $salt, 16) == 16 or die;
+        my $block = my $salted = hmac_sha256($salt . pack("N", 1), $password);
+        for (2 .. 4096) { $block = hmac_sha256($block, $password); $salted ^= $block }
+        printf "SCRAM-SHA-256\$4096:%s\$%s:%s\n", map { encode_base64($_, "") } $salt,
+            sha256(hmac_sha256("Client Key", $salted)), hmac_sha256("Server Key", $salted);
+    ' <<< "$1"
+}
+# What the tenant's code made or was given as the restoring role goes to the tenant; the role goes, from every tenant's
+# database it could have reached, also one an earlier run was killed in. A role of that name this script didn't make
+# it leaves alone and stops.
+drop_restorer() {
+    local mark database owner
+    mark=$(in_postgres "SELECT coalesce(shobj_description(oid, 'pg_authid'), '-') FROM pg_roles
+        WHERE rolname = '$restorer'")
+    [[ -n $mark ]] || return 0
+    if [[ $mark != "$restorer_mark" ]]; then
+        echo "The role $restorer is there, not made by $app-restore; it is left as it is." >&2
+        return 1
+    fi
+    while IFS='|' read -r database owner; do
+        runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 -c "REASSIGN OWNED BY \"$restorer\" TO \"$owner\"" \
+            -c "DROP OWNED BY \"$restorer\"" "$database" >/dev/null
+    done < <(in_postgres "SELECT datname, pg_get_userbyid(datdba) FROM pg_database
+        WHERE datname LIKE '${user}\_%' AND has_database_privilege('$restorer', oid, 'CONNECT')")
+    in_postgres "DROP ROLE \"$restorer\"" >/dev/null
+}
+
 if [[ -n ${restored_tenants:-} ]]; then
-    # Before anything changes: a tenant's role this server lacks has to come from the snapshot.
+    # Before anything changes: the restoring role a killed run left goes, and one not made here stops the restore.
+    drop_restorer || { echo "Nothing was restored." >&2; exit 1; }
+    # And a tenant's role this server lacks has to come from the snapshot.
     lacking=()
     for dump in "$restored_tenants"/*.dump; do
         [[ -e $dump ]] || continue
@@ -68,7 +120,7 @@ fi
 echo "== stopping the app"
 systemctl stop "${services[@]}"
 # Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
-trap 'systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
+trap 'drop_restorer; systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
 
 echo "== keeping what is there now"
 install -d -m 700 "$dumps"
@@ -106,17 +158,21 @@ if [[ -n ${restored_tenants:-} ]]; then
         fi
         # Also one made by hand, which every role could open until this.
         in_postgres "REVOKE CONNECT, TEMPORARY ON DATABASE \"$database\" FROM PUBLIC" >/dev/null
+        make_restorer "$database"
         {
             printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
             echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
             pg_restore --no-owner --file=- "$dump"
-        } | runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
+        } | PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
+            --set ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
+        drop_restorer
         restored=$((restored + 1))
     done
     echo "   $restored restored"
     # A tenant made after the snapshot, or while the backup ran, between the app's dump and the tenants' ones, has a
     # database the restored app names nowhere.
-    named=$(in_postgres "SELECT database FROM tenants" "$user")
+    # As the app: a view or function of the restored app named tenants is its code, not postgres's.
+    named=$(runuser -u "$user" -- psql -tA --set ON_ERROR_STOP=1 -c "SELECT database FROM tenants" "$user")
     unnamed=()
     while IFS= read -r database; do
         grep -qxF "$database" <<< "$named" || unnamed+=("$database")
