@@ -503,6 +503,12 @@ check_tenant_cannot_stop_restores() {
         fail "the role the restore signed in with is still there"
     [[ $(in_database postgres "SELECT datconnlimit FROM pg_database WHERE datname = '${tenants}_acme'") == 0 ]] ||
         fail "acme's code, as its dump loaded, didn't limit its database to no connections"
+    # What the tenants' code did as it loaded is in their databases now, and doesn't stop the next restore either.
+    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-stoppers-again.txt" 2>&1 ||
+        fail "what a tenant's code set for its database stopped the next restore:" \
+            "$(tail -5 "$SIM_WORK/restore-stoppers-again.txt")"
+    grep -qx "   $databases restored" "$SIM_WORK/restore-stoppers-again.txt" ||
+        fail "$(cat "$SIM_WORK/restore-stoppers-again.txt")"
     for slug in acme beta gamma; do
         reopen_tenant_database "$slug"
         [[ $(in_database "${tenants}_$slug" "SELECT tableowner FROM pg_tables WHERE tablename = 'restore_stop_owned'") \
@@ -512,7 +518,8 @@ check_tenant_cannot_stop_restores() {
     done
     echo "   acme limiting its database to no connections and taking its own CONNECT away, beta making it read-only,"
     echo "   gamma setting role for it, as their dumps loaded: every tenant restored, the app runs, the restore's role"
-    echo "   is gone, and what their code made as it is each tenant's"
+    echo "   is gone, what their code made as it is each tenant's; the next restore, with all of that set, restores"
+    echo "   every tenant again"
 }
 
 # The nightly backup takes every tenant's database, also one made after the setup, without a change to anything; a

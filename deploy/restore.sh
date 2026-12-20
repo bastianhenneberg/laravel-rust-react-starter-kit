@@ -49,6 +49,20 @@ else
 fi
 in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" "${2:-postgres}"; }
 
+# A tenant owns its database and may limit its connections to none, take its own CONNECT away or set role,
+# default_transaction_read_only or a timeout for it; each would stop a restore there, and with it every tenant after.
+# Its database is made with none of that (laravel-rust-multi-tenant) and a dump carries none of it, so before the
+# restore reads or loads a tenant's database, it is set back to that, and closed to every other role, one made by hand
+# too.
+as_made() {
+    runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 postgres >/dev/null <<SQL
+ALTER DATABASE "$1" WITH CONNECTION LIMIT -1 IS_TEMPLATE false;
+ALTER DATABASE "$1" RESET ALL;
+REVOKE CONNECT, TEMPORARY ON DATABASE "$1" FROM PUBLIC;
+GRANT CONNECT ON DATABASE "$1" TO "$(in_postgres "SELECT pg_get_userbyid(datdba) FROM pg_database WHERE datname = '$1'")";
+SQL
+}
+
 # A tenant's dump holds the tenant's code, which runs while it loads, as a CHECK does: loaded by postgres it could
 # RESET ROLE or RESET SESSION AUTHORIZATION back to the superuser. So it loads signed in as a role made for this one
 # tenant and run, which may be the tenant and nothing more. Its password lives only in this script's variables and
@@ -137,6 +151,7 @@ runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-restore-
 if [[ -n ${restored_tenants:-} ]]; then
     install -d -m 700 "$dumps/before-restore-$now"
     while IFS= read -r database; do
+        as_made "$database"
         runuser -u postgres -- pg_dump --format=custom "$database" > "$dumps/before-restore-$now/$database.dump"
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
 fi
@@ -165,8 +180,7 @@ if [[ -n ${restored_tenants:-} ]]; then
         if [[ -z $(in_postgres "SELECT 1 FROM pg_database WHERE datname = '$database'") ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
         fi
-        # Also one made by hand, which every role could open until this.
-        in_postgres "REVOKE CONNECT, TEMPORARY ON DATABASE \"$database\" FROM PUBLIC" >/dev/null
+        as_made "$database"
         make_restorer "$database"
         {
             printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
