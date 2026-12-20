@@ -355,3 +355,30 @@ async fn mcp_calls(app: Application) -> laravel::Result<()> {
 
     Ok(())
 }
+
+// A change that leaves roles and permissions out doesn't hold the account for granting, neither before the
+// transaction nor in it.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = app::testing::working)]
+async fn mcp_changes(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let token = mcp_token(&admin, &[Area::Users, Area::ServiceAccounts], false).await?;
+    let bob = User::factory().create().await?;
+    let robot = ServiceAccount::factory().create().await?;
+    let budgets = [
+        (
+            "tools/call",
+            json!({ "name": "users_update", "arguments": { "user": bob.id, "name": "Bob" } }),
+            17,
+        ),
+        (
+            "tools/call",
+            json!({ "name": "service_accounts_update", "arguments": { "service_account": robot.id, "name": "Import" } }),
+            18,
+        ),
+    ];
+
+    assert_mcp_budgets(&app, &token, budgets).await;
+
+    Ok(())
+}

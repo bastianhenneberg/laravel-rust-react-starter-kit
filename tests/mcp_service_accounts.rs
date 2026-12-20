@@ -117,7 +117,7 @@ async fn accounts_are_set_up_changed_and_deleted_as_on_their_pages(app: Applicat
     )
     .await;
     let updating = queries.load(Ordering::SeqCst);
-    assert!(updating <= 24, "service_accounts_update: {updating} queries");
+    assert!(updating <= 20, "service_accounts_update: {updating} queries");
     assert_eq!(saved["structuredContent"]["message"], json!("Dienstkonto gespeichert."));
     let import = ServiceAccount::find_or_fail(import.id).await?;
     assert_eq!((import.name.as_str(), import.is_active), ("Import new", false));

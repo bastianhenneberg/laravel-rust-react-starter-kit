@@ -10,12 +10,12 @@ use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::record_from_browser;
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
-use laravel_rust_permissions::{HasPermissions, ensure_may_grant, ensure_may_grant_to, is_same_holder};
+use laravel_rust_permissions::{HasPermissions, ensure_may_grant, is_same_holder};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::users::{changes_access, chosen_permissions, chosen_roles};
+use crate::actions::users::{changes_access, chosen_permissions, chosen_roles, ensure_may_grant_sent};
 use crate::http::listing::Direction;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::{Printable, PrintableLines};
@@ -215,10 +215,8 @@ pub async fn update(
         Sometimes::Present(description) => description.filter(|text| !text.trim().is_empty()),
         Sometimes::Missing => account.description.clone(),
     };
-    let roles_given = roles.as_deref().unwrap_or_default();
-    let permissions_given = permissions.as_deref().unwrap_or_default();
     // As in `create`: refused before the password, and checked once more under the lock.
-    ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
+    ensure_may_grant_sent(me, account, roles.as_deref(), permissions.as_deref()).await?;
     if may_act_as_super_admin != account.may_act_as_super_admin
         || changes_access(account, roles.as_deref(), permissions.as_deref()).await?
     {
@@ -226,7 +224,7 @@ pub async fn update(
     }
 
     Box::pin(db::transaction(async |_| {
-        ensure_may_grant_to(me, account, roles_given, permissions_given).await?;
+        ensure_may_grant_sent(me, account, roles.as_deref(), permissions.as_deref()).await?;
 
         update!(account {
             name: changes.name,

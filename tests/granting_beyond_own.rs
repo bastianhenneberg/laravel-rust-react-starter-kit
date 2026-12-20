@@ -476,6 +476,90 @@ fn assert_locked_before_checked_and_given(path: &str, statements: &[String], giv
     }
 }
 
+// A change that takes every role and permission away holds the account before it writes the account's row, as one that
+// gives does: in the opposite order, two changes at the same moment could wait for each other, and PostgreSQL would
+// abort one as a deadlock. A change that leaves roles and permissions out grants nothing and holds nothing.
+#[laravel::test(app = app::testing::working)]
+async fn taking_all_access_holds_the_account_first(app: Application) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    uwe.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
+    let team = create!(Role { name: "Team" }).await?;
+    team.sync_permissions(&[USE_MCP]).await?;
+    let carl = create!(User::factory() { name: "Carl", email: "carl@example.com" }).await?;
+    carl.assign_role(&team).await?;
+    let robot = create!(ServiceAccount::factory() { name: "Robot" }).await?;
+    robot.assign_role(&team).await?;
+    let statements = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&statements);
+    db::listen(move |query| {
+        recorded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(query.sql.to_lowercase());
+    });
+
+    let browser = common::with_sudo(&app, &uwe, "password").await;
+    for (path, request, row, holds) in [
+        (
+            "users.update, taking all",
+            app.put(route!(users::update, &carl)?)
+                .json(json!({ "name": "Carla", "email": "carl@example.com", "roles": [], "permissions": [] })),
+            r#"update "users""#,
+            true,
+        ),
+        (
+            "users.update, leaving access out",
+            app.put(route!(users::update, &carl)?)
+                .json(json!({ "name": "Carlo", "email": "carl@example.com" })),
+            r#"update "users""#,
+            false,
+        ),
+        (
+            "service_accounts.update, taking all",
+            app.put(route!(service_accounts::update, &robot)?)
+                .json(json!({ "name": "Robota", "roles": [], "permissions": [] })),
+            r#"update "service_accounts""#,
+            true,
+        ),
+        (
+            "service_accounts.update, leaving access out",
+            app.put(route!(service_accounts::update, &robot)?)
+                .json(json!({ "name": "Robotic" })),
+            r#"update "service_accounts""#,
+            false,
+        ),
+    ] {
+        statements.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        request
+            .with_cookies_from(&browser)
+            .acting_as(&uwe)
+            .await
+            .assert_redirect();
+
+        let statements = std::mem::take(&mut *statements.lock().unwrap_or_else(PoisonError::into_inner));
+        let begin = app_transaction(&statements).map_or(statements.len(), |(begin, _)| begin);
+        let held = statements
+            .iter()
+            .position(|statement| statement.contains("pg_advisory_xact_lock"));
+        let held_in_transaction = statements[begin..]
+            .iter()
+            .position(|statement| statement.contains("pg_advisory_xact_lock"))
+            .map(|at| begin + at);
+        let written = statements.iter().position(|statement| statement.starts_with(row));
+        match (holds, held, held_in_transaction, written) {
+            (true, _, Some(held), Some(written)) => assert!(held < written, "{path}: {statements:#?}"),
+            (false, None, None, Some(_)) => {}
+            _ => panic!("{path}: {statements:#?}"),
+        }
+    }
+    assert!(carl.roles().await?.is_empty());
+    assert!(robot.roles().await?.is_empty());
+    assert_eq!(User::find_or_fail(carl.id).await?.name, "Carlo");
+    assert_eq!(ServiceAccount::find_or_fail(robot.id).await?.name, "Robotic");
+
+    Ok(())
+}
+
 // Access beyond one's own is refused before the confirmation is asked for: even unconfirmed, the answer is about the
 // access.
 #[laravel::test]

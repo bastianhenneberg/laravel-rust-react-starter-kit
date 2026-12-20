@@ -308,17 +308,15 @@ pub async fn update(
     }
     ensure_email_free_for(me, &email, Some(user.id)).await?;
     let (roles, permissions) = chosen_access(changes.roles, changes.permissions).await?;
-    let roles_given = roles.as_deref().unwrap_or_default();
-    let permissions_given = permissions.as_deref().unwrap_or_default();
     // As in `create`: refused before saving, and checked once more in the transaction that holds the roles' rows.
-    ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
+    ensure_may_grant_sent(me, user, roles.as_deref(), permissions.as_deref()).await?;
     if changes_access(user, roles.as_deref(), permissions.as_deref()).await? {
         through.confirm_access_change()?;
     }
     let kept = laravel::resolve::<KeptForSelf>().await?;
 
     Box::pin(db::transaction(async |_| {
-        ensure_may_grant_to(me, user, roles_given, permissions_given).await?;
+        ensure_may_grant_sent(me, user, roles.as_deref(), permissions.as_deref()).await?;
 
         let held = if is_same_holder(me, user) {
             kept.held_by(me).await?
@@ -605,6 +603,22 @@ pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<R
 }
 
 /// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
+/// Refuses roles and permissions `me` may not grant to `holder`, when a change sends any: a change that leaves both out
+/// grants nothing, so it doesn't hold the holder either. Sent empty, they still hold it, so that every change of access
+/// takes the holder before its row.
+pub(crate) async fn ensure_may_grant_sent(
+    me: &impl HasPermissions,
+    holder: &impl HasPermissions,
+    roles: Option<&[Role]>,
+    permissions: Option<&[Permission]>,
+) -> laravel::Result<()> {
+    if roles.is_none() && permissions.is_none() {
+        return Ok(());
+    }
+
+    ensure_may_grant_to(me, holder, roles.unwrap_or_default(), permissions.unwrap_or_default()).await
+}
+
 pub(crate) async fn changes_access(
     holder: &impl HasPermissions,
     roles: Option<&[Role]>,
