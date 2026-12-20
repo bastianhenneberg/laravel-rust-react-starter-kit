@@ -80,7 +80,10 @@ as_app list >/dev/null
 
 echo "== database as it was before $revision"
 install -d -m 700 "$dumps"
-runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-$revision.dump"
+# Startup options go before what the app set for its database (ALTER DATABASE … SET): with role, pg_dump would read as
+# the app, and a table with FORCE ROW LEVEL SECURITY would stop it.
+PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
+    -c transaction_timeout=0' runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-$revision.dump"
 ls -1t "$dumps"/before-*.dump | tail -n +4 | xargs -r rm -f --
 
 echo "== migrating"

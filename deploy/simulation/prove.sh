@@ -522,6 +522,76 @@ check_tenant_cannot_stop_restores() {
     echo "   every tenant again"
 }
 
+# A database's owner, the app or a tenant, may set role for it and force row level security on a table of its own:
+# pg_dump as postgres would then read as that owner and stop at the table. The nightly backup and a deploy dump all
+# the same. A tenant's dump that fails all the same, here beta's database closed by hand, doesn't stop the others'
+# backup, which then fails at the end with beta's name.
+check_dumps_hold_against_owner_settings() {
+    local database snapshots listed name revision
+    for database in "$tenants" "${tenants}_acme"; do
+        vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 "$database" <<SQL
+SET ROLE $database;
+CREATE TABLE dump_probe (x int);
+INSERT INTO dump_probe VALUES (1);
+ALTER TABLE dump_probe ENABLE ROW LEVEL SECURITY;
+ALTER TABLE dump_probe FORCE ROW LEVEL SECURITY;
+CREATE POLICY hidden ON dump_probe USING (false);
+ALTER DATABASE $database SET role = $database;
+SQL
+    done
+    in_database postgres "ALTER DATABASE ${tenants}_beta WITH ALLOW_CONNECTIONS false" > /dev/null
+    snapshots=$(restic_snapshots)
+    if vps "/usr/local/sbin/$tenants-backup" > "$SIM_WORK/backup-owner-settings.txt" 2>&1; then
+        fail "the backup didn't fail when beta's dump did"
+    fi
+    grep -qx "Not in this backup, as their dumps failed: ${tenants}_beta" "$SIM_WORK/backup-owner-settings.txt" ||
+        fail "$(cat "$SIM_WORK/backup-owner-settings.txt")"
+    [[ -n $(comm -13 <(echo "$snapshots") <(restic_snapshots)) ]] || fail "the backup put nothing into the repository"
+    listed=$(vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
+        restic ls --recursive latest /var/backups/$tenants")
+    for name in "$tenants" "tenants/${tenants}_acme" "tenants/${tenants}_gamma" "tenants/${tenants}_delta"; do
+        grep -q "/$name.dump$" <<< "$listed" || fail "the backup has no $name.dump"
+    done
+    if grep -q "/${tenants}_beta.dump$" <<< "$listed"; then fail "the backup has a dump of beta, whose dump failed"; fi
+    for name in "$tenants" "tenants/${tenants}_acme"; do
+        [[ $(vps sh -c "pg_restore -f - /var/backups/$tenants/$name.dump" | grep -A1 '^COPY public.dump_probe' |
+            tail -1) == 1 ]] || fail "$name.dump lacks the row its owner hid"
+    done
+    # A restore from that snapshot says that it holds nothing of beta's, and keeps beta's database as it is; a deploy
+    # after it migrates every tenant, beta too.
+    in_database postgres "ALTER DATABASE ${tenants}_beta WITH ALLOW_CONNECTIONS true" > /dev/null
+    in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta after the snapshot')" > /dev/null
+    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-without-beta.txt" 2>&1 ||
+        fail "the restore of the snapshot without beta: $(tail -5 "$SIM_WORK/restore-without-beta.txt")"
+    grep -qx "   Tenants whose dump failed at the backup, so not in the snapshot, kept as they are: ${tenants}_beta" \
+        "$SIM_WORK/restore-without-beta.txt" || fail "$(cat "$SIM_WORK/restore-without-beta.txt")"
+    [[ $(in_database "${tenants}_beta" "WITH kept AS (DELETE FROM deploy_probes WHERE note = 'beta after the snapshot'
+        RETURNING 1) SELECT count(*) FROM kept") == 1 ]] ||
+        fail "the restore changed beta's database, which the snapshot lacks"
+    as_deployer "$tenants" rollback > /dev/null
+    deploy tenancy2 "$tenants" > "$SIM_WORK/deploy-owner-settings.txt" 2>&1 ||
+        fail "the deploy, with role set for $tenants's database: $(tail -5 "$SIM_WORK/deploy-owner-settings.txt")"
+    name=$(release tenancy2)
+    revision=${name#"$tenants"-}
+    revision=${revision%.tar.zst}
+    [[ $(current "$tenants") == "$revision" ]] || fail "$(release tenancy2) is not live after the deploy"
+    [[ $(vps sh -c "pg_restore -f - /var/backups/$tenants/before-$revision.dump" | grep -A1 '^COPY public.dump_probe' |
+        tail -1) == 1 ]] || fail "the deploy's dump lacks the row the app hid"
+    for database in "$tenants" "${tenants}_acme"; do
+        in_database postgres "ALTER DATABASE $database RESET role" > /dev/null
+        in_database "$database" "DROP TABLE dump_probe" > /dev/null
+    done
+    vps systemctl start "$tenants-backup.service" || fail "the backup after beta's database is open again"
+    echo "   $tenants and acme setting role for their databases, with a table that forces row level security: the"
+    echo "   backup and a deploy dump their rows all the same; beta's dump failing, the backup takes the others into"
+    echo "   the repository and fails with beta's name, and a restore of that snapshot names beta and keeps it as it is"
+}
+# The snapshots in the repository of the app with tenants, one id a line; the nightly forget thins out a day's.
+restic_snapshots() {
+    vps sh -c ". /etc/$tenants/backup.env; export RESTIC_REPOSITORY RESTIC_PASSWORD_FILE
+        restic snapshots --json" | grep -o '"short_id":"[^"]*"' | sort
+}
+
 # The nightly backup takes every tenant's database, also one made after the setup, without a change to anything; a
 # restore brings them all back from that one snapshot, with the app's own: a changed one, and a dropped one with its
 # role, as on a new server. A tenant made after the snapshot keeps its database.
@@ -1239,6 +1309,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "7. backups of every tenant's database, and a restore of all of them from one snapshot:"
     check_tenants_backed_up_and_restored
     check_tenant_cannot_stop_restores
+    check_dumps_hold_against_owner_settings
 
     check_memory_limits "$tenants-web" "$tenants-queue" "$tenants-schedule" "$tenants-tenants-work" \
         "$tenants-tenants-schedule" "$tenants-tenants-provision"

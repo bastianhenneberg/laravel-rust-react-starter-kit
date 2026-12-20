@@ -19,11 +19,19 @@ set +a
 
 dumps=/var/backups/$app
 install -d -m 700 "$dumps"
+# The owner of a database, the app or a tenant, may set role, default_transaction_read_only or a timeout for it, and
+# such a setting holds for postgres's session there too: with role, pg_dump would read as that owner, and a table with
+# FORCE ROW LEVEL SECURITY would stop it. Startup options go before what the database sets.
+dump() {
+    PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
+        -c transaction_timeout=0' runuser -u postgres -- pg_dump --format=custom "$1"
+}
 
 echo "== database"
-runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/$user.dump.new"
+dump "$user" > "$dumps/$user.dump.new"
 mv "$dumps/$user.dump.new" "$dumps/$user.dump"
 backed_up=("$dumps/$user.dump")
+failed=()
 
 if [[ ${APP_TENANCY:-0} == 1 ]]; then
     # After the app's own database: a tenant made in between has a database no row of the dump names, which a restore
@@ -34,10 +42,16 @@ if [[ ${APP_TENANCY:-0} == 1 ]]; then
     in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" postgres; }
     trap 'rm -f -- "$tenants/roles.sql" "$tenants.new/roles.sql"' EXIT
     # Each dump is consistent in itself; they are taken one after another, not at one moment across all databases.
+    # A tenant whose dump fails doesn't take the others with it: they go into the repository, and the backup fails at
+    # the end with its name, as the snapshot has no dump of it.
     count=0
     while IFS= read -r database; do
-        runuser -u postgres -- pg_dump --format=custom "$database" > "$tenants.new/$database.dump"
-        count=$((count + 1))
+        if dump "$database" > "$tenants.new/$database.dump"; then
+            count=$((count + 1))
+        else
+            rm -f -- "$tenants.new/$database.dump"
+            failed+=("$database")
+        fi
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
     # The tenants' roles with their password verifiers, for a server that has none of them yet, read after the
     # databases, so that each dumped database's role is there. Only root may read the file, and it goes once it is in
@@ -65,3 +79,7 @@ else
     restic check --quiet --read-data-subset=1%
 fi
 restic snapshots --latest 1 --compact
+if [[ ${#failed[@]} -gt 0 ]]; then
+    echo "Not in this backup, as their dumps failed: ${failed[*]}" >&2
+    exit 1
+fi

@@ -190,7 +190,10 @@ busy tenants that is about PostgreSQL's default `max_connections` of 100. Raise 
 
 Backups: the nightly backup takes the app's database and then every tenant's database there is now, without a change
 to its settings, in the same restic run. Each dump is consistent in itself; they are taken one after another, not at
-one moment across all databases. A tenant's data lies only in its own database, so that is enough. The tenants' roles
+one moment across all databases. A tenant's data lies only in its own database, so that is enough. What a tenant set
+for its database, such as `role` or `default_transaction_read_only`, doesn't hold for the dump. Should one tenant's
+dump fail all the same, the others still go into the repository, and the backup fails at the end with that tenant's
+name (`journalctl -u tenants-backup`); its database is then not in that night's snapshot. The tenants' roles
 go along with their password verifiers, read after the databases, so that a new server gets them back: written for
 root alone, only into the encrypted repository, and deleted right after, also when the backup fails. The backup also
 holds the app's `.env` with its `APP_KEY`, as for every app; `provision.env` it leaves out, and `add-app.sh --tenancy`

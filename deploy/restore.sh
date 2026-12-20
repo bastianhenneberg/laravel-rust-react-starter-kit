@@ -97,9 +97,9 @@ scram_verifier() {
             sha256(hmac_sha256("Client Key", $salted)), hmac_sha256("Server Key", $salted);
     ' <<< "$1"
 }
-# Startup options go before what a database's owner set for it with ALTER DATABASE … SET: a tenant may set role, which
-# would make postgres's session the tenant's, default_transaction_read_only or a timeout for its database.
-over_tenant_settings='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
+# Startup options go before what a database's owner, the app or a tenant, set for it with ALTER DATABASE … SET: role,
+# which would make postgres's session the owner's, default_transaction_read_only or a timeout.
+over_owner_settings='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
     -c transaction_timeout=0'
 # The role goes, and what the tenant's code made or was given as it goes to the tenant. That is in the databases of
 # the tenant it is a member of, the only ones it could reach, also if the tenant took its own CONNECT away; the role
@@ -117,7 +117,7 @@ drop_restorer() {
     in_postgres "ALTER ROLE \"$restorer\" NOLOGIN" >/dev/null
     in_postgres "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE usename = '$restorer'" >/dev/null
     while IFS='|' read -r database tenant; do
-        PGOPTIONS=$over_tenant_settings runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 \
+        PGOPTIONS=$over_owner_settings runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 \
             -c "REASSIGN OWNED BY \"$restorer\" TO \"$tenant\"" -c "DROP OWNED BY \"$restorer\"" "$database" >/dev/null
     done < <(in_postgres "SELECT datname, pg_get_userbyid(datdba) FROM pg_database
         WHERE pg_has_role('$restorer', datdba, 'MEMBER')")
@@ -151,12 +151,14 @@ trap 'drop_restorer || echo "The role $restorer is left; the next restore drops 
 
 echo "== keeping what is there now"
 install -d -m 700 "$dumps"
-runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-restore-$now.dump"
+PGOPTIONS=$over_owner_settings runuser -u postgres -- pg_dump --format=custom "$user" \
+    > "$dumps/before-restore-$now.dump"
 if [[ -n ${restored_tenants:-} ]]; then
     install -d -m 700 "$dumps/before-restore-$now"
     while IFS= read -r database; do
         as_made "$database"
-        runuser -u postgres -- pg_dump --format=custom "$database" > "$dumps/before-restore-$now/$database.dump"
+        PGOPTIONS=$over_owner_settings runuser -u postgres -- pg_dump --format=custom "$database" \
+            > "$dumps/before-restore-$now/$database.dump"
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
 fi
 
@@ -205,6 +207,13 @@ if [[ -n ${restored_tenants:-} ]]; then
         grep -qxF "$database" <<< "$named" || unnamed+=("$database")
     done < <(in_postgres "SELECT datname FROM pg_database WHERE datname LIKE '${user}\_%' ORDER BY datname")
     [[ ${#unnamed[@]} == 0 ]] || echo "   Databases no tenant of the restored app names, kept: ${unnamed[*]}"
+    # A tenant whose dump failed at the backup is named, but has no dump in the snapshot: its database stays as it is.
+    undumped=()
+    while IFS= read -r database; do
+        [[ -z $database || -e $restored_tenants/$database.dump ]] || undumped+=("$database")
+    done <<< "$named"
+    [[ ${#undumped[@]} == 0 ]] ||
+        echo "   Tenants whose dump failed at the backup, so not in the snapshot, kept as they are: ${undumped[*]}"
 fi
 
 if [[ -n $restored_shared ]]; then
