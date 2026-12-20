@@ -1,5 +1,5 @@
 import { choose } from '@/lib/choose';
-import { fill, isMessage, lookUp } from '@/lib/i18n';
+import { fill, isMessage, lookUp, translate } from '@/lib/i18n';
 import { describe, expect, it } from 'vite-plus/test';
 
 const translations = {
@@ -38,5 +38,13 @@ describe('plural messages', () => {
     it('takes no group of groups for a message', () => {
         expect(isMessage(lookUp(translations, 'app.nested'))).toBe(false);
         expect(plural('app.missing', 'en', 3)).toBe('app.missing');
+    });
+});
+
+describe("the packages' toasts", () => {
+    it('take only their own texts, nothing an object inherits', () => {
+        expect(translate({}, 'en', 'toString')).toBe('toString');
+        expect(translate({}, 'constructor', 'permissions.roles.saved')).toBe('Role saved.');
+        expect(translate({}, 'de', 'permissions.roles.saved')).toBe('Rolle gespeichert.');
     });
 });

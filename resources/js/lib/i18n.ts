@@ -93,15 +93,20 @@ function find(translations: Translations, locale: string, key: string) {
     // translations override it under the same key.
     const language = locale.split('-')[0];
     const packaged: Record<string, string> = {
-        ...(permissions[language] ?? permissions.en),
-        ...(mcp[language] ?? mcp.en),
-        ...(monitor[language] ?? monitor.en),
-        ...(authentication[language] ?? authentication.en),
-        ...(oauth[language] ?? oauth.en),
-        ...(tenants[language] ?? tenants.en),
+        ...inLanguage(permissions, language),
+        ...inLanguage(mcp, language),
+        ...inLanguage(monitor, language),
+        ...inLanguage(authentication, language),
+        ...inLanguage(oauth, language),
+        ...inLanguage(tenants, language),
     };
 
-    return packaged[key];
+    return Object.hasOwn(packaged, key) ? packaged[key] : undefined;
+}
+
+/** A package's toasts in `language`, or in English when it has none: only its own, never what an object inherits. */
+function inLanguage<Texts>(toasts: Record<string, Texts>, language: string) {
+    return Object.hasOwn(toasts, language) ? toasts[language] : toasts.en;
 }
 
 export function fill(text: string, replace: Replace) {
