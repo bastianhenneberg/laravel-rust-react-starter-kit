@@ -167,9 +167,12 @@ async fn only_the_super_admin_chooses_the_theme(app: Application) -> laravel::Re
         .equals("choices", json!(["standard", "blue", "warm"]))
         .equals("action", route!(theme::update)?);
 
+    // Sent as the page's form sends it: the page it lands on keeps its frame, theme included.
     app.put(route!(theme::update)?)
         .acting_as(&super_admin)
         .json(json!({ "theme": "warm" }))
+        .header("X-Inertia", "true")
+        .header("accept", "text/html, application/xhtml+xml")
         .follow_redirects()
         .await
         .assert_inertia()
