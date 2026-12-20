@@ -340,38 +340,46 @@ impl AuthenticationUpdate {
     // a stolen token must not lower the protection of every account.
     async fn run(_: &Actor, input: Value) -> laravel::Result<Value> {
         let changed: ChangedMethods = arguments(input).await?;
-        let mut methods = Methods::current().await?;
-        if let Some(open) = changed.registration {
+        // Onto the settings as stored once held: another save meanwhile keeps what it changed.
+        let settings = Methods::update_without_sudo(|held| changed.applied_to(held)).await?;
+
+        Ok(json!({ "message": trans("auth.settings.saved"), "settings": settings }))
+    }
+}
+
+impl ChangedMethods {
+    /// `methods` with what the call sends, and the rest as they are.
+    fn applied_to(self, mut methods: Methods) -> Methods {
+        if let Some(open) = self.registration {
             methods = methods.with_registration(open);
         }
-        if let Some(on) = changed.email_verification {
+        if let Some(on) = self.email_verification {
             methods = methods.with_email_verification(on);
         }
-        if let Some(on) = changed.password_reset {
+        if let Some(on) = self.password_reset {
             methods = methods.with_password_reset(on);
         }
-        if let Some(two_factor) = changed.two_factor {
+        if let Some(two_factor) = self.two_factor {
             methods = methods.with_two_factor(two_factor);
         }
-        if let Some(needed) = changed.managers_need_second_factor {
+        if let Some(needed) = self.managers_need_second_factor {
             methods = methods.with_managers_need_second_factor(needed);
         }
-        if let Some(magic_link) = changed.magic_link {
+        if let Some(magic_link) = self.magic_link {
             methods = methods.with_magic_link(magic_link);
         }
-        if let Some(lifetime) = changed.magic_link_minutes.and_then(LinkLifetime::minutes) {
+        if let Some(lifetime) = self.magic_link_minutes.and_then(LinkLifetime::minutes) {
             methods = methods.with_magic_link_minutes(lifetime);
         }
-        if let Some(on) = changed.new_device_mail {
+        if let Some(on) = self.new_device_mail {
             methods = methods.with_new_device_mail(on);
         }
         #[cfg(feature = "passkeys")]
-        if let Some(on) = changed.passkeys {
+        if let Some(on) = self.passkeys {
             methods = methods.with_passkeys(on);
         }
-        methods.save_without_sudo().await?;
 
-        Ok(json!({ "message": trans("auth.settings.saved"), "settings": methods }))
+        methods
     }
 }
 
