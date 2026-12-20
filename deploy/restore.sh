@@ -79,11 +79,16 @@ scram_verifier() {
             sha256(hmac_sha256("Client Key", $salted)), hmac_sha256("Server Key", $salted);
     ' <<< "$1"
 }
-# What the tenant's code made or was given as the restoring role goes to the tenant; the role goes, from every tenant's
-# database it could have reached, also one an earlier run was killed in. A role of that name this script didn't make
-# it leaves alone and stops.
+# Startup options go before what a database's owner set for it with ALTER DATABASE … SET: a tenant may set role, which
+# would make postgres's session the tenant's, default_transaction_read_only or a timeout for its database.
+over_tenant_settings='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
+    -c transaction_timeout=0'
+# The role goes, and what the tenant's code made or was given as it goes to the tenant. That is in the databases of
+# the tenant it is a member of, the only ones it could reach, also if the tenant took its own CONNECT away; the role
+# can't make a database or be given another tenant. A session of it that a killed run left still runs the tenant's
+# code: it ends first. A role of that name this script didn't make it leaves alone and stops.
 drop_restorer() {
-    local mark database owner
+    local mark database tenant
     mark=$(in_postgres "SELECT coalesce(shobj_description(oid, 'pg_authid'), '-') FROM pg_roles
         WHERE rolname = '$restorer'")
     [[ -n $mark ]] || return 0
@@ -91,11 +96,13 @@ drop_restorer() {
         echo "The role $restorer is there, not made by $app-restore; it is left as it is." >&2
         return 1
     fi
-    while IFS='|' read -r database owner; do
-        runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 -c "REASSIGN OWNED BY \"$restorer\" TO \"$owner\"" \
-            -c "DROP OWNED BY \"$restorer\"" "$database" >/dev/null
+    in_postgres "ALTER ROLE \"$restorer\" NOLOGIN" >/dev/null
+    in_postgres "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity WHERE usename = '$restorer'" >/dev/null
+    while IFS='|' read -r database tenant; do
+        PGOPTIONS=$over_tenant_settings runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 \
+            -c "REASSIGN OWNED BY \"$restorer\" TO \"$tenant\"" -c "DROP OWNED BY \"$restorer\"" "$database" >/dev/null
     done < <(in_postgres "SELECT datname, pg_get_userbyid(datdba) FROM pg_database
-        WHERE datname LIKE '${user}\_%' AND has_database_privilege('$restorer', oid, 'CONNECT')")
+        WHERE pg_has_role('$restorer', datdba, 'MEMBER')")
     in_postgres "DROP ROLE \"$restorer\"" >/dev/null
 }
 
@@ -120,7 +127,9 @@ fi
 echo "== stopping the app"
 systemctl stop "${services[@]}"
 # Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
-trap 'drop_restorer; systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
+# Under set -e a step of the trap that fails would end it there, so the role's is caught.
+trap 'drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
+    systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
 
 echo "== keeping what is there now"
 install -d -m 700 "$dumps"

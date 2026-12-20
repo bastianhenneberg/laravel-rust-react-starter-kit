@@ -452,6 +452,69 @@ check_restore_runs_no_code_as_postgres() {
     echo "   the app's view tenants ran not as postgres either; acme's rows are back, the restore's own role is gone"
 }
 
+# What a tenant may do to its own database, as its owner, from code that runs as its dump loads, for
+# check_tenant_cannot_stop_restores: then reset the role to the restore's own and make a table as it, which the
+# restore has to hand to the tenant before it can drop the role. Planted from a session that says so.
+plant_restore_stopper() {
+    local slug=$1 attack=$2
+    vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 "${tenants}_$slug" <<SQL
+SET restore_probe.planting = on;
+SET ROLE ${tenants}_$slug;
+CREATE FUNCTION public.restore_stop_check() RETURNS boolean LANGUAGE plpgsql AS \$f\$
+BEGIN
+    IF current_setting('restore_probe.planting', true) IS DISTINCT FROM 'on' THEN
+        $attack
+        RESET ROLE;
+        CREATE TABLE public.restore_stop_owned (x int);
+    END IF;
+    RETURN true;
+END \$f\$;
+CREATE TABLE restore_stop (v int CHECK (public.restore_stop_check()));
+INSERT INTO restore_stop VALUES (1);
+SQL
+}
+
+# Opens a tenant's database the way the tenant made it, as its owner, for the checks of this script.
+reopen_tenant_database() {
+    vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 \
+        -c "ALTER DATABASE ${tenants}_$1 WITH CONNECTION LIMIT -1 IS_TEMPLATE false" \
+        -c "ALTER DATABASE ${tenants}_$1 RESET ALL" -c "GRANT CONNECT ON DATABASE ${tenants}_$1 TO ${tenants}_$1"
+}
+
+# A tenant owns its database. As its dump loads, its code can take its own CONNECT away or set
+# default_transaction_read_only or role for it, each of which would stop postgres from handing on what the code made as
+# the restore's role: then the role stays, and the app with it, stopped. It can also limit its database to no
+# connections, which the next restore's role then can't sign in to. The restore brings every tenant back all the same,
+# starts the app again and drops its role.
+check_tenant_cannot_stop_restores() {
+    local slug databases
+    plant_restore_stopper acme "ALTER DATABASE ${tenants}_acme WITH CONNECTION LIMIT 0 IS_TEMPLATE true;
+        REVOKE CONNECT ON DATABASE ${tenants}_acme FROM ${tenants}_acme;"
+    plant_restore_stopper beta "ALTER DATABASE ${tenants}_beta SET default_transaction_read_only = on;"
+    plant_restore_stopper gamma "ALTER DATABASE ${tenants}_gamma SET role = ${tenants}_gamma;"
+    vps systemctl start "$tenants-backup.service"
+    databases=$(in_database postgres "SELECT count(*) FROM pg_database WHERE datname LIKE '${tenants}\_%'")
+    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-stoppers.txt" 2>&1 ||
+        fail "a tenant's code stopped the restore: $(tail -5 "$SIM_WORK/restore-stoppers.txt")"
+    grep -qx "   $databases restored" "$SIM_WORK/restore-stoppers.txt" || fail "$(cat "$SIM_WORK/restore-stoppers.txt")"
+    vps systemctl is-active -q "$tenants-web.service" "$tenants-tenants-work.service" ||
+        fail "the app is not running after the restore"
+    [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = '${tenants}__restore'") ]] ||
+        fail "the role the restore signed in with is still there"
+    [[ $(in_database postgres "SELECT datconnlimit FROM pg_database WHERE datname = '${tenants}_acme'") == 0 ]] ||
+        fail "acme's code, as its dump loaded, didn't limit its database to no connections"
+    for slug in acme beta gamma; do
+        reopen_tenant_database "$slug"
+        [[ $(in_database "${tenants}_$slug" "SELECT tableowner FROM pg_tables WHERE tablename = 'restore_stop_owned'") \
+            == "${tenants}_$slug" ]] || fail "what $slug's code made as the restore's role is not $slug's"
+        in_database "${tenants}_$slug" "DROP TABLE restore_stop, restore_stop_owned; DROP FUNCTION restore_stop_check" \
+            > /dev/null
+    done
+    echo "   acme limiting its database to no connections and taking its own CONNECT away, beta making it read-only,"
+    echo "   gamma setting role for it, as their dumps loaded: every tenant restored, the app runs, the restore's role"
+    echo "   is gone, and what their code made as it is each tenant's"
+}
+
 # The nightly backup takes every tenant's database, also one made after the setup, without a change to anything; a
 # restore brings them all back from that one snapshot, with the app's own: a changed one, and a dropped one with its
 # role, as on a new server. A tenant made after the snapshot keeps its database.
@@ -1168,6 +1231,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "the deploy of $(release tenancy2) migrated $tenants and the databases of acme and beta"
     echo "7. backups of every tenant's database, and a restore of all of them from one snapshot:"
     check_tenants_backed_up_and_restored
+    check_tenant_cannot_stop_restores
 
     check_memory_limits "$tenants-web" "$tenants-queue" "$tenants-schedule" "$tenants-tenants-work" \
         "$tenants-tenants-schedule" "$tenants-tenants-provision"
