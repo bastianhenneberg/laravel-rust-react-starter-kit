@@ -47,8 +47,9 @@ async fn drop_database(name: &str) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Holds the stored settings until `count` statements on this database wait for a lock, checking every 20
-/// milliseconds for five seconds at most.
+/// Holds the stored settings until `count` statements on this database wait for a lock, checking every 20 milliseconds,
+/// and fails when they don't within five seconds. Each check clears the activity snapshot, which a transaction would
+/// otherwise keep from its first look.
 async fn hold_settings_until_waited_for(count: i64) -> laravel::Result<()> {
     db::transaction(async |_| {
         db::table("features")
@@ -58,18 +59,21 @@ async fn hold_settings_until_waited_for(count: i64) -> laravel::Result<()> {
             .get::<(String,)>()
             .await?;
         for _ in 0..250 {
+            db::query!("SELECT pg_stat_clear_snapshot()").statement().await?;
             let waiting = db::query!(
                 "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
             )
             .scalar::<i64>()
             .await?;
             if waiting == Some(count) {
-                break;
+                return Ok(());
             }
             laravel::task::sleep(20.milliseconds()).await;
         }
 
-        Ok(())
+        Err(laravel::Error::msg(format!(
+            "{count} statements didn't come to wait for the settings within five seconds"
+        )))
     })
     .await
 }
