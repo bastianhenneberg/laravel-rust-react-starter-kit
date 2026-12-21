@@ -30,6 +30,9 @@ use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
 use app::testing::{SESSION_READ, SESSION_WRITE, assert_budgets, assert_json_budgets, count_queries};
 #[cfg(feature = "mcp")]
 use app::testing::{assert_mcp_budgets, mcp_token};
+use laravel::db;
+#[cfg(feature = "monitor")]
+use laravel::db::values;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role};
@@ -57,6 +60,67 @@ async fn administrator() -> laravel::Result<User> {
         .with_second_factor()
         .create()
         .await
+}
+
+/// Data of every kind the pages list, made once before a budget is counted and once more before it is counted again:
+/// people, one with two roles, one with one, a super admin and one with none, each with an entry of their own in the
+/// security log and the audit log, a note and, with MCP, a token, and a service account with a role and a token. A
+/// query per row, per role or per holder would show as a change of the budget the second time.
+async fn more_of_everything(round: &str) -> laravel::Result<()> {
+    let auditors = create!(Role {
+        name: format!("Prüfung {round}")
+    })
+    .await?;
+    auditors.sync_permissions(&[VIEW_AUDIT]).await?;
+    let managers = create!(Role {
+        name: format!("Verwaltung {round}")
+    })
+    .await?;
+    managers.sync_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?;
+    let people = [
+        User::factory().create().await?,
+        User::factory().create().await?,
+        User::factory().super_admin().create().await?,
+        User::factory().create().await?,
+    ];
+    people[0].assign_role(&auditors).await?;
+    people[0].assign_role(&managers).await?;
+    people[1].assign_role(&managers).await?;
+    for person in &people {
+        db::query!(
+            "INSERT INTO authentication_events (user_id, kind, ip, created_at)
+                VALUES ({person.id}, 'signed_in', '203.0.113.9', now())"
+        )
+        .update()
+        .await?;
+        db::query!(
+            "INSERT INTO audit_entries (occurred_at, action, subject_type, subject_id, subject_label, actor_type,
+                actor_id, actor_label, changes)
+                VALUES (now(), 'updated', 'user', {person.id}, {person.name}, 'user', {person.id}, {person.name}, '[]')"
+        )
+        .update()
+        .await?;
+        #[cfg(feature = "notes")]
+        create!(Note {
+            title: "Notiz",
+            created_by: Some(person.id),
+        })
+        .await?;
+        #[cfg(feature = "mcp")]
+        {
+            person.give_permission(&USE_MCP).await?;
+            mcp_token(person, &[Area::Profile], false).await?;
+        }
+    }
+    #[cfg(feature = "mcp")]
+    {
+        let robot = create!(ServiceAccount::factory() { name: format!("Abgleich {round}") }).await?;
+        robot.assign_role(&managers).await?;
+        robot.give_permission(&USE_MCP).await?;
+        mcp_token(&robot, &[Area::Users], false).await?
+    };
+
+    Ok(())
 }
 
 #[laravel::test(app = app::testing::working)]
@@ -95,17 +159,17 @@ async fn note_keepers(app: Application) -> laravel::Result<()> {
     }
     let note = Note::factory().create().await?;
 
-    assert_budgets(
-        &app,
-        Some(&user),
-        &[
-            // The third counts the notes, the fourth reads a page of them, the fifth all their authors at once.
-            ("/notes", 5),
-            ("/notes/create", 2),
-            (&format!("/notes/{}/edit", note.id), 3),
-        ],
-    )
-    .await;
+    Box::pin(more_of_everything("a")).await?;
+    let budgets = [
+        // The third counts the notes, the fourth reads a page of them, the fifth all their authors at once.
+        ("/notes", 5),
+        ("/notes/create", 2),
+        (&format!("/notes/{}/edit", note.id), 3),
+    ];
+
+    assert_budgets(&app, Some(&user), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    assert_budgets(&app, Some(&user), &budgets).await;
 
     Ok(())
 }
@@ -126,25 +190,25 @@ async fn administrators(app: Application) -> laravel::Result<()> {
         mcp_token(&bob, &[Area::Profile], false).await?;
     }
 
-    assert_budgets(
-        &app,
-        Some(&admin),
-        &[
-            // An empty list of notes has no authors to read.
-            #[cfg(feature = "notes")]
-            ("/notes", 4),
-            ("/profile", PROFILE_OF_ADMINISTRATOR),
-            ("/administration/users", 8),
-            ("/administration/users/create", 5),
-            // With MCP, one query reads the clients of all of Bob's tokens at once.
-            (&format!("/administration/users/{}/edit", bob.id), USERS_EDIT),
-            ("/administration/roles", 5),
-            ("/administration/roles/create", 3),
-            // The sixth asks whether people hold the role, so the page asks for the password only then.
-            (&format!("/administration/roles/{}/edit", sales.id), 6),
-        ],
-    )
-    .await;
+    Box::pin(more_of_everything("a")).await?;
+    let budgets = [
+        // The notes counted, a page of them and all their authors at once, as for whoever keeps notes.
+        #[cfg(feature = "notes")]
+        ("/notes", 6),
+        ("/profile", PROFILE_OF_ADMINISTRATOR),
+        ("/administration/users", 8),
+        ("/administration/users/create", 5),
+        // With MCP, one query reads the clients of all of Bob's tokens at once.
+        (&format!("/administration/users/{}/edit", bob.id), USERS_EDIT),
+        ("/administration/roles", 5),
+        ("/administration/roles/create", 3),
+        // The sixth asks whether people hold the role, so the page asks for the password only then.
+        (&format!("/administration/roles/{}/edit", sales.id), 6),
+    ];
+
+    assert_budgets(&app, Some(&admin), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    assert_budgets(&app, Some(&admin), &budgets).await;
 
     Ok(())
 }
@@ -162,27 +226,29 @@ async fn administrators_of_mcp(app: Application) -> laravel::Result<()> {
     // So the log names who made a change in the browser, which asks whom to hide.
     laravel_rust_mcp_access::record_from_browser(&admin, &robot, "service_account_tokens_create", json!({})).await?;
 
-    assert_budgets(
-        &app,
-        Some(&admin),
-        &[
-            ("/administration/service-accounts", 8),
-            // Whether the visitor's own second factor is on, as issuing tokens needs it, comes with the confirmation's
-            // query; with OAuth, the twelfth reads the account's clients.
-            (
-                &format!("/administration/service-accounts/{}/edit", robot.id),
-                if cfg!(feature = "oauth") { 12 } else { 11 },
-            ),
-            // The ninth reads the clients of the whole page.
-            ("/administration/mcp/tokens", 9),
-            ("/administration/mcp/actions", 8),
-            (
-                &format!("/administration/mcp/actions?holder=service_account:{}", robot.id),
-                9,
-            ),
-        ],
-    )
-    .await;
+    Box::pin(more_of_everything("a")).await?;
+    let budgets = [
+        ("/administration/service-accounts", 8),
+        // Whether the visitor's own second factor is on, as issuing tokens needs it, comes with the confirmation's
+        // query; with OAuth, the twelfth reads the account's clients.
+        (
+            &format!("/administration/service-accounts/{}/edit", robot.id),
+            if cfg!(feature = "oauth") { 12 } else { 11 },
+        ),
+        // The ninth reads the clients of the whole page.
+        // The ninth reads the clients of the whole page; the tokens' holders and what their roles grant come once for
+        // the people and once for the service accounts.
+        ("/administration/mcp/tokens", 11),
+        ("/administration/mcp/actions", 8),
+        (
+            &format!("/administration/mcp/actions?holder=service_account:{}", robot.id),
+            9,
+        ),
+    ];
+
+    assert_budgets(&app, Some(&admin), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    assert_budgets(&app, Some(&admin), &budgets).await;
 
     Ok(())
 }
@@ -218,24 +284,26 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
 }
 
 // A script that asks for JSON gets no frame, so it saves the read of the visitor's permissions for the navigation; the
-// devices and the security log read them for themselves.
+// devices and the security log read them for themselves, what roles grant with a query of its own, at one cost however
+// many roles grant them.
 #[laravel::test(app = app::testing::working)]
 async fn json_requests(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     app::testing::with_second_factor(&user).await?;
+    Box::pin(more_of_everything("a")).await?;
+    holding_roles(&user, "a").await?;
+    let budgets = [
+        ("/profile/security-log", 4),
+        ("/profile/devices", 4 + SESSION_READ),
+        ("/profile/two-factor", 3),
+        #[cfg(feature = "passkeys")]
+        ("/profile/passkeys", 2),
+    ];
 
-    assert_json_budgets(
-        &app,
-        Some(&user),
-        &[
-            ("/profile/security-log", 3),
-            ("/profile/devices", 3 + SESSION_READ),
-            ("/profile/two-factor", 3),
-            #[cfg(feature = "passkeys")]
-            ("/profile/passkeys", 2),
-        ],
-    )
-    .await;
+    assert_json_budgets(&app, Some(&user), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    holding_roles(&user, "b").await?;
+    assert_json_budgets(&app, Some(&user), &budgets).await;
 
     Ok(())
 }
@@ -252,16 +320,56 @@ async fn audit_and_security_log_readers(app: Application) -> laravel::Result<()>
         .remove(0);
 
     // The log asks for the super admins it hides from this administrator, as the user list does.
-    assert_budgets(
-        &app,
-        Some(&admin),
-        &[
-            ("/administration/audit", 5),
-            (&format!("/administration/audit/{}", entry.id), 5),
-            ("/administration/security-log", 5),
-        ],
-    )
-    .await;
+    Box::pin(more_of_everything("a")).await?;
+    let budgets = [
+        ("/administration/audit", 5),
+        (&format!("/administration/audit/{}", entry.id), 5),
+        // The entries are read only once the count found any.
+        ("/administration/security-log", 6),
+    ];
+
+    assert_budgets(&app, Some(&admin), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    assert_budgets(&app, Some(&admin), &budgets).await;
+
+    Ok(())
+}
+
+/// Gives `user` the roles [`more_of_everything`] made in `round`.
+async fn holding_roles(user: &User, round: &str) -> laravel::Result<()> {
+    for name in ["Prüfung", "Verwaltung"] {
+        let role = Role::query()
+            .filter(Role::name.eq(format!("{name} {round}")))
+            .first_or_fail()
+            .await?;
+        user.assign_role(&role).await?;
+    }
+
+    Ok(())
+}
+
+/// The monitor's second state: errors of requests and of jobs, open and resolved by two different people, whose names
+/// the pages show.
+#[cfg(feature = "monitor")]
+async fn more_issues() -> laravel::Result<()> {
+    let now = laravel::now().timestamp();
+    let resolvers = [User::factory().create().await?, User::factory().create().await?];
+    for (kind, resolver) in [
+        ("request", None),
+        ("request", Some(&resolvers[0])),
+        ("job", None),
+        ("job", Some(&resolvers[1])),
+    ] {
+        let fingerprint = laravel_rust_support::random_token(64)?;
+        db::table("monitor_issues")
+            .insert(values! {
+                kind: kind, fingerprint: fingerprint, exception_type: "std::io::Error",
+                code_location: "src/http/handlers/users.rs:84", message: "order ? not found", method: "GET",
+                origin: "/orders", occurrences: 3, first_seen_at: now, last_seen_at: now,
+                resolved_at: resolver.map(|_| now), resolved_by: resolver.map(|resolver| resolver.id),
+            })
+            .await?;
+    }
 
     Ok(())
 }
@@ -272,19 +380,20 @@ async fn monitor(app: Application) -> laravel::Result<()> {
     let root = User::factory().super_admin().create().await?;
     app::testing::with_second_factor(&root).await?;
     laravel_rust_monitor::activate().await?;
+    more_issues().await?;
 
-    assert_budgets(
-        &app,
-        Some(&root),
-        &[
-            ("/super-admin/monitor", 4),
-            ("/super-admin/monitor/issues", 3),
-            ("/super-admin/monitor/jobs", 4),
-            ("/super-admin/monitor/routes", 3),
-            ("/super-admin/monitor/queries", 3),
-        ],
-    )
-    .await;
+    let budgets = [
+        ("/super-admin/monitor", 4),
+        // The fourth reads the names of whoever resolved an error, all at once.
+        ("/super-admin/monitor/issues", 4),
+        ("/super-admin/monitor/jobs", 4),
+        ("/super-admin/monitor/routes", 3),
+        ("/super-admin/monitor/queries", 3),
+    ];
+
+    assert_budgets(&app, Some(&root), &budgets).await;
+    more_issues().await?;
+    assert_budgets(&app, Some(&root), &budgets).await;
 
     Ok(())
 }
@@ -296,25 +405,27 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
     #[cfg(feature = "notes")]
     app::testing::with_notes().await?;
 
-    assert_budgets(
-        &app,
-        Some(&root),
-        &[
-            #[cfg(feature = "notes")]
-            ("/notes", 3),
-            ("/profile", PROFILE_OF_SUPER_ADMIN),
-            ("/administration/users", 7),
-            #[cfg(feature = "mcp")]
-            ("/administration/mcp/tokens", 4),
-            ("/super-admin/modules", 2),
-            ("/super-admin/theme", 2),
-            ("/super-admin/authentication", 2),
-            ("/super-admin/mail", 2),
-            #[cfg(feature = "mcp")]
-            ("/super-admin/mcp/settings", 2),
-        ],
-    )
-    .await;
+    Box::pin(more_of_everything("a")).await?;
+    let budgets = [
+        // The notes counted, a page of them and all their authors at once.
+        #[cfg(feature = "notes")]
+        ("/notes", 5),
+        ("/profile", PROFILE_OF_SUPER_ADMIN),
+        ("/administration/users", 7),
+        #[cfg(feature = "mcp")]
+        // As for an administrator, though a super admin's own permissions aren't read.
+        ("/administration/mcp/tokens", 10),
+        ("/super-admin/modules", 2),
+        ("/super-admin/theme", 2),
+        ("/super-admin/authentication", 2),
+        ("/super-admin/mail", 2),
+        #[cfg(feature = "mcp")]
+        ("/super-admin/mcp/settings", 2),
+    ];
+
+    assert_budgets(&app, Some(&root), &budgets).await;
+    Box::pin(more_of_everything("b")).await?;
+    assert_budgets(&app, Some(&root), &budgets).await;
 
     Ok(())
 }
@@ -335,6 +446,7 @@ async fn mcp_calls(app: Application) -> laravel::Result<()> {
         false,
     )
     .await?;
+    Box::pin(more_of_everything("a")).await?;
     let budgets = [
         ("tools/list", json!({}), 6),
         ("tools/call", json!({ "name": "profile_get", "arguments": {} }), 6),
@@ -349,13 +461,17 @@ async fn mcp_calls(app: Application) -> laravel::Result<()> {
         (
             "tools/call",
             json!({ "name": "service_accounts_list", "arguments": {} }),
-            9,
+            10,
         ),
         // The tenth reads the clients of the whole page, as the page does.
-        ("tools/call", json!({ "name": "mcp_tokens_list", "arguments": {} }), 10),
+        ("tools/call", json!({ "name": "mcp_tokens_list", "arguments": {} }), 11),
         ("tools/call", json!({ "name": "mcp_actions_list", "arguments": {} }), 7),
     ];
 
+    assert_mcp_budgets(&app, &token, budgets.clone()).await;
+    Box::pin(more_of_everything("b")).await?;
+    // Past the minute, so the token's calls of the first round don't count against its limit.
+    app.travel(61.seconds());
     assert_mcp_budgets(&app, &token, budgets).await;
 
     Ok(())
