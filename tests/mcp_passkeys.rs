@@ -69,6 +69,14 @@ async fn a_token_lists_its_holders_passkeys_and_counts_them(app: Application) ->
     assert_eq!(status["structuredContent"]["passkeys"], json!(2), "{status}");
     // MCP's switch, the token and its last use, the account, the other switches and the permissions, then the list.
     assert!(reading <= 8, "passkeys_list: {reading} queries");
+    // More of them, used or not, read at the same cost.
+    for name in ["Laptop", "Tablet", "Uhr"] {
+        with_passkey(&anna, name).await?;
+    }
+    queries.swap(0, Ordering::SeqCst);
+    let more = mcp_call(&app, &token, "passkeys_list", json!({})).await;
+    assert_eq!(names(&more).len(), 5, "{more}");
+    assert_eq!(queries.swap(0, Ordering::SeqCst), reading);
 
     Ok(())
 }

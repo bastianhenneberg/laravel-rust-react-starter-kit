@@ -514,6 +514,42 @@ async fn the_log_splits_its_days_at_midnight_utc(app: Application) -> laravel::R
     Ok(())
 }
 
+// A page of actions by many holders, each through tokens of their own, reads what a page by one does.
+#[laravel::test]
+async fn a_page_by_many_holders_reads_what_one_by_one_holder_does(app: Application) -> laravel::Result<()> {
+    let olga = overseer("de").await?;
+    let (ada, token) = holder("Ada").await?;
+    for minutes in 0..50 {
+        logged(&ada, token, "users_update", Outcome::Done, 100 + minutes).await?;
+    }
+    let log = route!(actions::index)?;
+    // The first visit stores the default of each switch, which the counted visits then only read.
+    app.get(&log).acting_as(&olga).await.assert_ok();
+    let queries = count_queries();
+    app.get(&log).acting_as(&olga).await.assert_ok();
+    let one_holder = queries.swap(0, Ordering::SeqCst);
+
+    for name in ["Bea", "Carl", "Dora", "Emil", "Fritz"] {
+        let (person, first) = holder(name).await?;
+        let second = another_token(&person).await?;
+        for minutes in 0..10 {
+            let token = if minutes % 2 == 0 { first } else { second };
+            logged(&person, token, "roles_update", Outcome::Done, minutes).await?;
+        }
+    }
+    queries.store(0, Ordering::SeqCst);
+    app.get(&log)
+        .acting_as(&olga)
+        .await
+        .assert_inertia()
+        .has_count("actions", 50)
+        .equals("actions.0.tool", "roles_update");
+
+    assert_eq!(queries.swap(0, Ordering::SeqCst), one_holder);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_log_comes_in_pages_of_fifty_reading_the_same_for_each(app: Application) -> laravel::Result<()> {
     let olga = overseer("de").await?;

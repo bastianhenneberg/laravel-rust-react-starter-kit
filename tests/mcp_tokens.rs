@@ -491,9 +491,20 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
         .satisfies("mcp_tokens.tokens.0.revoke", |url: String| {
             url.ends_with(&format!("/administration/users/{}/mcp-tokens/{}", anna.id, annas.id))
         });
-    let page_queries = queries.load(Ordering::SeqCst);
+    let page_queries = queries.swap(0, Ordering::SeqCst);
     // One of them asks whether the manager's second factor is on.
     assert!(page_queries <= 13 + SESSION_READ, "{page_queries} queries");
+    // More tokens, for other areas, cost the same.
+    for number in 2..=4 {
+        issue(&app, &anna, &everyday(&format!("Anna {number}"))).await?;
+    }
+    queries.store(0, Ordering::SeqCst);
+    app.get(route!(users::edit, &anna)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .has_count("mcp_tokens.tokens", 4);
+    assert_eq!(queries.swap(0, Ordering::SeqCst), page_queries);
 
     app.delete(route!(users::mcp_tokens::destroy, &anna, &annas)?)
         .acting_as(&anna)

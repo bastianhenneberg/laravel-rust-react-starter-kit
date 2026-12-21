@@ -225,11 +225,23 @@ async fn the_list_costs_the_same_queries_for_one_user_or_a_full_page(app: Applic
 
     app.get(route!(users::index)?).acting_as(&admin).await.assert_ok();
     let alone = queries.swap(0, Ordering::SeqCst);
+    // Each with roles of their own, two or one or none, so a query per role would show too.
     let sales = create!(Role { name: "Vertrieb" }).await?;
-    for user in User::factory().count(24).create().await? {
+    let others = [
+        create!(Role { name: "Lager" }).await?,
+        create!(Role { name: "Einkauf" }).await?,
+    ];
+    let mut in_sales = 0;
+    for (index, user) in User::factory().count(24).create().await?.iter().enumerate() {
         user.give_permission(&MANAGE_USERS).await?;
-        app::testing::with_second_factor(&user).await?;
-        user.assign_role(&sales).await?;
+        app::testing::with_second_factor(user).await?;
+        if index % 3 != 2 {
+            user.assign_role(&sales).await?;
+            in_sales += 1;
+        }
+        if index % 2 == 0 {
+            user.assign_role(&others[index % 4 / 2]).await?;
+        }
     }
     queries.store(0, Ordering::SeqCst);
     app.get(route!(users::index)?).acting_as(&admin).await.assert_ok();
@@ -243,7 +255,7 @@ async fn the_list_costs_the_same_queries_for_one_user_or_a_full_page(app: Applic
     .acting_as(&admin)
     .await
     .assert_inertia()
-    .has_count("users", 24);
+    .has_count("users", in_sales);
 
     assert_eq!(full, alone);
     assert_eq!(queries.load(Ordering::SeqCst), alone);

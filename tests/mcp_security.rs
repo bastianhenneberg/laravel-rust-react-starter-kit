@@ -184,6 +184,25 @@ async fn user_managers_read_the_log_of_the_accounts_they_see(app: Application) -
     assert_eq!(roots["content"][0]["text"], json!("Nicht gefunden."), "{roots}");
     // One of them asks whether the manager's second factor is on.
     assert!(reading <= 9, "security_log_all: {reading} queries");
+    // Entries one made on another's account are checked once for whether a super admin made them; more people, each
+    // with entries of their own, read at that cost.
+    let mut counted = Vec::new();
+    for names in [["Cleo", "Dina", "Emil"], ["Finn", "Greta", "Hugo"]] {
+        for name in names {
+            let person = mcp_user(name).await?;
+            signed_in(&app, &person).await?;
+            db::query!(
+                "INSERT INTO authentication_events (user_id, by_user_id, kind, created_at)
+                    VALUES ({bob.id}, {person.id}, 'two_factor_reset', now())"
+            )
+            .update()
+            .await?;
+        }
+        queries.store(0, Ordering::SeqCst);
+        mcp_call(&app, &token, "security_log_all", json!({})).await;
+        counted.push(queries.load(Ordering::SeqCst));
+    }
+    assert_eq!(counted, [reading + 1, reading + 1]);
 
     // A super admin sees every entry.
     root.give_permission(&USE_MCP).await?;

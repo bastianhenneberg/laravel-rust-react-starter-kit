@@ -124,6 +124,20 @@ async fn roles_and_permissions_read_as_on_the_role_pages(app: Application) -> la
         }))
     );
 
+    // More roles, each granting something else and held by someone, read at the same cost, and so does a role that
+    // grants more.
+    for (name, permission) in [("Lager", MANAGE_ROLES), ("Einkauf", MANAGE_USERS)] {
+        let role = create!(Role { name }).await?;
+        role.grant(&permission).await?;
+        User::factory().create().await?.assign_role(&role).await?;
+    }
+    sales.grant(&MANAGE_ROLES).await?;
+    queries.swap(0, Ordering::SeqCst);
+    mcp_call(&app, &token, "roles_list", json!({})).await;
+    assert_eq!(queries.swap(0, Ordering::SeqCst), listing);
+    mcp_call(&app, &token, "roles_get", json!({ "role": sales.id })).await;
+    assert_eq!(queries.swap(0, Ordering::SeqCst), reading);
+
     let missing = mcp_call(&app, &token, "roles_get", json!({ "role": sales.id + 1000 })).await;
     assert_eq!(
         (missing["isError"].clone(), missing["content"][0]["text"].clone()),

@@ -105,8 +105,16 @@ async fn users_read_as_on_the_user_pages(app: Application) -> laravel::Result<()
         })
     );
 
-    // A full page costs what one user does: the roles come in one go.
-    User::factory().count(30).create().await?;
+    // A full page costs what one user does: the roles come in one go, however many different ones they hold.
+    let others = [
+        create!(Role { name: "Lager" }).await?,
+        create!(Role { name: "Einkauf" }).await?,
+    ];
+    for (index, user) in User::factory().count(30).create().await?.iter().enumerate() {
+        for role in others.iter().take(index % 3) {
+            user.assign_role(role).await?;
+        }
+    }
     queries.store(0, Ordering::SeqCst);
     mcp_call(&app, &token, "users_list", json!({ "page": 1 })).await;
     assert_eq!(queries.swap(0, Ordering::SeqCst), one_page);

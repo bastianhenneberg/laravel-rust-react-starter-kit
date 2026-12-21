@@ -322,12 +322,23 @@ async fn a_token_without_the_notes_area_reads_the_log_at_one_cost_however_many_n
     listing_costs(&app, &audit_only).await;
     let with_one = listing_costs(&app, &audit_only).await;
 
+    // Made by three people through tokens of their own, so a query per actor or per token would show too.
+    let people: Vec<i64> = User::factory()
+        .count(3)
+        .create()
+        .await?
+        .iter()
+        .map(|person| person.id)
+        .collect();
+    let (first, second, third) = (people[0], people[1], people[2]);
     db::query!(
         "INSERT INTO audit_entries SELECT (jsonb_populate_record(NULL::audit_entries, to_jsonb(entry)
-            || jsonb_build_object('id', nextval(pg_get_serial_sequence('audit_entries', 'id')), 'subject_id', copy::text))).*
+            || jsonb_build_object('id', nextval(pg_get_serial_sequence('audit_entries', 'id')), 'subject_id', copy::text,
+                'actor_id', (ARRAY[{first}, {second}, {third}])[1 + copy % 3], 'actor_label', 'Person ' || copy % 3,
+                'token_id', 1000 + copy % 7, 'token_name', 'Token ' || copy % 7))).*
          FROM audit_entries entry, generate_series(2, 20000) copy WHERE entry.subject_type = 'note'"
     )
-    .unprepared()
+    .update()
     .await?;
     let with_many = listing_costs(&app, &audit_only).await;
 
@@ -472,10 +483,26 @@ async fn the_page_costs_the_same_however_many_entries(app: Application) -> larav
     // The first request also stores each switch's default once.
     app.get(&index).acting_as(&olga).await.assert_ok();
     let mut counted = Vec::new();
-    // Olga's account and her permissions, then four more accounts; then a full page.
+    // Olga's account and her permissions, then four more accounts; then a full page, with entries of three people who
+    // acted in the browser and through tokens of their own, so a query per actor or per token would show too.
     for (more, shown) in [(4, 1 + AUDITOR.len() + 4), (51, 50)] {
         for _ in 0..more {
             User::factory().create().await?;
+        }
+        if more == 51 {
+            for (index, actor) in User::factory().count(3).create().await?.iter().enumerate() {
+                let token = i64::try_from(index)? + 1000;
+                db::query!(
+                    "INSERT INTO audit_entries (occurred_at, action, subject_type, subject_id, subject_label,
+                        actor_type, actor_id, actor_label, token_id, token_name, changes)
+                    VALUES (now(), 'updated', 'user', {actor.id}, {actor.name}, 'user', {actor.id}, {actor.name},
+                        {token}, 'Laptop', '[]'),
+                        (now(), 'updated', 'user', {actor.id}, {actor.name}, 'user', {actor.id}, {actor.name},
+                        NULL, NULL, '[]')"
+                )
+                .update()
+                .await?;
+            }
         }
         let queries = count_queries();
         app.get(&index)

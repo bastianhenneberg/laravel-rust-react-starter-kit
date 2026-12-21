@@ -146,11 +146,24 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
     let queries = count_queries();
     app.get(&list).acting_as(&olga).await.assert_ok();
     let two = queries.swap(0, Ordering::SeqCst);
-    for _ in 0..5 {
+    // Each with a role of its own besides the importers', or none, and tokens of their own.
+    for index in 0..5 {
         let account = ServiceAccount::factory().create().await?;
-        account.assign_role(&importers).await?;
+        if index % 2 == 0 {
+            account.assign_role(&importers).await?;
+            account
+                .assign_role(
+                    &create!(Role {
+                        name: format!("Abgleich {index}")
+                    })
+                    .await?,
+                )
+                .await?;
+        }
         account.give_permission(&MANAGE_USERS).await?;
-        mcp_token(&account, &[Area::Users], false).await?;
+        for _ in 0..=index % 2 {
+            mcp_token(&account, &[Area::Users], false).await?;
+        }
     }
     queries.store(0, Ordering::SeqCst);
     app.get(&list).acting_as(&olga).await.assert_ok();
