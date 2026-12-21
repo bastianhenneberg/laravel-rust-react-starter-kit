@@ -378,10 +378,18 @@ title() {
     esac
 }
 
-# Passed and failed tests in a job's log: cargo test's and Vitest's summary lines.
+# Passed and failed tests in a job's log: cargo test's and Vitest's summary lines. A tenant's process writes its lines
+# with its name in brackets, also into a line the test that started it has begun, so the names go and a summary counts
+# wherever in the line it starts.
 tests() {
     sed 's/\x1b\[[0-9;]*m//g' "$1" | awk '
-        /^test result:/ { for (i = 1; i <= NF; i++) { if ($(i + 1) ~ /^passed/) p += $i; if ($(i + 1) ~ /^failed/) f += $i } }
+        /test result:/ {
+            line = $0
+            gsub(/\[[a-z][a-z0-9_-]*\] ?/, "", line)
+            sub(/.*test result:/, "test result:", line)
+            n = split(line, field, / +/)
+            for (i = 1; i < n; i++) { if (field[i + 1] ~ /^passed/) p += field[i]; if (field[i + 1] ~ /^failed/) f += field[i] }
+        }
         /^ *Tests +[0-9]/ { for (i = 1; i <= NF; i++) { if ($(i + 1) ~ /^passed/) p += $i; if ($(i + 1) ~ /^failed/) f += $i } }
         END { if (p + f) printf "%d tests passed, %d failed", p, f }
     '
