@@ -81,9 +81,11 @@ as_app list >/dev/null
 echo "== database as it was before $revision"
 install -d -m 700 "$dumps"
 # Startup options go before what the app set for its database (ALTER DATABASE … SET): with role, pg_dump would read as
-# the app, and a table with FORCE ROW LEVEL SECURITY would stop it.
+# the app, and a table with FORCE ROW LEVEL SECURITY would stop it; with local_preload_libraries naming a library that
+# isn't there, no session would get in.
 PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
-    -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0' \
+    -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0
+    -c local_preload_libraries=' \
     runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-$revision.dump"
 ls -1t "$dumps"/before-*.dump | tail -n +4 | xargs -r rm -f --
 

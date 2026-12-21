@@ -120,24 +120,28 @@ keep_asking() {
 }
 none_failed() { grep -q ', 0 did not$' "$SIM_WORK/$1" || fail "$(cat "$SIM_WORK/$1")"; }
 
-# A token, code or secret a client put into the URL by mistake stays out of Caddy's access log, however it's spelled.
+# A token, code or secret a client put into the URL by mistake stays out of Caddy's access log, however it's spelled,
+# and so do the terms of a search, which may name a person.
 check_log_keeps_no_secrets() {
     local marker=leak-$RANDOM$RANDOM path
     for path in "/mcp?access_token=" "/oauth/token?Client_Secret=" "/login?state=x&code=" "/login?a=1;TOKEN=" \
-        "/login?next=%2Fx%3Ftoken%3D"; do
+        "/login?next=%2Fx%3Ftoken%3D" "/users?q=" "/users?page=2&search="; do
         status "$path$marker" > /dev/null
     done
     sleep 2
-    local log
+    local log searched
     log=$(vps journalctl -u caddy --since "-5min" --no-pager -o cat)
     if grep -F "$marker" <<< "$log"; then
-        fail "Caddy's access log kept a secret from the URL"
+        fail "Caddy's access log kept a secret or a search term from the URL"
     fi
     # An empty journal would pass as well, so the requests have to be in it, blacked out.
     if ! grep -qF 'access_token=REDACTED' <<< "$log"; then
         fail "Caddy's access log doesn't show the requests at all"
     fi
-    echo "   secrets in the URL, five spellings: blacked out in Caddy's access log"
+    searched=$(grep -o '"uri":"/users?q=[^"]*"' <<< "$log" | tail -1)
+    [[ $searched == '"uri":"/users?q=REDACTED"' ]] || fail "a search in Caddy's access log: $searched"
+    echo "   secrets in the URL, five spellings, and search terms (q, search): blacked out in Caddy's access log, as"
+    echo "   $searched"
 }
 
 # Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.
@@ -483,15 +487,16 @@ reopen_tenant_database() {
 }
 
 # A tenant owns its database. As its dump loads, its code can take its own CONNECT away or set
-# default_transaction_read_only or role for it, each of which would stop postgres from handing on what the code made as
-# the restore's role: then the role stays, and the app with it, stopped. It can also limit its database to no
+# default_transaction_read_only, role or local_preload_libraries for it, each of which would stop postgres from handing
+# on what the code made as the restore's role: then the role stays, and the app with it, stopped. It can also limit its database to no
 # connections, which the next restore's role then can't sign in to. The restore brings every tenant back all the same,
 # starts the app again and drops its role.
 check_tenant_cannot_stop_restores() {
     local slug databases
     plant_restore_stopper acme "ALTER DATABASE ${tenants}_acme WITH CONNECTION LIMIT 0 IS_TEMPLATE true;
         REVOKE CONNECT ON DATABASE ${tenants}_acme FROM ${tenants}_acme;"
-    plant_restore_stopper beta "ALTER DATABASE ${tenants}_beta SET default_transaction_read_only = on;"
+    plant_restore_stopper beta "ALTER DATABASE ${tenants}_beta SET default_transaction_read_only = on;
+        ALTER DATABASE ${tenants}_beta SET local_preload_libraries = 'restore_probe_missing';"
     plant_restore_stopper gamma "ALTER DATABASE ${tenants}_gamma SET role = ${tenants}_gamma;"
     vps systemctl start "$tenants-backup.service"
     databases=$(in_database postgres "SELECT count(*) FROM pg_database WHERE datname LIKE '${tenants}\_%'")
@@ -517,14 +522,15 @@ check_tenant_cannot_stop_restores() {
         in_database "${tenants}_$slug" "DROP TABLE restore_stop, restore_stop_owned; DROP FUNCTION restore_stop_check" \
             > /dev/null
     done
-    echo "   acme limiting its database to no connections and taking its own CONNECT away, beta making it read-only,"
-    echo "   gamma setting role for it, as their dumps loaded: every tenant restored, the app runs, the restore's role"
-    echo "   is gone, what their code made as it is each tenant's; the next restore, with all of that set, restores"
-    echo "   every tenant again"
+    echo "   acme limiting its database to no connections and taking its own CONNECT away, beta making it read-only"
+    echo "   and naming a library that isn't there, gamma setting role for it, as their dumps loaded: every tenant"
+    echo "   restored, the app runs, the restore's role is gone, what their code made as it is each tenant's; the next"
+    echo "   restore, with all of that set, restores every tenant again"
 }
 
 # A database's owner, the app or a tenant, may set role for it and force row level security on a table of its own:
-# pg_dump as postgres would then read as that owner and stop at the table. The nightly backup and a deploy dump all
+# pg_dump as postgres would then read as that owner and stop at the table. A tenant may also name a library that isn't
+# there in local_preload_libraries, which lets no session into its database. The nightly backup and a deploy dump all
 # the same. A tenant's dump that fails all the same, here beta's database closed by hand, doesn't stop the others'
 # backup, which then fails at the end with beta's name.
 check_dumps_hold_against_owner_settings() {
@@ -540,6 +546,8 @@ CREATE POLICY hidden ON dump_probe USING (false);
 ALTER DATABASE $database SET role = $database;
 SQL
     done
+    vps runuser -u postgres -- psql -q --set ON_ERROR_STOP=1 -c "SET ROLE ${tenants}_acme" \
+        -c "ALTER DATABASE ${tenants}_acme SET local_preload_libraries = 'dump_probe_missing'"
     in_database postgres "ALTER DATABASE ${tenants}_beta WITH ALLOW_CONNECTIONS false" > /dev/null
     snapshots=$(restic_snapshots)
     if vps "/usr/local/sbin/$tenants-backup" > "$SIM_WORK/backup-owner-settings.txt" 2>&1; then
@@ -583,8 +591,8 @@ SQL
         in_database "$database" "DROP TABLE dump_probe" > /dev/null
     done
     vps systemctl start "$tenants-backup.service" || fail "the backup after beta's database is open again"
-    echo "   $tenants and acme setting role for their databases, with a table that forces row level security: the"
-    echo "   backup and a deploy dump their rows all the same; beta's dump failing, the backup takes the others into"
+    echo "   $tenants and acme setting role for their databases, with a table that forces row level security, acme"
+    echo "   naming a library that isn't there: the backup and a deploy dump their rows all the same; beta's dump failing, the backup takes the others into"
     echo "   the repository and fails with beta's name, and a restore of that snapshot names beta and keeps it as it is"
 }
 # The snapshots in the repository of the app with tenants, one id a line; the nightly forget thins out a day's.

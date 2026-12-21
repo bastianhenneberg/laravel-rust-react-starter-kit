@@ -191,7 +191,8 @@ busy tenants that is about PostgreSQL's default `max_connections` of 100. Raise 
 Backups: the nightly backup takes the app's database and then every tenant's database there is now, without a change
 to its settings, in the same restic run. Each dump is consistent in itself; they are taken one after another, not at
 one moment across all databases. A tenant's data lies only in its own database, so that is enough. What a tenant set
-for its database, such as `role` or `default_transaction_read_only`, doesn't hold for the dump. Should one tenant's
+for its database, such as `role`, `default_transaction_read_only` or a library in `local_preload_libraries` that isn't
+there, doesn't hold for the dump. Should one tenant's
 dump fail all the same, the others still go into the repository, and the backup fails at the end with that tenant's
 name (`journalctl -u tenants-backup`); its database is then not in that night's snapshot. The tenants' roles
 go along with their password verifiers, read after the databases, so that a new server gets them back: written for
@@ -219,8 +220,8 @@ didn't make stops the restore before anything changes. The names of the tenants 
 `postgres`. By hand, load a tenant's dump the same way: signed in as the tenant's role, or as a role that is a member
 of it, never as `postgres`.
 
-A tenant owns its database, and its code may limit it to no connections, take its own `CONNECT` away or set `role` or
-`default_transaction_read_only` for it while its dump loads. None of that stops the restore: it drops its role all the
+A tenant owns its database, and its code may limit it to no connections, take its own `CONNECT` away or set `role`,
+`default_transaction_read_only` or `local_preload_libraries` for it while its dump loads. None of that stops the restore: it drops its role all the
 same, and before it reads or loads a tenant's database it sets it back as it was made, without such settings, which a
 dump doesn't carry either. What the code sets for its database while it loads stays on the restored database, for
 that tenant alone, until the next restore sets it back.

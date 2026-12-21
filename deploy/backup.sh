@@ -19,12 +19,14 @@ set +a
 
 dumps=/var/backups/$app
 install -d -m 700 "$dumps"
-# The owner of a database, the app or a tenant, may set role, default_transaction_read_only or a timeout for it, and
-# such a setting holds for postgres's session there too: with role, pg_dump would read as that owner, and a table with
-# FORCE ROW LEVEL SECURITY would stop it. Startup options go before what the database sets.
+# The owner of a database, the app or a tenant, may set role, default_transaction_read_only, a timeout or
+# local_preload_libraries for it, and such a setting holds for postgres's session there too: with role, pg_dump would
+# read as that owner, and a table with FORCE ROW LEVEL SECURITY would stop it; a library that isn't there lets no
+# session in at all. Startup options go before what the database sets.
 dump() {
     PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
-        -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0' \
+        -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0
+        -c local_preload_libraries=' \
         runuser -u postgres -- pg_dump --format=custom "$1"
 }
 

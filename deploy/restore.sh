@@ -50,10 +50,10 @@ fi
 in_postgres() { runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 -c "$1" "${2:-postgres}"; }
 
 # A tenant owns its database and may limit its connections to none, take its own CONNECT away or set role,
-# default_transaction_read_only or a timeout for it; each would stop a restore there, and with it every tenant after.
-# Its database is made with none of that (laravel-rust-multi-tenant) and a dump carries none of it, so before the
-# restore reads or loads a tenant's database, it is set back to that, and closed to every other role, one made by hand
-# too.
+# default_transaction_read_only, a timeout or local_preload_libraries for it; each would stop a restore there, and
+# with it every tenant after. Its database is made with none of that (laravel-rust-multi-tenant) and a dump carries
+# none of it, so before the restore reads or loads a tenant's database, it is set back to that, and closed to every
+# other role, one made by hand too.
 as_made() {
     runuser -u postgres -- psql --quiet --set ON_ERROR_STOP=1 postgres >/dev/null <<SQL
 ALTER DATABASE "$1" WITH CONNECTION LIMIT -1 IS_TEMPLATE false;
@@ -98,9 +98,11 @@ scram_verifier() {
     ' <<< "$1"
 }
 # Startup options go before what a database's owner, the app or a tenant, set for it with ALTER DATABASE … SET: role,
-# which would make postgres's session the owner's, default_transaction_read_only or a timeout.
+# which would make postgres's session the owner's, default_transaction_read_only, a timeout, or local_preload_libraries,
+# which with a library that isn't there lets no session in.
 over_owner_settings='-c role=none -c default_transaction_read_only=off -c statement_timeout=0 -c lock_timeout=0
-    -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0'
+    -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0
+    -c local_preload_libraries='
 # The role goes, and what the tenant's code made or was given as it goes to the tenant. That is in the databases of
 # the tenant it is a member of, the only ones it could reach, also if the tenant took its own CONNECT away; the role
 # can't make a database or be given another tenant. A session of it that a killed run left still runs the tenant's
@@ -145,9 +147,11 @@ fi
 echo "== stopping the app"
 systemctl stop "${services[@]}"
 # Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
-# Under set -e a step of the trap that fails would end it there, so the role's is caught.
+# Under set -e a step of the trap that fails would end it there and leave the decrypted snapshot behind, so the role's
+# and the start's are caught.
 trap 'drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
-    systemctl start "${services[@]}"; rm -rf -- "${work:?}"' EXIT
+    systemctl start "${services[@]}" || echo "The app didn'"'"'t start again: systemctl start ${services[*]}" >&2
+    rm -rf -- "${work:?}"' EXIT
 
 echo "== keeping what is there now"
 install -d -m 700 "$dumps"
