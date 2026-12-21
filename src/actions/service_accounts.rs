@@ -15,7 +15,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::users::{changes_access, chosen_permissions, chosen_roles, ensure_may_grant_sent};
+use crate::actions::users::{changes_access, chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
 use crate::http::listing::Direction;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::{Printable, PrintableLines};
@@ -173,8 +173,7 @@ pub async fn create(
         })
         .await?;
 
-        account.sync_roles(&roles).await?;
-        account.sync_permissions(&permissions).await?;
+        account.sync_access(&roles, &permissions).await?;
 
         Ok(account)
     }))
@@ -234,12 +233,7 @@ pub async fn update(
         })
         .await?;
 
-        if let Some(roles) = &roles {
-            account.sync_roles(roles).await?;
-        }
-        if let Some(permissions) = &permissions {
-            account.sync_permissions(permissions).await?;
-        }
+        sync_sent(account, roles.as_deref(), permissions.as_deref()).await?;
 
         Ok(())
     }))

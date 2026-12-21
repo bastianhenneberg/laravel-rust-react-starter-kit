@@ -25,7 +25,9 @@ use laravel_rust_monitor::heartbeat::HeartbeatKind;
 use laravel_rust_oauth::events::{
     AccessGranted, ClientDeleted, ClientRegistered, ClientSecretRotated, GrantRevoked, RevokedBecause,
 };
-use laravel_rust_permissions::events::{DirectPermissionsChanged, RoleCreated, RoleDeleted, RoleUpdated, RolesChanged};
+use laravel_rust_permissions::events::{
+    AccessChanged, DirectPermissionsChanged, RoleCreated, RoleDeleted, RoleUpdated, RolesChanged,
+};
 use laravel_rust_permissions::{HolderTables, Permission};
 
 use serde_json::json;
@@ -92,6 +94,24 @@ pub async fn direct_permissions_changed(event: Event<DirectPermissionsChanged>) 
         .on(holder_of(event.holder, event.holder_id).await?)
         .changed("direct_permissions", names(&event.before), names(&event.after))
         .await
+}
+
+/// Roles and direct permissions set together: one entry, with what of the two changed, as the two events above write.
+#[listener(at_dispatch)]
+pub async fn access_changed(event: Event<AccessChanged>) -> laravel::Result<()> {
+    let mut entry = audit(Action::UPDATED).on(holder_of(event.holder, event.holder_id).await?);
+    if event.roles_before != event.roles_after {
+        entry = entry.changed("roles", &event.roles_before, &event.roles_after);
+    }
+    if event.permissions_before != event.permissions_after {
+        entry = entry.changed(
+            "direct_permissions",
+            names(&event.permissions_before),
+            names(&event.permissions_after),
+        );
+    }
+
+    entry.await
 }
 
 #[cfg(feature = "mcp")]

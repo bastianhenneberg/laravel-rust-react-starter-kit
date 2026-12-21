@@ -9,6 +9,11 @@
 //! cache stay in memory: their queries are the framework's, the same on every request, and the lottery that prunes them
 //! would make the counts vary.
 
+mod common;
+
+use std::sync::atomic::Ordering;
+
+use app::http::handlers::users;
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
@@ -22,7 +27,7 @@ use app::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{SESSION_READ, assert_budgets, assert_json_budgets};
+use app::testing::{SESSION_READ, SESSION_WRITE, assert_budgets, assert_json_budgets, count_queries};
 #[cfg(feature = "mcp")]
 use app::testing::{assert_mcp_budgets, mcp_token};
 use laravel::model::create;
@@ -365,6 +370,7 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
     let token = mcp_token(&admin, &[Area::Users, Area::ServiceAccounts], false).await?;
     let bob = User::factory().create().await?;
     let robot = ServiceAccount::factory().create().await?;
+    let sales = create!(Role { name: "Vertrieb" }).await?;
     let budgets = [
         (
             "tools/call",
@@ -376,9 +382,49 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
             json!({ "name": "service_accounts_update", "arguments": { "service_account": robot.id, "name": "Import" } }),
             18,
         ),
+        (
+            "tools/call",
+            json!({ "name": "service_accounts_update", "arguments": {
+                "service_account": robot.id, "name": "Import", "roles": [sales.id], "permissions": [USE_MCP.name()],
+            } }),
+            // Both lists together, as in the browser: three fewer than one after the other.
+            42,
+        ),
     ];
 
     assert_mcp_budgets(&app, &token, budgets).await;
+
+    Ok(())
+}
+
+// An account's roles and direct permissions saved together hold the roles, then the account, once, and tell one
+// change, where the two set one after the other cost five queries more.
+#[laravel::test(app = app::testing::working)]
+async fn access_changes(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let sales = create!(Role { name: "Vertrieb" }).await?;
+    let bob = User::factory().create().await?;
+    let confirmed = common::with_sudo(&app, &admin, "password").await;
+    let queries = count_queries();
+
+    let mut used = Vec::new();
+    for (roles, permissions) in [
+        (json!([sales.id]), json!([MANAGE_ROLES.name()])),
+        (json!([]), json!([])),
+    ] {
+        queries.swap(0, Ordering::SeqCst);
+        app.put(route!(users::update, &bob)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .json(json!({ "name": "Bob", "email": bob.email, "roles": roles, "permissions": permissions }))
+            .await
+            .assert_redirect_to(route!(users::index)?);
+        used.push(queries.swap(0, Ordering::SeqCst));
+    }
+
+    // The toast it redirects with is written into the session.
+    let session = SESSION_READ + SESSION_WRITE;
+    assert_eq!(used, [37 + session, 23 + session]);
 
     Ok(())
 }

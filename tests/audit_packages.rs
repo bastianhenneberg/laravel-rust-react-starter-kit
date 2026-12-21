@@ -18,6 +18,7 @@ use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_audit::{Actor, AuditEntry, AuditFilter, FieldChange};
+use laravel_rust_permissions::events::{AccessChanged, DirectPermissionsChanged, RolesChanged};
 use laravel_rust_permissions::{HasPermissions, Role};
 use serde_json::Value;
 
@@ -120,6 +121,7 @@ async fn a_role_is_written_down_from_the_page_and_through_mcp(app: Application) 
     Ok(())
 }
 
+// Roles and permissions given together, in the browser or through a token, are one change: one entry with both.
 #[laravel::test(app = app::testing::working)]
 async fn the_roles_and_permissions_an_account_is_given_are_written_down(app: Application) -> laravel::Result<()> {
     let ada = manager().await?;
@@ -150,47 +152,107 @@ async fn the_roles_and_permissions_an_account_is_given_are_written_down(app: App
 
     let rita = reader().await?;
     let entries = audit_trail(&rita, "user", bob.id).await?;
-    let updated: Vec<&AuditEntry> = entries.iter().filter(|entry| entry.action == "updated").collect();
-    let given: Vec<_> = updated.iter().copied().flat_map(changes).collect();
+    let [updated] = entries
+        .iter()
+        .filter(|entry| entry.action == "updated")
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one entry for the change of Bob's access: {entries:?}");
+    };
     assert_eq!(
-        given,
+        changes(updated),
         [
+            ("roles", Some(&json!([])), Some(&json!(["Vertrieb"]))),
             (
                 "direct_permissions",
                 Some(&json!([])),
                 Some(&json!([MANAGE_ROLES.name()]))
             ),
-            ("roles", Some(&json!([])), Some(&json!(["Vertrieb"]))),
         ]
     );
-    assert!(
-        updated.iter().all(|entry| is_account(&entry.actor, &ada)),
-        "{updated:?}"
-    );
+    assert!(is_account(&updated.actor, &ada), "{updated:?}");
     let import = ServiceAccount::query()
         .filter(ServiceAccount::name.eq("Import"))
         .first_or_fail()
         .await?;
     let entries = audit_trail(&rita, "service_account", import.id).await?;
-    let given: Vec<_> = entries
+    let [given] = entries
         .iter()
         .filter(|entry| entry.action == "updated")
-        .flat_map(changes)
-        .collect();
+        .collect::<Vec<_>>()[..]
+    else {
+        panic!("one entry for the access Import was made with: {entries:?}");
+    };
     assert_eq!(
-        given,
+        changes(given),
         [
+            ("roles", Some(&json!([])), Some(&json!(["Vertrieb"]))),
             (
                 "direct_permissions",
                 Some(&json!([])),
                 Some(&json!([MANAGE_USERS.name()]))
             ),
-            ("roles", Some(&json!([])), Some(&json!(["Vertrieb"]))),
         ]
     );
-    assert!(
-        entries.iter().all(|entry| is_token_of(&entry.actor, &ada)),
-        "{entries:?}"
+    assert!(is_token_of(&given.actor, &ada), "{given:?}");
+
+    Ok(())
+}
+
+// A change that sends only the roles, or only the permissions, tells just that, and its entry names just that; one
+// that sends both and changes only one of them names that one.
+#[laravel::test(app = app::testing::working)]
+async fn a_change_of_one_of_the_two_names_that_one(app: Application) -> laravel::Result<()> {
+    let ada = manager().await?;
+    let sales = create!(Role { name: "Vertrieb" }).await?;
+    let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
+    let token = mcp_token(&ada, &[Area::ServiceAccounts], false).await?;
+    let update = async |arguments: Value| {
+        let answer = mcp_call(&app, &token, "service_accounts_update", arguments).await;
+        assert_ne!(answer["isError"], json!(true), "{answer}");
+    };
+
+    let events = laravel::event::fake()
+        .only::<RolesChanged>()
+        .only::<DirectPermissionsChanged>()
+        .only::<AccessChanged>();
+    update(json!({ "service_account": import.id, "name": "Import", "roles": [sales.id] })).await;
+    events
+        .assert_dispatched_times::<RolesChanged>(1)
+        .assert_not_dispatched::<DirectPermissionsChanged>()
+        .assert_not_dispatched::<AccessChanged>();
+    // The fake keeps the listeners from running, so the entries come from the changes after it.
+    drop(events);
+
+    update(json!({ "service_account": import.id, "name": "Import", "roles": [] })).await;
+    update(json!({ "service_account": import.id, "name": "Import", "permissions": [MANAGE_USERS.name()] })).await;
+    update(json!({
+        "service_account": import.id, "name": "Import", "roles": [], "permissions": [],
+    }))
+    .await;
+
+    let entries = audit_trail(&reader().await?, "service_account", import.id).await?;
+    let mut named: Vec<_> = entries
+        .iter()
+        .filter(|entry| entry.action == "updated")
+        .map(changes)
+        .collect();
+    named.reverse();
+    assert_eq!(
+        named,
+        [
+            vec![("roles", Some(&json!(["Vertrieb"])), Some(&json!([])))],
+            vec![(
+                "direct_permissions",
+                Some(&json!([])),
+                Some(&json!([MANAGE_USERS.name()]))
+            )],
+            vec![(
+                "direct_permissions",
+                Some(&json!([MANAGE_USERS.name()])),
+                Some(&json!([]))
+            )],
+        ]
     );
 
     Ok(())

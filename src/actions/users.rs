@@ -178,8 +178,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
 
         let user = create_awaiting_first_password(input.name, email, false).await?;
 
-        user.sync_roles(&roles).await?;
-        user.sync_permissions(&permissions).await?;
+        user.sync_access(&roles, &permissions).await?;
 
         Ok(user)
     }))
@@ -342,12 +341,7 @@ pub async fn update(
         })
         .await?;
 
-        if let Some(roles) = &roles {
-            user.sync_roles(roles).await?;
-        }
-        if let Some(permissions) = &permissions {
-            user.sync_permissions(permissions).await?;
-        }
+        sync_sent(&*user, roles.as_deref(), permissions.as_deref()).await?;
         if let Some(sudo) = &moved_by {
             security_log::address_changed(&*user, sudo, request).await?;
         }
@@ -616,6 +610,21 @@ pub(crate) async fn ensure_may_grant_sent(
     }
 
     ensure_may_grant_to(me, holder, roles.unwrap_or_default(), permissions.unwrap_or_default()).await
+}
+
+/// Gives `holder` the roles and direct permissions a change sent, after [`ensure_may_grant_sent`] in the same
+/// transaction: both sent are one change of access, told once; one left out stays as it is.
+pub(crate) async fn sync_sent(
+    holder: &impl HasPermissions,
+    roles: Option<&[Role]>,
+    permissions: Option<&[Permission]>,
+) -> laravel::Result<()> {
+    match (roles, permissions) {
+        (Some(roles), Some(permissions)) => holder.sync_access(roles, permissions).await,
+        (Some(roles), None) => holder.sync_roles(roles).await,
+        (None, Some(permissions)) => holder.sync_permissions(permissions).await,
+        (None, None) => Ok(()),
+    }
 }
 
 /// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
