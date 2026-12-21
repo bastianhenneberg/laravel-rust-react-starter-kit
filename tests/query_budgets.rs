@@ -99,10 +99,10 @@ async fn note_keepers(app: Application) -> laravel::Result<()> {
         &app,
         Some(&user),
         &[
-            // The fourth counts the notes, the fifth reads a page of them, the sixth all their authors at once.
-            ("/notes", 6),
-            ("/notes/create", 3),
-            (&format!("/notes/{}/edit", note.id), 4),
+            // The third counts the notes, the fourth reads a page of them, the fifth all their authors at once.
+            ("/notes", 5),
+            ("/notes/create", 2),
+            (&format!("/notes/{}/edit", note.id), 3),
         ],
     )
     .await;
@@ -132,7 +132,7 @@ async fn administrators(app: Application) -> laravel::Result<()> {
         &[
             // An empty list of notes has no authors to read.
             #[cfg(feature = "notes")]
-            ("/notes", 5),
+            ("/notes", 4),
             ("/profile", PROFILE_OF_ADMINISTRATOR),
             ("/administration/users", 8),
             ("/administration/users/create", 5),
@@ -301,7 +301,7 @@ async fn super_admins(app: Application) -> laravel::Result<()> {
         Some(&root),
         &[
             #[cfg(feature = "notes")]
-            ("/notes", 4),
+            ("/notes", 3),
             ("/profile", PROFILE_OF_SUPER_ADMIN),
             ("/administration/users", 7),
             #[cfg(feature = "mcp")]

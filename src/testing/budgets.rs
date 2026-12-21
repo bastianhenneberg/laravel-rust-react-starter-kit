@@ -12,7 +12,9 @@ use super::mcp;
 use crate::models::User;
 
 /// The queries of a second visit that accepts `accept`: the first stores what a first visit stores, such as a switch's
-/// default. The session's own read isn't the page's.
+/// default or the module `me` last used. `me` comes from the database before each visit, as a signed-in visitor's
+/// session reads them anew, so the second doesn't write again what the first already stored. The session's own read
+/// isn't the page's.
 async fn queries_of(
     app: &Application,
     queries: &Arc<AtomicUsize>,
@@ -21,9 +23,18 @@ async fn queries_of(
     accept: &str,
 ) -> usize {
     for _ in 0..2 {
+        let fresh = match me {
+            Some(me) => User::find(me.id).await.ok().flatten(),
+            None => None,
+        };
+        assert_eq!(
+            fresh.is_some(),
+            me.is_some(),
+            "{path}: the visitor is no longer in the database"
+        );
         queries.swap(0, Ordering::SeqCst);
         let request = app.get(path).header("accept", accept);
-        let response = match me {
+        let response = match &fresh {
             Some(me) => request.acting_as(me).await,
             None => request.await,
         };
