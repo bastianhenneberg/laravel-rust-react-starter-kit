@@ -97,9 +97,11 @@ async fn the_super_admin_switches_mcp_and_its_areas(app: Application) -> laravel
             "enabled": false,
             "areas": { "profile": "on", "users": "read_only", "roles": "off", "gone": "off" },
         }))
+        .header("X-Inertia", "true")
         .header("accept", "text/html, application/xhtml+xml")
         .follow_redirects()
         .await
+        .assert_header("X-Inertia", "true")
         .assert_inertia()
         .component("vendor/mcp-access/Settings")
         .equals("enabled", false)

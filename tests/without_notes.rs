@@ -229,9 +229,11 @@ async fn saving_the_mcp_settings_keeps_the_switch_of_the_notes(app: Application)
     app.put(route!(update)?)
         .acting_as(&root)
         .json(json!({ "enabled": true, "areas": { "roles": "off" } }))
+        .header("X-Inertia", "true")
         .header("accept", "text/html, application/xhtml+xml")
         .follow_redirects()
         .await
+        .assert_header("X-Inertia", "true")
         .assert_inertia()
         .component("vendor/mcp-access/Settings");
 
