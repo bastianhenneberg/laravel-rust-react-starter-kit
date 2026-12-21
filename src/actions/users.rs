@@ -602,7 +602,6 @@ pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<R
     Ok(roles)
 }
 
-/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
 /// Refuses roles and permissions `me` may not grant to `holder`, when a change sends any: a change that leaves both out
 /// grants nothing, so it doesn't hold the holder either. Sent empty, they still hold it, so that every change of access
 /// takes the holder before its row.
@@ -619,6 +618,7 @@ pub(crate) async fn ensure_may_grant_sent(
     ensure_may_grant_to(me, holder, roles.unwrap_or_default(), permissions.unwrap_or_default()).await
 }
 
+/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
 pub(crate) async fn changes_access(
     holder: &impl HasPermissions,
     roles: Option<&[Role]>,

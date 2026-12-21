@@ -72,7 +72,8 @@ struct AdministrationEntry {
 }
 
 impl inertia::Middleware for HandleInertiaRequests {
-    // A script that asks for data gets no frame, which costs the visitor's permissions; the root view copes without it.
+    // A script that asks for data gets no frame: building it reads the visitor's permissions, which the data doesn't
+    // need. The root view copes without it.
     async fn share(&self, request: &Request) -> laravel::Result<Props> {
         if request.wants_json() {
             return Ok(Props::default());
