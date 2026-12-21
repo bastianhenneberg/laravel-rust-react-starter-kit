@@ -15,6 +15,7 @@ use laravel::testing::prelude::*;
 use laravel_rust_authentication::{Methods, TwoFactor};
 use laravel_rust_mcp_access::{McpAction, Outcome};
 use laravel_rust_permissions::HasPermissions;
+use serde_json::Value;
 
 async fn anna(locale: &str) -> laravel::Result<User> {
     let anna =
@@ -406,4 +407,36 @@ fn without_passkeys_unless_built<const N: usize>(tools: [&'static str; N]) -> Ve
         .into_iter()
         .filter(|tool| cfg!(feature = "passkeys") || !tool.starts_with("passkeys_"))
         .collect()
+}
+
+// A second link to the waiting address waits a minute through a token too, as on the profile page.
+#[laravel::test(app = app::testing::working)]
+async fn a_second_link_to_a_waiting_address_waits_a_minute(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let mut anna = anna("en").await?;
+    update!(anna {
+        pending_email: Some("anna.new@example.com")
+    })
+    .await?;
+    let token = mcp_token(&anna, &[Area::Profile], false).await?;
+
+    let first = mcp_call(&app, &token, "profile_email_resend", json!({})).await;
+    assert_eq!(first["isError"], json!(false), "{first}");
+    let second = mcp_call(&app, &token, "profile_email_resend", json!({})).await;
+    assert_eq!(second["isError"], json!(true), "{second}");
+    assert!(
+        second
+            .pointer("/structuredContent/errors/pending_email/0")
+            .and_then(Value::as_str)
+            .is_some_and(|text| text.starts_with("Just sent. Please try again in ")),
+        "{second}"
+    );
+    mail.assert_queued_times::<ConfirmNewEmail>(1);
+
+    app.travel(61.seconds());
+    let later = mcp_call(&app, &token, "profile_email_resend", json!({})).await;
+    assert_eq!(later["isError"], json!(false), "{later}");
+    mail.assert_queued_times::<ConfirmNewEmail>(2);
+
+    Ok(())
 }

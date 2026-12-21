@@ -605,3 +605,31 @@ async fn cancel_entries(when: &str) -> laravel::Result<()> {
 
     Ok(())
 }
+
+// Three test emails a minute, as through a token: the fourth from the page is refused with a toast that says how long
+// to wait, and nothing goes out.
+#[laravel::test]
+async fn the_page_sends_three_test_emails_a_minute(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let root = User::factory().super_admin().create().await?;
+    app::testing::with_second_factor(&root).await?;
+
+    for _ in 0..3 {
+        let sent = app.post(route!(test_mail::store)?).acting_as(&root).await;
+        assert_eq!(
+            app::testing::flashed(&sent, "toast").and_then(|toast| toast.get("message").cloned()),
+            Some(json!("auth.test_mail.sent"))
+        );
+    }
+    let fourth = app.post(route!(test_mail::store)?).acting_as(&root).await;
+    let toast = app::testing::flashed(&fourth, "toast");
+    assert_eq!(
+        toast.as_ref().map(|toast| (&toast["type"], &toast["message"])),
+        Some((&json!("error"), &json!("auth.test_mail.throttled"))),
+        "{toast:?}"
+    );
+
+    mail.assert_sent_times::<app::mail::TestMail>(3);
+
+    Ok(())
+}

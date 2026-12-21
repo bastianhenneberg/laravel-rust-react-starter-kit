@@ -624,3 +624,26 @@ async fn a_service_account_creates_an_account_whose_link_a_person_sends(app: App
 
     Ok(())
 }
+
+// Without working email the link wouldn't arrive, so a token sends none, as the page doesn't.
+#[laravel::test(app = app::testing::working)]
+async fn a_token_sends_no_link_without_working_email(app: Application) -> laravel::Result<()> {
+    let mail = mail::fake();
+    let ada = manager("de").await?;
+    let token = mcp_token(&ada, &[Area::Users], false).await?;
+    let newcomer = create!(User::factory().unverified() { name: "New", email: "new@example.com" }).await?;
+
+    let refused = mcp_call(&app, &token, "users_password_link_send", json!({ "user": newcomer.id })).await;
+
+    assert_eq!(
+        refused.pointer("/structuredContent/errors/password_link/0"),
+        Some(&json!(
+            "Ohne funktionierenden Mailversand lässt sich das Konto nicht freischalten: Der Link zum Festlegen des \
+             Passworts käme nicht an."
+        )),
+        "{refused}"
+    );
+    mail.assert_queued_times::<SetPassword>(0);
+
+    Ok(())
+}
