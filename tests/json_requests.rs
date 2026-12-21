@@ -45,3 +45,24 @@ async fn an_inertia_visit_keeps_the_frame(app: Application) -> laravel::Result<(
 
     Ok(())
 }
+
+// An Inertia visit that also accepts JSON draws a page all the same, so it gets the frame a page needs.
+#[laravel::test]
+async fn an_inertia_visit_accepting_json_keeps_the_frame(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+
+    app.get(route!(profile::edit)?)
+        .header("X-Inertia", "true")
+        .header("accept", "application/json")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("auth.user.email", user.email.as_str())
+        .equals("theme", "standard")
+        .has("links.logout")
+        .has("navigation")
+        .has("locale");
+
+    Ok(())
+}
