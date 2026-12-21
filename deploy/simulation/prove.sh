@@ -1268,10 +1268,11 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "links in the incoming of $second, as if its deploy login had a shell:"
     check_link_to_dev_zero
     check_link_to_foreign_file
-    status "/reset-password/a-secret-token?email=someone@example.com" >/dev/null
-    logged=$(vps journalctl -u caddy -o cat --no-pager | grep -o '"uri":"/reset-password/[^"]*"' | tail -1)
+    # A reset link keeps its token in the fragment; one whose fragment a mail client turned into a query sends it.
+    status "/reset-password?token=a-secret-token&email=someone@example.com" >/dev/null
+    logged=$(vps journalctl -u caddy -o cat --no-pager | grep -o '"uri":"/reset-password?[^"]*"' | tail -1)
     echo "a reset link in Caddy's log: $logged"
-    [[ $logged != *a-secret-token* && $logged != *someone* ]] || fail "the access log keeps reset tokens"
+    [[ $logged == '"uri":"/reset-password?token=REDACTED&email=REDACTED"' ]] || fail "the access log keeps reset tokens"
     show vps ufw status
     show vps sh -c 'install --version | head -1; sudo --version | head -1; systemctl is-active ssh.socket; dpkg -s snapd 2>&1 | head -1' 
     show vps systemd-analyze security myapp-web.service --no-pager | tail -1

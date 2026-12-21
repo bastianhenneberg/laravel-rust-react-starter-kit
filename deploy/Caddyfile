@@ -20,7 +20,7 @@
 	# and deploy/tenancy.caddy, to change with them: it keeps secrets and search terms out of this log as well.
 	log default {
 		format filter {
-			request>uri regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+			request>uri regexp "(?i)((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}REDACTED"
 			request>headers>Referer delete
 		}
 	}

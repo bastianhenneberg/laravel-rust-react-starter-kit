@@ -1,12 +1,13 @@
 # The site of an app with tenants, written to /etc/caddy/apps/@APP@.caddy by add-app.sh --tenancy in place of
 # deploy/app.caddy: its own domain, and every other host for its tenants, in place of deploy/fallback.caddy.
 
-# The URL parts a log keeps blacked out, for the field it's imported with. Reset links and signed links carry their
-# secret in the path or the query, and a client that gets OAuth or token handling wrong puts its code, secret or token
-# there too; a search puts its terms there, which may name a person. In any case, after `;` as after `&`, after `#` in a
-# link with a fragment, and percent-encoded inside another parameter.
+# The URL parts a log keeps blacked out, for the field it's imported with. Signed links carry their secret in the
+# query, and a client that gets OAuth or token handling wrong puts its code, secret or token there too; a search puts
+# its terms there, which may name a person. In any case, after `;` as after `&`, after `#` in a link with a fragment,
+# and percent-encoded inside another parameter. A reset link keeps its token in the fragment, which never reaches the
+# server, but a redirect to such a link carries it in a header.
 (@APP@-redacted) {
-	{args[0]} regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+	{args[0]} regexp "(?i)((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}REDACTED"
 }
 
 (@APP@-app) {
