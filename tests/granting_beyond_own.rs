@@ -440,6 +440,90 @@ async fn giving_a_role_locks_it_before_checking_what_it_grants(app: Application)
     Ok(())
 }
 
+// Roles and permissions sent together are given in one change of access, under the same lock as a role alone: the
+// role's row is locked, what it grants is read after the lock, and both are given before the transaction commits.
+#[laravel::test(app = app::testing::working)]
+async fn roles_and_permissions_together_lock_the_role_first(app: Application) -> laravel::Result<()> {
+    MailStatus::passed_test().await?;
+    let _mail = mail::fake();
+    let uwe = uwe().await?;
+    uwe.give_permission(&MANAGE_SERVICE_ACCOUNTS).await?;
+    let team = create!(Role { name: "Team" }).await?;
+    team.sync_permissions(&[USE_MCP]).await?;
+    let carl = create!(User::factory() { name: "Carl", email: "carl@example.com" }).await?;
+    let robot = create!(ServiceAccount::factory() { name: "Robot" }).await?;
+    let statements = Arc::new(Mutex::new(Vec::new()));
+    let recorded = Arc::clone(&statements);
+    db::listen(move |query| {
+        recorded
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(query.sql.to_lowercase());
+    });
+
+    let browser = common::with_sudo(&app, &uwe, "password").await;
+    for (path, request, giving) in [
+        (
+            "users.store",
+            app.post(route!(users::store)?).json(json!({
+                "name": "Ada", "email": "ada@example.com", "roles": [team.id], "permissions": [USE_MCP.name()],
+            })),
+            r#"insert into "user_roles""#,
+        ),
+        (
+            "users.update",
+            app.put(route!(users::update, &carl)?).json(json!({
+                "name": "Carl", "email": "carl@example.com", "roles": [team.id], "permissions": [USE_MCP.name()],
+            })),
+            r#"insert into "user_roles""#,
+        ),
+        (
+            "service_accounts.store",
+            app.post(route!(service_accounts::store)?).json(json!({
+                "name": "Import", "is_active": true, "roles": [team.id], "permissions": [USE_MCP.name()],
+            })),
+            r#"insert into "service_account_roles""#,
+        ),
+        (
+            "service_accounts.update",
+            app.put(route!(service_accounts::update, &robot)?)
+                .json(json!({ "name": "Robot", "roles": [team.id], "permissions": [USE_MCP.name()] })),
+            r#"insert into "service_account_roles""#,
+        ),
+    ] {
+        statements.lock().unwrap_or_else(PoisonError::into_inner).clear();
+        request
+            .with_cookies_from(&browser)
+            .acting_as(&uwe)
+            .await
+            .assert_redirect();
+
+        let statements = std::mem::take(&mut *statements.lock().unwrap_or_else(PoisonError::into_inner));
+        assert_locked_before_checked_and_given(path, &statements, giving);
+    }
+    for user in [
+        &carl,
+        &User::query()
+            .filter(User::email.eq("ada@example.com"))
+            .first_or_fail()
+            .await?,
+    ] {
+        let user = User::find_or_fail(user.id).await?;
+        assert!(user.roles().await?.iter().any(|held| held.id == team.id));
+        assert_eq!(names(&user.direct_permissions().await?), [USE_MCP.name()]);
+    }
+    let import = ServiceAccount::query()
+        .filter(ServiceAccount::name.eq("Import"))
+        .first_or_fail()
+        .await?;
+    for account in [&robot, &import] {
+        assert!(account.roles().await?.iter().any(|held| held.id == team.id));
+        assert_eq!(names(&account.direct_permissions().await?), [USE_MCP.name()]);
+    }
+
+    Ok(())
+}
+
 /// In `statements`, the transaction locks the role, then reads what it grants, then gives it, with no commit between.
 /// The checks before the transaction only spare a refusal the password; the ones that count lock the role inside it
 /// and read it again after the lock.
