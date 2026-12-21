@@ -456,6 +456,11 @@ keys, the log `proof.log`) is a new folder under `$TMPDIR`, or `/tmp` without it
 leave each other alone. To choose them yourself, set `COMPOSE_PROJECT_NAME` and `SIM_WORK`; a run kept with `KEEP=1`
 names both at the end.
 
+Every simulation on a machine builds its releases in one cache, `~/.cache/myapp-release/simulation` (under
+`$XDG_CACHE_HOME` if set, or wherever `RELEASE_CACHE` points), whichever checkout it runs from. Earlier versions of the
+recipe kept one per checkout, `~/.cache/myapp-release/simulation-<hash>`, a few gigabytes each: nothing reads those any
+more, so they may be deleted.
+
 The simulation is five containers:
 
 - `vps`: a fresh Ubuntu 26.04 with systemd, snapd, sudo-rs and unattended-upgrades like Hetzner's image, set up with
