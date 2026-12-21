@@ -518,3 +518,34 @@ async fn a_token_keeps_what_it_leaves_out_and_empties_what_it_sends_as_null(app:
 
     Ok(())
 }
+
+// A change through a token grants no more than one on the page: nothing beyond one's own, by a role or directly, and
+// the account keeps what it had.
+#[laravel::test]
+async fn a_change_grants_nothing_beyond_ones_own(app: Application) -> laravel::Result<()> {
+    let ada = manager().await?;
+    let token = mcp_token(&ada, &[Area::ServiceAccounts], false).await?;
+    let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
+    let admins = create!(Role { name: "MCP-Verwaltung" }).await?;
+    admins.sync_permissions(&[MANAGE_MCP]).await?;
+
+    for (arguments, field) in [
+        (
+            json!({ "service_account": import.id, "name": "Import", "permissions": [MANAGE_MCP.name()] }),
+            "permissions",
+        ),
+        (
+            json!({ "service_account": import.id, "name": "Import", "roles": [admins.id] }),
+            "roles",
+        ),
+    ] {
+        assert_eq!(
+            errors(&mcp_call(&app, &token, "service_accounts_update", arguments).await),
+            json!({ field: ["Du kannst nur vergeben, was du selbst hast."] })
+        );
+    }
+    assert!(import.roles().await?.is_empty());
+    assert!(import.direct_permissions().await?.is_empty());
+
+    Ok(())
+}
