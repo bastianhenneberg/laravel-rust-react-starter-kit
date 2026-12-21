@@ -251,6 +251,12 @@ async fn the_developer_tools_are_switched_and_logged(app: Application) -> larave
     Ok(())
 }
 
+/// The sign-in settings as stored, read in a scope of their own: the test's scope keeps what it read first for the
+/// rest of the test, as a request does.
+async fn stored_methods(app: &Application) -> laravel::Result<Methods> {
+    app.scope(async || Methods::current().await).await
+}
+
 #[laravel::test(app = app::testing::working)]
 async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Application) -> laravel::Result<()> {
     let sam = super_admin("de").await?;
@@ -279,7 +285,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
     )
     .await;
     assert_eq!(saved["structuredContent"]["message"], json!("Anmeldung gespeichert."));
-    let methods = Methods::current().await?;
+    let methods = stored_methods(&app).await?;
     assert!(methods.email_verification());
     assert_eq!(
         methods.magic_link_minutes(),
@@ -298,7 +304,7 @@ async fn sign_in_settings_tighten_by_mcp_and_open_only_in_the_browser(app: Appli
         let refused = mcp_call(&app, &token, "authentication_update", opening.clone()).await;
         assert_eq!(refused["isError"], json!(true), "{opening}");
     }
-    assert_eq!(Methods::current().await?, methods);
+    assert_eq!(stored_methods(&app).await?, methods);
 
     // Switching resetting by mail off closes a way in, so a token may; switching it back on opens one, as the mailbox
     // alone then opens an account without a second factor.
