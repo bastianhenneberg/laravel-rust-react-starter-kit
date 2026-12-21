@@ -12,8 +12,13 @@
 		# Reset links and signed links carry their secret in the path or the query, and a client that gets OAuth or
 		# token handling wrong puts its code, secret or token there too; a search puts its terms there, which may name
 		# a person. In any case, after `;` as after `&`, and percent-encoded inside another parameter.
+		# The same URLs come back in two headers: the browser names the page it came from in Referer, a search page
+		# with its terms included, and the app sends a form back to that page in Location. Referer goes, as the log
+		# needs it for nothing; Location keeps where it led, with the same parts blacked out.
 		format filter {
 			request>uri regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;]|%3f|%26|%3b)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
+			request>headers>Referer delete
+			resp_headers>Location regexp "(?i)(/reset-password/)[^/?]+|((?:[?&;]|%3f|%26|%3b)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}${2}REDACTED"
 		}
 	}
 }

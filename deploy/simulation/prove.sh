@@ -128,11 +128,17 @@ check_log_keeps_no_secrets() {
         "/login?next=%2Fx%3Ftoken%3D" "/users?q=" "/users?page=2&search="; do
         status "$path$marker" > /dev/null
     done
+    # After a search the browser names the search page in Referer, and the app sends a refused form back to it in
+    # Location: the search term in both headers of one request.
+    local sent_back
+    sent_back=$(client env REFERER="https://$domain/users?search=$marker" browser send POST /login '{"email": "x"}')
+    [[ $sent_back == *"search=$marker"* ]] || fail "the app didn't send the form back to the search: $sent_back"
+    client browser fresh
     sleep 2
-    local log searched
+    local log searched located
     log=$(vps journalctl -u caddy --since "-5min" --no-pager -o cat)
     if grep -F "$marker" <<< "$log"; then
-        fail "Caddy's access log kept a secret or a search term from the URL"
+        fail "Caddy's log kept a secret or a search term from the URL, the Referer or the Location"
     fi
     # An empty journal would pass as well, so the requests have to be in it, blacked out.
     if ! grep -qF 'access_token=REDACTED' <<< "$log"; then
@@ -140,8 +146,12 @@ check_log_keeps_no_secrets() {
     fi
     searched=$(grep -o '"uri":"/users?q=[^"]*"' <<< "$log" | tail -1)
     [[ $searched == '"uri":"/users?q=REDACTED"' ]] || fail "a search in Caddy's access log: $searched"
+    located=$(grep -o '"Location":\["[^"]*search=[^"]*"' <<< "$log" | tail -1)
+    [[ $located == '"Location":["'*'/users?search=REDACTED"' ]] ||
+        fail "the way back to a search in Caddy's access log: $located"
+    grep -q '"Referer"' <<< "$log" && fail "Caddy's log keeps the page a request came from"
     echo "   secrets in the URL, five spellings, and search terms (q, search): blacked out in Caddy's access log, as"
-    echo "   $searched"
+    echo "   $searched, and in the way back to a search, $located; no Referer"
 }
 
 # Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.

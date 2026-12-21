@@ -6,7 +6,8 @@
 #
 #   browser.sh fresh                                  forget all cookies
 #   browser.sh get /profile                           prints the status
-#   browser.sh send POST /login '{"email": "…"}'      prints the status and where it redirects
+#   browser.sh send POST /login '{"email": "…"}'      prints the status and where it redirects; REFERER names the
+#                                                     page it was sent from
 #   browser.sh where /profile                        prints the status and where it redirects
 #   browser.sh call GET /profile/two-factor           as a JSON client: prints the answer, then the status
 set -eu
@@ -35,7 +36,7 @@ send)
         python3 -c 'import sys, urllib.parse; print(urllib.parse.unquote(sys.stdin.read().strip()))')
     curl -o /dev/null -w '%{http_code} %{redirect_url}\n' -X "$2" \
         -H 'Content-Type: application/json' -H 'X-Inertia: true' -H "X-XSRF-TOKEN: $token" \
-        --data "${4:-{\}}" "$base$3"
+        ${REFERER:+-H "Referer: $REFERER"} --data "${4:-{\}}" "$base$3"
     ;;
 call)
     curl -o /dev/null "$base/login"
