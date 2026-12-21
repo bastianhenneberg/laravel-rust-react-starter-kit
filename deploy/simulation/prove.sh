@@ -134,11 +134,19 @@ check_log_keeps_no_secrets() {
     sent_back=$(client env REFERER="https://$domain/users?search=$marker" browser send POST /login '{"email": "x"}')
     [[ $sent_back == *"search=$marker"* ]] || fail "the app didn't send the form back to the search: $sent_back"
     client browser fresh
+    # After a deploy, a page still on the assets before it asks with the old version; Inertia answers 409 with the URL
+    # in full in X-Inertia-Location, for the page to load it anew: a search with its terms.
+    local stale reloaded
+    for path in "/users?q=" "/users?page=2&search="; do
+        stale=$(https -o /dev/null -w '%{http_code} %header{x-inertia-location}' -H 'X-Inertia: true' \
+            -H 'X-Inertia-Version: a-build-before' "https://$domain$path$marker")
+        [[ $stale == "409 "*"$path$marker" ]] || fail "a page on old assets wasn't told to load anew: $stale"
+    done
     sleep 2
     local log searched located
     log=$(vps journalctl -u caddy --since "-5min" --no-pager -o cat)
     if grep -F "$marker" <<< "$log"; then
-        fail "Caddy's log kept a secret or a search term from the URL, the Referer or the Location"
+        fail "Caddy's log kept a secret or a search term from the URL or a header that repeats it"
     fi
     # An empty journal would pass as well, so the requests have to be in it, blacked out.
     if ! grep -qF 'access_token=REDACTED' <<< "$log"; then
@@ -149,9 +157,13 @@ check_log_keeps_no_secrets() {
     located=$(grep -o '"Location":\["[^"]*search=[^"]*"' <<< "$log" | tail -1)
     [[ $located == '"Location":["'*'/users?search=REDACTED"' ]] ||
         fail "the way back to a search in Caddy's access log: $located"
+    reloaded=$(grep -o '"X-Inertia-Location":\["[^"]*/users?[^"]*"' <<< "$log" | tail -2)
+    [[ $reloaded == *'/users?q=REDACTED"'$'\n'*'/users?page=2&search=REDACTED"' ]] ||
+        fail "a search to load anew after a deploy in Caddy's access log: $reloaded"
     grep -q '"Referer"' <<< "$log" && fail "Caddy's log keeps the page a request came from"
     echo "   secrets in the URL, five spellings, and search terms (q, search): blacked out in Caddy's access log, as"
-    echo "   $searched, and in the way back to a search, $located; no Referer"
+    echo "   $searched, in the way back to a search, $located, and to load it anew after a deploy,"
+    echo "   ${reloaded//$'\n'/, }; no Referer"
 }
 
 # Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.
