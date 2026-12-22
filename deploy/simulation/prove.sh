@@ -884,39 +884,67 @@ check_site_goes_on_failure() {
         >/dev/null 2>&1 || true
 }
 
-# What the running Caddy serves, from its admin API: a file in /etc/caddy alone doesn't show it.
-caddy_runs() { vps curl -fsS --unix-socket /run/caddy/admin.sock http://localhost/config/; }
+# What the running Caddy serves, from its admin API: a file in /etc/caddy alone doesn't show it. On a busy machine the
+# API can be away for a moment after a restart, so a call it doesn't answer is tried again, ten times a second apart,
+# before this gives up; what it answers is for the caller to check once, so a wrong configuration fails at once.
+caddy_runs() {
+    for _ in {1..10}; do
+        vps curl -fsS --unix-socket /run/caddy/admin.sock http://localhost/config/ 2>/dev/null && return
+        sleep 1
+    done
+    return 1
+}
+no_admin_api="Caddy's admin API didn't answer"
+
+# A red step that restarts Caddy, explained in the proof: what setup-server.sh said, what Caddy logged since the step
+# began, and whether its admin socket was there.
+fail_with_caddy_state() {
+    local since=$1
+    shift
+    {
+        echo "== $SIM_WORK/stopped-setup.log"
+        cat "$SIM_WORK/stopped-setup.log" 2>/dev/null
+        echo "== journalctl -u caddy --since '$since'"
+        caddy_log_since "$since"
+        echo "== ls -l /run/caddy"
+        vps ls -l /run/caddy
+    } >&2 || true
+    fail "$@"
+}
 
 # A run that stops after it wrote a changed configuration, then one that goes through: the running Caddy takes the
 # change, though the files were the same before and after the second run.
 check_stopped_run_is_taken() {
-    local folder=${1:-/root/deploy}
+    local folder=${1:-/root/deploy} since running
+    since=$(now_on_the_server)
     vps systemctl stop postgresql
     if add_app "$second" moved.test 8001 "$folder" > "$SIM_WORK/stopped-add-app.log" 2>&1; then
         vps systemctl start postgresql
-        fail "add-app.sh went through without its database"
+        fail_with_caddy_state "$since" "add-app.sh went through without its database"
     fi
     vps systemctl start postgresql
     add_app "$second" moved.test 8001 "$folder" >> "$SIM_WORK/stopped-add-app.log" 2>&1 ||
-        fail "add-app.sh after a stopped run, see $SIM_WORK/stopped-add-app.log"
-    grep -q '"moved.test"' <<< "$(caddy_runs)" || fail "add-app.sh after a stopped run: the running Caddy doesn't serve moved.test"
+        fail_with_caddy_state "$since" "add-app.sh after a stopped run, see $SIM_WORK/stopped-add-app.log"
+    running=$(caddy_runs) || fail_with_caddy_state "$since" "add-app.sh after a stopped run: $no_admin_api"
+    grep -q '"moved.test"' <<< "$running" ||
+        fail_with_caddy_state "$since" "add-app.sh after a stopped run: the running Caddy doesn't serve moved.test"
     echo "   add-app.sh stops at the database with a new domain, then goes through: Caddy serves moved.test"
     vps sh -c "cp -a $folder /root/deploy-stops && sed -i 's/^systemctl enable caddy$/exit 1/' /root/deploy-stops/setup-server.sh"
     if setup_server /root/deploy-stops ops@moved.test > "$SIM_WORK/stopped-setup.log" 2>&1; then
-        fail "the setup-server.sh that stops went through"
+        fail_with_caddy_state "$since" "the setup-server.sh that stops went through"
     fi
     vps rm -rf /root/deploy-stops
     setup_server "$folder" ops@moved.test >> "$SIM_WORK/stopped-setup.log" 2>&1 ||
-        fail "setup-server.sh after a stopped run, see $SIM_WORK/stopped-setup.log"
-    grep -q '"ops@moved.test"' <<< "$(caddy_runs)" ||
-        fail "setup-server.sh after a stopped run: the running Caddy doesn't have the new ACME address"
+        fail_with_caddy_state "$since" "setup-server.sh after a stopped run, see $SIM_WORK/stopped-setup.log"
+    running=$(caddy_runs) || fail_with_caddy_state "$since" "setup-server.sh after a stopped run: $no_admin_api"
+    grep -q '"ops@moved.test"' <<< "$running" ||
+        fail_with_caddy_state "$since" "setup-server.sh after a stopped run: the running Caddy doesn't have the new ACME address"
     echo "   setup-server.sh stops after writing a new ACME address, then goes through: Caddy has it"
     { setup_server "$folder" && add_app "$second" "$second_domain" 8001 "$folder"; } >> "$SIM_WORK/stopped-setup.log" 2>&1 ||
-        fail "setting $second and the ACME address back, see $SIM_WORK/stopped-setup.log"
-    local running
-    running=$(caddy_runs)
+        fail_with_caddy_state "$since" "setting $second and the ACME address back, see $SIM_WORK/stopped-setup.log"
+    running=$(caddy_runs) || fail_with_caddy_state "$since" "setting $second and the ACME address back: $no_admin_api"
     if ! grep -q "\"$second_domain\"" <<< "$running" || grep -q moved.test <<< "$running"; then
-        fail "the running Caddy didn't take $second_domain and ops@$domain back"
+        fail_with_caddy_state "$since" "the running Caddy didn't take $second_domain and ops@$domain back"
     fi
 }
 
@@ -1339,7 +1367,8 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
         fail "add-app.sh --tenancy, see $SIM_WORK/tenancy.log"
     grep '^==\|^   ' "$SIM_WORK/tenancy.log"
     vps sed -i -e 's/^MAIL_HOST=.*/MAIL_HOST=mailpit/' -e 's/^MAIL_PORT=.*/MAIL_PORT=1025/' "/srv/$tenants/shared/.env"
-    grep -q "127.0.0.1:8002/tenancy/tls-ask" <<< "$(caddy_runs)" || fail "Caddy runs without the question to $tenants"
+    running=$(caddy_runs) || fail "add-app.sh --tenancy: $no_admin_api"
+    grep -q "127.0.0.1:8002/tenancy/tls-ask" <<< "$running" || fail "Caddy runs without the question to $tenants"
     if vps test -e /etc/caddy/fallback/421.caddy; then fail "the 421 site stayed beside the tenants' site"; fi
     echo "1. Caddy took the global question and the site for every other host; the 421 site went"
     deploy tenancy "$tenants"
