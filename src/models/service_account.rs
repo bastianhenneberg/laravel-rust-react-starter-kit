@@ -81,11 +81,6 @@ impl ServiceAccountPolicy {
     pub fn view(me: &User, account: &ServiceAccount) -> Access {
         Self::viewing(me, account)
     }
-
-    /// Whether `me` may rename, switch off, give or take access, issue tokens for or delete `account`.
-    pub async fn update(me: &User, account: &ServiceAccount) -> laravel::Result<Access> {
-        Self::changing(me, account).await
-    }
 }
 
 impl ServiceAccountPolicy {
@@ -97,8 +92,10 @@ impl ServiceAccountPolicy {
         }
     }
 
-    /// Only an account that holds nothing `me` lacks, as for users: a weaker administrator must not take over a
-    /// stronger account through its tokens. Shared by the pages and the MCP tools, whoever acts.
+    /// Whether `me` may rename, switch off, give or take access, issue tokens for or delete `account`: only if it holds
+    /// nothing `me` lacks, as for users, so a weaker administrator can't take over a stronger account through its
+    /// tokens. Shared by the pages and the MCP tools, whoever acts, and decided on the account's held row
+    /// ([`hold`](crate::actions::service_accounts::hold)).
     pub async fn changing(me: &impl HasPermissions, account: &ServiceAccount) -> laravel::Result<Access> {
         if hidden(me, account) {
             return Ok(Access::deny_as_not_found());
