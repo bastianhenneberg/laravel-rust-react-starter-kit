@@ -1,6 +1,7 @@
 //! Changes of a service account, of its tokens and of its OAuth clients while the account is being deleted. Each
-//! holds the account's row first: what comes second waits, nothing made for the account outlives it, and no two of
-//! them wait for each other.
+//! holds the account's row first and decides there: what comes second waits, nothing made for the account outlives
+//! it, no two of them wait for each other, and whether one may change the account is decided on the account as it is
+//! once its turn comes.
 
 #![cfg(feature = "oauth")]
 
@@ -163,6 +164,44 @@ async fn a_secret_made_anew_while_the_account_goes_goes_first(_server: Applicati
         rotated?.assert_redirect();
         deleted?.assert_redirect();
         assert_nothing_left_of(own, &robot).await;
+
+        Ok(())
+    })
+    .await
+}
+
+// Someone gives the account a right Wanda lacks and holds its row while Wanda deletes it. Whether she may is decided
+// once the row is hers, on what the account holds then: she may no longer change it.
+#[laravel::test(app = database_server)]
+async fn whether_one_may_delete_is_decided_on_the_account_as_it_is_then(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_decided", async |own| {
+        let wanda = create!(
+            User::factory()
+                .with_permissions([MANAGE_SERVICE_ACCOUNTS, USE_MCP])
+                .with_second_factor() { name: "Wanda", password: PASSWORD }
+        )
+        .await?;
+        let robot = create!(ServiceAccount::factory() { name: "Robot" }).await?;
+        robot.give_permission(&USE_MCP).await?;
+        let race = Race::with_second_side(0);
+
+        let stronger = format!(
+            "SELECT id FROM service_accounts WHERE id = {robot} FOR UPDATE; \
+             INSERT INTO service_account_permissions (service_account_id, permission) VALUES ({robot}, '{users}')",
+            robot = robot.id,
+            users = MANAGE_USERS.name()
+        );
+        let held = hold_until(&stronger, &race);
+        let deleting = async {
+            race.holding.wait().await?;
+            deletion(own, &wanda, &robot).await
+        };
+        let (held, deleted) = laravel::task::join!(held, deleting);
+        held?;
+
+        deleted?.assert_forbidden();
+        own.assert_database_has("service_accounts", json!({ "id": robot.id }))
+            .await;
 
         Ok(())
     })

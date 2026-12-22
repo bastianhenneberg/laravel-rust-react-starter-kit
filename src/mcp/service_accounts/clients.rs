@@ -9,7 +9,7 @@ use laravel_rust_oauth::Client;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::chosen;
+use super::found;
 use crate::actions::service_accounts::{self, Change};
 use crate::mcp::{Actor, Area, acting, object};
 use crate::models::ServiceAccount;
@@ -64,9 +64,9 @@ impl Tool<Actor> for DeleteClient {
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let me = &acting(me, request);
-            let account = chosen(me, &input).await?;
+            let account = found(me, &input).await?;
             Box::pin(db::transaction(async |_| {
-                let account = service_accounts::hold(&account).await?;
+                let account = service_accounts::hold(me, &account).await?;
                 let chosen: ChosenClient = arguments(input).await?;
                 let client = Client::query()
                     .filter(Client::client_id.eq(chosen.client.unwrap_or_default()))

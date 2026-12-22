@@ -13,28 +13,28 @@ use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 // The account has no password, so the administrator confirms with theirs, as for a token of their own. Only one who
 // may use MCP themselves makes one: nobody gives more than they have. The areas stay within
 // what the account may do, and `super_admin` within what it may be. The right and the account come before the input,
-// whose errors would otherwise tell a hidden account from a missing one.
+// whose errors would otherwise tell a hidden account from a missing one: the account is held first, and decided on.
 pub async fn store(
     Authenticated(me): Authenticated<User>,
     account: ServiceAccount,
     request: Request,
 ) -> laravel::Result<Redirect> {
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
     laravel::abort_unless(me.may_use_mcp().await?, 403)?;
-    let input: NewMcpToken = request.validate().await?;
-    current_password::confirm(
-        &me,
-        input.current_password.as_ref(),
-        &request,
-        "app.mcp_tokens.password_required",
-    )
-    .await?;
 
-    let token = input.token()?;
-    let areas: Vec<_> = token.areas.iter().map(|area| area.name()).collect();
-    let summary = json!({ "name": token.name, "areas": areas, "access": token.access });
     let issued = db::transaction(async |_| {
-        let account = service_accounts::hold(&account).await?;
+        let account = service_accounts::hold(&me, &account).await?;
+        let input: NewMcpToken = request.validate().await?;
+        current_password::confirm(
+            &me,
+            input.current_password.as_ref(),
+            &request,
+            "app.mcp_tokens.password_required",
+        )
+        .await?;
+        let token = input.token()?;
+        let areas: Vec<_> = token.areas.iter().map(|area| area.name()).collect();
+        let summary = json!({ "name": token.name, "areas": areas, "access": token.access });
         let issued = laravel_rust_mcp_access::issue(&account, token).await?;
         service_accounts::record(&me, &account, Change::TokenCreated, summary).await?;
 
@@ -51,11 +51,11 @@ pub async fn destroy(
     account: ServiceAccount,
     token: ApiToken,
 ) -> laravel::Result<Redirect> {
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
     laravel::abort_unless(token.is_held_by(&account), 404)?;
 
     Box::pin(db::transaction(async |_| {
-        service_accounts::hold(&account).await?;
+        service_accounts::hold(&me, &account).await?;
         service_accounts::record(&me, &account, Change::TokenDeleted, json!({ "name": token.name })).await?;
         token.revoke().await
     }))

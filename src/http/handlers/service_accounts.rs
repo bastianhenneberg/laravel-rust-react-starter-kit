@@ -259,15 +259,13 @@ pub async fn edit(
     .render())
 }
 
-pub async fn update(
-    session: Browser,
-    account: ServiceAccount,
-    Valid(input): Valid<ChangedServiceAccount>,
-) -> laravel::Result<Redirect> {
+pub async fn update(session: Browser, account: ServiceAccount, request: Request) -> laravel::Result<Redirect> {
     let me: &User = &session;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
     let through = Through::browser(&session);
     Box::pin(db::transaction(async |_| {
-        let mut account = service_accounts::hold(&account).await?;
+        let mut account = service_accounts::hold(me, &account).await?;
+        let input: ChangedServiceAccount = request.validate().await?;
         service_accounts::update(me, through, &mut account, input).await?;
         service_accounts::record(me, &account, Change::Updated, saved(&account).await?).await
     }))
@@ -290,10 +288,10 @@ async fn saved(account: &ServiceAccount) -> laravel::Result<serde_json::Value> {
 }
 
 pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAccount) -> laravel::Result<Redirect> {
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
 
     Box::pin(db::transaction(async |_| {
-        let account = service_accounts::hold(&account).await?;
+        let account = service_accounts::hold(&me, &account).await?;
         service_accounts::delete(account.clone()).await?;
         service_accounts::record(&me, &account, Change::Deleted, json!({ "name": account.name })).await
     }))

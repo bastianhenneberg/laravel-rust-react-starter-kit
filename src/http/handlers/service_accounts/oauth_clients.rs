@@ -54,16 +54,17 @@ impl ShownSecret {
 }
 
 // A client's secret opens the account as a token does: only who may use MCP themselves makes one, as for a token,
-// with their access confirmed. The right and the account come before the input.
+// with their access confirmed. The right and the account come before the input: the account is held first, and decided
+// on.
 pub async fn store(session: Browser, account: ServiceAccount, request: Request) -> laravel::Result<Redirect> {
     let me: &User = &session;
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
     laravel::abort_unless(me.may_use_mcp().await?, 403)?;
-    let input: NewClient = request.validate().await?;
-    Through::browser(&session).confirm_access_change()?;
 
     let new = db::transaction(async |_| {
-        let account = service_accounts::hold(&account).await?;
+        let account = service_accounts::hold(me, &account).await?;
+        let input: NewClient = request.validate().await?;
+        Through::browser(&session).confirm_access_change()?;
         let new = Client::acting_for(&account, input.name)?.await?;
         let summary = json!({ "name": new.client.name, "client_id": new.client.client_id });
         service_accounts::record(me, &account, Change::ClientCreated, summary).await?;
@@ -86,11 +87,11 @@ pub async fn destroy(
     account: ServiceAccount,
     client: Client,
 ) -> laravel::Result<Redirect> {
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
 
     let summary = json!({ "name": client.name, "client_id": client.client_id });
     db::transaction(async |_| {
-        let account = service_accounts::hold(&account).await?;
+        let account = service_accounts::hold(&me, &account).await?;
         service_accounts::remove_client(&account, client).await?;
         service_accounts::record(&me, &account, Change::ClientDeleted, summary).await
     })

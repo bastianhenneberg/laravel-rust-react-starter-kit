@@ -14,14 +14,14 @@ use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 // A new secret is a new way in, asked for as a new client is; the old one and the token it held stop at once.
 pub async fn update(session: Browser, account: ServiceAccount, mut client: Client) -> laravel::Result<Redirect> {
     let me: &User = &session;
-    me.authorize(ServiceAccountPolicy::update, &account).await?;
+    me.authorize(ServiceAccountPolicy::view, &account).await?;
     laravel::abort_unless(client.is_acting_for(&account), 404)?;
     laravel::abort_unless(me.may_use_mcp().await?, 403)?;
     Through::browser(&session).confirm_access_change()?;
 
     let summary = json!({ "name": client.name, "client_id": client.client_id });
     let secret = db::transaction(async |_| {
-        service_accounts::hold(&account).await?;
+        service_accounts::hold(me, &account).await?;
         let secret = client.rotate_secret().await?;
         service_accounts::record(me, &account, Change::ClientSecretRotated, summary).await?;
 

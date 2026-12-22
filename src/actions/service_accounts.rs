@@ -45,7 +45,7 @@ pub struct NewServiceAccount {
 
 /// What changes about a service account.
 #[laravel::input]
-#[validate(authorize(ServiceAccountPolicy::update, route("service_account")))]
+#[validate(authorize(ServiceAccountPolicy::view, route("service_account")))]
 #[derive(Debug)]
 pub struct ChangedServiceAccount {
     #[validate(required, max_length(255), Printable)]
@@ -245,20 +245,25 @@ pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Holds `account`'s row until the transaction ends and reads it anew: an account deleted meanwhile answers `404`.
+/// Holds `account`'s row until the transaction ends, reads it anew and decides there whether `me` may
+/// [change](ServiceAccountPolicy::changing) it: an account deleted meanwhile answers `404`.
 ///
-/// Every change of the account, of its tokens and of its OAuth clients starts its transaction with this, so all of
-/// them hold the account before anything else and take turns there. Neither tokens nor clients have a foreign key to
-/// the account: without it, one made while the account goes would outlive it, and removing a client, which holds the
-/// client before its token, would wait for the deletion, which holds the token before the client, while it waits for
-/// the removal.
-pub async fn hold(account: &ServiceAccount) -> laravel::Result<ServiceAccount> {
-    ServiceAccount::query()
+/// Every change of the account, of its tokens and of its OAuth clients starts its transaction with this, before it
+/// reads its input, so all of them hold the account before anything else and take turns there. Neither tokens nor
+/// clients have a foreign key to the account: without it, one made while the account goes would outlive it, and
+/// removing a client, which holds the client before its token, would wait for the deletion, which holds the token
+/// before the client, while it waits for the removal. The decision comes only here, on the row as it stands: the
+/// permissions of each holder are read once per request, so a check before the lock would answer this one too.
+pub async fn hold(me: &impl HasPermissions, account: &ServiceAccount) -> laravel::Result<ServiceAccount> {
+    let held = ServiceAccount::query()
         .filter(ServiceAccount::id.eq(account.id))
         .lock_for_update()
         .first()
         .await?
-        .ok_or_else(|| laravel::abort(404))
+        .ok_or_else(|| laravel::abort(404))?;
+    ServiceAccountPolicy::changing(me, &held).await?.authorize()?;
+
+    Ok(held)
 }
 
 /// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool that

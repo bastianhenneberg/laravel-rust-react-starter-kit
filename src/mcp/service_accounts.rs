@@ -43,14 +43,6 @@ async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<ServiceAccount
     Ok(account)
 }
 
-/// As [`found`], if `me` may also [change](ServiceAccountPolicy::changing) it, before its changes are read.
-async fn chosen(me: &Acting<'_>, input: &Value) -> laravel::Result<ServiceAccount> {
-    let account = found(me, input).await?;
-    ServiceAccountPolicy::changing(me, &account).await?.authorize()?;
-
-    Ok(account)
-}
-
 fn listed(account: &ServiceAccount, roles: Vec<Role>) -> Value {
     json!({
         "id": account.id,
@@ -284,9 +276,9 @@ impl Tool<Actor> for Update {
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let me = &acting(me, request);
-            let account = chosen(me, &input).await?;
+            let account = found(me, &input).await?;
             let account = Box::pin(db::transaction(async |_| {
-                let mut account = service_accounts::hold(&account).await?;
+                let mut account = service_accounts::hold(me, &account).await?;
                 let changes = arguments::<ChangedServiceAccount>(input).await?;
                 service_accounts::update(me, Through::token(request, me.holder()), &mut account, changes).await?;
 
@@ -325,13 +317,13 @@ impl Tool<Actor> for Delete {
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let me = &acting(me, request);
-            let account = chosen(me, &input).await?;
+            let account = found(me, &input).await?;
             // A token can't end the account it acts as: that would leave nobody to see why it stopped.
             if matches!(me.holder(), Actor::Service(acting) if acting.id == account.id) {
                 invalid!(service_account => trans("validation.service_account_delete_self"));
             }
             Box::pin(db::transaction(async |_| {
-                service_accounts::delete(service_accounts::hold(&account).await?).await
+                service_accounts::delete(service_accounts::hold(me, &account).await?).await
             }))
             .await?;
 
