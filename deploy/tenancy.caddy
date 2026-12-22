@@ -2,12 +2,13 @@
 # deploy/app.caddy: its own domain, and every other host for its tenants, in place of deploy/fallback.caddy.
 
 # The URL parts a log keeps blacked out, for the field it's imported with. Signed links carry their secret in the
-# query, and a client that gets OAuth or token handling wrong puts its code, secret or token there too; a search puts
-# its terms there, which may name a person. In any case, after `;` as after `&`, after `#` in a link with a fragment,
-# and percent-encoded inside another parameter. A reset link keeps its token in the fragment, which never reaches the
-# server, but a redirect to such a link carries it in a header.
+# query, and a client that gets OAuth or token handling wrong puts its code, secret or token there too; a sign-in
+# through another site comes back with its code and the state bound to the session that started it. A search puts its
+# terms there, which may name a person. In any case, after `;` as after `&`, after `#` in a link with a fragment, and
+# percent-encoded inside another parameter. The sign-in package's reset link keeps its token in the fragment, which
+# never reaches the server, but a redirect to such a link carries it in a header.
 (@APP@-redacted) {
-	{args[0]} regexp "(?i)((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|q|search)(?:=|%3d))[^&;]*" "${1}REDACTED"
+	{args[0]} regexp "(?i)((?:[?&;#]|%3f|%26|%3b|%23)(?:signature|email|password|token|access_token|refresh_token|code|code_verifier|client_secret|state|q|search)(?:=|%3d))[^&;]*" "${1}REDACTED"
 }
 
 (@APP@-app) {
@@ -29,9 +30,13 @@
 		# its terms included, and the app sends a form back to that page in Location. Inertia's visits get theirs in
 		# X-Inertia-Location, the full URL after a deploy changed the assets, and in X-Inertia-Redirect, a redirect
 		# to a link with a fragment. Referer goes, as the log needs it for nothing; the others keep where they led.
+		# Caddy leaves out Cookie and Authorization itself, not the session's CSRF token that Inertia's client sends
+		# back in X-XSRF-TOKEN and other clients in X-CSRF-TOKEN: both go as well.
 		format filter {
 			import @APP@-redacted request>uri
 			request>headers>Referer delete
+			request>headers>X-Xsrf-Token delete
+			request>headers>X-Csrf-Token delete
 			import @APP@-redacted resp_headers>Location
 			import @APP@-redacted resp_headers>X-Inertia-Location
 			import @APP@-redacted resp_headers>X-Inertia-Redirect

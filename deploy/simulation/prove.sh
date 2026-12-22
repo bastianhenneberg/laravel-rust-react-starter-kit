@@ -124,15 +124,21 @@ none_failed() { grep -q ', 0 did not$' "$SIM_WORK/$1" || fail "$(cat "$SIM_WORK/
 # and so do the terms of a search, which may name a person.
 check_log_keeps_no_secrets() {
     local marker=leak-$RANDOM$RANDOM path
-    for path in "/mcp?access_token=" "/oauth/token?Client_Secret=" "/login?state=x&code=" "/login?a=1;TOKEN=" \
-        "/login?next=%2Fx%3Ftoken%3D" "/users?q=" "/users?page=2&search="; do
+    for path in "/mcp?access_token=" "/oauth/token?Client_Secret=" "/login?state=x&code=" "/login?code=x&state=" \
+        "/login?a=1;TOKEN=" "/login?next=%2Fx%3Ftoken%3D" "/users?q=" "/users?page=2&search="; do
         status "$path$marker" > /dev/null
     done
+    # A client other than Inertia's sends the session's CSRF token in X-CSRF-TOKEN.
+    https -o /dev/null -H "X-CSRF-TOKEN: $marker" "https://$domain/login"
     # After a search the browser names the search page in Referer, and the app sends a refused form back to it in
     # Location: the search term in both headers of one request.
     local sent_back
     sent_back=$(client env REFERER="https://$domain/users?search=$marker" browser send POST /login '{"email": "x"}')
     [[ $sent_back == *"search=$marker"* ]] || fail "the app didn't send the form back to the search: $sent_back"
+    # Sent from a link with a fragment, the form goes back to it the way Inertia's client follows such a redirect: 409
+    # with the link in X-Inertia-Redirect, its token after `#`.
+    sent_back=$(client env REFERER="https://$domain/reset-password#token=$marker&email=x" browser send POST /login '{}')
+    [[ $sent_back == "409 "*"#token=$marker&email=x" ]] || fail "the app didn't send the form back to the link: $sent_back"
     client browser fresh
     # After a deploy, a page still on the assets before it asks with the old version; Inertia answers 409 with the URL
     # in full in X-Inertia-Location, for the page to load it anew: a search with its terms.
@@ -143,7 +149,7 @@ check_log_keeps_no_secrets() {
         [[ $stale == "409 "*"$path$marker" ]] || fail "a page on old assets wasn't told to load anew: $stale"
     done
     sleep 2
-    local log searched located
+    local log searched located fragment
     log=$(vps journalctl -u caddy --since "-5min" --no-pager -o cat)
     if grep -F "$marker" <<< "$log"; then
         fail "Caddy's log kept a secret or a search term from the URL or a header that repeats it"
@@ -160,10 +166,14 @@ check_log_keeps_no_secrets() {
     reloaded=$(grep -o '"X-Inertia-Location":\["[^"]*/users?[^"]*"' <<< "$log" | tail -2)
     [[ $reloaded == *'/users?q=REDACTED"'$'\n'*'/users?page=2&search=REDACTED"' ]] ||
         fail "a search to load anew after a deploy in Caddy's access log: $reloaded"
+    fragment=$(grep -o '"X-Inertia-Redirect":\["[^"]*"' <<< "$log" | tail -1)
+    [[ $fragment == '"X-Inertia-Redirect":["https://'"$domain"'/reset-password#token=REDACTED&email=REDACTED"' ]] ||
+        fail "the way back to a link with a fragment in Caddy's access log: $fragment"
     grep -q '"Referer"' <<< "$log" && fail "Caddy's log keeps the page a request came from"
-    echo "   secrets in the URL, five spellings, and search terms (q, search): blacked out in Caddy's access log, as"
-    echo "   $searched, in the way back to a search, $located, and to load it anew after a deploy,"
-    echo "   ${reloaded//$'\n'/, }; no Referer"
+    grep -qi '"X-[XC]srf-Token"' <<< "$log" && fail "Caddy's log keeps the session's CSRF token"
+    echo "   secrets in the URL, six spellings, and search terms (q, search): blacked out in Caddy's access log, as"
+    echo "   $searched, in the way back to a search, $located, to a link with a fragment, $fragment,"
+    echo "   and to load it anew after a deploy, ${reloaded//$'\n'/, }; no Referer, no CSRF token"
 }
 
 # Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.
