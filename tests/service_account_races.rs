@@ -295,6 +295,47 @@ async fn the_same_client_removed_twice_at_once_is_removed_and_logged_once(_serve
     .await
 }
 
+// One administrator removes a client while another gives it a new secret. The new secret reads the client once the
+// account is its turn and finds it gone: the client stays removed, and the log names only the removal.
+#[laravel::test(app = database_server)]
+async fn a_secret_made_anew_for_a_client_removed_meanwhile_is_refused(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_secret_of_removed", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let client = client_with_a_token(own, &robot).await?;
+        let browser = common::with_sudo(own, &olga, PASSWORD).await;
+        let race = Race::with_second_side(1);
+
+        let account = format!("SELECT * FROM service_accounts WHERE id = {} FOR UPDATE", robot.id);
+        let held = hold_until(&account, &race);
+        let removing = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.delete(route!(oauth_clients::destroy, &robot, &client)?)
+                    .acting_as(&olga)
+                    .await,
+            )
+        };
+        let rotating = async {
+            race.waited_for.wait().await?;
+            let request = own
+                .put(route!(oauth_client_secrets::update, &robot, &client)?)
+                .with_cookies_from(&browser)
+                .acting_as(&olga);
+            Ok::<_, laravel::Error>(race.second_side(request.into_future()).await)
+        };
+        let (held, removed, rotated) = laravel::task::join!(held, removing, rotating);
+        held?;
+
+        removed?.assert_redirect();
+        rotated?.assert_not_found();
+        own.assert_database_count("oauth_clients", 0).await;
+        own.assert_database_count("mcp_actions", 1).await;
+
+        Ok(())
+    })
+    .await
+}
+
 // Someone gives the account a right Wanda lacks and holds its row while Wanda deletes it. Whether she may is decided
 // once the row is hers, on what the account holds then: she may no longer change it.
 #[laravel::test(app = database_server)]
