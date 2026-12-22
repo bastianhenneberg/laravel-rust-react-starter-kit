@@ -478,6 +478,7 @@ async fn erase(user: User) -> laravel::Result<()> {
         if super_admin::is_last_active(&user).await? {
             invalid!(user => trans("validation.last_super_admin"));
         }
+        hold(&user).await?;
         laravel_rust_authentication::revoke_everything(&user).await?;
         if let Some(name) = picture {
             avatar::DeleteAvatar { name }.dispatch().await?;
@@ -487,6 +488,23 @@ async fn erase(user: User) -> laravel::Result<()> {
         Ok(())
     }))
     .await
+}
+
+/// Holds `user`'s row until the transaction ends: an account deleted meanwhile answers `404`.
+///
+/// Their deletion holds it before it takes their tokens, and a token they make for themselves holds it before it is
+/// made: tokens have no foreign key to their holder, so one made while the account goes would outlive it. The deletion
+/// holds it only after the active super admins, which it locks in order of their keys, so two deletions of super admins
+/// never wait for each other in opposite orders.
+pub async fn hold(user: &User) -> laravel::Result<()> {
+    User::query()
+        .filter(User::id.eq(user.id))
+        .lock_for_update()
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+
+    Ok(())
 }
 
 /// Two saves at once both find the address free; the unique index refuses the later one, which so gets the same

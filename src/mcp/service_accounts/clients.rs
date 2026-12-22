@@ -68,12 +68,8 @@ impl Tool<Actor> for DeleteClient {
             Box::pin(db::transaction(async |_| {
                 let account = service_accounts::hold(me, &account).await?;
                 let chosen: ChosenClient = arguments(input).await?;
-                let client = Client::query()
-                    .filter(Client::client_id.eq(chosen.client.unwrap_or_default()))
-                    .first()
-                    .await?
-                    .ok_or_else(|| laravel::abort(404))?;
-                service_accounts::remove_client(&account, client).await
+                let client = service_accounts::client_of(&account, &chosen.client.unwrap_or_default()).await?;
+                client.remove().await
             }))
             .await?;
 

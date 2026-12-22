@@ -245,8 +245,8 @@ pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
     Ok(())
 }
 
-/// Holds `account`'s row until the transaction ends, reads it anew and decides there whether `me` may
-/// [change](ServiceAccountPolicy::changing) it: an account deleted meanwhile answers `404`.
+/// Decides whether `me` may [change](ServiceAccountPolicy::changing) `account`, on its row held until the transaction
+/// ends and read anew: an account deleted meanwhile answers `404`.
 ///
 /// Every change of the account, of its tokens and of its OAuth clients starts its transaction with this, before it
 /// reads its input, so all of them hold the account before anything else and take turns there. Neither tokens nor
@@ -314,13 +314,20 @@ pub async fn record(
     record_from_browser(admin, account, change.name(), arguments).await
 }
 
-/// Deletes `client` of `account`, in the transaction that [holds](hold) it: it gets no more tokens, and its token stops
-/// working. Someone else's client answers as one that doesn't exist.
+/// `account`'s client `client_id` as it stands, read in the transaction that [holds](hold) the account.
+///
+/// One removed meanwhile answers `404`, so a second removal at the same moment neither succeeds nor is logged, and
+/// someone else's client answers as one that doesn't exist.
 #[cfg(feature = "oauth")]
-pub async fn remove_client(account: &ServiceAccount, client: Client) -> laravel::Result<()> {
+pub async fn client_of(account: &ServiceAccount, client_id: &str) -> laravel::Result<Client> {
+    let client = Client::query()
+        .filter(Client::client_id.eq(client_id))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
     laravel::abort_unless(client.is_acting_for(account), 404)?;
 
-    client.remove().await
+    Ok(client)
 }
 
 async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()> {

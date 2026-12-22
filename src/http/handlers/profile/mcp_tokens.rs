@@ -1,3 +1,4 @@
+use laravel::db;
 use laravel::hash::Password;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
@@ -10,7 +11,7 @@ use laravel_rust_permissions::HasPermissions;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::actions::{current_password, mcp};
+use crate::actions::{current_password, mcp, users};
 use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::mcp::Area;
@@ -125,7 +126,12 @@ pub async fn store(
         "app.mcp_tokens.password_required",
     )
     .await?;
-    let issued = laravel_rust_mcp_access::issue(&me, input.token()?).await?;
+    let token = input.token()?;
+    let issued = db::transaction(async |_| {
+        users::hold(&me).await?;
+        laravel_rust_mcp_access::issue(&me, token).await
+    })
+    .await?;
     show_once(issued)?;
 
     Ok(Redirect::back())

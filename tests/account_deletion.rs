@@ -189,11 +189,11 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     // One transaction: the same queries however many tokens there are; each OAuth client and grant ends with its own
     // event, as Bob's one client does here. A build without OAuth has no client, and one without MCP no token either.
     let expected = if cfg!(feature = "oauth") {
-        38
+        39
     } else if cfg!(feature = "mcp") {
-        28
+        29
     } else {
-        20
+        21
     };
     assert_eq!(ran, expected, "queries");
 

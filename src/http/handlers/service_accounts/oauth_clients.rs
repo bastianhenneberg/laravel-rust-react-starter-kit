@@ -89,10 +89,11 @@ pub async fn destroy(
 ) -> laravel::Result<Redirect> {
     me.authorize(ServiceAccountPolicy::view, &account).await?;
 
-    let summary = json!({ "name": client.name, "client_id": client.client_id });
     db::transaction(async |_| {
         let account = service_accounts::hold(&me, &account).await?;
-        service_accounts::remove_client(&account, client).await?;
+        let client = service_accounts::client_of(&account, &client.client_id).await?;
+        let summary = json!({ "name": client.name, "client_id": client.client_id });
+        client.remove().await?;
         service_accounts::record(&me, &account, Change::ClientDeleted, summary).await
     })
     .await?;
