@@ -293,8 +293,8 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAcc
     Box::pin(db::transaction(async |_| {
         let account = service_accounts::hold(&me, &account).await?;
         service_accounts::delete(account.clone()).await?;
-        // Logged last, as every other change of the account and the MCP tool are: the log is the last thing it waits
-        // for, and an entry names only a deletion that went through.
+        // Logged last, as every other change of the account is and as the MCP tool does: the log waits for nothing
+        // after it, so an entry names only a deletion that went through.
         service_accounts::record(&me, &account, Change::Deleted, json!({ "name": account.name })).await
     }))
     .await?;

@@ -98,7 +98,7 @@ async fn a_deletion_waits_for_a_client_being_made_and_takes_it_along(_server: Ap
 // removal holds the client before the grant and the token, the deletion the token before the client. Both hold the
 // account first, so the deletion waits for the removal instead of for each other.
 #[laravel::test(app = database_server)]
-async fn a_client_removed_while_the_account_goes_goes_first(_server: Application) -> laravel::Result<()> {
+async fn a_client_removed_while_the_account_is_deleted_goes_first(_server: Application) -> laravel::Result<()> {
     on_fresh_database("service_account_races_removed", async |own| {
         let (olga, robot) = olga_and_robot().await?;
         let client = client_with_a_token(own, &robot).await?;
@@ -132,7 +132,7 @@ async fn a_client_removed_while_the_account_goes_goes_first(_server: Application
 
 // As above, with the client's secret made anew, which ends its token as well.
 #[laravel::test(app = database_server)]
-async fn a_secret_made_anew_while_the_account_goes_goes_first(_server: Application) -> laravel::Result<()> {
+async fn a_secret_made_anew_while_the_account_is_deleted_goes_first(_server: Application) -> laravel::Result<()> {
     on_fresh_database("service_account_races_rotated", async |own| {
         let (olga, robot) = olga_and_robot().await?;
         let client = client_with_a_token(own, &robot).await?;
@@ -219,7 +219,9 @@ async fn what_is_made_while_the_tool_deletes_the_account_is_refused(_server: App
 
 // As the removal of a client in the browser, with the client removed by its MCP tool.
 #[laravel::test(app = database_server)]
-async fn a_client_removed_by_the_tool_while_the_account_goes_goes_first(_server: Application) -> laravel::Result<()> {
+async fn a_client_removed_by_the_tool_while_the_account_is_deleted_goes_first(
+    _server: Application,
+) -> laravel::Result<()> {
     on_fresh_database("service_account_races_tool_removed", async |own| {
         let (olga, robot) = olga_and_robot().await?;
         let client = client_with_a_token(own, &robot).await?;
