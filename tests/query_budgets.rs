@@ -478,7 +478,8 @@ async fn mcp_calls(app: Application) -> laravel::Result<()> {
 }
 
 // A change that leaves roles and permissions out doesn't hold the account for granting, neither before the
-// transaction nor in it.
+// transaction nor in it. A service account's change holds its row first, one query of its own, and checks what it
+// grants once, under that lock.
 #[cfg(feature = "mcp")]
 #[laravel::test(app = app::testing::working)]
 async fn mcp_changes(app: Application) -> laravel::Result<()> {
@@ -496,15 +497,15 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
         (
             "tools/call",
             json!({ "name": "service_accounts_update", "arguments": { "service_account": robot.id, "name": "Import" } }),
-            18,
+            19,
         ),
         (
             "tools/call",
             json!({ "name": "service_accounts_update", "arguments": {
                 "service_account": robot.id, "name": "Import", "roles": [sales.id], "permissions": [USE_MCP.name()],
             } }),
-            // Both lists together, as in the browser: three fewer than one after the other.
-            42,
+            // Both lists together, as in the browser.
+            39,
         ),
     ];
 

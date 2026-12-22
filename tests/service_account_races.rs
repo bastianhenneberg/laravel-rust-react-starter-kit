@@ -1,6 +1,6 @@
-//! A token or an OAuth client made for a service account while the account is being deleted. Neither table has a
-//! foreign key to the account, so both sides hold the account's row first: what comes second waits, and nothing made
-//! for the account outlives it.
+//! Changes of a service account, of its tokens and of its OAuth clients while the account is being deleted. Each
+//! holds the account's row first: what comes second waits, nothing made for the account outlives it, and no two of
+//! them wait for each other.
 
 #![cfg(feature = "oauth")]
 
@@ -8,13 +8,14 @@ mod common;
 
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
-use app::http::handlers::service_accounts::{self, mcp_tokens, oauth_clients};
+use app::http::handlers::service_accounts::{self, mcp_tokens, oauth_client_secrets, oauth_clients};
 use app::models::{ServiceAccount, User};
 use app::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 
 const PASSWORD: &str = "mein-langes-passwort";
@@ -96,6 +97,78 @@ async fn a_deletion_waits_for_a_client_being_made_and_takes_it_along(_server: Ap
     .await
 }
 
+// A client of the account is removed while the account goes. The client has a token, so both reach its grant: the
+// removal holds the client before the grant and the token, the deletion the token before the client. Both hold the
+// account first, so the deletion waits for the removal instead of for each other.
+#[laravel::test(app = database_server)]
+async fn a_client_removed_while_the_account_goes_goes_first(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_removed", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let client = client_with_a_token(own, &robot).await?;
+        let race = Race::with_second_side(1);
+
+        let grant = grant_of(&client);
+        let held = hold_until(&grant, &race);
+        let removing = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.delete(route!(oauth_clients::destroy, &robot, &client)?)
+                    .acting_as(&olga)
+                    .await,
+            )
+        };
+        let deleting = async {
+            race.waited_for.wait().await?;
+            race.second_side(deletion(own, &olga, &robot)).await
+        };
+        let (held, removed, deleted) = laravel::task::join!(held, removing, deleting);
+        held?;
+
+        removed?.assert_redirect();
+        deleted?.assert_redirect();
+        assert_nothing_left_of(own, &robot).await;
+
+        Ok(())
+    })
+    .await
+}
+
+// As above, with the client's secret made anew, which ends its token as well.
+#[laravel::test(app = database_server)]
+async fn a_secret_made_anew_while_the_account_goes_goes_first(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_rotated", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let client = client_with_a_token(own, &robot).await?;
+        let browser = common::with_sudo(own, &olga, PASSWORD).await;
+        let race = Race::with_second_side(1);
+
+        let grant = grant_of(&client);
+        let held = hold_until(&grant, &race);
+        let rotating = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.put(route!(oauth_client_secrets::update, &robot, &client)?)
+                    .with_cookies_from(&browser)
+                    .acting_as(&olga)
+                    .await,
+            )
+        };
+        let deleting = async {
+            race.waited_for.wait().await?;
+            race.second_side(deletion(own, &olga, &robot)).await
+        };
+        let (held, rotated, deleted) = laravel::task::join!(held, rotating, deleting);
+        held?;
+
+        rotated?.assert_redirect();
+        deleted?.assert_redirect();
+        assert_nothing_left_of(own, &robot).await;
+
+        Ok(())
+    })
+    .await
+}
+
 /// Runs `race` with the test application on a database of its own, where requests at the same moment run on
 /// connections of their own, and drops it afterwards, whatever the race did.
 async fn on_fresh_database(
@@ -165,6 +238,32 @@ async fn new_token(
             ("current_password", PASSWORD),
         ])
         .await)
+}
+
+/// A client of `robot` that has fetched a token for itself, as a script does.
+async fn client_with_a_token(own: &Application, robot: &ServiceAccount) -> laravel::Result<Client> {
+    let new = Client::acting_for(robot, "Nightly")?.await?;
+    let secret = new.secret.as_ref().map_or_default(|secret| secret.expose().to_owned());
+    own.post("/oauth/token")
+        .form([
+            ("grant_type", "client_credentials"),
+            ("client_id", new.client.client_id.as_str()),
+            ("client_secret", secret.as_str()),
+            ("scope", "users"),
+            ("resource", "http://localhost/mcp"),
+        ])
+        .await
+        .assert_ok();
+
+    Ok(new.client)
+}
+
+/// Holds the grant behind `client`'s token, which both the client's removal and the account's deletion reach.
+fn grant_of(client: &Client) -> String {
+    format!(
+        "SELECT * FROM oauth_grants WHERE oauth_client_id = {} FOR UPDATE",
+        client.id
+    )
 }
 
 async fn assert_nothing_left_of(own: &Application, robot: &ServiceAccount) {

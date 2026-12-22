@@ -1,6 +1,7 @@
 //! A service account's OAuth clients, in a build with OAuth: listed with the account, and deleted by a token, which
 //! makes none.
 
+use laravel::db;
 use laravel::validation::Validate;
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
@@ -62,14 +63,19 @@ impl Tool<Actor> for DeleteClient {
 
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
-            let account = chosen(&acting(me, request), &input).await?;
-            let chosen: ChosenClient = arguments(input).await?;
-            let client = Client::query()
-                .filter(Client::client_id.eq(chosen.client.unwrap_or_default()))
-                .first()
-                .await?
-                .ok_or_else(|| laravel::abort(404))?;
-            service_accounts::remove_client(&account, client).await?;
+            let me = &acting(me, request);
+            let account = chosen(me, &input).await?;
+            Box::pin(db::transaction(async |_| {
+                let account = service_accounts::hold(&account).await?;
+                let chosen: ChosenClient = arguments(input).await?;
+                let client = Client::query()
+                    .filter(Client::client_id.eq(chosen.client.unwrap_or_default()))
+                    .first()
+                    .await?
+                    .ok_or_else(|| laravel::abort(404))?;
+                service_accounts::remove_client(&account, client).await
+            }))
+            .await?;
 
             Ok(json!({ "message": trans("app.oauth_clients.deleted") }))
         })

@@ -181,7 +181,7 @@ pub async fn create(
     .or_else(name_taken_meanwhile)
 }
 
-/// Saves `changes` to `account` for `me`, who may [change](ServiceAccountPolicy::changing) it.
+/// Saves `changes` to `account` for `me`, in the transaction that [holds](hold) it.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
@@ -214,7 +214,7 @@ pub async fn update(
         Sometimes::Present(description) => description.filter(|text| !text.trim().is_empty()),
         Sometimes::Missing => account.description.clone(),
     };
-    // As in `create`: refused before the password, and checked once more under the lock.
+    // Refused before the password, so access beyond one's own costs no bcrypt; the roles and the holder stay held.
     ensure_may_grant_sent(me, account, roles.as_deref(), permissions.as_deref()).await?;
     if may_act_as_super_admin != account.may_act_as_super_admin
         || changes_access(account, roles.as_deref(), permissions.as_deref()).await?
@@ -222,51 +222,43 @@ pub async fn update(
         through.confirm_access_change()?;
     }
 
-    Box::pin(db::transaction(async |_| {
-        ensure_may_grant_sent(me, account, roles.as_deref(), permissions.as_deref()).await?;
-
-        update!(account {
-            name: changes.name,
-            description,
-            is_active,
-            may_act_as_super_admin,
-        })
-        .await?;
-
-        sync_sent(account, roles.as_deref(), permissions.as_deref()).await?;
-
-        Ok(())
-    }))
+    update!(account {
+        name: changes.name,
+        description,
+        is_active,
+        may_act_as_super_admin,
+    })
     .await
-    .or_else(name_taken_meanwhile)
+    .or_else(name_taken_meanwhile)?;
+
+    sync_sent(account, roles.as_deref(), permissions.as_deref()).await
 }
 
-/// Deletes the account with its tokens and the OAuth clients acting for it, which no foreign key takes along; its
-/// roles and permissions go with it, and the log keeps its name. It [holds](lock) the account first.
-pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
-    Box::pin(db::transaction(async |_| {
-        lock(&account).await?;
-        account.forget_token_holder().await?;
-        account.delete().await?;
-
-        Ok(())
-    }))
-    .await
-}
-
-/// Holds `account`'s row until the transaction ends.
+/// Deletes the account, in the transaction that [holds](hold) it.
 ///
-/// Its deletion holds it too, before it takes the tokens and clients: a new token or client for it waits, and is then
-/// refused with `404`, as for an account that doesn't exist, instead of outliving it, since neither table has a foreign
-/// key to the account.
-pub async fn lock(account: &ServiceAccount) -> laravel::Result<()> {
-    let held = ServiceAccount::query()
+/// Its tokens and the OAuth clients acting for it go along, which no foreign key takes; its roles and permissions go
+/// with it, and the log keeps its name.
+pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
+    account.forget_token_holder().await?;
+    account.delete().await?;
+
+    Ok(())
+}
+
+/// Holds `account`'s row until the transaction ends and reads it anew: an account deleted meanwhile answers `404`.
+///
+/// Every change of the account, of its tokens and of its OAuth clients starts its transaction with this, so all of
+/// them hold the account before anything else and take turns there. Neither tokens nor clients have a foreign key to
+/// the account: without it, one made while the account goes would outlive it, and removing a client, which holds the
+/// client before its token, would wait for the deletion, which holds the token before the client, while it waits for
+/// the removal.
+pub async fn hold(account: &ServiceAccount) -> laravel::Result<ServiceAccount> {
+    ServiceAccount::query()
         .filter(ServiceAccount::id.eq(account.id))
         .lock_for_update()
-        .pluck(ServiceAccount::id)
-        .await?;
-
-    laravel::abort_if(held.is_empty(), 404)
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))
 }
 
 /// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool that
@@ -317,8 +309,8 @@ pub async fn record(
     record_from_browser(admin, account, change.name(), arguments).await
 }
 
-/// Deletes `client` of `account`: it gets no more tokens, and its token stops working. Someone else's client answers as
-/// one that doesn't exist.
+/// Deletes `client` of `account`, in the transaction that [holds](hold) it: it gets no more tokens, and its token stops
+/// working. Someone else's client answers as one that doesn't exist.
 #[cfg(feature = "oauth")]
 pub async fn remove_client(account: &ServiceAccount, client: Client) -> laravel::Result<()> {
     laravel::abort_unless(client.is_acting_for(account), 404)?;

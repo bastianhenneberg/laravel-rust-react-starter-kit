@@ -4,6 +4,7 @@
 #[cfg(feature = "oauth")]
 mod clients;
 
+use laravel::db;
 use laravel::validation::{Validate, invalid};
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_localization::trans;
@@ -283,9 +284,15 @@ impl Tool<Actor> for Update {
     fn call<'a>(&'a self, me: &'a Actor, input: Value, request: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
             let me = &acting(me, request);
-            let mut account = chosen(me, &input).await?;
-            let changes = arguments::<ChangedServiceAccount>(input).await?;
-            service_accounts::update(me, Through::token(request, me.holder()), &mut account, changes).await?;
+            let account = chosen(me, &input).await?;
+            let account = Box::pin(db::transaction(async |_| {
+                let mut account = service_accounts::hold(&account).await?;
+                let changes = arguments::<ChangedServiceAccount>(input).await?;
+                service_accounts::update(me, Through::token(request, me.holder()), &mut account, changes).await?;
+
+                Ok(account)
+            }))
+            .await?;
 
             Ok(json!({ "message": trans("app.service_accounts.saved"), "service_account": described(&account).await? }))
         })
@@ -323,7 +330,10 @@ impl Tool<Actor> for Delete {
             if matches!(me.holder(), Actor::Service(acting) if acting.id == account.id) {
                 invalid!(service_account => trans("validation.service_account_delete_self"));
             }
-            service_accounts::delete(account).await?;
+            Box::pin(db::transaction(async |_| {
+                service_accounts::delete(service_accounts::hold(&account).await?).await
+            }))
+            .await?;
 
             Ok(json!({ "message": trans("app.service_accounts.deleted") }))
         })

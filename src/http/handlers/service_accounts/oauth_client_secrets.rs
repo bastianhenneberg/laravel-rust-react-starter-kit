@@ -21,6 +21,7 @@ pub async fn update(session: Browser, account: ServiceAccount, mut client: Clien
 
     let summary = json!({ "name": client.name, "client_id": client.client_id });
     let secret = db::transaction(async |_| {
+        service_accounts::hold(&account).await?;
         let secret = client.rotate_secret().await?;
         service_accounts::record(me, &account, Change::ClientSecretRotated, summary).await?;
 

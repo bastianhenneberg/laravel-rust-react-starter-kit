@@ -261,12 +261,13 @@ pub async fn edit(
 
 pub async fn update(
     session: Browser,
-    mut account: ServiceAccount,
+    account: ServiceAccount,
     Valid(input): Valid<ChangedServiceAccount>,
 ) -> laravel::Result<Redirect> {
     let me: &User = &session;
     let through = Through::browser(&session);
     Box::pin(db::transaction(async |_| {
+        let mut account = service_accounts::hold(&account).await?;
         service_accounts::update(me, through, &mut account, input).await?;
         service_accounts::record(me, &account, Change::Updated, saved(&account).await?).await
     }))
@@ -292,6 +293,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAcc
     me.authorize(ServiceAccountPolicy::update, &account).await?;
 
     Box::pin(db::transaction(async |_| {
+        let account = service_accounts::hold(&account).await?;
         service_accounts::delete(account.clone()).await?;
         service_accounts::record(&me, &account, Change::Deleted, json!({ "name": account.name })).await
     }))
