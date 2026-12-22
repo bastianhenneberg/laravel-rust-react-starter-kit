@@ -13,7 +13,7 @@ use laravel::lottery::Lottery;
 use laravel::mail::{MailFake, QueuedEmail};
 use laravel::prelude::ToSpan;
 use laravel::routing::Router;
-use laravel::testing::TestResponse;
+use laravel::testing::{MakesConsoleRequests, TestResponse};
 use laravel_rust_audit::{AuditEntry, AuditFilter};
 use laravel_rust_authentication::ResetPasswordLink;
 use laravel_rust_permissions::{HasPermissions, Permission, Role};
@@ -82,6 +82,53 @@ pub async fn in_production_on_this_database() -> laravel::Result<Application> {
             ("DATABASE_URL", url.as_str()),
         ])
         .create())
+}
+
+/// The tests' settings on a database of their own, named `name`, made and migrated now.
+///
+/// Requests at the same moment run on connections of their own there, where a test's database lets them take turns on
+/// its one connection. Run it from a test whose app has no copy of the database, such as one of [`settings`], and end
+/// with [`drop_database`].
+pub async fn on_own_database(name: &str) -> laravel::Result<Application> {
+    drop_database(name).await?;
+    db::default_connection()?
+        .outside_transaction()
+        .query(db::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .unprepared()
+        .await?;
+    let base = std::env::var("DATABASE_URL").unwrap_or_default();
+    let server = base.rsplit_once('/').map_or(base.as_str(), |(server, _)| server);
+    let url = format!("{server}/{name}");
+    let app = settings().with_envs([("DATABASE_URL", url.as_str())]).create();
+    app.command("migrate").await.assert_successful();
+
+    Ok(app)
+}
+
+/// Drops the database [`on_own_database`] made, also while connections to it are still open.
+pub async fn drop_database(name: &str) -> laravel::Result<()> {
+    db::default_connection()?
+        .outside_transaction()
+        .query(db::AssertSqlSafe(format!(
+            "DROP DATABASE IF EXISTS {name} WITH (FORCE)"
+        )))
+        .unprepared()
+        .await?;
+
+    Ok(())
+}
+
+/// How many statements on this database wait for a lock now. It clears the activity snapshot first, which a
+/// transaction would otherwise keep from its first look.
+pub async fn statements_waiting_for_a_lock() -> laravel::Result<i64> {
+    db::query!("SELECT pg_stat_clear_snapshot()").statement().await?;
+    let waiting = db::query!(
+        "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
+    )
+    .scalar::<i64>()
+    .await?;
+
+    Ok(waiting.unwrap_or_default())
 }
 
 /// The app with the stores of an installation: cache and sessions in the database.

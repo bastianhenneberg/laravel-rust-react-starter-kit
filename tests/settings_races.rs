@@ -7,49 +7,17 @@ use app::mcp::Area;
 use app::models::User;
 use app::permissions::USE_MCP;
 use app::testing::{mcp_call, mcp_token};
-use laravel::db::{self, AssertSqlSafe, col};
+use laravel::db::{self, col};
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::{Methods, TwoFactor};
 
-/// The test application without a copy of the database, whose connection makes and drops [`on_own_database`]'s.
+/// The test application without a copy of the database, whose connection makes and drops the race's own.
 fn database_server() -> Application {
     app::testing::settings().create()
 }
 
-/// The test application on a database of its own, made and migrated now: requests at the same moment run on
-/// connections of their own there, where a test's database lets them take turns on its one connection.
-async fn on_own_database(name: &str) -> laravel::Result<Application> {
-    drop_database(name).await?;
-    db::default_connection()?
-        .outside_transaction()
-        .query(AssertSqlSafe(format!("CREATE DATABASE {name}")))
-        .unprepared()
-        .await?;
-    let base = std::env::var("DATABASE_URL").unwrap_or_default();
-    let server = base.rsplit_once('/').map_or(base.as_str(), |(server, _)| server);
-    let url = format!("{server}/{name}");
-    let app = app::testing::settings()
-        .with_envs([("DATABASE_URL", url.as_str())])
-        .create();
-    app.command("migrate").await.assert_successful();
-
-    Ok(app)
-}
-
-/// Drops the database, also while connections to it are still open.
-async fn drop_database(name: &str) -> laravel::Result<()> {
-    db::default_connection()?
-        .outside_transaction()
-        .query(AssertSqlSafe(format!("DROP DATABASE IF EXISTS {name} WITH (FORCE)")))
-        .unprepared()
-        .await?;
-
-    Ok(())
-}
-
 /// Holds the stored settings until `count` statements on this database wait for a lock, checking every 20 milliseconds,
-/// and fails when they don't within five seconds. Each check clears the activity snapshot, which a transaction would
-/// otherwise keep from its first look.
+/// and fails when they don't within five seconds.
 async fn hold_settings_until_waited_for(count: i64) -> laravel::Result<()> {
     db::transaction(async |_| {
         db::table("features")
@@ -59,13 +27,7 @@ async fn hold_settings_until_waited_for(count: i64) -> laravel::Result<()> {
             .get::<(String,)>()
             .await?;
         for _ in 0..250 {
-            db::query!("SELECT pg_stat_clear_snapshot()").statement().await?;
-            let waiting = db::query!(
-                "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
-            )
-            .scalar::<i64>()
-            .await?;
-            if waiting == Some(count) {
+            if app::testing::statements_waiting_for_a_lock().await? == count {
                 return Ok(());
             }
             laravel::task::sleep(20.milliseconds()).await;
@@ -82,7 +44,7 @@ async fn hold_settings_until_waited_for(count: i64) -> laravel::Result<()> {
 #[laravel::test(app = database_server)]
 async fn two_tokens_that_change_different_settings_both_stay(_server: Application) -> laravel::Result<()> {
     let name = format!("settings_races_{}", std::process::id());
-    let own = on_own_database(&name).await?;
+    let own = app::testing::on_own_database(&name).await?;
     let (token, before) = own
         .scope(async || {
             let sam = User::factory()
@@ -113,7 +75,7 @@ async fn two_tokens_that_change_different_settings_both_stay(_server: Applicatio
     );
     let (held, closed, required) = laravel::task::join!(held, closing, requiring);
     let stored = own.scope(Methods::current).await;
-    drop_database(&name).await?;
+    app::testing::drop_database(&name).await?;
     held?;
 
     assert_eq!(closed["isError"], json!(false), "{closed}");

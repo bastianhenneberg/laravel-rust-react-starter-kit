@@ -63,6 +63,7 @@ pub async fn store(session: Browser, account: ServiceAccount, request: Request) 
     Through::browser(&session).confirm_access_change()?;
 
     let new = db::transaction(async |_| {
+        service_accounts::lock(&account).await?;
         let new = Client::acting_for(&account, input.name)?.await?;
         let summary = json!({ "name": new.client.name, "client_id": new.client.client_id });
         service_accounts::record(me, &account, Change::ClientCreated, summary).await?;

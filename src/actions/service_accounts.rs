@@ -242,15 +242,31 @@ pub async fn update(
 }
 
 /// Deletes the account with its tokens and the OAuth clients acting for it, which no foreign key takes along; its
-/// roles and permissions go with it, and the log keeps its name.
+/// roles and permissions go with it, and the log keeps its name. It [holds](lock) the account first.
 pub async fn delete(account: ServiceAccount) -> laravel::Result<()> {
     Box::pin(db::transaction(async |_| {
+        lock(&account).await?;
         account.forget_token_holder().await?;
         account.delete().await?;
 
         Ok(())
     }))
     .await
+}
+
+/// Holds `account`'s row until the transaction ends.
+///
+/// Its deletion holds it too, before it takes the tokens and clients: a new token or client for it waits, and is then
+/// refused with `404`, as for an account that doesn't exist, instead of outliving it, since neither table has a foreign
+/// key to the account.
+pub async fn lock(account: &ServiceAccount) -> laravel::Result<()> {
+    let held = ServiceAccount::query()
+        .filter(ServiceAccount::id.eq(account.id))
+        .lock_for_update()
+        .pluck(ServiceAccount::id)
+        .await?;
+
+    laravel::abort_if(held.is_empty(), 404)
 }
 
 /// What was done to a service account in the browser, by the name its MCP log shows it under: the name of the tool that

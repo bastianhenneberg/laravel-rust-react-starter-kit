@@ -34,6 +34,7 @@ pub async fn store(
     let areas: Vec<_> = token.areas.iter().map(|area| area.name()).collect();
     let summary = json!({ "name": token.name, "areas": areas, "access": token.access });
     let issued = db::transaction(async |_| {
+        service_accounts::lock(&account).await?;
         let issued = laravel_rust_mcp_access::issue(&account, token).await?;
         service_accounts::record(&me, &account, Change::TokenCreated, summary).await?;
 

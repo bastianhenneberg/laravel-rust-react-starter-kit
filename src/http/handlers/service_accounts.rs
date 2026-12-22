@@ -292,8 +292,8 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAcc
     me.authorize(ServiceAccountPolicy::update, &account).await?;
 
     Box::pin(db::transaction(async |_| {
-        service_accounts::record(&me, &account, Change::Deleted, json!({ "name": account.name })).await?;
-        service_accounts::delete(account).await
+        service_accounts::delete(account.clone()).await?;
+        service_accounts::record(&me, &account, Change::Deleted, json!({ "name": account.name })).await
     }))
     .await?;
 
