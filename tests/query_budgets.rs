@@ -20,6 +20,8 @@ use app::http::handlers::users;
 use app::mcp::Area;
 #[cfg(feature = "notes")]
 use app::models::Note;
+#[cfg(feature = "oauth")]
+use app::models::SERVICE_ACCOUNT;
 #[cfg(feature = "mcp")]
 use app::models::ServiceAccount;
 use app::models::User;
@@ -37,6 +39,8 @@ use laravel::db;
 use laravel::db::values;
 use laravel::model::create;
 use laravel::testing::prelude::*;
+#[cfg(feature = "oauth")]
+use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 
 // With MCP, the profile also reads one's own tokens and whether MCP is on, and an account's form its tokens and their
@@ -549,8 +553,9 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
 }
 
 // A service account's new OAuth client, its new token and its deletion each hold the account first, one query of its
-// own. The deletion here takes the token and the client along, the client with its event. The first change stores a
-// switch it reads, once, so the counting starts with the second account.
+// own. The account holds a role, and when it is deleted, the token and the client made here; the last one two more of
+// each. A further client adds its event, noted in the audit log, a further role or token nothing. The first change
+// stores a switch it reads, once, so the counting starts with the second account.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = app::testing::working)]
 async fn service_account_changes(app: Application) -> laravel::Result<()> {
@@ -559,9 +564,21 @@ async fn service_account_changes(app: Application) -> laravel::Result<()> {
     let queries = count_queries();
 
     let mut used = Vec::new();
-    for round in ["0", "1", "2"] {
+    for (round, more) in [("0", 0), ("1", 0), ("2", 2)] {
         Box::pin(more_of_everything(round)).await?;
         let robot = create!(ServiceAccount::factory() { name: format!("Import {round}") }).await?;
+        for one in 0..=more {
+            let role = create!(Role {
+                name: format!("Import {round}.{one}")
+            })
+            .await?;
+            role.sync_permissions(&[MANAGE_USERS, USE_MCP]).await?;
+            robot.assign_role(&role).await?;
+        }
+        for _ in 0..more {
+            mcp_token(&robot, &[Area::Users], false).await?;
+            Client::acting_for(&robot, "Weekly")?.await?;
+        }
         queries.swap(0, Ordering::SeqCst);
         app.post(route!(service_accounts::oauth_clients::store, &robot)?)
             .with_cookies_from(&confirmed)
@@ -583,6 +600,12 @@ async fn service_account_changes(app: Application) -> laravel::Result<()> {
             .await
             .assert_redirect();
         let token = queries.swap(0, Ordering::SeqCst);
+        app.assert_database_has(
+            "api_tokens",
+            json!({ "holder_type": SERVICE_ACCOUNT, "holder_id": robot.id, "name": "Laptop" }),
+        )
+        .await;
+        queries.swap(0, Ordering::SeqCst);
         app.delete(route!(service_accounts::destroy, &robot)?)
             .with_cookies_from(&confirmed)
             .acting_as(&admin)
@@ -592,7 +615,8 @@ async fn service_account_changes(app: Application) -> laravel::Result<()> {
     }
 
     let session = SESSION_READ + SESSION_WRITE;
-    assert_eq!(used[1..], [(15 + session, 10 + session, 25 + session); 2]);
+    assert_eq!(used[1], (15 + session, 18 + session, 28 + session));
+    assert_eq!(used[2], (15 + session, 18 + session, 28 + 2 + session));
 
     Ok(())
 }
