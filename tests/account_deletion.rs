@@ -41,10 +41,10 @@ const PASSWORD: &str = "password";
 const PER_CLIENT: usize = 1;
 #[cfg(not(feature = "oauth"))]
 const PER_CLIENT: usize = 0;
-/// What each further agent the account connected adds: the OAuth package ends each grant on its own, under its locks,
-/// with its event, noted in the audit log.
+/// What each further agent the account connected adds: the OAuth package ends each grant on its own, under its locks
+/// and its access token's, reading its client again, with its event, noted in the audit log.
 #[cfg(feature = "oauth")]
-const PER_AGENT: usize = 8;
+const PER_AGENT: usize = 10;
 #[cfg(not(feature = "oauth"))]
 const PER_AGENT: usize = 0;
 
@@ -235,7 +235,7 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     // event, as Bob's one of each does here, and the account they name is read once. A build without OAuth has neither,
     // and one without MCP no token either.
     let expected = if cfg!(feature = "oauth") {
-        46
+        50
     } else if cfg!(feature = "mcp") {
         29
     } else {

@@ -117,7 +117,7 @@ laravel-rust-api-tokens = { version = "0.7.4", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
 laravel-rust-authentication = { version = "0.17.5", default-features = false, features = ["ui"] }
 laravel-rust-mcp-access = { version = "0.11.3", features = ["ui", "typescript"], optional = true }
-laravel-rust-oauth = { version = "0.9.0", features = ["ui"], optional = true }
+laravel-rust-oauth = { version = "0.9.1", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
 laravel-rust-monitor = { version = "0.11.3", features = ["ui", "typescript"], optional = true }
 # Who changed what on which record and when, with its pages and MCP tools, the kit author's crate (MIT).
@@ -129,7 +129,7 @@ laravel-rust-multi-tenant = { version = "0.4.4", optional = true }
 laravel-rust-security-headers = "0.4.2"
 laravel-rust = { version = "0.4", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
-laravel-rust-devtools = "0.8.3"
+laravel-rust-devtools = "0.8.5"
 # Typed TypeScript route functions and page props; the framework has no generator of its own.
 laravel-rust-wayfinder = "0.4.2"
 # The SMTP transport (`src/support/smtp.rs`) over rustls with aws-lc-rs, the crypto provider laravel-rust installs,

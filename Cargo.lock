@@ -3185,9 +3185,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-devtools"
-version = "0.8.4"
+version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad4c077ed5bc967b467192231853fbb478020b513a7bacf43e9cb50fafcdb721"
+checksum = "f333c948b8203b402b63709337c12a5ffbeb4f9855fe4b9815e28575ea7e2075"
 dependencies = [
  "axum",
  "hex",
@@ -3468,9 +3468,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-oauth"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9de3e4f083748d3b8d26200a25e9589634a4864ff2f7f3afbbd6779f84a99429"
+checksum = "7873e82d7029464b4049aecef2a44591ca1d81bf8d3084fd726b2b3051d4699b"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
