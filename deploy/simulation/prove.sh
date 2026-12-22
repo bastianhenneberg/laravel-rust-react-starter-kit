@@ -176,6 +176,46 @@ check_log_keeps_no_secrets() {
     echo "   and to load it anew after a deploy, ${reloaded//$'\n'/, }; no Referer, no CSRF token"
 }
 
+# What Caddy logged from the moment `since` names, the server's clock, on.
+caddy_log_since() { vps journalctl -u caddy --since "$1" --no-pager -o cat; }
+now_on_the_server() { vps date '+%Y-%m-%d %H:%M:%S'; }
+
+# The site of the app with tenants filters its access log as the app's own sites do (deploy/tenancy.caddy): the code and
+# the state of a sign-in through another site, and the session's CSRF token in either header, stay out of it.
+check_tenancy_log_keeps_no_secrets() {
+    local marker=leak-$RANDOM$RANDOM since log entry
+    since=$(now_on_the_server)
+    https -o /dev/null -H "X-CSRF-TOKEN: $marker" -H "X-XSRF-TOKEN: $marker" \
+        "https://$tenants_domain/login?code=$marker&state=$marker"
+    sleep 2
+    log=$(caddy_log_since "$since")
+    if grep -qF "$marker" <<< "$log"; then fail "the access log of $tenants kept a sign-in's code or state, or the CSRF token"; fi
+    entry=$(grep -F "\"host\":\"$tenants_domain\"" <<< "$log" | grep -F '"uri":"/login?code=' | tail -1)
+    [[ $entry == *'"uri":"/login?code=REDACTED&state=REDACTED"'* ]] ||
+        fail "the sign-in at $tenants_domain in the access log of $tenants: ${entry:-no entry}"
+    if grep -qi '"X-[XC]srf-Token"' <<< "$entry"; then fail "the access log of $tenants keeps the session's CSRF token"; fi
+    echo "   the access log of $tenants: a sign-in's code and state blacked out, no CSRF token"
+}
+
+# A request Caddy can't hand on, with the app stopped, is answered 502 and logged as an error through `log default`
+# (deploy/Caddyfile), filtered as the access log is: no state, no page it came from, no CSRF token.
+check_error_log_keeps_no_secrets() {
+    local marker=leak-$RANDOM$RANDOM since answer log entry
+    since=$(now_on_the_server)
+    answer=$(https -o /dev/null -w '%{http_code}' -H "X-CSRF-TOKEN: $marker" -H "X-XSRF-TOKEN: $marker" \
+        -H "Referer: https://$domain/users?search=$marker" "https://$domain/login?state=$marker")
+    [[ $answer == 502 ]] || fail "a request to the stopped app was answered $answer, not 502"
+    sleep 2
+    log=$(caddy_log_since "$since")
+    if grep -qF "$marker" <<< "$log"; then fail "Caddy's error log kept a state, the page a request came from or the CSRF token"; fi
+    entry=$(grep -F '"logger":"http.log.error' <<< "$log" | grep -F '"uri":"/login?state=' | tail -1)
+    [[ $entry == *'"uri":"/login?state=REDACTED"'* ]] || fail "the failed request in Caddy's error log: ${entry:-no entry}"
+    if grep -qi '"Referer"\|"X-[XC]srf-Token"' <<< "$entry"; then
+        fail "Caddy's error log keeps the page a request came from or the CSRF token"
+    fi
+    echo "   with the app stopped, 502, and in Caddy's error log the state blacked out, no Referer, no CSRF token"
+}
+
 # Each service has its share of the memory, and all of them one limit together, which adding an app leaves as it is.
 check_memory_limits() {
     local unit limit together
@@ -1200,6 +1240,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     vps runuser -u postgres -- dropdb --force myapp
     vps runuser -u postgres -- createdb --owner myapp myapp
     vps rm /srv/myapp/shared/storage/app/probe.txt
+    check_error_log_keeps_no_secrets
     vps systemctl start myapp-web myapp-queue myapp-schedule.timer
     echo "sign-in on the empty database: $(client browser send POST /login "{\"email\": \"probe@$domain\", \"password\": \"correct horse battery\"}")"
     show vps myapp-restore
@@ -1335,6 +1376,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
 
     echo "4. the question for a certificate from outside:"
     check_tls_ask_walls
+    check_tenancy_log_keeps_no_secrets
     echo "5. what add-app.sh refuses beside an app with tenants:"
     check_second_tenancy_app_refused
     make_tenant beta --name Beta | tail -1
