@@ -503,7 +503,8 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
         (
             "tools/call",
             json!({ "name": "service_accounts_update", "arguments": { "service_account": robot.id, "name": "Import" } }),
-            19,
+            // The answer lists the account's OAuth clients in a build with them.
+            if cfg!(feature = "oauth") { 19 } else { 18 },
         ),
         (
             "tools/call",
@@ -511,7 +512,7 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
                 "service_account": robot.id, "name": "Import", "roles": [sales.id], "permissions": [USE_MCP.name()],
             } }),
             // Both lists together, as in the browser.
-            39,
+            if cfg!(feature = "oauth") { 39 } else { 38 },
         ),
     ];
 
