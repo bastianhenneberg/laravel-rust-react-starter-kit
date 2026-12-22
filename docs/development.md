@@ -32,6 +32,17 @@ development only, a PostgreSQL in Docker that lets every local connection in wit
 docker run -d --name postgres -p 127.0.0.1:5432:5432 -e POSTGRES_HOST_AUTH_METHOD=trust postgres:18
 ```
 
+The tests create a database for each test running at once and build it anew, and a test waits five seconds for a
+connection to it. On a disk busy with other work that can take longer, and the test fails at the start without having
+run. A PostgreSQL for the tests alone can keep its data in memory, as CI's does; what it holds is gone when the
+container stops, so keep your development data in the one above:
+
+```sh
+docker run -d --name postgres-tests --tmpfs /var/lib/postgresql -p 127.0.0.1:5433:5432 \
+    -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=laravel postgres:18
+DATABASE_URL=postgres://postgres@127.0.0.1:5433/laravel cargo test
+```
+
 ## Mail in development
 
 `.env` starts with `MAIL_MAILER=log`: mails go to the log, none is sent. Signing in works without mail, since

@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use laravel::Application;
+use laravel::config::database::Source;
 use laravel::crypt;
 use laravel::db;
 use laravel::foundation::ApplicationBuilder;
@@ -67,11 +68,7 @@ pub async fn in_production_on_this_database() -> laravel::Result<Application> {
         .scalar()
         .await?
         .unwrap_or_default();
-    let url = std::env::var("DATABASE_URL").unwrap_or_default();
-    let url = format!(
-        "{}/{database}",
-        url.rsplit_once('/').map_or(url.as_str(), |(server, _)| server)
-    );
+    let url = url_of_database(&database)?;
     let key = crypt::Encrypter::generate_key(crypt::Cipher::Aes256Cbc);
 
     Ok(installed()
@@ -96,13 +93,46 @@ pub async fn on_own_database(name: &str) -> laravel::Result<Application> {
         .query(db::AssertSqlSafe(format!("CREATE DATABASE {name}")))
         .unprepared()
         .await?;
-    let base = std::env::var("DATABASE_URL").unwrap_or_default();
-    let server = base.rsplit_once('/').map_or(base.as_str(), |(server, _)| server);
-    let url = format!("{server}/{name}");
+    let url = url_of_database(name)?;
     let app = settings().with_envs([("DATABASE_URL", url.as_str())]).create();
     app.command("migrate").await.assert_successful();
 
     Ok(app)
+}
+
+/// The URL of the tests' connection, `DATABASE_URL` in the environment or in `.env`, with `database` in place of its
+/// database: the server, the credentials and the options, such as `sslmode`, stay.
+fn url_of_database(database: &str) -> laravel::Result<String> {
+    let config = laravel::config();
+    let url = config
+        .database
+        .connections
+        .get(&config.database.default)
+        .and_then(|connection| match &connection.source {
+            Source::Url(url) => Some(url.as_str()),
+            _ => None,
+        });
+
+    url.and_then(|url| with_database(url, database)).ok_or_else(|| {
+        laravel::Error::msg(
+            "the tests need DATABASE_URL, such as postgres://postgres@127.0.0.1/laravel: the PostgreSQL server they \
+             make their databases on",
+        )
+    })
+}
+
+/// `url` with `database` in place of its database, or `None` for one that is no URL.
+fn with_database(url: &str, database: &str) -> Option<String> {
+    let (address, options) = url
+        .split_once('?')
+        .map_or((url, None), |(address, options)| (address, Some(options)));
+    let (scheme, rest) = address.split_once("://")?;
+    let server = rest.split_once('/').map_or(rest, |(server, _)| server);
+
+    Some(match options {
+        Some(options) => format!("{scheme}://{server}/{database}?{options}"),
+        None => format!("{scheme}://{server}/{database}"),
+    })
 }
 
 /// Drops the database [`on_own_database`] made, also while connections to it are still open.
@@ -495,4 +525,36 @@ pub async fn reset_token(mail: &MailFake) -> String {
     assert!(!token.is_empty(), "no reset link with a token came");
 
     token.to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::with_database;
+
+    #[test]
+    fn a_database_of_its_own_keeps_the_server_and_the_options() {
+        assert_eq!(
+            with_database(
+                "postgres://app:secret@db.internal:5433/laravel?sslmode=require",
+                "race_1"
+            )
+            .as_deref(),
+            Some("postgres://app:secret@db.internal:5433/race_1?sslmode=require")
+        );
+        assert_eq!(
+            with_database("postgres://postgres@127.0.0.1", "race_1").as_deref(),
+            Some("postgres://postgres@127.0.0.1/race_1")
+        );
+        assert_eq!(
+            with_database("postgres:///laravel?host=/run/postgresql", "race_1").as_deref(),
+            Some("postgres:///race_1?host=/run/postgresql")
+        );
+    }
+
+    #[test]
+    fn what_is_no_url_names_no_database() {
+        for url in ["", "laravel", "127.0.0.1/laravel"] {
+            assert_eq!(with_database(url, "race_1"), None, "{url}");
+        }
+    }
 }
