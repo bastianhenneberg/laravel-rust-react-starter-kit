@@ -408,21 +408,27 @@ async fn holder_of(tables: HolderTables, id: i64) -> laravel::Result<Subject> {
 }
 
 /// The account that holds the tokens, or its key alone when the account is deleted with them.
+///
+/// Read once per request: deleting an account ends each of its clients and agents with an event of its own, all on the
+/// same holder.
 #[cfg(feature = "mcp")]
 async fn token_holder(kind: &str, id: i64) -> laravel::Result<Subject> {
-    let found = match kind {
-        USER => User::query().find(id).await?.map(|user| Subject::of(&user)),
-        SERVICE_ACCOUNT => ServiceAccount::query()
-            .find(id)
-            .await?
-            .map(|account| Subject::of(&account)),
-        other => {
-            return Err(laravel::abort_with(
-                500,
-                format!("the audit log knows no holder of tokens `{other}`"),
-            ));
-        }
-    };
+    laravel::once_for((kind.to_owned(), id), async |(kind, id)| {
+        let found = match kind.as_str() {
+            USER => User::query().find(id).await?.map(|user| Subject::of(&user)),
+            SERVICE_ACCOUNT => ServiceAccount::query()
+                .find(id)
+                .await?
+                .map(|account| Subject::of(&account)),
+            other => {
+                return Err(laravel::abort_with(
+                    500,
+                    format!("the audit log knows no holder of tokens `{other}`"),
+                ));
+            }
+        };
 
-    Ok(found.unwrap_or_else(|| Subject::named(kind, id.to_string())))
+        Ok(found.unwrap_or_else(|| Subject::named(&kind, id.to_string())))
+    })
+    .await
 }

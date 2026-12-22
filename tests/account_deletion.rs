@@ -26,20 +26,27 @@ use laravel::stream::TryStreamExt;
 use laravel::testing::prelude::*;
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::USER;
+#[cfg(feature = "oauth")]
+use laravel_rust_mcp_access::{Access, NewToken, issue};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{McpAction, Outcome};
 #[cfg(feature = "oauth")]
-use laravel_rust_oauth::Client;
+use laravel_rust_oauth::{Client, Grant};
 use laravel_rust_permissions::{HasPermissions, Role};
 
 const PASSWORD: &str = "password";
 
-/// What each further OAuth client of an account adds to its deletion: its event, which reads who deleted it and notes
-/// it in the audit log.
+/// What each further OAuth client of an account adds to its deletion: its event, noted in the audit log.
 #[cfg(feature = "oauth")]
-const PER_CLIENT: usize = 2;
+const PER_CLIENT: usize = 1;
 #[cfg(not(feature = "oauth"))]
 const PER_CLIENT: usize = 0;
+/// What each further agent the account connected adds: the OAuth package ends each grant on its own, under its locks,
+/// with its event, noted in the audit log.
+#[cfg(feature = "oauth")]
+const PER_AGENT: usize = 8;
+#[cfg(not(feature = "oauth"))]
+const PER_AGENT: usize = 0;
 
 async fn administrator(locale: &str) -> laravel::Result<User> {
     create!(
@@ -54,8 +61,8 @@ async fn administrator(locale: &str) -> laravel::Result<User> {
     .await
 }
 
-/// Bob with everything an account gathers: a role, a picture, an MCP token he used, an agent he connected, a
-/// session in a browser.
+/// Bob with one of everything an account gathers: a role, a picture, an MCP token he used, an OAuth client of his, an
+/// agent he connected, a session in a browser and the browser he stays signed in with.
 async fn bob() -> laravel::Result<User> {
     let bob = create!(User::factory() { name: "Bob", avatar: Some("bob.webp".to_owned()) }).await?;
     let sales = format!("Vertrieb {}", bob.id);
@@ -63,19 +70,39 @@ async fn bob() -> laravel::Result<User> {
     storage::put("avatars/bob.webp", b"webp".to_vec()).await?;
     #[cfg(feature = "mcp")]
     used_mcp(&bob).await?;
+    signed_in_browser(&bob, "").await?;
+
+    Ok(bob)
+}
+
+/// A browser Bob signed in with and stays signed in with, its session and the device it remembers.
+async fn signed_in_browser(bob: &User, which: &str) -> laravel::Result<()> {
+    let session = format!("bobs-browser-{}{which}", bob.id);
     db::table("sessions")
         .insert(db::values! {
-            id: format!("bobs-browser-{}", bob.id),
+            id: session.as_str(),
             user_id: bob.id,
             payload: "",
             last_activity: laravel::now(),
         })
         .await?;
+    db::table("authentication_remembered_devices")
+        .insert(db::values! {
+            user_id: bob.id,
+            selector: format!("bobs-selector-{}{which}", bob.id),
+            verifier_hash: "0".repeat(64),
+            password_key: "key",
+            session_id: session.as_str(),
+            expires_at: laravel::now() + 30.days(),
+            created_at: laravel::now(),
+            updated_at: laravel::now(),
+        })
+        .await?;
 
-    Ok(bob)
+    Ok(())
 }
 
-/// An MCP token Bob used, and in a build with OAuth an agent he connected.
+/// An MCP token Bob used, and in a build with OAuth a client of his and an agent he connected.
 #[cfg(feature = "mcp")]
 async fn used_mcp(bob: &User) -> laravel::Result<()> {
     bob.give_permission(&USE_MCP).await?;
@@ -92,7 +119,38 @@ async fn used_mcp(bob: &User) -> laravel::Result<()> {
     })
     .await?;
     #[cfg(feature = "oauth")]
-    Client::acting_for(bob, "Bobs Skript")?.await?;
+    client_and_agent(bob, "").await?;
+
+    Ok(())
+}
+
+/// An OAuth client of Bob's, and an agent he connected as the sign-in at the agent leaves it: the agent's grant and the
+/// token it holds. `which` tells them apart from his others.
+#[cfg(feature = "oauth")]
+async fn client_and_agent(bob: &User, which: &str) -> laravel::Result<()> {
+    Client::acting_for(bob, format!("Bobs Skript{which}"))?.await?;
+    let name = format!("Claude Code{which}");
+    let agent = Client::public(&name, ["http://127.0.0.1/callback"]).await?.client;
+    let token = issue(
+        bob,
+        NewToken {
+            name: name.clone(),
+            access: Access::ReadWrite,
+            areas: vec![Area::Profile],
+            expires_in_days: None,
+        },
+    )
+    .await?;
+    create!(Grant {
+        oauth_client_id: agent.id,
+        holder_type: USER.to_owned(),
+        holder_id: bob.id,
+        resource: "http://localhost/mcp".to_owned(),
+        scopes: Json(vec!["profile".to_owned()]),
+        api_token_id: Some(token.token.id),
+        expires_at: (laravel::now() + 1.hours()).timestamp(),
+    })
+    .await?;
 
     Ok(())
 }
@@ -105,6 +163,8 @@ async fn assert_nothing_left_of(app: &Application, bob: &User) {
     #[cfg(feature = "mcp")]
     assert_no_mcp_left_of(app, bob).await;
     app.assert_database_missing("sessions", json!({ "user_id": bob.id }))
+        .await;
+    app.assert_database_missing("authentication_remembered_devices", json!({ "user_id": bob.id }))
         .await;
     app.assert_database_has(
         "audit_entries",
@@ -121,39 +181,24 @@ async fn assert_no_mcp_left_of(app: &Application, bob: &User) {
     #[cfg(feature = "oauth")]
     app.assert_database_missing("oauth_clients", json!({ "holder_type": "user", "holder_id": bob.id }))
         .await;
+    #[cfg(feature = "oauth")]
+    app.assert_database_missing("oauth_grants", json!({ "holder_type": "user", "holder_id": bob.id }))
+        .await;
     app.assert_database_has("mcp_actions", json!({ "holder_id": bob.id, "holder_name": "Bob" }))
         .await;
 }
 
-/// Two more of everything Bob gathered several of: MCP tokens, OAuth clients, browsers he stays signed in with, and
-/// their sessions. What an N+1 would multiply.
+/// Two more of everything Bob gathered several of: roles, MCP tokens, OAuth clients, agents he connected, and browsers he
+/// stays signed in with. What an N+1 would multiply.
 async fn more_of_everything(bob: &User) -> laravel::Result<()> {
     for more in 1..=2 {
+        let role = format!("Vertrieb {} {more}", bob.id);
+        bob.assign_role(&create!(Role { name: role }).await?).await?;
         #[cfg(feature = "mcp")]
         mcp_token(bob, &[Area::Profile], false).await?;
         #[cfg(feature = "oauth")]
-        Client::acting_for(bob, format!("Bobs Skript {more}"))?.await?;
-        let session = format!("bobs-browser-{}-{more}", bob.id);
-        db::table("sessions")
-            .insert(db::values! {
-                id: session.as_str(),
-                user_id: bob.id,
-                payload: "",
-                last_activity: laravel::now(),
-            })
-            .await?;
-        db::table("authentication_remembered_devices")
-            .insert(db::values! {
-                user_id: bob.id,
-                selector: format!("bobs-selector-{}-{more}", bob.id),
-                verifier_hash: "0".repeat(64),
-                password_key: "key",
-                session_id: session.as_str(),
-                expires_at: laravel::now() + 30.days(),
-                created_at: laravel::now(),
-                updated_at: laravel::now(),
-            })
-            .await?;
+        client_and_agent(bob, &format!(" {more}")).await?;
+        signed_in_browser(bob, &format!("-{more}")).await?;
     }
 
     Ok(())
@@ -186,10 +231,11 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     );
     assert_nothing_left_of(&app, &bob).await;
     jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == "bob.webp");
-    // One transaction: the same queries however many tokens there are; each OAuth client and grant ends with its own
-    // event, as Bob's one client does here. A build without OAuth has no client, and one without MCP no token either.
+    // One transaction: the same queries however many tokens there are; each OAuth client and agent ends with its own
+    // event, as Bob's one of each does here, and the account they name is read once. A build without OAuth has neither,
+    // and one without MCP no token either.
     let expected = if cfg!(feature = "oauth") {
-        39
+        46
     } else if cfg!(feature = "mcp") {
         29
     } else {
@@ -200,11 +246,11 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     Ok(())
 }
 
-// Three of each instead of one: tokens, sessions and remembered browsers each go with one statement however many there
-// are, and each further OAuth client with the queries of its own event. The first deletion stores a switch it reads,
-// once, so both are counted after one more.
+// Three of each instead of one: roles, tokens, sessions and remembered browsers each go with one statement however many
+// there are, and each further OAuth client and agent with the queries of its own. The first deletion stores a switch it
+// reads, once, so both are counted after one more.
 #[laravel::test(app = app::testing::with_sessions)]
-async fn more_of_everything_costs_only_the_clients_their_events(app: Application) -> laravel::Result<()> {
+async fn more_of_everything_costs_only_the_clients_and_agents_their_own(app: Application) -> laravel::Result<()> {
     let _disk = storage::fake("local")?;
     let _jobs = queue::fake().only::<DeleteAvatar>();
     let olga = administrator("de").await?;
@@ -230,10 +276,12 @@ async fn more_of_everything_costs_only_the_clients_their_events(app: Application
         ran.push(queries.load(Ordering::SeqCst));
 
         assert_nothing_left_of(&app, &bob).await;
-        app.assert_database_missing("authentication_remembered_devices", json!({ "user_id": bob.id }))
-            .await;
     }
-    assert_eq!(ran[1], ran[0] + 2 * PER_CLIENT, "queries for one and for three of each");
+    assert_eq!(
+        ran[1],
+        ran[0] + 2 * (PER_CLIENT + PER_AGENT),
+        "queries for one and for three of each"
+    );
 
     Ok(())
 }

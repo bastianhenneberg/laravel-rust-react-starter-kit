@@ -13,6 +13,8 @@ mod common;
 
 use std::sync::atomic::Ordering;
 
+#[cfg(feature = "oauth")]
+use app::http::handlers::service_accounts;
 use app::http::handlers::users;
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
@@ -542,6 +544,55 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
     // The toast it redirects with is written into the session.
     let session = SESSION_READ + SESSION_WRITE;
     assert_eq!(used, [37 + session, 23 + session]);
+
+    Ok(())
+}
+
+// A service account's new OAuth client, its new token and its deletion each hold the account first, one query of its
+// own. The deletion here takes the token and the client along, the client with its event. The first change stores a
+// switch it reads, once, so the counting starts with the second account.
+#[cfg(feature = "oauth")]
+#[laravel::test(app = app::testing::working)]
+async fn service_account_changes(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let confirmed = common::with_sudo(&app, &admin, "password").await;
+    let queries = count_queries();
+
+    let mut used = Vec::new();
+    for round in ["0", "1", "2"] {
+        Box::pin(more_of_everything(round)).await?;
+        let robot = create!(ServiceAccount::factory() { name: format!("Import {round}") }).await?;
+        queries.swap(0, Ordering::SeqCst);
+        app.post(route!(service_accounts::oauth_clients::store, &robot)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .form([("name", "Nightly")])
+            .await
+            .assert_redirect();
+        let client = queries.swap(0, Ordering::SeqCst);
+        app.post(route!(service_accounts::mcp_tokens::store, &robot)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .form([
+                ("name", "Laptop"),
+                ("expires_in_days", "90"),
+                ("access", "read"),
+                ("areas[]", "users"),
+                ("current_password", "password"),
+            ])
+            .await
+            .assert_redirect();
+        let token = queries.swap(0, Ordering::SeqCst);
+        app.delete(route!(service_accounts::destroy, &robot)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .await
+            .assert_redirect_to(route!(service_accounts::index)?);
+        used.push((client, token, queries.swap(0, Ordering::SeqCst)));
+    }
+
+    let session = SESSION_READ + SESSION_WRITE;
+    assert_eq!(used[1..], [(15 + session, 10 + session, 25 + session); 2]);
 
     Ok(())
 }
