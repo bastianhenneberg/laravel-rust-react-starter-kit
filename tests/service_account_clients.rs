@@ -383,6 +383,23 @@ async fn deleting_a_client_ends_its_token(app: Application) -> laravel::Result<(
         audited(&import).await?,
         ["oauth_clients.deleted", "oauth_clients.created"]
     );
+    // A removed client stays removed: a new secret for it and a second removal answer 404 and log nothing.
+    let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
+    app.put(route!(oauth_client_secrets::update, &import, &new.client)?)
+        .with_cookies_from(&sudo)
+        .acting_as(&olga)
+        .await
+        .assert_not_found();
+    app.delete(route!(oauth_clients::destroy, &import, &new.client)?)
+        .acting_as(&olga)
+        .await
+        .assert_not_found();
+    app.assert_database_count("oauth_clients", 1).await;
+    assert_eq!(logged().await?, [("service_account_clients_delete".to_owned(), true)]);
+    assert_eq!(
+        audited(&import).await?,
+        ["oauth_clients.deleted", "oauth_clients.created"]
+    );
 
     Ok(())
 }
