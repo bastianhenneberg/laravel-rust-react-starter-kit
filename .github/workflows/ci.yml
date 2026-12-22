@@ -28,7 +28,11 @@ jobs:
                     POSTGRES_DB: laravel
                 ports:
                     - 5432:5432
+                # The data lives in memory: a test run creates a database for each test running at once and builds
+                # it anew, and on a disk busy with other work, a new connection to one of them could wait longer than
+                # the five seconds a test waits for it. The database is thrown away with the job anyway.
                 options: >-
+                    --tmpfs /var/lib/postgresql
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
                     --health-timeout 5s
@@ -106,6 +110,7 @@ jobs:
                 ports:
                     - 5432:5432
                 options: >-
+                    --tmpfs /var/lib/postgresql
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
                     --health-timeout 5s
@@ -183,6 +188,7 @@ jobs:
                 ports:
                     - 5432:5432
                 options: >-
+                    --tmpfs /var/lib/postgresql
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
                     --health-timeout 5s
@@ -314,6 +320,7 @@ jobs:
                 ports:
                     - 5432:5432
                 options: >-
+                    --tmpfs /var/lib/postgresql
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
                     --health-timeout 5s
@@ -376,6 +383,7 @@ jobs:
                 ports:
                     - 5432:5432
                 options: >-
+                    --tmpfs /var/lib/postgresql
                     --health-cmd "pg_isready -U postgres"
                     --health-interval 5s
                     --health-timeout 5s

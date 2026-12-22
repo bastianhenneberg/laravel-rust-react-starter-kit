@@ -34,6 +34,13 @@ use laravel_rust_permissions::{HasPermissions, Role};
 
 const PASSWORD: &str = "password";
 
+/// What each further OAuth client of an account adds to its deletion: its event, which reads who deleted it and notes
+/// it in the audit log.
+#[cfg(feature = "oauth")]
+const PER_CLIENT: usize = 2;
+#[cfg(not(feature = "oauth"))]
+const PER_CLIENT: usize = 0;
+
 async fn administrator(locale: &str) -> laravel::Result<User> {
     create!(
         User::factory()
@@ -51,13 +58,14 @@ async fn administrator(locale: &str) -> laravel::Result<User> {
 /// session in a browser.
 async fn bob() -> laravel::Result<User> {
     let bob = create!(User::factory() { name: "Bob", avatar: Some("bob.webp".to_owned()) }).await?;
-    bob.assign_role(&create!(Role { name: "Vertrieb" }).await?).await?;
+    let sales = format!("Vertrieb {}", bob.id);
+    bob.assign_role(&create!(Role { name: sales }).await?).await?;
     storage::put("avatars/bob.webp", b"webp".to_vec()).await?;
     #[cfg(feature = "mcp")]
     used_mcp(&bob).await?;
     db::table("sessions")
         .insert(db::values! {
-            id: "bobs-browser",
+            id: format!("bobs-browser-{}", bob.id),
             user_id: bob.id,
             payload: "",
             last_activity: laravel::now(),
@@ -117,6 +125,40 @@ async fn assert_no_mcp_left_of(app: &Application, bob: &User) {
         .await;
 }
 
+/// Two more of everything Bob gathered several of: MCP tokens, OAuth clients, browsers he stays signed in with, and
+/// their sessions. What an N+1 would multiply.
+async fn more_of_everything(bob: &User) -> laravel::Result<()> {
+    for more in 1..=2 {
+        #[cfg(feature = "mcp")]
+        mcp_token(bob, &[Area::Profile], false).await?;
+        #[cfg(feature = "oauth")]
+        Client::acting_for(bob, format!("Bobs Skript {more}"))?.await?;
+        let session = format!("bobs-browser-{}-{more}", bob.id);
+        db::table("sessions")
+            .insert(db::values! {
+                id: session.as_str(),
+                user_id: bob.id,
+                payload: "",
+                last_activity: laravel::now(),
+            })
+            .await?;
+        db::table("authentication_remembered_devices")
+            .insert(db::values! {
+                user_id: bob.id,
+                selector: format!("bobs-selector-{}-{more}", bob.id),
+                verifier_hash: "0".repeat(64),
+                password_key: "key",
+                session_id: session.as_str(),
+                expires_at: laravel::now() + 30.days(),
+                created_at: laravel::now(),
+                updated_at: laravel::now(),
+            })
+            .await?;
+    }
+
+    Ok(())
+}
+
 async fn pictures() -> laravel::Result<Vec<String>> {
     storage::disk("local")?.all_files("avatars").try_collect().await
 }
@@ -154,6 +196,44 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
         20
     };
     assert_eq!(ran, expected, "queries");
+
+    Ok(())
+}
+
+// Three of each instead of one: tokens, sessions and remembered browsers each go with one statement however many there
+// are, and each further OAuth client with the queries of its own event. The first deletion stores a switch it reads,
+// once, so both are counted after one more.
+#[laravel::test(app = app::testing::with_sessions)]
+async fn more_of_everything_costs_only_the_clients_their_events(app: Application) -> laravel::Result<()> {
+    let _disk = storage::fake("local")?;
+    let _jobs = queue::fake().only::<DeleteAvatar>();
+    let olga = administrator("de").await?;
+    let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
+    app.delete(route!(users::destroy, &User::factory().create().await?)?)
+        .with_cookies_from(&sudo)
+        .acting_as(&olga)
+        .await
+        .assert_redirect();
+    let mut ran = Vec::new();
+    for more in [false, true] {
+        let bob = bob().await?;
+        if more {
+            more_of_everything(&bob).await?;
+        }
+        let queries = count_queries();
+
+        app.delete(route!(users::destroy, &bob)?)
+            .with_cookies_from(&sudo)
+            .acting_as(&olga)
+            .await
+            .assert_redirect_to(route!(users::index)?);
+        ran.push(queries.load(Ordering::SeqCst));
+
+        assert_nothing_left_of(&app, &bob).await;
+        app.assert_database_missing("authentication_remembered_devices", json!({ "user_id": bob.id }))
+            .await;
+    }
+    assert_eq!(ran[1], ran[0] + 2 * PER_CLIENT, "queries for one and for three of each");
 
     Ok(())
 }

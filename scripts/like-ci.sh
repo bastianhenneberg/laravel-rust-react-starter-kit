@@ -135,11 +135,12 @@ container() {
         -e HOME=/tmp -e CI=true -e CARGO_TERM_COLOR=always "$@"
 }
 
-# A Postgres for the job $1, as ci.yml's service. The job's containers join its network, where it is 127.0.0.1.
+# A Postgres for the job $1, as ci.yml's service, its data in memory as there. The job's containers join its network,
+# where it is 127.0.0.1.
 start_postgres() {
     local id=$run-postgres-$1 tries=0
     shift
-    docker run -d --name "$id" --label "$label" "$@" "$postgres" >/dev/null
+    docker run -d --name "$id" --label "$label" --tmpfs /var/lib/postgresql "$@" "$postgres" >/dev/null
     until docker exec "$id" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1; do
         ((++tries < 120)) || { echo "$id wasn't ready after two minutes" >&2; return 1; }
         sleep 1
