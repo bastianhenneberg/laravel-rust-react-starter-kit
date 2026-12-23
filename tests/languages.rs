@@ -4,11 +4,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use app::TEXT_SETS;
-use app::http::handlers::users;
+use app::http::handlers::{home, users};
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::with_second_factor;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
@@ -157,6 +157,47 @@ async fn a_form_posted_to_an_unknown_address_finds_no_page_in_the_visitors_langu
             .assert_see(&format!("<html lang=\"{language}\""))
             .assert_see(text);
         assert_eq!(response.header("x-csrf-error"), None);
+    }
+
+    Ok(())
+}
+
+// Anna chose her language in her profile, and her browser asks for the other. A form she sends to an address that
+// doesn't exist runs without her session, yet finds no page in her language: her pages left it in the browser's cookie.
+// Going back to the browser's language takes it out again.
+#[laravel::test]
+async fn a_form_sent_to_an_unknown_address_finds_no_page_in_the_language_one_chose(
+    app: Application,
+) -> laravel::Result<()> {
+    for (chosen, browser, text) in [
+        ("de", "en", "Diese Seite gibt es nicht."),
+        ("en", "de", "This page doesn&#039;t exist."),
+    ] {
+        let mut anna = create!(User::factory() { locale: StoredLocale::stored(chosen) }).await?;
+        let page = app
+            .get(route!(home::show)?)
+            .acting_as(&anna)
+            .header("accept-language", browser)
+            .await;
+        page.assert_ok().assert_cookie("locale", chosen);
+
+        app.post("/does-not-exist/7")
+            .with_cookies_from(&page)
+            .header("accept-language", browser)
+            .header("sec-fetch-site", "same-origin")
+            .form([("_method", "DELETE")])
+            .await
+            .assert_status(404)
+            .assert_see(&format!("<html lang=\"{chosen}\""))
+            .assert_see(text);
+
+        update!(anna { locale: None }).await?;
+        app.get(route!(home::show)?)
+            .with_cookies_from(&page)
+            .acting_as(&anna)
+            .header("accept-language", browser)
+            .await
+            .assert_cookie_expired("locale");
     }
 
     Ok(())
