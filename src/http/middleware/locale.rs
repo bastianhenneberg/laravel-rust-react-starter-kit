@@ -1,19 +1,9 @@
 use laravel::auth::Auth;
 use laravel::http::{Next, middleware};
 use laravel::prelude::*;
-use laravel_rust_localization::{Detector, Scope, forget_locale, remember_locale};
+use laravel_rust_localization::{Scope, forget_locale, remember_locale};
 
-use crate::models::{StoredLocale, User};
-
-/// The language the browser asks for, when the app offers it; `None` when the app falls back to its default. A
-/// choice made on the page, in the query or the cookie, counts as the browser's.
-pub async fn offered_to_browser(request: &Request) -> laravel::Result<Option<StoredLocale>> {
-    let detected = laravel::resolve::<Detector>().await?.detect(request);
-
-    Ok(detected
-        .source
-        .and_then(|_| StoredLocale::offered(&detected.locale.tag())))
-}
+use crate::models::User;
 
 /// The language a user chose in their profile outranks the cookie and the browser, on every device.
 ///

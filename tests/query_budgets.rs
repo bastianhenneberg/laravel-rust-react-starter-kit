@@ -557,8 +557,9 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
 
 // A service account's new OAuth client, its new token, the revocation of a token and its deletion each hold the account
 // first, one query of its own; the revocation reads the token once more under it. The account holds a role, and when
-// it is deleted, the token and the client made here; the last one two more of each. A further client adds its event, noted in the audit log, a further role or token nothing. The first change
-// stores a switch it reads, once, so the counting starts with the second account.
+// it is deleted, the token and the client made here; the last one two more of each. A further client adds its event,
+// noted in the audit log, a further role or token nothing. The first change stores a switch it reads, once, so the
+// counting starts with the second account.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = app::testing::working)]
 async fn service_account_changes(app: Application) -> laravel::Result<()> {
