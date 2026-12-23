@@ -13,6 +13,7 @@ use app::mcp::Area;
 use app::models::{SERVICE_ACCOUNT, ServiceAccount, User};
 use app::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
 use app::testing::{mcp_call, mcp_token};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -31,11 +32,7 @@ async fn what_is_made_while_the_account_goes_is_refused(_server: Application) ->
         let browser = common::with_sudo(own, &olga, PASSWORD).await;
         let race = Race::with_second_side(2);
 
-        // The account's entry of its role goes last, with its row.
-        let entry = format!(
-            "SELECT * FROM service_account_roles WHERE service_account_id = {} FOR UPDATE",
-            robot.id
-        );
+        let entry = role_entry_of(&robot);
         let held = hold_until(&entry, &race);
         let deleting = async {
             race.holding.wait().await?;
@@ -376,6 +373,88 @@ async fn whether_one_may_delete_is_decided_on_the_account_as_it_is_then(_server:
     .await
 }
 
+// The deletion holds the account and waits at its role entry while another change comes. That change waits for the
+// account, not for the role entry, and finds it gone: it is refused, as for an account that doesn't exist, and the log
+// names only the deletion. Without the lock it would read the account as it was before, succeed, and log a change of
+// an account that is no more.
+
+#[laravel::test(app = database_server)]
+async fn an_account_saved_while_it_goes_is_refused(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_saved", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let browser = common::with_sudo(own, &olga, PASSWORD).await;
+
+        let (deleted, saved) = while_it_goes(
+            own,
+            &olga,
+            &robot,
+            own.put(route!(service_accounts::update, &robot)?)
+                .with_cookies_from(&browser)
+                .acting_as(&olga)
+                .form([("name", "Robot 2")]),
+        )
+        .await?;
+
+        deleted.assert_redirect();
+        saved.assert_not_found();
+        assert_only_the_deletion_left_a_trace(own, &robot).await
+    })
+    .await
+}
+
+#[laravel::test(app = database_server)]
+async fn an_account_saved_by_the_tool_while_it_goes_is_refused(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_tool_saved", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let token = mcp_token(&olga, &[Area::ServiceAccounts], false).await?;
+
+        let (deleted, saved) = while_it_goes(
+            own,
+            &olga,
+            &robot,
+            mcp_call(
+                own,
+                &token,
+                "service_accounts_update",
+                json!({ "service_account": robot.id, "name": "Robot 2" }),
+            ),
+        )
+        .await?;
+
+        deleted.assert_redirect();
+        assert_not_found_by_the_tool(&saved);
+        assert_only_the_deletion_left_a_trace(own, &robot).await
+    })
+    .await
+}
+
+#[laravel::test(app = database_server)]
+async fn a_client_removed_by_the_tool_while_the_account_goes_is_refused(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_tool_client", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        let client = client_with_a_token(own, &robot).await?;
+        let token = mcp_token(&olga, &[Area::ServiceAccounts], false).await?;
+
+        let (deleted, removed) = while_it_goes(
+            own,
+            &olga,
+            &robot,
+            mcp_call(
+                own,
+                &token,
+                "service_account_clients_delete",
+                json!({ "service_account": robot.id, "client": client.client_id }),
+            ),
+        )
+        .await?;
+
+        deleted.assert_redirect();
+        assert_not_found_by_the_tool(&removed);
+        assert_only_the_deletion_left_a_trace(own, &robot).await
+    })
+    .await
+}
+
 /// Olga looks after service accounts, and Robot is one, with a role and what a token for the users area needs.
 async fn olga_and_robot() -> laravel::Result<(User, ServiceAccount)> {
     let olga = create!(
@@ -390,6 +469,40 @@ async fn olga_and_robot() -> laravel::Result<(User, ServiceAccount)> {
     robot.assign_role(&create!(Role { name: "Team" }).await?).await?;
 
     Ok((olga, robot))
+}
+
+/// Deletes `robot` in the browser while `second` comes: the deletion holds the account and waits at its role entry,
+/// which goes last, with its row, until `second` answers or waits as well. Answers with both.
+async fn while_it_goes<T>(
+    own: &Application,
+    olga: &User,
+    robot: &ServiceAccount,
+    second: impl IntoFuture<Output = T>,
+) -> laravel::Result<(TestResponse, T)> {
+    let race = Race::with_second_side(1);
+
+    let entry = role_entry_of(robot);
+    let held = hold_until(&entry, &race);
+    let deleting = async {
+        race.holding.wait().await?;
+        deletion(own, olga, robot).await
+    };
+    let coming = async {
+        race.waited_for.wait().await?;
+        Ok::<_, laravel::Error>(race.second_side(second.into_future()).await)
+    };
+    let (held, deleted, came) = laravel::task::join!(held, deleting, coming);
+    held?;
+
+    Ok((deleted?, came?))
+}
+
+/// Holds `robot`'s entry of its role, which its deletion takes last, with its row.
+fn role_entry_of(robot: &ServiceAccount) -> String {
+    format!(
+        "SELECT * FROM service_account_roles WHERE service_account_id = {} FOR UPDATE",
+        robot.id
+    )
 }
 
 async fn deletion(own: &Application, olga: &User, robot: &ServiceAccount) -> laravel::Result<TestResponse> {
@@ -468,4 +581,26 @@ async fn assert_nothing_left_of(own: &Application, robot: &ServiceAccount) {
         json!({ "holder_type": SERVICE_ACCOUNT, "holder_id": robot.id }),
     )
     .await;
+}
+
+/// [`assert_nothing_left_of`], and the MCP log names the account's deletion alone as done: a tool that was refused is
+/// logged as well, with how it ended.
+async fn assert_only_the_deletion_left_a_trace(own: &Application, robot: &ServiceAccount) -> laravel::Result<()> {
+    assert_nothing_left_of(own, robot).await;
+    let done = db::table("mcp_actions")
+        .filter(db::col("outcome").eq("done"))
+        .pluck::<String>("tool")
+        .await?;
+    assert_eq!(done, ["service_accounts_delete"], "only the deletion is logged as done");
+
+    Ok(())
+}
+
+/// The tool's answer for an account that went first: it isn't found, rather than its arguments refused.
+fn assert_not_found_by_the_tool(answer: &serde_json::Value) {
+    assert_eq!(
+        (&answer["isError"], &answer["content"][0]["text"]),
+        (&json!(true), &json!("Not found.")),
+        "{answer}"
+    );
 }

@@ -11,6 +11,7 @@ use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
 use app::testing::mcp_token;
+use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::USER;
@@ -20,9 +21,20 @@ const PASSWORD: &str = "mein-langes-passwort";
 
 // The deletion holds Uwe's account and waits to take the token he had: the token he asks for meanwhile waits for the
 // account and is refused, as for one that doesn't exist.
+//
+// Before the tokens, the deletion writes the account's sign-in records, whose foreign key shares the account's row
+// until it ends: the token would wait for that as well. They lose that key here, so the deletion's own lock is what
+// the token waits for.
 #[laravel::test(app = database_server)]
 async fn a_token_made_while_the_own_account_goes_is_refused(_server: Application) -> laravel::Result<()> {
     on_fresh_database("account_deletion_races_token", async |own| {
+        db::default_connection()?
+            .query(AssertSqlSafe(
+                "ALTER TABLE authentication_events DROP CONSTRAINT authentication_events_user_id_foreign; \
+                 ALTER TABLE authentication_accounts DROP CONSTRAINT authentication_accounts_user_id_foreign",
+            ))
+            .unprepared()
+            .await?;
         let uwe = create!(
             User::factory()
                 .with_permissions([USE_MCP, MANAGE_USERS])
