@@ -5,7 +5,7 @@ mod common;
 use app::http::handlers::{profile, users};
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
-use app::permissions::{MANAGE_USERS, USE_MCP};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
 use app::testing::{SESSION_READ, count_queries, flashed, mcp, mcp_at, mcp_call, mcp_token};
 use laravel::hash::PasswordHash;
 use laravel::model::{create, update};
@@ -548,6 +548,36 @@ async fn administrators_cant_reach_a_super_admins_tokens(app: Application) -> la
         .await
         .assert_not_found();
     app.assert_database_has("api_tokens", json!({ "id": token.id })).await;
+
+    Ok(())
+}
+
+// Over an account she may only look at, a token that exists answers as one that doesn't: whose a token is comes
+// before whether she may change the account, so its sequential id tells her nothing.
+#[laravel::test]
+async fn a_token_is_revoked_only_through_its_holders_account(app: Application) -> laravel::Result<()> {
+    let admin = User::factory().create().await?;
+    admin.give_permission(&MANAGE_USERS).await?;
+    app::testing::with_second_factor(&admin).await?;
+    let stronger = User::factory().create().await?;
+    stronger.give_permission(&MANAGE_USERS).await?;
+    stronger.give_permission(&MANAGE_ROLES).await?;
+    let bob = mcp_user().await?;
+    issue(&app, &bob, &everyday("Bob")).await?;
+    let bobs = tokens_of(&bob).await?.remove(0);
+
+    app.get(route!(users::edit, &stronger)?)
+        .acting_as(&admin)
+        .await
+        .assert_inertia()
+        .equals("user.locked", true);
+    for id in [bobs.id, bobs.id + 1000] {
+        app.delete(route!(users::mcp_tokens::destroy, &stronger, id)?)
+            .acting_as(&admin)
+            .await
+            .assert_not_found();
+    }
+    app.assert_database_has("api_tokens", json!({ "id": bobs.id })).await;
 
     Ok(())
 }
