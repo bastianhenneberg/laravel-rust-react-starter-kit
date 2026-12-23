@@ -119,6 +119,15 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
         expect(screen.queryByRole('button', newToken)).toBeNull();
         expect(screen.getByRole('button', { name: t('save') })).toBeTruthy();
     });
+
+    it('offers no new token to an account whose rights open no area, saying why', async () => {
+        const newToken = { name: messages[locale]['mcp-access.tokens.new'] };
+        renderForm(locale, { account: { ...account, mcp: { ...account.mcp, areas: [] } } });
+
+        expect(await screen.findByText(t('tokens_hint_without_areas'))).toBeTruthy();
+        expect(screen.queryByText(t('tokens_hint'))).toBeNull();
+        expect(screen.queryByRole('button', newToken)).toBeNull();
+    });
 });
 
 describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {

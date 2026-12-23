@@ -72,6 +72,7 @@
         "tokens_hint": "This service account’s tokens. You confirm a new token with your own password, and it is shown only once.",
         "tokens_hint_locked": "This service account’s tokens.",
         "tokens_hint_without_mcp": "This service account’s tokens. Only someone who may use MCP themselves creates a new one.",
+        "tokens_hint_without_areas": "This service account’s tokens. Its roles and permissions open no MCP area, so a token would reach nothing: give it a role or a permission in an area first.",
         "log_title": "Log",
         "log_hint": "What this account did through MCP, action by action.",
         "log": "This service account’s log"

@@ -141,13 +141,15 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
             {account && (
                 <Suspense>
                     <PackageUi>
-                        {!account.mcp.may_issue ? (
+                        {!account.mcp.may_issue || account.mcp.areas.length === 0 ? (
                             <FormSection
                                 title={t('app.service_accounts.tokens_title')}
                                 description={t(
                                     account.locked
                                         ? 'app.service_accounts.tokens_hint_locked'
-                                        : 'app.service_accounts.tokens_hint_without_mcp',
+                                        : !account.mcp.may_issue
+                                          ? 'app.service_accounts.tokens_hint_without_mcp'
+                                          : 'app.service_accounts.tokens_hint_without_areas',
                                 )}
                             >
                                 <McpTokenList tokens={account.mcp.tokens} />

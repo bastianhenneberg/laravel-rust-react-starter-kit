@@ -523,6 +523,34 @@ async fn an_account_holding_more_is_only_looked_at(app: Application) -> laravel:
     Ok(())
 }
 
+// An account that may use MCP but holds no right an area covers has no area to give a token: the page offers none, and
+// says why instead of the dialog. With a right in an area, that area is offered.
+#[laravel::test]
+async fn an_account_whose_rights_open_no_area_is_offered_none(app: Application) -> laravel::Result<()> {
+    let olga = administrator().await?;
+    olga.give_permission(&USE_MCP).await?;
+    let import = ServiceAccount::factory().create().await?;
+    import.give_permission(&USE_MCP).await?;
+    let page = route!(service_accounts::edit, &import)?;
+
+    app.get(&page)
+        .acting_as(&olga)
+        .await
+        .assert_inertia()
+        .equals("account.mcp.may_issue", true)
+        .equals("account.mcp.areas", json!([]));
+
+    import.give_permission(&MANAGE_USERS).await?;
+    app.get(&page)
+        .acting_as(&olga)
+        .await
+        .assert_inertia()
+        .equals("account.mcp.areas.0.name", "users")
+        .has_count("account.mcp.areas", 1);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn a_token_is_made_with_the_makers_password_and_shown_once(app: Application) -> laravel::Result<()> {
     let olga = administrator().await?;
