@@ -789,7 +789,10 @@ async fn a_token_is_revoked_only_through_its_own_account(app: Application) -> la
     theirs.give_permission(&MANAGE_USERS).await?;
     mcp_token(&theirs, &[Area::Users], false).await?;
     let token = theirs.tokens().await?[0].id;
+    let stronger = create!(ServiceAccount::factory() { name: "Stark" }).await?;
+    stronger.give_permission(&MANAGE_MCP).await?;
 
+    // Someone else's token isn't there through an account she may change...
     app.delete(format!(
         "{}/{token}",
         route!(service_accounts::mcp_tokens::store, &mine)?
@@ -797,6 +800,13 @@ async fn a_token_is_revoked_only_through_its_own_account(app: Application) -> la
     .acting_as(&olga)
     .await
     .assert_not_found();
+    // ...nor through one she may only look at, where a token that exists and one that never did look alike.
+    for id in [token, token + 1000] {
+        app.delete(route!(service_accounts::mcp_tokens::destroy, &stronger, id)?)
+            .acting_as(&olga)
+            .await
+            .assert_not_found();
+    }
     app.assert_database_count("api_tokens", 1).await;
 
     Ok(())

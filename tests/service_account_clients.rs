@@ -410,6 +410,7 @@ async fn an_account_holding_more_than_its_administrator_keeps_its_clients(app: A
     let stronger = account("Stark").await?;
     stronger.give_permission(&MANAGE_MCP).await?;
     let client = Client::acting_for(&stronger, "Nightly")?.await?.client;
+    let theirs = Client::acting_for(&account("Fremd").await?, "Fremd")?.await?.client;
     let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
 
     app.get(route!(service_accounts::edit, &stronger)?)
@@ -434,7 +435,20 @@ async fn an_account_holding_more_than_its_administrator_keeps_its_clients(app: A
         .acting_as(&olga)
         .await
         .assert_forbidden();
-    app.assert_database_count("oauth_clients", 1).await;
+    // Another account's client is as missing through it as one that never was: the address names a client by its
+    // sequential id.
+    for id in [theirs.id, theirs.id + 1000] {
+        app.put(route!(oauth_client_secrets::update, &stronger, id)?)
+            .with_cookies_from(&sudo)
+            .acting_as(&olga)
+            .await
+            .assert_not_found();
+        app.delete(route!(oauth_clients::destroy, &stronger, id)?)
+            .acting_as(&olga)
+            .await
+            .assert_not_found();
+    }
+    app.assert_database_count("oauth_clients", 2).await;
 
     Ok(())
 }

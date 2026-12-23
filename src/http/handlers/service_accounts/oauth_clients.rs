@@ -81,13 +81,16 @@ pub async fn store(session: Browser, account: ServiceAccount, request: Request) 
     Ok(Redirect::back())
 }
 
-// Someone else's client is none of this page's business, nor whether it exists.
+// Someone else's client answers 404 before the account is decided on: an account one may only look at would otherwise
+// answer 403 for a client that exists and 404 for one that doesn't, and the address names it by its sequential id.
+// Under the hold it is read again, as it stands.
 pub async fn destroy(
     Authenticated(me): Authenticated<User>,
     account: ServiceAccount,
     client: Client,
 ) -> laravel::Result<Redirect> {
     me.authorize(ServiceAccountPolicy::view, &account).await?;
+    laravel::abort_unless(client.is_acting_for(&account), 404)?;
 
     db::transaction(async |_| {
         let account = service_accounts::hold(&me, &account).await?;

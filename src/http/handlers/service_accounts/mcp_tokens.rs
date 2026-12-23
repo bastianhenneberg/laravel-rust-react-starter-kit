@@ -46,6 +46,8 @@ pub async fn store(
     Ok(Redirect::back())
 }
 
+// Someone else's token answers 404 before the account is decided on: an account one may only look at would otherwise
+// answer 403 for a token that exists and 404 for one that doesn't. Under the hold it is read again, as it stands.
 pub async fn destroy(
     Authenticated(me): Authenticated<User>,
     account: ServiceAccount,
