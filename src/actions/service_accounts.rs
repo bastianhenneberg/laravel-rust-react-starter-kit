@@ -5,7 +5,7 @@ use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
-use laravel_rust_api_tokens::HasApiTokens;
+use laravel_rust_api_tokens::{ApiToken, HasApiTokens};
 use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::record_from_browser;
 #[cfg(feature = "oauth")]
@@ -328,6 +328,21 @@ pub async fn client_of(account: &ServiceAccount, client_id: &str) -> laravel::Re
     laravel::abort_unless(client.is_acting_for(account), 404)?;
 
     Ok(client)
+}
+
+/// `account`'s token `id` as it stands, read in the transaction that [holds](hold) the account.
+///
+/// One revoked meanwhile answers `404`, so a second revocation at the same moment neither succeeds nor is logged, and
+/// someone else's token answers as one that doesn't exist.
+pub async fn token_of(account: &ServiceAccount, id: i64) -> laravel::Result<ApiToken> {
+    let token = ApiToken::query()
+        .filter(ApiToken::id.eq(id))
+        .first()
+        .await?
+        .ok_or_else(|| laravel::abort(404))?;
+    laravel::abort_unless(token.is_held_by(account), 404)?;
+
+    Ok(token)
 }
 
 async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()> {

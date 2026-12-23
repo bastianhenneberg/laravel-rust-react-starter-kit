@@ -40,6 +40,8 @@ use laravel::db::values;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 #[cfg(feature = "oauth")]
+use laravel_rust_api_tokens::HasApiTokens;
+#[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 
@@ -553,9 +555,9 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
     Ok(())
 }
 
-// A service account's new OAuth client, its new token and its deletion each hold the account first, one query of its
-// own. The account holds a role, and when it is deleted, the token and the client made here; the last one two more of
-// each. A further client adds its event, noted in the audit log, a further role or token nothing. The first change
+// A service account's new OAuth client, its new token, the revocation of a token and its deletion each hold the account
+// first, one query of its own; the revocation reads the token once more under it. The account holds a role, and when
+// it is deleted, the token and the client made here; the last one two more of each. A further client adds its event, noted in the audit log, a further role or token nothing. The first change
 // stores a switch it reads, once, so the counting starts with the second account.
 #[cfg(feature = "oauth")]
 #[laravel::test(app = app::testing::working)]
@@ -606,18 +608,32 @@ async fn service_account_changes(app: Application) -> laravel::Result<()> {
             json!({ "holder_type": SERVICE_ACCOUNT, "holder_id": robot.id, "name": "Laptop" }),
         )
         .await;
+        mcp_token(&robot, &[Area::Users], false).await?;
+        let spare = robot
+            .tokens()
+            .await?
+            .into_iter()
+            .map(|token| token.id)
+            .max()
+            .unwrap_or_default();
         queries.swap(0, Ordering::SeqCst);
+        app.delete(route!(service_accounts::mcp_tokens::destroy, &robot, spare)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .await
+            .assert_redirect();
+        let revoked = queries.swap(0, Ordering::SeqCst);
         app.delete(route!(service_accounts::destroy, &robot)?)
             .with_cookies_from(&confirmed)
             .acting_as(&admin)
             .await
             .assert_redirect_to(route!(service_accounts::index)?);
-        used.push((client, token, queries.swap(0, Ordering::SeqCst)));
+        used.push((client, token, revoked, queries.swap(0, Ordering::SeqCst)));
     }
 
     let session = SESSION_READ + SESSION_WRITE;
-    assert_eq!(used[1], (15 + session, 18 + session, 30 + session));
-    assert_eq!(used[2], (15 + session, 18 + session, 30 + 2 + session));
+    assert_eq!(used[1], (15 + session, 18 + session, 18 + session, 30 + session));
+    assert_eq!(used[2], (15 + session, 18 + session, 18 + session, 30 + 2 + session));
 
     Ok(())
 }

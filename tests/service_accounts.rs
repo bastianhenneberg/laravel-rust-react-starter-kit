@@ -802,6 +802,33 @@ async fn a_token_is_revoked_only_through_its_own_account(app: Application) -> la
     Ok(())
 }
 
+// The handler asks first whose the token is; read again under the hold, it is still only the account's own.
+#[laravel::test]
+async fn a_token_read_again_under_the_hold_is_only_the_accounts_own(_app: Application) -> laravel::Result<()> {
+    let mine = create!(ServiceAccount::factory() { name: "Meins" }).await?;
+    let theirs = create!(ServiceAccount::factory() { name: "Fremd" }).await?;
+    theirs.give_permission(&MANAGE_USERS).await?;
+    mcp_token(&theirs, &[Area::Users], false).await?;
+    let token = theirs.tokens().await?[0].id;
+
+    assert_eq!(
+        app::actions::service_accounts::token_of(&theirs, token).await?.id,
+        token
+    );
+    for id in [token, token + 1000] {
+        let refused = app::actions::service_accounts::token_of(&mine, id)
+            .await
+            .map(|token| token.id);
+        assert_eq!(
+            refused.map_err(|error| error.status()),
+            Err(StatusCode::NOT_FOUND),
+            "token {id}"
+        );
+    }
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_accounts_token_reaches_no_further_than_the_account(app: Application) -> laravel::Result<()> {
     let root = create!(User::factory().super_admin() { password: PASSWORD }).await?;

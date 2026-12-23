@@ -55,7 +55,8 @@ pub async fn destroy(
     laravel::abort_unless(token.is_held_by(&account), 404)?;
 
     Box::pin(db::transaction(async |_| {
-        service_accounts::hold(&me, &account).await?;
+        let account = service_accounts::hold(&me, &account).await?;
+        let token = service_accounts::token_of(&account, token.id).await?;
         service_accounts::record(&me, &account, Change::TokenDeleted, json!({ "name": token.name })).await?;
         token.revoke().await
     }))

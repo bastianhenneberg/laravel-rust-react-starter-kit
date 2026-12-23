@@ -17,6 +17,7 @@ use laravel::db;
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 use races::{Race, database_server, hold_until, on_fresh_database};
@@ -287,6 +288,40 @@ async fn the_same_client_removed_twice_at_once_is_removed_and_logged_once(_serve
         first?.assert_redirect();
         second?.assert_not_found();
         own.assert_database_count("oauth_clients", 0).await;
+        own.assert_database_count("mcp_actions", 1).await;
+
+        Ok(())
+    })
+    .await
+}
+
+// As for a client, with a token of the account revoked twice at once: the second reads the token once the account is
+// its turn and finds it gone.
+#[laravel::test(app = database_server)]
+async fn the_same_token_revoked_twice_at_once_is_revoked_and_logged_once(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("service_account_races_token_twice", async |own| {
+        let (olga, robot) = olga_and_robot().await?;
+        mcp_token(&robot, &[Area::Users], false).await?;
+        let revoking = route!(mcp_tokens::destroy, &robot, robot.tokens().await?[0].id)?;
+        let race = Race::with_second_side(1);
+
+        let account = format!("SELECT * FROM service_accounts WHERE id = {} FOR UPDATE", robot.id);
+        let held = hold_until(&account, &race);
+        let first = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(own.delete(&revoking).acting_as(&olga).await)
+        };
+        let second = async {
+            race.waited_for.wait().await?;
+            let request = own.delete(&revoking).acting_as(&olga);
+            Ok::<_, laravel::Error>(race.second_side(request.into_future()).await)
+        };
+        let (held, first, second) = laravel::task::join!(held, first, second);
+        held?;
+
+        first?.assert_redirect();
+        second?.assert_not_found();
+        own.assert_database_count("api_tokens", 0).await;
         own.assert_database_count("mcp_actions", 1).await;
 
         Ok(())
