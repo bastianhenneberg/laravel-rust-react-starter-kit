@@ -9,7 +9,8 @@ use crate::models::User;
 ///
 /// The browser keeps it in the locale cookie as well, for an answer without the session: the framework's fallback
 /// route takes only `GET` and `HEAD`, so a form sent to an address that doesn't exist finds no route, and its 404 knows
-/// only the browser. Going back to the browser's language forgets it.
+/// only the browser. Going back to the browser's language forgets it. Signing out leaves it in the browser, as a choice
+/// made on this device, so the sign-in page speaks the language of whoever used the browser last.
 #[middleware]
 pub async fn user_locale(auth: Auth<User>, request: Request, next: Next) -> laravel::Result<Response> {
     let (Some(user), Some(scope)) = (auth.user().await?, Scope::current()) else {
