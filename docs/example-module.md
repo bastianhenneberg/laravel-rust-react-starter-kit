@@ -45,11 +45,10 @@ needs it granted again.
 3. The table: before your first deploy, delete `database/migrations/notes/`. After it, add a migration that drops
    `notes`; migrations only go forward.
 4. Delete the text sets `lang/*/notes/` and `lang-server/notes/` with `"notes"` in `TEXT_SETS` and `server_texts`
-   (`src/app.rs`) and in `tests/languages.rs`,
-   their imports in `resources/js/lib/i18n.ts`, the fixtures `tests/fixtures/*/en/notes/`, the feature `notes` in
-   `Cargo.toml`, the note tests, the parts of other tests behind `feature = "notes"`, and `with_notes()` and
-   `note_keeper()` in `src/testing.rs`. The module system's own tests use a module of the tests,
-   `src/modules/fixture.rs`, and stay.
+   (`src/app.rs`) and in `tests/languages.rs`, their imports in `resources/js/lib/i18n.ts`, the fixtures
+   `tests/fixtures/with-french/lang/en/notes/`, the feature `notes` in `Cargo.toml`, the note tests, the parts of
+   other tests behind `feature = "notes"`, and `with_notes()` and `note_keeper()` in `src/testing.rs`. The module
+   system's own tests use a module of the tests, `src/modules/fixture.rs`, and stay.
 5. Run `cargo run -- wayfinder:generate`, `cargo test`, `npm test` and `npm run types:check`. The translations test
    names any text no code uses any more.
 

@@ -41,8 +41,8 @@ pub struct User {
     #[serde(skip)]
     pub is_super_admin: bool,
     pub locale: Option<StoredLocale>,
-    /// The language the browser asked for at sign-up or the last sign-in, if the app offers it: what mail speaks
-    /// while the user chose none.
+    /// The language the browser asked for at sign-up, or that of the administrator who made the account, if the app
+    /// offers it: what mail speaks while the user chose none.
     #[serde(skip)]
     pub mail_locale: Option<StoredLocale>,
     #[default]
@@ -98,8 +98,8 @@ impl PrefersLocale for StoredLocale {
     }
 }
 
-/// Mail to the user speaks the language they chose, or else the one their browser last asked for: the first of them
-/// that the app still offers.
+/// Mail to the user speaks the language they chose, or else the one their account was made in: the first of them that
+/// the app still offers.
 impl PrefersLocale for User {
     fn preferred_locale(&self) -> Option<Locale> {
         let offered = offered_locales().unwrap_or_default();

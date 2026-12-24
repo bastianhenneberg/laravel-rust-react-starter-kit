@@ -58,13 +58,14 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
 - `upgrading-laravel-rust` — Upgrading `laravel-rust` to the latest release and applying applicable changes from the bundled `docs/upgrade.md`.
+- `ai-sdk` — Agents, tools, streaming and embeddings with `laravel::ai`, once an app switches the framework's feature `ai` on.
 - `rust-best-practices` — General Rust (Apollo GraphQL's handbook): borrowing, error handling, clippy discipline, generics, docs.
 
 When skills disagree, the Laravel for Rust skills win for anything the framework covers, except the two points under Conventions above (`i64` IDs, pages): handlers, models, input, auth, tests and errors (`laravel::Result`, not `anyhow`; feature tests check several things about one request). `rust-best-practices` covers plain Rust beyond that. Reference for the packages' public API: the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/checklist.html) and Microsoft's [Pragmatic Rust Guidelines](https://microsoft.github.io/rust-guidelines/).
 
 ## Product rules
 
-- Every visible text exists in German and English: `lang/de` and `lang/en` for the app, the package's `i18n.ts` and its `lang/de.json` for packages. `lang/de.json` holds what is looked up by its English text: the names of the fields in validation messages, and any package text the app words its own way, which wins over the package's. Every page gets all of `lang/`, a guest's too, so nothing confidential goes there: what only the server says (audit log, mails, MCP tools, refusals, console) goes into `lang-server/<set>/<locale>.json` under its whole key. This includes validation messages, toasts and aria-labels; tests and E2E checks cover both languages.
+- Every visible text, validation messages, toasts and aria-labels included, exists in German and English: `lang/de` and `lang/en` for the app, the package's `i18n.ts` and its `lang/de.json` for packages. `lang/de.json` holds what is looked up by its English text: the names of the fields in validation messages, and any package text the app words its own way, which wins over the package's. Every page gets all of `lang/`, a guest's too, so nothing confidential goes there: what only the server says (audit log, mails, MCP tools, refusals, console) goes into `lang-server/<set>/<locale>.json` under its whole key. Tests and E2E checks cover both languages.
 - Every action that changes something answers with a toast (Sonner via `inertia::flash`, see `src/http/toast.rs`).
 - Pages use the layout's frame and `PageHeader` at full width. Tables and lists span the full width; forms and settings use `FormSection` (title and explanation left, fields right). No page-level `max-w-*`; reuse the shared components instead of rebuilding them per page.
 - Theming goes through shadcn components and tokens only, nothing hand-rolled.

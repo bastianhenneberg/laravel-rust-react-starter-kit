@@ -49,9 +49,9 @@ function emptyGroups(translations: Group, prefix = ''): string[] {
     });
 }
 
-// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/mcp` for the group `mcp` of the text
-// set `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do. What only the server
-// says is `lang-server/mcp` for `lang-server/mcp/en.json`, which holds whole keys.
+// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/auth` for the group `auth` of the text
+// set `passkeys`, `lang/en/passkeys/auth.json`, whose keys start with `auth.` as the group's own do. What only the
+// server says is `lang-server/mcp` for `lang-server/mcp/en.json`, which holds whole keys.
 function group(locale: string, name: string) {
     return files[`/lang/${locale}/${name}.json`] ?? files[`/${name}/${locale}.json`] ?? {};
 }

@@ -48,7 +48,8 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
           : Keys<Group[Key], `${Prefix}.${Key}`, Leaf>;
 }[keyof Group & string];
 
-// The groups under lang/ whose texts the pages show, with what the text sets of the features lay over them, and the packages' own wording; a misspelled key fails the type check.
+// The groups under lang/ whose texts the pages show, with what the text sets of the features lay over them, and the
+// packages' own wording; a misspelled key fails the type check.
 /** A plural message's key, read with `choice`. */
 export type PluralKey = Keys<typeof app, 'app', 'plural'>;
 
