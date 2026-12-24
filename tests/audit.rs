@@ -324,7 +324,9 @@ async fn a_token_without_the_notes_area_reads_the_log_at_one_cost_however_many_n
     let created = mcp_call(&app, &everything, "notes_create", json!({ "title": "n", "body": "x" })).await;
     assert_ne!(created["isError"], json!(true), "{created}");
     let audit_only = mcp_token(&sam, &[Area::Audit], false).await?;
-    // A token's first call also writes down when it was used.
+    // A token's first call also writes down when it was used, and so does one a minute later: the many entries below may
+    // take that long on a busy machine.
+    app.freeze_time();
     listing_costs(&app, &audit_only).await;
     let with_one = listing_costs(&app, &audit_only).await;
 
