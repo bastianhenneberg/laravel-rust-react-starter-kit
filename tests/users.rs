@@ -22,6 +22,7 @@ use app::testing::{audit_trail, flashed, fresh, refuse_security_log_entries, res
 use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, PermissionGroup, Role};
 
@@ -1772,6 +1773,14 @@ async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: A
     Ok(())
 }
 
+/// Whether the address was checked and found taken, rather than the request throttled.
+fn was_checked(answer: &TestResponse) -> bool {
+    let status = answer.status().as_u16();
+    assert!([302, 303, 429].contains(&status), "answered {status}");
+
+    status != 429
+}
+
 #[laravel::test(app = app::testing::in_german)]
 async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
@@ -1787,14 +1796,14 @@ async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> 
 
     // One that waits too long for its turn is throttled without being counted, so on a busy machine some of the ten are
     // left: whoever asks one after the other gets exactly those.
-    let mut checked = answers.iter().filter(|answer| answer.status() != 429).count();
+    let mut checked = answers.iter().filter(|answer| was_checked(answer)).count();
     for _ in 0..10 {
         let answer = app
             .post(route!(users::store)?)
             .acting_as(&admin)
             .form([("name", "Kopie"), ("email", visible.email.as_str())])
             .await;
-        checked += usize::from(answer.status() != 429);
+        checked += usize::from(was_checked(&answer));
     }
     assert_eq!(checked, 10);
 
