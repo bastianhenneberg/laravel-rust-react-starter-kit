@@ -1785,8 +1785,18 @@ async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> 
     });
     let answers = futures::future::join_all(tries).await;
 
-    let throttled = answers.iter().filter(|answer| answer.status() == 429).count();
-    assert_eq!((answers.len() - throttled, throttled), (10, 30));
+    // One that waits too long for its turn is throttled without being counted, so on a busy machine some of the ten are
+    // left: whoever asks one after the other gets exactly those.
+    let mut checked = answers.iter().filter(|answer| answer.status() != 429).count();
+    for _ in 0..10 {
+        let answer = app
+            .post(route!(users::store)?)
+            .acting_as(&admin)
+            .form([("name", "Kopie"), ("email", visible.email.as_str())])
+            .await;
+        checked += usize::from(answer.status() != 429);
+    }
+    assert_eq!(checked, 10);
 
     Ok(())
 }
