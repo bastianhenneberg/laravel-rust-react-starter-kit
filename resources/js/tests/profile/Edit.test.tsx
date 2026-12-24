@@ -177,7 +177,14 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
 
     it('offers no agents in a build without OAuth, and the tokens all the same', async () => {
         renderEdit(
-            { tokens: [], actions: [], areas: [], lifetimes: [90], enabled: true, action: '/profile/mcp-tokens' },
+            {
+                tokens: [],
+                actions: [],
+                areas: [{ name: 'profile', label: 'app.mcp.areas.profile', preselected: true, closed: false }],
+                lifetimes: [90],
+                enabled: true,
+                action: '/profile/mcp-tokens',
+            },
             false,
         );
         expect(screen.getByText(t('security_hint_mcp'))).toBeTruthy();

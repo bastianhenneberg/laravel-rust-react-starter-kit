@@ -6,6 +6,7 @@
 #[cfg(feature = "mcp")]
 use std::sync::Arc;
 
+use laravel::lang;
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::ApiToken;
 #[cfg(feature = "mcp")]
@@ -13,7 +14,7 @@ use laravel_rust_audit::mcp::{AuditHolder, Kind};
 use laravel_rust_audit::{
     Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, SecretNames, Subject, audit,
 };
-use laravel_rust_localization::{Translator, trans};
+use laravel_rust_localization::{Locale, PrefersLocale, in_locale_of};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
 use laravel_rust_permissions::{HasPermissions, PermissionGroup};
@@ -29,6 +30,7 @@ use crate::models::ServiceAccount;
 use crate::models::{User, sees_super_admins};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
+use crate::support::texts;
 
 mod packages;
 
@@ -270,13 +272,9 @@ fn translate(term: AuditTerm<'_>) -> String {
     if let AuditTerm::Value { field, value, .. } = term
         && let Some(key) = value_key(field, value)
     {
-        return trans(&key);
+        return lang::get!(&key);
     }
-    let key = term.key();
-    match trans(&key) {
-        missing if missing == key => term.english(),
-        translated => translated,
-    }
+    texts::find(&term.key()).unwrap_or_else(|| term.translated())
 }
 
 /// The key of the words for a value an entry stores by its name: a permission, an area of MCP or the state of one,
@@ -321,13 +319,13 @@ fn area_state_label(state: AreaState) -> Option<&'static str> {
 /// the log's readers may not see it either.
 pub async fn hidden_address_tried() -> laravel::Result<()> {
     audit(HIDDEN_ADDRESS_TRIED)
-        .on(Subject::named("address", "hidden").labeled(in_installation_language("audit.hidden_account").await?))
+        .on(Subject::named("address", "hidden").labeled(in_installation_language("audit.hidden_account").await))
         .await
 }
 
 /// Writes that `module` was switched on or off, named in the installation's language.
 pub async fn module_switched(module: &Module, enabled: bool) -> laravel::Result<()> {
-    let title = in_installation_language(module.title).await?;
+    let title = in_installation_language(module.title).await;
     audit(MODULE_SWITCHED)
         .on(Subject::named("module", module.name).labeled(title))
         .changed("enabled", !enabled, enabled)
@@ -345,18 +343,24 @@ pub async fn setting_changed(
     now: impl Serialize,
 ) -> laravel::Result<()> {
     audit(action)
-        .on(Subject::named("feature", feature).labeled(in_installation_language(title).await?))
+        .on(Subject::named("feature", feature).labeled(in_installation_language(title).await))
         .changed(field, was, now)
         .await
 }
 
 /// `key` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
-/// language the one who changed it spoke. The translator comes from the container, as a command, a job or the schedule
-/// has no request's language scope to take it from.
-async fn in_installation_language(key: &str) -> laravel::Result<String> {
-    let translator = laravel::resolve::<Translator>().await?;
+/// language the one who changed it spoke.
+async fn in_installation_language(key: &str) -> String {
+    in_locale_of(&Installation, async { lang::get!(key) }).await
+}
 
-    Ok(translator.translate(translator.default_locale(), key, ()))
+/// Prefers no language, so what is written on its behalf comes in the installation's own.
+struct Installation;
+
+impl PrefersLocale for Installation {
+    fn preferred_locale(&self) -> Option<Locale> {
+        None
+    }
 }
 
 /// The log's tools for MCP clients, in their own area.

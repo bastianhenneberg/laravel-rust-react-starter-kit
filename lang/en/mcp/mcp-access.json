@@ -1,6 +1,7 @@
 {
     "not_found": "Not found.",
     "forbidden": "You may not do that.",
+    "refused": "That can't be done.",
     "too_many_attempts": "Too many attempts. Try again in a moment.",
     "try_again_in": {
         "one": "Too many attempts. Try again in :count second.",

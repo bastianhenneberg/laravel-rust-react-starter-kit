@@ -3,9 +3,9 @@
 use std::collections::HashMap;
 
 use laravel::db;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel_rust_api_tokens::USER;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{
     Asking, Described, Holder, HolderIds, McpAction, McpAdministration, Origin, Revoked, Visible,
 };
@@ -91,7 +91,7 @@ pub async fn hidden_among(me: &impl HasPermissions, actions: &[McpAction]) -> la
 /// [`Hidden`] from.
 pub fn made_by(by: &Holder, name: &str, hidden: &Hidden) -> String {
     if hidden.contains(by) {
-        trans("app.service_accounts.super_admin_badge")
+        lang::get!("app.service_accounts.super_admin_badge")
     } else {
         name.to_owned()
     }
@@ -241,7 +241,7 @@ impl McpAdministration for Oversight {
     }
 
     fn kind_label(&self, kind: &str) -> Option<String> {
-        (kind == SERVICE_ACCOUNT).then(|| trans("app.service_accounts.kind"))
+        (kind == SERVICE_ACCOUNT).then(|| lang::get!("app.service_accounts.kind"))
     }
 
     async fn made_by(&self, admin: &User, holders: Vec<Holder>) -> laravel::Result<HashMap<Holder, String>> {
@@ -250,7 +250,7 @@ impl McpAdministration for Oversight {
         Ok(holders
             .into_iter()
             .filter(|by| hidden.contains(by))
-            .map(|by| (by, trans("app.service_accounts.super_admin_badge")))
+            .map(|by| (by, lang::get!("app.service_accounts.super_admin_badge")))
             .collect())
     }
 

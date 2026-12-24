@@ -2,6 +2,7 @@ use app::http::handlers::{profile, super_admin, users};
 use app::models::User;
 use app::modules::fixture;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::PageTexts;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::HasPermissions;
 
@@ -182,7 +183,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Modules")
         .equals("super_admin_menu.1.title", "Theme")
-        .equals("translations.app.nav.super_admin", "Super admin");
+        .says("app.nav.super_admin", "Super admin");
 
     Ok(())
 }

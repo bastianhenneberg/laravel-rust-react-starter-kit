@@ -4,10 +4,10 @@
 
 use laravel::db;
 use laravel::mail::Address;
-use laravel_rust_localization::{in_locale_of, trans_choice, trans_with};
+use laravel_rust_localization::PrefersLocale;
+use laravel_rust_monitor::MonitorViewer;
 #[cfg(feature = "mcp")]
 use laravel_rust_monitor::mcp::MonitorHolder;
-use laravel_rust_monitor::{MonitorText, MonitorViewer};
 
 use crate::actions::super_admin;
 use crate::audit;
@@ -52,15 +52,11 @@ impl MonitorViewer for User {
     }
 
     fn mail_address(&self) -> Address {
-        Address::from(self)
-    }
-
-    async fn with_locale<T>(&self, work: impl Future<Output = T> + Send) -> T {
-        in_locale_of(self, work).await
-    }
-
-    fn translate(&self, text: MonitorText) -> String {
-        translate(&text)
+        let address = Address::from(self);
+        match self.preferred_locale() {
+            Some(locale) => address.with_locale(locale.tag()),
+            None => address,
+        }
     }
 }
 
@@ -73,17 +69,5 @@ impl MonitorHolder for Actor {
             Actor::User(user) => Some(user),
             Actor::Service(_) => None,
         }
-    }
-
-    fn describe(&self, text: MonitorText) -> String {
-        translate(&text)
-    }
-}
-
-fn translate(text: &MonitorText) -> String {
-    let replacements = text.replacements();
-    match text.count() {
-        Some(count) => trans_choice(text.key(), count, replacements),
-        None => trans_with(text.key(), replacements),
     }
 }

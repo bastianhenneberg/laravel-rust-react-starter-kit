@@ -1,7 +1,7 @@
 //! Roles and the permissions they grant, as the role pages manage them.
 
+use laravel::lang;
 use laravel::validation::Validate;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use laravel_rust_permissions::{Catalog, Role, RoleInput};
 use serde::Deserialize;
@@ -88,7 +88,7 @@ impl Tool<Actor> for ListPermissions {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.permissions_list")
+        lang::get!("mcp.tools.permissions_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -138,7 +138,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.roles_list")
+        lang::get!("mcp.tools.roles_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -176,7 +176,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.roles_get")
+        lang::get!("mcp.tools.roles_get")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -204,7 +204,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.roles_create")
+        lang::get!("mcp.tools.roles_create")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -216,7 +216,7 @@ impl Tool<Actor> for Create {
             let user = &acting(user, request);
             let role = Role::create_as(user, arguments::<RoleInput>(input).await?).await?;
 
-            Ok(json!({ "message": trans("mcp.roles.created"), "role": described(&role).await? }))
+            Ok(json!({ "message": lang::get!("mcp.roles.created"), "role": described(&role).await? }))
         })
     }
 }
@@ -237,7 +237,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.roles_update")
+        lang::get!("mcp.tools.roles_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -250,7 +250,7 @@ impl Tool<Actor> for Update {
             let mut role = chosen(&input).await?;
             roles::update_by_token(user, &mut role, input).await?;
 
-            Ok(json!({ "message": trans("mcp.roles.saved"), "role": described(&role).await? }))
+            Ok(json!({ "message": lang::get!("mcp.roles.saved"), "role": described(&role).await? }))
         })
     }
 }
@@ -271,7 +271,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.roles_delete")
+        lang::get!("mcp.tools.roles_delete")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -283,7 +283,7 @@ impl Tool<Actor> for Delete {
             let user = &acting(user, request);
             roles::delete_by_token(user, chosen(&input).await?).await?;
 
-            Ok(json!({ "message": trans("mcp.roles.deleted") }))
+            Ok(json!({ "message": lang::get!("mcp.roles.deleted") }))
         })
     }
 }

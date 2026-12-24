@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use laravel::db;
+use laravel::lang;
 use laravel::mail::{self, Address};
 use laravel::model::update;
 use laravel::prelude::*;
@@ -8,7 +9,7 @@ use laravel::rate_limit::Limit;
 use laravel::url;
 use laravel::validation::invalid;
 use laravel_rust_authentication::{Methods, Sudo, security_log, sessions};
-use laravel_rust_localization::{in_locale_of, trans, trans_with};
+use laravel_rust_localization::in_locale_of;
 
 use crate::features::MailStatus;
 use crate::http::handlers::profile;
@@ -45,11 +46,11 @@ pub async fn request(
     request: &Request,
 ) -> laravel::Result<Requested> {
     if email == user.email {
-        update!(user { name: name }).await?;
+        db::transaction(async |_| update!(user { name: name }).await).await?;
         return Ok(Requested::Unchanged);
     }
     let Some(sudo) = sudo else {
-        invalid!(email => trans("validation.authentication_confirm_first"));
+        invalid!(email => lang::get!("Confirm your password first."));
     };
 
     // A link that can't go out would leave the address waiting for ever.
@@ -71,9 +72,12 @@ pub async fn request(
     if let Some(wait) = mail_throttled(user).await? {
         invalid!(email => wait);
     }
-    update!(user {
-        name: name,
-        pending_email: Some(email),
+    db::transaction(async |_| {
+        update!(user {
+            name: name,
+            pending_email: Some(email),
+        })
+        .await
     })
     .await?;
     send_link(user, email).await?;
@@ -93,7 +97,7 @@ pub async fn request(
 /// Sends the waiting address a new link, when the last one expired or got lost.
 pub async fn resend(user: &User) -> laravel::Result<()> {
     let Some(email) = user.pending_email.as_deref() else {
-        invalid!(pending_email => trans("app.email_change.nothing_pending"));
+        invalid!(pending_email => lang::get!("app.email_change.nothing_pending"));
     };
     // Named under `pending_email`: the profile shows it beneath the buttons that resend.
     if let Some(wait) = mail_throttled(user).await? {
@@ -105,12 +109,13 @@ pub async fn resend(user: &User) -> laravel::Result<()> {
 
 /// Drops the waiting address, which kills every link sent to it.
 pub async fn discard(user: &mut User) -> laravel::Result<()> {
-    update!(user {
-        pending_email: None::<String>
+    db::transaction(async |_| {
+        update!(user {
+            pending_email: None::<String>
+        })
+        .await
     })
-    .await?;
-
-    Ok(())
+    .await
 }
 
 /// Whether a link for `email` may still confirm it for `user`: only the newest address asked for counts.
@@ -126,7 +131,7 @@ pub fn is_link_valid(user: &User, email: &str) -> bool {
 /// log shows the move, as it shows one made right away: the link stands in for the sudo asked for then.
 pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Result<()> {
     if !is_link_valid(user, email) {
-        invalid!(email => trans("app.email_change.link_invalid"));
+        invalid!(email => lang::get!("app.email_change.link_invalid"));
     }
 
     // Decided in one statement, so a link for an older address, a second click or an account taking the address
@@ -144,14 +149,14 @@ pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Re
 
         let moved = match moved {
             Ok(mut moved) => moved.pop(),
-            Err(error) if db::is_unique_violation(&error) => invalid!(email => trans("app.email_change.taken")),
+            Err(error) if db::is_unique_violation(&error) => invalid!(email => lang::get!("app.email_change.taken")),
             Err(error) => return Err(error),
         };
         let Some(moved) = moved else {
             if is_link_valid(&User::find_or_fail(user.id).await?, email) {
-                invalid!(email => trans("app.email_change.taken"));
+                invalid!(email => lang::get!("app.email_change.taken"));
             }
-            invalid!(email => trans("app.email_change.link_invalid"));
+            invalid!(email => lang::get!("app.email_change.link_invalid"));
         };
 
         laravel_rust_audit::audit_updated(user, &moved).await?;
@@ -162,7 +167,7 @@ pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Re
 
 async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result<()> {
     if User::query().filter(User::email.eq(email)).exists().await? {
-        invalid!(email => trans("app.email_change.taken"));
+        invalid!(email => lang::get!("app.email_change.taken"));
     }
 
     let changed = update!(user {
@@ -173,7 +178,7 @@ async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result
     .await;
 
     match changed {
-        Err(error) if db::is_unique_violation(&error) => invalid!(email => trans("app.email_change.taken")),
+        Err(error) if db::is_unique_violation(&error) => invalid!(email => lang::get!("app.email_change.taken")),
         changed => changed,
     }
 }
@@ -216,7 +221,7 @@ async fn mail_throttled(user: &User) -> laravel::Result<Option<String>> {
 
     Ok(throttle::attempt(&key, MAILS_PER_ACCOUNT)
         .await?
-        .map(|seconds| trans_with("app.email_change.mail_throttled", [("seconds", seconds)])))
+        .map(|seconds| lang::get!("app.email_change.mail_throttled", seconds = seconds)))
 }
 
 // The address of another account gets a note rather than a link, in its owner's language, so asking never tells

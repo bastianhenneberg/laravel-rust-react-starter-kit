@@ -1,7 +1,10 @@
 use std::collections::HashMap;
+use std::pin::pin;
+use std::task::{Context, Poll, Waker};
 
 use laravel::auth::{Access, Authenticatable, RememberToken, policy};
 use laravel::hash::PasswordHash;
+use laravel::lang;
 use laravel::mail::Address;
 use laravel::model::{Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::prelude::{Enum, Newtype};
@@ -9,7 +12,7 @@ use laravel::time::Timestamp;
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::{AuthenticationUser, EmailAddress, Locale as AuthenticationLocale, SignUp};
-use laravel_rust_localization::{Locale, PrefersLocale, Scope, trans};
+use laravel_rust_localization::{Detector, Locale, PrefersLocale};
 use laravel_rust_permissions::{HasPermissions, HolderTables, RoleManager, may_change};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
@@ -68,22 +71,13 @@ pub struct User {
 pub struct StoredLocale(String);
 
 impl StoredLocale {
-    /// `tag`, when the app offers that language: one of the folders under `lang/`, or what the settings narrow them
-    /// to.
-    pub fn offered(tag: &str) -> Option<Self> {
-        let locale = Locale::parse(tag).ok()?;
-        let supported = Scope::current()?.supported()?.contains(&locale);
+    /// `tag`, when the app offers that language: one with texts under `lang/`, or what the settings narrow them to.
+    pub fn offered(tag: &str) -> laravel::Result<Option<Self>> {
+        let Ok(locale) = Locale::parse(tag) else {
+            return Ok(None);
+        };
 
-        supported.then(|| Self(locale.tag()))
-    }
-
-    /// The language, while the installation offers it.
-    pub fn offered_in(&self, supported: &[Locale]) -> Option<Locale> {
-        self.locale().filter(|locale| supported.contains(locale))
-    }
-
-    fn locale(&self) -> Option<Locale> {
-        Locale::parse(&self.0).ok()
+        Ok(offered_locales()?.contains(&locale).then(|| Self(locale.tag())))
     }
 
     pub fn as_str(&self) -> &str {
@@ -98,20 +92,32 @@ impl StoredLocale {
     }
 }
 
+impl PrefersLocale for StoredLocale {
+    fn preferred_locale(&self) -> Option<Locale> {
+        Locale::parse(&self.0).ok()
+    }
+}
+
 /// Mail to the user speaks the language they chose, or else the one their browser last asked for: the first of them
-/// the installation still offers. Outside a request nothing says what it offers, so the first one counts.
+/// that the app still offers.
 impl PrefersLocale for User {
     fn preferred_locale(&self) -> Option<Locale> {
-        let scope = Scope::current();
-        let offered = scope.as_ref().and_then(Scope::supported);
+        let offered = offered_locales().unwrap_or_default();
 
         [&self.locale, &self.mail_locale]
             .into_iter()
             .flatten()
-            .find_map(|stored| match offered {
-                Some(supported) => stored.offered_in(supported),
-                None => stored.locale(),
-            })
+            .filter_map(StoredLocale::preferred_locale)
+            .find(|locale| offered.contains(locale))
+    }
+}
+
+/// The languages the app offers, also for code that can't wait, such as [`PrefersLocale`] and a tool's schema.
+pub fn offered_locales() -> laravel::Result<Vec<Locale>> {
+    // Built at startup, the detector is there at the first poll.
+    match pin!(laravel::resolve::<Detector>()).poll(&mut Context::from_waker(Waker::noop())) {
+        Poll::Ready(detector) => Ok(detector?.supported().to_vec()),
+        Poll::Pending => Err(laravel::Error::msg("the language detector is not there yet")),
     }
 }
 
@@ -158,11 +164,6 @@ impl User {
             (true, false) => AccountState::SwitchedOff,
             (true, true) => AccountState::Active,
         }
-    }
-
-    /// The language the user chose in their profile, when the installation offers it.
-    pub fn chosen_locale(&self, supported: &[Locale]) -> Option<Locale> {
-        self.locale.as_ref().and_then(|locale| locale.offered_in(supported))
     }
 
     /// The module the user worked in last, unless no module carries that name any more.
@@ -237,13 +238,11 @@ impl AuthenticationUser for User {
 
     /// An account that never said speaks the installation's language, as `in_locale_of` gives it.
     fn mail_locale(&self) -> AuthenticationLocale {
-        self.chosen_mail_locale().unwrap_or_else(|| {
-            authentication_locale(
-                &Scope::current().map_or_else(laravel_rust_localization::locale, |scope| {
-                    scope.translator().default_locale().clone()
-                }),
-            )
-        })
+        self.chosen_mail_locale()
+            .unwrap_or_else(|| match laravel::config().app.locale.parse() {
+                Ok(locale) => authentication_locale(&locale),
+                Err(_) => AuthenticationLocale::English,
+            })
     }
 
     /// While the account never said, the mail with a link to sign in speaks the language of the page that asked for it.
@@ -272,14 +271,14 @@ impl AuthenticationUser for User {
 
     /// A confirmed sign-up: switched on, its address proven, in the language its browser asked for.
     async fn register(sign_up: SignUp) -> laravel::Result<Self> {
-        let locale = sign_up.locale.code();
+        let mail_locale = StoredLocale::offered(sign_up.locale.code())?;
 
         create!(User {
             name: sign_up.name,
             email: sign_up.email.as_str(),
             email_verified_at: laravel::now(),
             is_active: true,
-            mail_locale: StoredLocale::offered(locale),
+            mail_locale,
             password: sign_up.password,
         })
         .await
@@ -367,7 +366,7 @@ impl UserPolicy {
         Ok(if may_change(me, user).await? {
             Access::allow()
         } else {
-            Access::deny(trans("validation.account_holds_beyond_yours"))
+            Access::deny(lang::get!("validation.account_holds_beyond_yours"))
         })
     }
 }

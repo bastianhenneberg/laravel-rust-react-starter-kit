@@ -1,6 +1,7 @@
 {
     "not_found": "Nicht gefunden.",
     "forbidden": "Das darfst du nicht.",
+    "refused": "Das geht nicht.",
     "too_many_attempts": "Zu viele Versuche. Versuch es gleich noch einmal.",
     "try_again_in": {
         "one": "Zu viele Versuche. Versuch es in :count Sekunde noch einmal.",

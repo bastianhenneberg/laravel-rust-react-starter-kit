@@ -1,8 +1,8 @@
 //! The example module's notes, as their pages keep them. The area reaches them only while the module is switched
 //! on, for who holds the right to keep notes.
 
+use laravel::lang;
 use laravel::validation::Validate;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -81,7 +81,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.notes_list")
+        lang::get!("mcp.tools.notes_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -122,7 +122,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.notes_get")
+        lang::get!("mcp.tools.notes_get")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -150,7 +150,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.notes_create")
+        lang::get!("mcp.tools.notes_create")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -166,7 +166,7 @@ impl Tool<Actor> for Create {
             let note = notes::create(author, arguments::<WrittenNote>(input).await?).await?;
             let note = chosen(&json!({ "note": note.id })).await?;
 
-            Ok(json!({ "message": trans("app.notes.created"), "note": described(&note) }))
+            Ok(json!({ "message": lang::get!("app.notes.created"), "note": described(&note) }))
         })
     }
 }
@@ -187,7 +187,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.notes_update")
+        lang::get!("mcp.tools.notes_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -199,7 +199,7 @@ impl Tool<Actor> for Update {
             let mut note = chosen(&input).await?;
             notes::update(&mut note, arguments::<WrittenNote>(input).await?).await?;
 
-            Ok(json!({ "message": trans("app.notes.saved"), "note": described(&note) }))
+            Ok(json!({ "message": lang::get!("app.notes.saved"), "note": described(&note) }))
         })
     }
 }
@@ -220,7 +220,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.notes_delete")
+        lang::get!("mcp.tools.notes_delete")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -231,7 +231,7 @@ impl Tool<Actor> for Delete {
         Box::pin(async move {
             notes::delete(chosen(&input).await?).await?;
 
-            Ok(json!({ "message": trans("app.notes.deleted") }))
+            Ok(json!({ "message": lang::get!("app.notes.deleted") }))
         })
     }
 }

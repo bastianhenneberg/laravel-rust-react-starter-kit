@@ -5,6 +5,7 @@ use laravel::auth::Passwords;
 use laravel::cache::{self, LockTimeout};
 use laravel::console::Console;
 use laravel::db;
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
@@ -12,7 +13,7 @@ use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Sometimes, Validate, invalid};
 use laravel_rust_authentication::passwords::FirstPasswordLink;
 use laravel_rust_authentication::security_log;
-use laravel_rust_localization::{locale, trans, trans_with};
+use laravel_rust_localization::locale;
 use laravel_rust_permissions::{
     Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
     is_same_holder,
@@ -197,7 +198,7 @@ async fn create_awaiting_first_password(name: String, email: String, is_super_ad
         email_verified_at: None::<laravel::time::Timestamp>,
         is_active: true,
         is_super_admin,
-        mail_locale: StoredLocale::offered(&locale().tag()),
+        mail_locale: StoredLocale::offered(&locale().tag())?,
         password: first_password::unusable_password()?,
     })
     .await
@@ -242,10 +243,10 @@ pub async fn ensure_no_super_admin() -> laravel::Result<()> {
             .iter()
             .all(|admin| admin.account_state() == AccountState::AwaitingPassword)
     {
-        invalid!(super_admin => trans_with("validation.super_admin_awaits_password", [("email", waiting.email.as_str())]));
+        invalid!(super_admin => lang::get!("validation.super_admin_awaits_password", email = waiting.email.as_str()));
     }
     if !active.is_empty() {
-        invalid!(super_admin => trans("validation.super_admin_exists"));
+        invalid!(super_admin => lang::get!("validation.super_admin_exists"));
     }
 
     Ok(())
@@ -286,7 +287,7 @@ pub async fn update(
     }
     // Locking yourself out needs a second administrator to undo.
     if is_same_holder(me, user) && !is_active {
-        invalid!(is_active => trans("validation.deactivate_self"));
+        invalid!(is_active => lang::get!("validation.deactivate_self"));
     }
 
     // The address leads to the password through a reset link: moving it is a change of access.
@@ -294,7 +295,7 @@ pub async fn update(
     let moved_by = match moved_from {
         Some(_) => {
             let Some(sudo) = through.sudo() else {
-                invalid!(confirmation => trans("validation.authentication_confirm_first"));
+                invalid!(confirmation => lang::get!("Confirm your password first."));
             };
             Some(sudo)
         }
@@ -324,7 +325,7 @@ pub async fn update(
         };
 
         if !is_active && super_admin::is_last_active(user).await? {
-            invalid!(is_active => trans("validation.last_super_admin"));
+            invalid!(is_active => lang::get!("validation.last_super_admin"));
         }
 
         // An address the administrator sets counts right away, and no link for an older wish may replace it.
@@ -366,10 +367,10 @@ fn ensure_token_leaves_alone(user: &User, email: &str, changes: &ChangedUser, is
         ("permissions", !changes.permissions.is_missing()),
     ])?;
     if user.is_super_admin && is_active != user.is_active {
-        invalid!(is_active => trans("validation.super_admin_switch_browser_only"));
+        invalid!(is_active => lang::get!("validation.super_admin_switch_browser_only"));
     }
     if is_active && !user.is_active {
-        invalid!(is_active => trans("validation.reactivation_browser_only"));
+        invalid!(is_active => lang::get!("validation.reactivation_browser_only"));
     }
 
     Ok(())
@@ -411,7 +412,7 @@ pub async fn send_password_link(
     request: &Request,
 ) -> laravel::Result<FirstPasswordLink> {
     if user.account_state() != AccountState::AwaitingPassword {
-        invalid!(password_link => trans("validation.password_link_not_waiting"));
+        invalid!(password_link => lang::get!("validation.password_link_not_waiting"));
     }
     ensure_mail_works("password_link", "validation.activation_needs_mail").await?;
     let proof = through.manage_proof(user).await?;
@@ -427,12 +428,12 @@ pub async fn send_password_link(
 pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) -> laravel::Result<()> {
     if is_same_holder(me, &user) {
         if through.is_token() {
-            invalid!(user => trans("validation.delete_own_account_by_token"));
+            invalid!(user => lang::get!("validation.delete_own_account_by_token"));
         }
-        invalid!(user => trans("validation.delete_self_in_profile"));
+        invalid!(user => lang::get!("validation.delete_self_in_profile"));
     }
     if through.is_token() && user.is_super_admin {
-        invalid!(user => trans("validation.super_admin_delete_browser_only"));
+        invalid!(user => lang::get!("validation.super_admin_delete_browser_only"));
     }
     through.confirm_access_change()?;
 
@@ -457,7 +458,7 @@ pub async fn delete_own(through: Through<'_>, confirmed: DeletedAccount) -> lara
     through.confirm_access_change()?;
     // Addresses are stored in Unicode lower case, and the dialog compares the same way: `ÄNNE@…` is Änne's.
     if confirmed.email.trim().to_lowercase() != me.email.to_lowercase() {
-        invalid!(email => trans("validation.delete_own_account_address"));
+        invalid!(email => lang::get!("validation.delete_own_account_address"));
     }
 
     erase(me.clone()).await
@@ -476,7 +477,7 @@ async fn erase(user: User) -> laravel::Result<()> {
 
     Box::pin(db::transaction(async |_| {
         if super_admin::is_last_active(&user).await? {
-            invalid!(user => trans("validation.last_super_admin"));
+            invalid!(user => lang::get!("validation.last_super_admin"));
         }
         hold(&user).await?;
         laravel_rust_authentication::revoke_everything(&user).await?;
@@ -511,7 +512,7 @@ pub async fn hold(user: &User) -> laravel::Result<()> {
 /// answer as when it had come second.
 fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
     if db::is_unique_violation(&error) {
-        invalid!(email => trans("validation.email_taken"));
+        invalid!(email => lang::get!("validation.email_taken"));
     }
 
     Err(error)
@@ -570,7 +571,7 @@ async fn ensure_email_free_for(me: &impl HasPermissions, email: &str, except: Op
         audit::hidden_address_tried().await?;
         laravel::report(HiddenAddressTried);
     }
-    invalid!(email => trans("validation.email_taken"));
+    invalid!(email => lang::get!("validation.email_taken"));
 }
 
 /// Requests of one administrator piled up for longer than the lock waits come from guessing as well: they get the
@@ -586,7 +587,7 @@ fn throttled_while_waiting(error: laravel::Error) -> laravel::Error {
 /// As [`ensure_email_free_for`], at the console, where whoever holds the server sees every account.
 async fn ensure_email_free(email: &str) -> laravel::Result<()> {
     if holder_of(email, None).await?.is_some() {
-        invalid!(email => trans("validation.email_taken"));
+        invalid!(email => lang::get!("validation.email_taken"));
     }
 
     Ok(())
@@ -608,7 +609,7 @@ pub(crate) async fn chosen_roles(ids: Option<Vec<i64>>) -> laravel::Result<Vec<R
 
     // Named under `roles` rather than `roles.0`, where the form shows it.
     if roles.len() != ids.len() {
-        invalid!(roles => trans("validation.permissions_unknown_role"));
+        invalid!(roles => lang::get!("The selected role does not exist."));
     }
 
     Ok(roles)
@@ -680,7 +681,7 @@ fn ensure_left_out_for_tokens<const N: usize>(fields: [(&str, bool); N]) -> lara
         .into_iter()
         .filter(|(_, sent)| *sent)
         .fold(InvalidInput::new(), |refused, (field, _)| {
-            refused.with(field, trans("validation.browser_only"))
+            refused.with(field, lang::get!("validation.browser_only"))
         });
 
     if refused.errors().is_empty() {
@@ -696,7 +697,7 @@ async fn ensure_mail_works(field: &str, message: &str) -> laravel::Result<()> {
         return Ok(());
     }
 
-    Err(InvalidInput::new().with(field, trans(message)).into())
+    Err(InvalidInput::new().with(field, lang::get!(message)).into())
 }
 
 #[cfg(test)]

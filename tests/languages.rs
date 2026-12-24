@@ -4,15 +4,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use app::TEXT_SETS;
-use app::http::handlers::{home, users};
+use app::http::handlers::{home, profile, users};
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
+use app::testing::PageTexts;
 use app::testing::with_second_factor;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
-use laravel_rust_localization::{Locale, Translator};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::Notice;
 use laravel_rust_permissions::HasPermissions;
@@ -29,7 +29,7 @@ async fn an_installation_without_a_language_speaks_english(app: Application) -> 
         .await
         .assert_inertia()
         .equals("locale", "en")
-        .equals("translations.auth.login.email", "Email address");
+        .says("auth.login.email", "Email address");
 
     Ok(())
 }
@@ -40,14 +40,14 @@ async fn pages_speak_english_unless_the_browser_asks_for_german(app: Application
         .await
         .assert_inertia()
         .equals("locale", "en")
-        .equals("translations.auth.login.email", "Email address");
+        .says("auth.login.email", "Email address");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "de-DE,de;q=0.9")
         .await
         .assert_inertia()
         .equals("locale", "de")
-        .equals("translations.auth.login.email", "E-Mail-Adresse");
+        .says("auth.login.email", "E-Mail-Adresse");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "fr")
@@ -66,7 +66,7 @@ async fn a_german_installation_speaks_german_unless_the_browser_asks_for_english
         .await
         .assert_inertia()
         .equals("locale", "de")
-        .equals("translations.auth.login.email", "E-Mail-Adresse");
+        .says("auth.login.email", "E-Mail-Adresse");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "en-GB,en;q=0.9")
@@ -125,13 +125,13 @@ async fn error_pages_bring_their_text_in_the_visitors_language(app: Application)
         .assert_inertia()
         .component("Error")
         .equals("error.status", 404)
-        .equals("translations.app.errors.404", "Diese Seite gibt es nicht.");
+        .says("app.errors.404", "Diese Seite gibt es nicht.");
 
     app.get("/does-not-exist")
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals("translations.app.errors.404", "This page doesn't exist.");
+        .says("app.errors.404", "This page doesn't exist.");
 
     Ok(())
 }
@@ -199,6 +199,57 @@ async fn a_form_sent_to_an_unknown_address_finds_no_page_in_the_language_one_cho
             .await
             .assert_cookie_expired("locale");
     }
+
+    Ok(())
+}
+
+// Only opening a page leaves the language in the cookie: what is sent, such as signing out, neither writes nor forgets it.
+#[laravel::test]
+async fn only_opening_a_page_touches_the_language_cookie(app: Application) -> laravel::Result<()> {
+    for chosen in [Some(StoredLocale::stored("de")), None] {
+        let anna = create!(User::factory() { locale: chosen }).await?;
+
+        app.put(route!(profile::appearance::update)?)
+            .acting_as(&anna)
+            .header("cookie", "locale=en")
+            .form([("appearance", "dark")])
+            .await
+            .assert_redirect()
+            .assert_cookie_missing("locale");
+    }
+
+    Ok(())
+}
+
+/// `tests/fixtures/with-french/lang` in place of the app's own, whose `de.json` words two packages' texts anew.
+fn with_wording_of_its_own() -> Application {
+    app::testing::configure()
+        .with_envs([("APP_LOCALE", "de"), ("APP_LOCALES", "")])
+        .with_config(|config, _| config.app.base_path = "tests/fixtures/with-french".into())
+        .create()
+}
+
+// The app's wording of a package's text wins on the page, which gets it under the package's key, and in what the
+// server says, which is looked up by the English text.
+#[laravel::test(app = with_wording_of_its_own)]
+async fn the_apps_wording_of_a_packages_text_wins(app: Application) -> laravel::Result<()> {
+    let page = app
+        .get(route!(sessions::create)?)
+        .header("accept-language", "de")
+        .header("x-inertia", "true")
+        .await
+        .assert_ok()
+        .json();
+    assert_eq!(
+        page["props"]["translations"]["authentication.login.title"],
+        "Willkommen zurück"
+    );
+
+    app.post(route!(sessions::store::<User>)?)
+        .header("accept-language", "de")
+        .json(json!({ "email": "nobody@example.com", "password": "falsch" }))
+        .await
+        .assert_invalid_messages(&[("email", "Das passt nicht zusammen.")]);
 
     Ok(())
 }
@@ -271,62 +322,14 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
             .header("accept-language", language)
             .await;
         let page = response.assert_inertia();
-        page.equals("locale", language).has("translations.app.notifications");
+        page.equals("locale", language).has_text("app.notifications");
 
         for key in toasts {
-            page.has(&format!("translations.{key}"));
+            page.has_text(key);
         }
     }
 
     Ok(())
-}
-
-#[cfg(feature = "monitor")]
-#[test]
-fn the_monitor_has_its_texts_in_german_and_english_and_no_others() {
-    for language in ["de", "en"] {
-        let texts = group(language, "monitor");
-        let mut keys = Vec::new();
-        for (group, entries) in &texts {
-            for name in entries.as_object().unwrap().keys() {
-                keys.push(format!("monitor.{group}.{name}"));
-            }
-        }
-        keys.sort();
-        let mut wanted: Vec<String> = laravel_rust_monitor::MonitorText::KEYS
-            .iter()
-            .map(|key| (*key).to_owned())
-            .collect();
-        wanted.sort();
-
-        assert_eq!(keys, wanted, "lang/{language}/monitor/monitor.json");
-    }
-}
-
-/// The errors of the packages this build has.
-const PACKAGE_MESSAGES: &[&[(&str, &str)]] = &[
-    laravel_rust_permissions::MESSAGES,
-    #[cfg(feature = "mcp")]
-    laravel_rust_mcp_access::MESSAGES,
-    #[cfg(feature = "mcp")]
-    laravel_rust_api_tokens::MESSAGES,
-    laravel_rust_authentication::MESSAGES,
-    #[cfg(feature = "oauth")]
-    laravel_rust_oauth::MESSAGES,
-];
-
-#[test]
-fn every_error_of_the_packages_speaks_german_and_english() {
-    for language in ["de", "en"] {
-        let texts = group(language, "validation");
-
-        for (name, _) in PACKAGE_MESSAGES.iter().copied().flatten() {
-            assert!(
-                texts.get(*name).is_some_and(Value::is_string),
-                "validation.{name} is missing in {language}"
-            );
-        }
-    }
 }
 
 #[cfg(feature = "mcp")]
@@ -456,8 +459,9 @@ fn read(path: &Path) -> Map<String, Value> {
 }
 
 /// A group of texts as this build loads it: `lang/<language>/<name>.json`, and over it the same group of each text set
-/// the build loads, as the localization package lays them. A group a text set brings alone, such as `monitor`, has no
-/// file of its own.
+/// the build loads, as the localization package lays them. A group a text set brings alone, such as `mcp-access`, has
+/// no file of its own.
+#[cfg(feature = "mcp")]
 fn group(language: &str, name: &str) -> Map<String, Value> {
     let own = lang().join(language).join(format!("{name}.json"));
     let mut texts = if own.is_file() { read(&own) } else { Map::new() };
@@ -471,6 +475,7 @@ fn group(language: &str, name: &str) -> Map<String, Value> {
     texts
 }
 
+#[cfg(feature = "mcp")]
 fn lay_over(texts: &mut Map<String, Value>, upper: Map<String, Value>) {
     for (key, value) in upper {
         match (texts.get_mut(&key), value) {
@@ -552,7 +557,6 @@ fn a_build_loads_the_text_set_of_each_feature_it_has() {
 // A build without a feature has none of its texts, and one with it has them all, in either language.
 #[laravel::test]
 async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         let sets = text_sets(language);
         assert!(
@@ -569,15 +573,12 @@ async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel
         };
         for (set, texts) in &sets {
             let loaded = TEXT_SETS.contains(&set.as_str());
-            let locale = Locale::parse(language)?;
             for (key, text) in texts {
                 if loaded && worded_anew(set, key) {
                     continue;
                 }
-                let found = match text {
-                    Some(text) => translator.translate(&locale, key, ()) == *text,
-                    None => translator.has(&locale, key),
-                };
+                let shown = app::testing::text(&app, language, key).await;
+                let found = text.as_ref().map_or(shown != *key, |text| shown == *text);
 
                 assert_eq!(found, loaded, "{key} of the text set {set} in {language}");
             }

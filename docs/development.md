@@ -122,6 +122,12 @@ its feature and only with it. A text a build without the feature words different
 it anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
 `mcp.tools.security_status` of the set `mcp` anew.
 
+Over all of them lies `lang/<locale>.json`, whose keys are whole English texts or whole keys. It holds the names of the
+fields in validation messages (`"avatar": "Profilbild"`), and it is where the app words a package's text its own way:
+by the English text for what the server says (`"These credentials do not match our records."`), by the key for what a
+page shows (`"authentication.login.title"`). Validation messages themselves need no entry: German comes with the
+packages.
+
 ## A build with tenants
 
 The feature `tenancy`, off by default, turns the app into one that serves tenants, through

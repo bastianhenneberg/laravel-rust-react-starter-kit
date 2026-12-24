@@ -20,7 +20,8 @@ import type oauthApp from '../../../lang/en/oauth/app.json';
 import type permissionLabels from '../../../lang/en/permissions.json';
 import type tenancyApp from '../../../lang/en/tenancy/app.json';
 
-export type Translations = { [key: string]: string | Translations };
+/** The texts of the app by their whole key, `app.users.title`; a plural message is one key with its forms. */
+export type Translations = Record<string, Message>;
 
 // The names a plural message gives its texts: the CLDR forms, exact numbers, and the language a message from a
 // fallback came from.
@@ -47,8 +48,7 @@ type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
           : Keys<Group[Key], `${Prefix}.${Key}`, Leaf>;
 }[keyof Group & string];
 
-// The groups the server shares with every page (see `handle_inertia_requests.rs`), with what the text sets of the
-// features lay over them, and the packages' own wording; a misspelled key fails the type check.
+// The groups under lang/ whose texts the pages show, with what the text sets of the features lay over them, and the packages' own wording; a misspelled key fails the type check.
 /** A plural message's key, read with `choice`. */
 export type PluralKey = Keys<typeof app, 'app', 'plural'>;
 
@@ -72,14 +72,8 @@ export type TranslationKey =
 
 type Replace = Record<string, string | number>;
 
-export function lookUp(translations: Translations | undefined, key: string) {
-    let found: string | Translations | undefined = translations;
-
-    for (const segment of key.split('.')) {
-        found = typeof found === 'object' ? found[segment] : undefined;
-    }
-
-    return found;
+export function lookUp(translations: Translations, key: string): Message | undefined {
+    return Object.hasOwn(translations, key) ? translations[key] : undefined;
 }
 
 function find(translations: Translations, locale: string, key: string) {
@@ -120,14 +114,6 @@ export function translate(translations: Translations, locale: string, key: strin
     return fill(find(translations, locale, key) ?? key, replace);
 }
 
-/** Whether `found` is a message `choose` can pick from: a text, or a group of texts only. */
-export function isMessage(found: string | Translations | undefined): found is Message {
-    return (
-        typeof found === 'string' ||
-        (typeof found === 'object' && Object.values(found).every((text) => typeof text === 'string'))
-    );
-}
-
 export function useTranslation() {
     const { translations, locale } = usePage().props;
 
@@ -136,8 +122,7 @@ export function useTranslation() {
         t: (key: TranslationKey, replace?: Replace) => translate(translations, locale, key, replace),
         /** The text of a plural message for `count`, which it fills in as `:count`, written in the page's language. */
         choice: (key: PluralKey, count: number, replace: Replace = {}) => {
-            const found = lookUp(translations, key);
-            const message = isMessage(found) ? found : key;
+            const message = lookUp(translations, key) ?? key;
 
             return fill(choose(message, count, locale), { count: written(count, message, locale), ...replace });
         },

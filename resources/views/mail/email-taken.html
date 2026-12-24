@@ -2,10 +2,10 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ t("mail.email_change.taken.heading") }}</h1>
-    <p>{{ t("mail.email_change.taken.body", app=app_name) }}</p>
+    <h1>{{ __("mail.email_change.taken.heading") }}</h1>
+    <p>{{ __("mail.email_change.taken.body", app=app_name) }}</p>
 
-    {{ mail.button(t("mail.email_change.taken.button"), login) }}
+    {{ mail.button(__("mail.email_change.taken.button"), login) }}
 
-    <p>{{ t("mail.email_change.taken.not_you") }}</p>
+    <p>{{ __("mail.email_change.taken.not_you") }}</p>
 {% endblock %}

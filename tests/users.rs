@@ -16,12 +16,12 @@ use app::models::{StoredLocale, User};
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
+use app::testing::PageTexts;
 use app::testing::{audit_trail, flashed, fresh, refuse_security_log_entries, reset_links};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
 use laravel::model::create;
-use laravel::rate_limit::TooManyAttempts;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, PermissionGroup, Role};
 
@@ -440,7 +440,7 @@ async fn no_administrator_sets_a_password(app: Application) -> laravel::Result<(
         .acting_as(&admin)
         .await
         .assert_inertia()
-        .missing("translations.app.users.password_unchanged");
+        .lacks_text("app.users.password_unchanged");
 
     Ok(())
 }
@@ -626,7 +626,7 @@ async fn a_move_the_security_log_cannot_record_does_not_happen(app: Application)
             .assert_inertia()
             .component("Error")
             .equals("error.status", 500)
-            .equals("translations.app.errors.500", says);
+            .says("app.errors.500", says);
     }
 
     let kept = fresh(&owner).await?;
@@ -1092,9 +1092,9 @@ async fn the_menu_entry_for_users_speaks_english_too(app: Application) -> larave
         .await
         .assert_inertia()
         .equals("navigation.0.title", "Users")
-        .equals("translations.app.users.title", "Users")
-        .equals("translations.app.users.inactive", "deactivated")
-        .equals("translations.permissions.administration.users", "Manage users");
+        .says("app.users.title", "Users")
+        .says("app.users.inactive", "deactivated")
+        .says("permissions.administration.users", "Manage users");
 
     Ok(())
 }
@@ -1227,7 +1227,7 @@ async fn nobody_takes_the_user_management_from_themselves(app: Application) -> l
         .json(json!({
             "name": "Umbenannt", "email": admin.email, "roles": [], "permissions": ["administration.roles"] }))
         .await
-        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst nehmen.")]);
+        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst entziehen.")]);
 
     // Nothing of the request is kept, not even the new name.
     app.assert_database_has("users", json!({ "id": admin.id, "name": admin.name }))
@@ -1274,7 +1274,7 @@ async fn nobody_takes_the_role_management_from_themselves(app: Application) -> l
             ("permissions[]", "administration.users"),
         ])
         .await
-        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst nehmen.")]);
+        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst entziehen.")]);
 
     assert!(admin.has_all_permissions(&[MANAGE_USERS, MANAGE_ROLES]).await?);
 
@@ -1310,7 +1310,7 @@ async fn nobody_takes_the_mcp_management_from_themselves(app: Application) -> la
             ("permissions[]", "administration.users"),
         ])
         .await
-        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst nehmen.")]);
+        .assert_invalid_messages(&[("permissions", "Dieses Recht kannst du dir nicht selbst entziehen.")]);
 
     assert!(admin.has_all_permissions(&[MANAGE_USERS, MANAGE_MCP]).await?);
 
@@ -1785,10 +1785,7 @@ async fn addresses_tried_at_once_count_one_after_the_other(app: Application) -> 
     });
     let answers = futures::future::join_all(tries).await;
 
-    let throttled = answers
-        .iter()
-        .filter(|answer| answer.error().is_some_and(laravel::Error::is::<TooManyAttempts>))
-        .count();
+    let throttled = answers.iter().filter(|answer| answer.status() == 429).count();
     assert_eq!((answers.len() - throttled, throttled), (10, 30));
 
     Ok(())

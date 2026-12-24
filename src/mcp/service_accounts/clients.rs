@@ -2,8 +2,8 @@
 //! makes none.
 
 use laravel::db;
+use laravel::lang;
 use laravel::validation::Validate;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use laravel_rust_oauth::Client;
 use serde::Deserialize;
@@ -47,7 +47,7 @@ impl Tool<Actor> for DeleteClient {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_account_clients_delete")
+        lang::get!("mcp.tools.service_account_clients_delete")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -73,7 +73,7 @@ impl Tool<Actor> for DeleteClient {
             }))
             .await?;
 
-            Ok(json!({ "message": trans("app.oauth_clients.deleted") }))
+            Ok(json!({ "message": lang::get!("app.oauth_clients.deleted") }))
         })
     }
 }

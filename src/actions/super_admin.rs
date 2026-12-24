@@ -1,7 +1,7 @@
 use laravel::db;
+use laravel::lang;
 use laravel::model::update;
 use laravel::validation::invalid;
-use laravel_rust_localization::trans;
 
 use crate::actions::through::Through;
 use crate::models::User;
@@ -20,16 +20,16 @@ pub async fn revoke(through: Through<'_>, user: User) -> laravel::Result<User> {
 
 async fn change(through: Through<'_>, mut user: User, granted: bool) -> laravel::Result<User> {
     if through.is_token() {
-        invalid!(super_admin => trans("validation.super_admin_switch_browser_only"));
+        invalid!(super_admin => lang::get!("validation.super_admin_switch_browser_only"));
     }
     if through.person().is_some_and(|person| person.id == user.id) {
-        invalid!(super_admin => trans("validation.super_admin_self"));
+        invalid!(super_admin => lang::get!("validation.super_admin_self"));
     }
     through.confirm_access_change()?;
 
     db::transaction(async |_| {
         if !granted && is_last_active(&user).await? {
-            invalid!(super_admin => trans("validation.last_super_admin"));
+            invalid!(super_admin => lang::get!("validation.last_super_admin"));
         }
 
         update!(user {

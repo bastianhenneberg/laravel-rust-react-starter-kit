@@ -1,8 +1,8 @@
-{#- Copied from laravel-rust 0.4.0; changed: the footer goes through t(). Diff against the new version on an update. -#}
+{#- Copied from laravel-rust 0.5.0; changed: the wording of the footer. Diff against the new version on an update. -#}
 {#- Extend this view to write an email: put the body in `content`, and optionally fine print in `subcopy`. -#}
 {% extends "laravel::mail.layout" %}
 {% import "laravel::mail.components" as mail %}
 
 {% block header %}{{ mail.header(app_name, app_url, logo=mail_logo) }}{% endblock %}
 
-{% block footer %}{% call mail.footer() %}{{ t("mail.footer", app=app_name) }}{% endcall %}{% endblock %}
+{% block footer %}{% call mail.footer() %}{{ __("mail.footer", app=app_name) }}{% endcall %}{% endblock %}

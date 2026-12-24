@@ -6,10 +6,10 @@ use laravel::auth::Authenticated;
 use laravel::axum::extract::FromRequestParts;
 use laravel::axum::http::header::AUTHORIZATION;
 use laravel::axum::http::request::Parts;
+use laravel::lang;
 use laravel::session::Session;
 use laravel::validation::invalid;
 use laravel_rust_authentication::{ManageProof, Sudo};
-use laravel_rust_localization::trans;
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpRequest;
 
@@ -129,7 +129,7 @@ impl<'a> Through<'a> {
         let proof = match self.0 {
             Door::Browser { person, session } => {
                 let Some(sudo) = Sudo::current(session, person) else {
-                    invalid!(confirmation => trans("validation.authentication_confirm_first"));
+                    invalid!(confirmation => lang::get!("Confirm your password first."));
                 };
                 ManageProof::confirmed(&sudo, target).await?
             }
@@ -157,7 +157,7 @@ impl<'a> Through<'a> {
         if let Door::Browser { person, session } = self.0
             && Sudo::current(session, person).is_none()
         {
-            invalid!(confirmation => trans("validation.authentication_confirm_first"));
+            invalid!(confirmation => lang::get!("Confirm your password first."));
         }
 
         Ok(())

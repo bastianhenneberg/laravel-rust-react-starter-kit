@@ -1,11 +1,11 @@
 //! The accounts of this installation, as the user pages manage them.
 
 use laravel::auth::Passwords;
+use laravel::lang;
 use laravel::validation::{Sometimes, Validate, invalid};
 use laravel_rust_authentication::passwords::FirstPasswordLink;
 use laravel_rust_authentication::security_log::{Whose, visible};
 use laravel_rust_authentication::two_factor;
-use laravel_rust_localization::{trans, trans_with};
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use laravel_rust_permissions::{HasPermissions, HolderTables, Role};
 use serde::Deserialize;
@@ -43,7 +43,7 @@ async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
 async fn chosen(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
     let user = found(me, input).await?;
     if !UserPolicy::changing(me, &user).await?.allowed() {
-        invalid!(user => trans("validation.account_holds_beyond_yours"));
+        invalid!(user => lang::get!("validation.account_holds_beyond_yours"));
     }
 
     Ok(user)
@@ -153,7 +153,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_list")
+        lang::get!("mcp.tools.users_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -212,7 +212,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_get")
+        lang::get!("mcp.tools.users_get")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -243,7 +243,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_create")
+        lang::get!("mcp.tools.users_create")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -267,9 +267,9 @@ impl Tool<Actor> for Create {
                 Actor::User(_) => {
                     let passwords = request.extract::<Passwords<User>>().await?;
                     users::send_password_link(through, &passwords, &user, &http_request(request).await?).await?;
-                    trans("app.users.created")
+                    lang::get!("app.users.created")
                 }
-                Actor::Service(_) => trans("app.users.created_link_by_a_person"),
+                Actor::Service(_) => lang::get!("app.users.created_link_by_a_person"),
             };
 
             Ok(json!({ "message": message, "user": described(me, &user).await? }))
@@ -293,7 +293,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_update")
+        lang::get!("mcp.tools.users_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -317,7 +317,7 @@ impl Tool<Actor> for Update {
             let through = Through::token(request, me.holder());
             let _ = users::update(me, through, &mut user, changes, &http_request(request).await?).await?;
 
-            Ok(json!({ "message": trans("app.users.saved"), "user": described(me, &user).await? }))
+            Ok(json!({ "message": lang::get!("app.users.saved"), "user": described(me, &user).await? }))
         })
     }
 }
@@ -338,7 +338,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_delete")
+        lang::get!("mcp.tools.users_delete")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -351,7 +351,7 @@ impl Tool<Actor> for Delete {
             let user = chosen(me, &input).await?;
             users::delete(me, Through::token(request, me.holder()), user).await?;
 
-            Ok(json!({ "message": trans("app.users.deleted") }))
+            Ok(json!({ "message": lang::get!("app.users.deleted") }))
         })
     }
 }
@@ -372,7 +372,7 @@ impl Tool<Actor> for RemoveAvatar {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_avatar_remove")
+        lang::get!("mcp.tools.users_avatar_remove")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -384,7 +384,7 @@ impl Tool<Actor> for RemoveAvatar {
             let me = &acting(me, request);
             avatar::remove(&mut chosen(me, &input).await?).await?;
 
-            Ok(json!({ "message": trans("app.users.avatar_removed") }))
+            Ok(json!({ "message": lang::get!("app.users.avatar_removed") }))
         })
     }
 }
@@ -405,7 +405,7 @@ impl Tool<Actor> for SendPasswordLink {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.users_password_link_send")
+        lang::get!("mcp.tools.users_password_link_send")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -420,11 +420,11 @@ impl Tool<Actor> for SendPasswordLink {
             let through = Through::token(request, me.holder());
 
             match users::send_password_link(through, &passwords, &user, &http_request(request).await?).await? {
-                FirstPasswordLink::Sent => Ok(json!({ "message": trans("app.users.password_link_sent") })),
+                FirstPasswordLink::Sent => Ok(json!({ "message": lang::get!("app.users.password_link_sent") })),
                 FirstPasswordLink::Wait { seconds } => {
-                    invalid!(password_link => trans_with("app.users.password_link_throttled", [("seconds", seconds)]))
+                    invalid!(password_link => lang::get!("app.users.password_link_throttled", seconds = seconds))
                 }
-                _ => invalid!(password_link => trans("validation.password_link_not_waiting")),
+                _ => invalid!(password_link => lang::get!("validation.password_link_not_waiting")),
             }
         })
     }
@@ -454,7 +454,7 @@ impl Tool<Actor> for SecurityLogAll {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.security_log_all")
+        lang::get!("mcp.tools.security_log_all")
     }
 
     fn input_schema(&self) -> Map<String, Value> {

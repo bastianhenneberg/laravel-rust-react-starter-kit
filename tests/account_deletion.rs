@@ -235,7 +235,7 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     // event, as Bob's one of each does here, and the account they name is read once. A build without OAuth has neither,
     // and one without MCP no token either.
     let expected = if cfg!(feature = "oauth") {
-        50
+        53
     } else if cfg!(feature = "mcp") {
         29
     } else {

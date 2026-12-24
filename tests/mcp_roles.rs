@@ -233,17 +233,17 @@ async fn changes_are_refused_as_on_the_role_pages(app: Application) -> laravel::
     for (locale, taken, undeclared, required, unreadable) in [
         (
             "de",
-            "Eine andere Rolle heißt schon so.",
+            "Eine andere Rolle hat diesen Namen schon.",
             "Das gewählte Recht gibt es nicht.",
             "Das Feld Rolle ist erforderlich.",
-            "Die Angaben passen nicht zum Schema des Werkzeugs.",
+            "Der Wert passt nicht zum Schema des Werkzeugs.",
         ),
         (
             "en",
             "Another role already has this name.",
             "The selected permission does not exist.",
             "The role field is required.",
-            "The arguments don't fit the tool's schema.",
+            "The value doesn't fit the tool's schema.",
         ),
     ] {
         let ada = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
@@ -336,7 +336,7 @@ async fn the_system_role_and_kept_permissions_stay(app: Application) -> laravel:
     .await;
     assert_eq!(
         refused.pointer("/structuredContent/errors/role/0"),
-        Some(&json!("Eine Systemrolle kann nicht geändert oder gelöscht werden."))
+        Some(&json!("Eine Systemrolle lässt sich nicht ändern oder löschen."))
     );
     let refused = mcp_call(&app, &token, "roles_delete", json!({ "role": administrator.id })).await;
     assert_eq!(refused["isError"], true);
@@ -351,7 +351,7 @@ async fn the_system_role_and_kept_permissions_stay(app: Application) -> laravel:
     .await;
     assert_eq!(
         refused.pointer("/structuredContent/errors/permissions/0"),
-        Some(&json!("Dieses Recht kannst du dir nicht selbst nehmen."))
+        Some(&json!("Dieses Recht kannst du dir nicht selbst entziehen."))
     );
     let refused = mcp_call(&app, &token, "roles_delete", json!({ "role": managers.id })).await;
     assert_eq!(refused["isError"], true);

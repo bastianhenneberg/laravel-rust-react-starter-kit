@@ -1,6 +1,6 @@
+use laravel::lang;
 use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
-use laravel_rust_localization::trans;
 
 /// How long the link in a mail works. Password reset tokens last 60 minutes in the framework, and the other
 /// links match them, so every mail says the same.
@@ -13,7 +13,7 @@ pub struct TestMail;
 impl Mailable for TestMail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(trans("mail.test.subject"))
+            .subject(lang::get!("mail.test.subject"))
             .view(view("mail.test-mail", data! {})))
     }
 }
@@ -38,10 +38,12 @@ impl std::fmt::Debug for SetPassword {
 
 impl Mailable for SetPassword {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new().subject(trans("mail.set_password.subject")).view(view(
-            "mail.set-password",
-            data! { url => self.url, minutes => self.minutes, forgot_password => self.forgot_password },
-        )))
+        Ok(Message::new()
+            .subject(lang::get!("mail.set_password.subject"))
+            .view(view(
+                "mail.set-password",
+                data! { url => self.url, minutes => self.minutes, forgot_password => self.forgot_password },
+            )))
     }
 }
 
@@ -63,7 +65,7 @@ impl std::fmt::Debug for ConfirmNewEmail {
 impl Mailable for ConfirmNewEmail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(trans("mail.email_change.confirm.subject"))
+            .subject(lang::get!("mail.email_change.confirm.subject"))
             .view(view(
                 "mail.confirm-new-email",
                 data! { url => self.url, minutes => self.minutes },
@@ -82,7 +84,7 @@ pub struct EmailChangeRequested {
 impl Mailable for EmailChangeRequested {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(trans("mail.email_change.notice.subject"))
+            .subject(lang::get!("mail.email_change.notice.subject"))
             .view(view(
                 "mail.email-change-requested",
                 data! { masked => self.masked, profile => self.profile, reset => self.reset },
@@ -101,10 +103,12 @@ pub struct AddressMoved {
 
 impl Mailable for AddressMoved {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new().subject(trans("mail.address_moved.subject")).view(view(
-            "mail.address-moved",
-            data! { masked => self.masked, by => self.by, at => self.at },
-        )))
+        Ok(Message::new()
+            .subject(lang::get!("mail.address_moved.subject"))
+            .view(view(
+                "mail.address-moved",
+                data! { masked => self.masked, by => self.by, at => self.at },
+            )))
     }
 }
 
@@ -117,7 +121,7 @@ pub struct EmailTaken {
 impl Mailable for EmailTaken {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(trans("mail.email_change.taken.subject"))
+            .subject(lang::get!("mail.email_change.taken.subject"))
             .view(view("mail.email-taken", data! { login => self.login })))
     }
 }
@@ -133,9 +137,11 @@ pub struct SignInSettingOpened {
 
 impl Mailable for SignInSettingOpened {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new().subject(trans("mail.setting_opened.subject")).view(view(
-            "mail.setting-opened",
-            data! { what => self.what, by => self.by, settings => self.settings },
-        )))
+        Ok(Message::new()
+            .subject(lang::get!("mail.setting_opened.subject"))
+            .view(view(
+                "mail.setting-opened",
+                data! { what => self.what, by => self.by, settings => self.settings },
+            )))
     }
 }

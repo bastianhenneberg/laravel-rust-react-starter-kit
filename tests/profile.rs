@@ -2,6 +2,7 @@ mod common;
 
 use app::http::handlers::profile;
 use app::models::{StoredLocale, User};
+use app::testing::PageTexts;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::sessions;
@@ -112,7 +113,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
         .await
         .assert_inertia()
         .equals("locale", "en")
-        .equals("translations.app.profile.locale_saved", "Language saved.")
+        .says("app.profile.locale_saved", "Language saved.")
         .flash(
             "toast",
             json!({ "type": "success", "message": "app.profile.locale_saved" }),
@@ -135,7 +136,7 @@ async fn the_chosen_language_follows_the_user_after_signing_in(app: Application)
         .assert_header("content-language", "en")
         .assert_inertia()
         .equals("locale", "en")
-        .equals("translations.app.user.profile", "Profile");
+        .says("app.user.profile", "Profile");
 
     app.put(route!(profile::update)?)
         .with_cookies_from(&login)
@@ -220,18 +221,18 @@ async fn profile_messages_speak_german_and_english(app: Application) -> laravel:
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals("translations.app.profile.saved", "Profil gespeichert.")
-        .equals("translations.app.profile.browser", "Wie der Browser")
-        .equals("translations.app.user.profile", "Profil");
+        .says("app.profile.saved", "Profil gespeichert.")
+        .says("app.profile.browser", "Wie der Browser")
+        .says("app.user.profile", "Profil");
 
     app.get(route!(profile::edit)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals("translations.app.profile.saved", "Profile saved.")
-        .equals("translations.app.profile.locale_saved", "Language saved.")
-        .equals("translations.app.profile.browser", "Same as the browser");
+        .says("app.profile.saved", "Profile saved.")
+        .says("app.profile.locale_saved", "Language saved.")
+        .says("app.profile.browser", "Same as the browser");
 
     Ok(())
 }

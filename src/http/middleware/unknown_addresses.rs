@@ -1,6 +1,7 @@
 use laravel::http::{Method, Next, middleware};
+use laravel::lang;
 use laravel::prelude::*;
-use laravel_rust_localization::{Detector, Scope, Translator};
+use laravel_rust_localization::Detector;
 
 /// A form sent to an address that doesn't exist finds no route, so neither the session nor Inertia's Error page is
 /// there, and the framework's own page would be English. Inside the locale the request was detected in, a plain form
@@ -31,10 +32,8 @@ pub async fn find_no_page_in_the_visitors_language(request: Request, next: Next)
 /// JSON client keeps the framework's answer.
 #[middleware]
 pub async fn refusals_in_the_visitors_language(request: Request, next: Next) -> laravel::Result<Response> {
-    let translator = laravel::resolve::<Translator>().await?;
     let detector = laravel::resolve::<Detector>().await?;
-    let scope = Scope::new((*translator).clone(), detector.detect(&request).locale)
-        .with_supported(detector.supported().to_vec());
+    lang::set_locale(detector.detect(&request).locale.tag());
     let a_page = !request.expects_json();
     let response = next.run(request).await;
 
@@ -48,9 +47,7 @@ pub async fn refusals_in_the_visitors_language(request: Request, next: Next) -> 
         return Ok(response);
     }
 
-    Ok(scope
-        .run(async move { (status, view(view_name, ())).into_response() })
-        .await)
+    Ok((status, view(view_name, ())).into_response())
 }
 
 /// Whether something rendered the response already, as a route's Error page comes with its content type. The framework

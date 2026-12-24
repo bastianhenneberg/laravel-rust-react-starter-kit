@@ -42,7 +42,7 @@ async fn the_role_page_asks_for_the_password_before_changing_what_people_hold(ap
         .await
         .assert_invalid_messages(&[(
             "current_password",
-            "Bestätige Änderungen an Rechten mit deinem Passwort.",
+            "Bestätige Änderungen an Zugriffsrechten mit deinem Passwort.",
         )]);
 
     assert!(!bob.has_permission(&MANAGE_USERS).await?);
@@ -100,7 +100,7 @@ async fn deleting_a_role_people_hold_takes_the_password(app: Application) -> lar
 
     app.delete(&url).acting_as(&admin).await.assert_invalid_messages(&[(
         "current_password",
-        "Bestätige Änderungen an Rechten mit deinem Passwort.",
+        "Bestätige Änderungen an Zugriffsrechten mit deinem Passwort.",
     )]);
     app.delete(&url)
         .acting_as(&admin)
@@ -172,14 +172,14 @@ async fn a_role_only_a_service_account_holds_changes_only_with_the_password(app:
         .await
         .assert_invalid_messages(&[(
             "current_password",
-            "Bestätige Änderungen an Rechten mit deinem Passwort.",
+            "Bestätige Änderungen an Zugriffsrechten mit deinem Passwort.",
         )]);
     app.delete(route!(roles::destroy, &machines)?)
         .acting_as(&admin)
         .await
         .assert_invalid_messages(&[(
             "current_password",
-            "Bestätige Änderungen an Rechten mit deinem Passwort.",
+            "Bestätige Änderungen an Zugriffsrechten mit deinem Passwort.",
         )]);
     assert!(!robo.has_permission(&MANAGE_USERS).await?);
 

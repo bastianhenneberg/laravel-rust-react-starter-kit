@@ -8,10 +8,10 @@
 
 use laravel::event::{Event, listener};
 use laravel::feature;
+use laravel::lang;
 use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel_rust_audit::{Action, Subject, audit};
-use laravel_rust_localization::trans;
 #[cfg(feature = "mcp")]
 use laravel_rust_multi_tenant::mcp::TenantHolder;
 use laravel_rust_multi_tenant::{
@@ -60,7 +60,7 @@ impl TenantOperator for User {
         for module in modules::ALL {
             settings.push(TenantSetting::switch(
                 module.name,
-                trans(module.title),
+                lang::get!(module.title),
                 module.is_enabled().await?,
             ));
         }
@@ -133,14 +133,6 @@ impl TenantHolder for Actor {
         match self {
             Actor::User(user) => Some(user),
             Actor::Service(_) => None,
-        }
-    }
-
-    fn describe(&self, tool: &'static str, english: &'static str) -> String {
-        let key = format!("tenants.mcp.{tool}");
-        match trans(&key) {
-            missing if missing == key => english.to_owned(),
-            translated => translated,
         }
     }
 }

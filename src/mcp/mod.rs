@@ -24,12 +24,12 @@ use laravel::config::app::App;
 use laravel::container::{Container, Registrar};
 use laravel::foundation::ServiceProvider;
 use laravel::http::Request;
+use laravel::lang;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
 use laravel_rust_api_tokens::{Ability, ApiToken, HasApiTokens, USER};
 use laravel_rust_audit::AuditViewer;
 use laravel_rust_devtools::DevtoolsServiceProvider;
-use laravel_rust_localization::{Scope, trans, trans_choice};
+use laravel_rust_localization::in_locale_of;
 use laravel_rust_mcp_access::{
     Access, Called, Effect, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, Reach, SwitchedOn, Tool,
     access_of,
@@ -39,9 +39,9 @@ use serde_json::{Map, Value};
 
 pub use self::actor::{Acting, Actor};
 use crate::actions::mcp::Oversight;
-use crate::app::translate_errors;
 use crate::models::{SERVICE_ACCOUNT, ServiceAccount, User, hidden_from};
 use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
+use crate::support::texts;
 use laravel_rust_authentication::security_log::Reader;
 use laravel_rust_authentication::two_factor;
 
@@ -404,22 +404,14 @@ impl McpHolder for User {
     }
 
     async fn speaking<T>(&self, work: impl Future<Output = T> + Send) -> T {
-        let Some(scope) = Scope::current() else {
-            return work.await;
-        };
-        let locale = self
-            .chosen_locale(scope.supported().unwrap_or_default())
-            .unwrap_or_else(|| scope.locale().clone());
-
-        scope.with_locale(locale).run(work).await
+        match &self.locale {
+            Some(chosen) => in_locale_of(chosen, work).await,
+            None => work.await,
+        }
     }
 
     fn translate(&self, notice: Notice) -> String {
         translate(notice)
-    }
-
-    fn translate_errors(&self, errors: InvalidInput) -> InvalidInput {
-        translate_errors(errors)
     }
 }
 
@@ -493,10 +485,6 @@ impl McpHolder for ServiceAccount {
     fn translate(&self, notice: Notice) -> String {
         translate(notice)
     }
-
-    fn translate_errors(&self, errors: InvalidInput) -> InvalidInput {
-        translate_errors(errors)
-    }
 }
 
 /// The areas `token` has the abilities of, by name, as a tool tells of it.
@@ -513,23 +501,17 @@ fn is_read_only(token: &ApiToken) -> bool {
     access_of(token) == Access::Read
 }
 
-/// `label` translated, when it is a key the request's language has; otherwise as it is, such as a permission's label
-/// written out in English.
+/// `label` translated, when it is a key the app has a text for; otherwise as it is, such as a permission's label written
+/// out in English.
 fn translated(label: &str) -> String {
-    match Scope::current() {
-        Some(scope) if scope.translator().has(scope.locale(), label) => trans(label),
-        _ => label.to_owned(),
-    }
+    texts::find(label).unwrap_or_else(|| label.to_owned())
 }
 
 fn translate(notice: Notice) -> String {
     let key = notice.key();
-    match Scope::current() {
-        Some(scope) if scope.translator().has(scope.locale(), key) => match notice.count() {
-            Some(count) => trans_choice(key, count, ()),
-            None => trans(key),
-        },
-        _ => notice.english(),
+    match notice.count() {
+        Some(count) => lang::choice!(count, key, key),
+        None => texts::find(key).unwrap_or_else(|| notice.english()),
     }
 }
 

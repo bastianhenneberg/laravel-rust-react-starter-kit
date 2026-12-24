@@ -51,7 +51,7 @@ ignore = true
 
 [bans]
 multiple-versions = "allow"
-# One crypto stack: laravel-rust 0.4 gives rustls aws-lc-rs, and ring next to it would be a second to build and patch.
+# One crypto stack: laravel-rust 0.5 gives rustls aws-lc-rs, and ring next to it would be a second to build and patch.
 deny = [{ crate = "ring", reason = "aws-lc-rs is the crypto provider, as in laravel-rust" }]
 wildcards = "deny"
 allow-wildcard-paths = true

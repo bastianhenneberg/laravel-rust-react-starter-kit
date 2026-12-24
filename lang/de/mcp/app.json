@@ -62,6 +62,7 @@
         "save": "Speichern",
         "cancel": "Abbrechen",
         "created": "Dienstkonto angelegt. Lege jetzt ein Token an.",
+        "created_without_token": "Dienstkonto angelegt.",
         "saved": "Dienstkonto gespeichert.",
         "deleted": "Dienstkonto gelöscht.",
         "delete": "Dienstkonto löschen",

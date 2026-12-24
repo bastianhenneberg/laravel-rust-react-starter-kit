@@ -1,5 +1,8 @@
 //! Notes, written, changed and deleted the same way by their pages and their MCP tools.
+//!
+//! Each change and its entry in the audit log are one transaction: neither stays without the other.
 
+use laravel::db;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 
@@ -46,24 +49,30 @@ pub async fn page(filter: &NoteFilter) -> laravel::Result<Paginator<Note>> {
 
 /// Writes the note, by `author` when a user writes it rather than a service account.
 pub async fn create(author: Option<i64>, written: WrittenNote) -> laravel::Result<Note> {
-    create!(Note {
-        title: written.title,
-        body: text(written.body),
-        created_by: author,
+    db::transaction(async |_| {
+        create!(Note {
+            title: written.title,
+            body: text(written.body),
+            created_by: author,
+        })
+        .await
     })
     .await
 }
 
 pub async fn update(note: &mut Note, written: WrittenNote) -> laravel::Result<()> {
-    update!(note {
-        title: written.title,
-        body: text(written.body),
+    db::transaction(async |_| {
+        update!(note {
+            title: written.title,
+            body: text(written.body),
+        })
+        .await
     })
     .await
 }
 
 pub async fn delete(note: Note) -> laravel::Result<()> {
-    note.delete().await
+    db::transaction(async |_| note.delete().await).await
 }
 
 // An emptied text field means no text, not an empty one.

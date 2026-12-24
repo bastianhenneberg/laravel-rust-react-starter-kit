@@ -10,13 +10,13 @@ use app::http::handlers::{profile, service_accounts, users};
 use app::mcp::Area;
 use app::models::{ServiceAccount, User};
 use app::permissions::{MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, VIEW_AUDIT};
+use app::testing::text;
 use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_audit::http;
-use laravel_rust_localization::{Locale, Translator};
 use laravel_rust_mcp_access::McpArea;
 use laravel_rust_permissions::HasPermissions;
 
@@ -189,7 +189,6 @@ async fn mcp_works_with_personal_tokens(app: Application) -> laravel::Result<()>
 
 #[laravel::test]
 async fn the_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in [
             "app.profile.agents",
@@ -197,15 +196,11 @@ async fn the_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<
             "mcp.tools.agents_list",
             "validation.oauth_scopes_required",
         ] {
-            assert_eq!(
-                translator.translate(&Locale::parse(language)?, key, ()),
-                key,
-                "{language}"
-            );
+            assert_eq!(text(&app, language, key).await, key, "{language}");
         }
         // MCP's own texts stay.
         assert_ne!(
-            translator.translate(&Locale::parse(language)?, "app.service_accounts.title", ()),
+            text(&app, language, "app.service_accounts.title").await,
             "app.service_accounts.title",
             "{language}"
         );
@@ -216,10 +211,9 @@ async fn the_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<
 
 #[laravel::test]
 async fn deleting_an_account_speaks_of_tokens_but_no_agents(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in ["app.users.delete_hint", "app.profile.delete_hint"] {
-            let text = translator.translate(&Locale::parse(language)?, key, ()).to_lowercase();
+            let text = text(&app, language, key).await.to_lowercase();
             assert!(
                 text.contains("token") && !text.contains("agent"),
                 "{language} {key}: {text}"

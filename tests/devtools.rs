@@ -6,6 +6,7 @@ use app::models::{StoredLocale, User};
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, USE_MCP};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::PageTexts;
 use app::testing::flashed;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_token, mcp_tools};
@@ -106,7 +107,7 @@ async fn a_super_admin_shows_and_hides_them_beside_the_modules(app: Application)
         .await
         .assert_inertia()
         .equals("devtools", json!({ "shown": true, "href": route!(devtools::update)? }))
-        .equals("translations.app.super_admin.devtools.section", "Entwickler-Werkzeuge");
+        .says("app.super_admin.devtools.section", "Entwickler-Werkzeuge");
 
     for (shown, toast) in [
         (false, "app.super_admin.devtools.hidden"),
@@ -197,12 +198,9 @@ async fn the_switch_speaks_english(app: Application) -> laravel::Result<()> {
         .acting_as(&sam)
         .await
         .assert_inertia()
-        .equals("translations.app.super_admin.devtools.section", "Developer tools")
-        .equals("translations.app.super_admin.devtools.label", "Tools available")
-        .equals(
-            "translations.app.super_admin.devtools.shown",
-            "Developer tools switched on.",
-        );
+        .says("app.super_admin.devtools.section", "Developer tools")
+        .says("app.super_admin.devtools.label", "Tools available")
+        .says("app.super_admin.devtools.shown", "Developer tools switched on.");
 
     Ok(())
 }

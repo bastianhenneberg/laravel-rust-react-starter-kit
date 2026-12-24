@@ -2,8 +2,8 @@
 //! keep its rules alone.
 
 use laravel::db::{self, col};
+use laravel::lang;
 use laravel::validation::invalid;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::arguments;
 use laravel_rust_permissions::{HasPermissions, HolderTables, Role, RoleChanges};
 use serde_json::Value;
@@ -33,7 +33,7 @@ async fn held_by_nobody(role: &Role) -> laravel::Result<()> {
         .exists()
         .await?;
     if held {
-        invalid!(role => trans("validation.role_held_by_people"));
+        invalid!(role => lang::get!("validation.role_held_by_people"));
     }
 
     Ok(())

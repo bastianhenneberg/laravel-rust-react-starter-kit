@@ -1,9 +1,9 @@
 //! Everyone's tokens and the log of what they did, as the administration's MCP pages show them. Revoking stays in
 //! the browser, so a token can't end other tokens.
 
+use laravel::lang;
 use laravel::time::civil::Date;
 use laravel::validation::Validate;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::oversight::actions::{self, ActionFilter};
 use laravel_rust_mcp_access::oversight::tokens::{self, TokenFilter, TokenStatus};
 use laravel_rust_mcp_access::{
@@ -41,7 +41,7 @@ impl Tool<Actor> for TokensList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.mcp_tokens_list")
+        lang::get!("mcp.tools.mcp_tokens_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -132,7 +132,7 @@ impl Tool<Actor> for ActionsList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.mcp_actions_list")
+        lang::get!("mcp.tools.mcp_actions_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {

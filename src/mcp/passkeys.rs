@@ -1,8 +1,8 @@
 //! The user's own passkeys, with the `passkeys` feature: listed and renamed, never added or removed.
 
+use laravel::lang;
 use laravel::validation::invalid;
 use laravel_rust_authentication::passkeys::{self, INVALID_NAME, PasskeyName};
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use serde_json::{Map, Value, json};
 
@@ -32,7 +32,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.passkeys_list")
+        lang::get!("mcp.tools.passkeys_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -69,7 +69,7 @@ impl Tool<Actor> for Rename {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.passkeys_rename")
+        lang::get!("mcp.tools.passkeys_rename")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -98,7 +98,7 @@ impl Tool<Actor> for Rename {
             };
             passkeys::rename(user, id, &name).await?;
 
-            Ok(json!({ "message": trans("auth.passkeys.renamed"), "passkey": id, "name": name.as_str() }))
+            Ok(json!({ "message": lang::get!("auth.passkeys.renamed"), "passkey": id, "name": name.as_str() }))
         })
     }
 }

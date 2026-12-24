@@ -7,7 +7,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.4, starting from the blank application [laravel/rust](https://github.com/laravel/rust); the shadcn components live in the app |
+| Laravel for Rust, Inertia, React, TypeScript, Tailwind, shadcn | One application: Rust on the server, React for the pages, no API layer of your own in between | [`laravel-rust`](https://crates.io/crates/laravel-rust) 0.5, starting from the blank application [laravel/rust](https://github.com/laravel/rust); the shadcn components live in the app |
 | Typed routes and page props | Every route is a TypeScript function in the frontend, every page knows the type of its data. A typo fails the build, not a user's request; CI checks that both sides match. | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) |
 | English and German throughout | Language from the profile, a link or the browser; pages, mails, errors and validation in both; a test fails when a text exists in only one language | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) |
 | One layout | The same frame, header and sections everywhere (explanation left, fields right), tables at full width, works on phones | app |

@@ -2,10 +2,3 @@ include = [{ path = "config.local.toml", optional = true }]
 
 [build]
 build-dir = "{cargo-cache-home}/build/{workspace-path-hash}"
-
-# Debug builds of laravel-rust 0.4 put the scheduler and nested scopes deep on the stack, past the 2 MiB of a test
-# thread or a tokio worker (laravel/rust-framework#1278). This is the workaround named there. It reaches whatever cargo
-# starts: the tests and `cargo run`, and rustc and the build scripts with them, which get the larger stack as well. A
-# release on a server never sees it. Remove it once the framework releases the fix.
-[env]
-RUST_MIN_STACK = "8388608"

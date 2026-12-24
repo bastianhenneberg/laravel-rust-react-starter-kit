@@ -12,11 +12,11 @@ mod create_service_accounts_tables;
 use app::http::handlers::{profile, users};
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
+use app::testing::{PageTexts, text};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
-use laravel_rust_localization::{Locale, Translator};
 use laravel_rust_permissions::{Role, roles};
 use serde_json::Value;
 
@@ -143,9 +143,9 @@ async fn no_menu_names_mcp_or_the_service_accounts(app: Application) -> laravel:
             menu.iter()
                 .all(|entry| !entry["href"].as_str().unwrap_or_default().contains("/mcp"))
         })
-        .missing("translations.app.nav.mcp")
-        .missing("translations.app.nav.service_accounts")
-        .missing("translations.mcp-access");
+        .lacks_text("app.nav.mcp")
+        .lacks_text("app.nav.service_accounts")
+        .lacks_text("mcp-access");
 
     Ok(())
 }
@@ -183,7 +183,6 @@ async fn the_profile_and_an_accounts_page_list_no_tokens(app: Application) -> la
 
 #[laravel::test]
 async fn the_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in [
             "app.nav.mcp",
@@ -198,11 +197,7 @@ async fn the_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()
             "validation.api_tokens_unauthenticated",
             "validation.service_account_name_taken",
         ] {
-            assert_eq!(
-                translator.translate(&Locale::parse(language)?, key, ()),
-                key,
-                "{language}"
-            );
+            assert_eq!(text(&app, language, key).await, key, "{language}");
         }
     }
 
@@ -211,14 +206,13 @@ async fn the_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()
 
 #[laravel::test]
 async fn deleting_an_account_speaks_of_no_tokens(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in [
             "app.users.delete_hint",
             "app.profile.delete_hint",
             "app.console.confirm_delete",
         ] {
-            let text = translator.translate(&Locale::parse(language)?, key, ());
+            let text = text(&app, language, key).await;
             assert_ne!(text, key, "{language}");
             let lower = text.to_lowercase();
             assert!(

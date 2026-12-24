@@ -122,7 +122,7 @@ async fn the_right_and_the_record_are_checked_before_the_input(app: Application)
     .await;
     assert_eq!(
         refused["structuredContent"]["errors"],
-        json!({ "module": ["Die Angaben passen nicht zum Schema des Werkzeugs."] })
+        json!({ "module": ["Der Wert passt nicht zum Schema des Werkzeugs."] })
     );
 
     // Without the super admin's right, no tool even reads the input.
@@ -172,7 +172,7 @@ async fn modules_and_the_theme_are_switched_and_logged(app: Application) -> lara
     let missing = mcp_call(&app, &token, "modules_switch", json!({ "module": "fixture" })).await;
     assert_eq!(
         missing["structuredContent"]["errors"],
-        json!({ "arguments": ["Die Angaben passen nicht zum Schema des Werkzeugs."] })
+        json!({ "arguments": ["Der Wert passt nicht zum Schema des Werkzeugs."] })
     );
     assert!(!fixture::MODULE.is_enabled().await?);
 

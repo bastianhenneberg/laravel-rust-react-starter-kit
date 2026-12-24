@@ -1,8 +1,8 @@
 use laravel::http::UploadedFile;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::invalid;
-use laravel_rust_localization::trans;
 
 use crate::avatar;
 use crate::http::toast::Toast;
@@ -35,7 +35,7 @@ pub async fn store(
     }
 
     let Some(picture) = avatar::render(input.avatar.bytes().await?).await? else {
-        invalid!(avatar => trans("validation.avatar_unreadable"));
+        invalid!(avatar => lang::get!("validation.avatar_unreadable"));
     };
 
     avatar::replace(&mut user, picture).await?;

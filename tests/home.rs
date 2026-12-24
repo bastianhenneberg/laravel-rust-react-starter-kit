@@ -2,6 +2,7 @@ use app::http::handlers::{home, users};
 use app::models::User;
 use app::modules::{self, fixture};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::PageTexts;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::sessions;
 use laravel_rust_permissions::{HasPermissions, roles};
@@ -136,11 +137,8 @@ async fn without_any_module_the_page_says_so_in_german_and_english(app: Applicat
         .component("Home")
         .has_count("navigation", 0)
         .has_count("module_links", 0)
-        .equals("translations.app.home.title", "Noch kein Modul")
-        .equals(
-            "translations.app.home.empty",
-            "Für dich ist noch kein Modul freigeschaltet.",
-        );
+        .says("app.home.title", "Noch kein Modul")
+        .says("app.home.empty", "Für dich ist noch kein Modul freigeschaltet.");
 
     app.get(route!(home::show)?)
         .acting_as(&user)
@@ -148,8 +146,8 @@ async fn without_any_module_the_page_says_so_in_german_and_english(app: Applicat
         .await
         .assert_inertia()
         .component("Home")
-        .equals("translations.app.home.title", "No module yet")
-        .equals("translations.app.home.empty", "No module has been enabled for you yet.");
+        .says("app.home.title", "No module yet")
+        .says("app.home.empty", "No module has been enabled for you yet.");
 
     Ok(())
 }

@@ -3,6 +3,7 @@ use app::http::handlers::profile;
 use app::http::handlers::super_admin::theme;
 use app::models::{Appearance, User};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::PageTexts;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::sessions;
 use laravel_rust_permissions::HasPermissions;
@@ -209,44 +210,44 @@ async fn appearance_and_theme_speak_german_and_english(app: Application) -> lara
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals("translations.app.profile.appearance", "Darstellung")
-        .equals("translations.app.profile.light", "Hell")
-        .equals("translations.app.profile.dark", "Dunkel")
-        .equals("translations.app.profile.system", "Wie das System")
-        .equals("translations.app.profile.appearance_saved", "Darstellung gespeichert.");
+        .says("app.profile.appearance", "Darstellung")
+        .says("app.profile.light", "Hell")
+        .says("app.profile.dark", "Dunkel")
+        .says("app.profile.system", "Wie das System")
+        .says("app.profile.appearance_saved", "Darstellung gespeichert.");
 
     app.get(route!(profile::edit)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals("translations.app.profile.appearance", "Appearance")
-        .equals("translations.app.profile.light", "Light")
-        .equals("translations.app.profile.dark", "Dark")
-        .equals("translations.app.profile.system", "Same as the system")
-        .equals("translations.app.profile.appearance_saved", "Appearance saved.");
+        .says("app.profile.appearance", "Appearance")
+        .says("app.profile.light", "Light")
+        .says("app.profile.dark", "Dark")
+        .says("app.profile.system", "Same as the system")
+        .says("app.profile.appearance_saved", "Appearance saved.");
 
     app.get(route!(theme::edit)?)
         .acting_as(&user)
         .await
         .assert_inertia()
-        .equals("translations.app.super_admin.theme.title", "Theme")
-        .equals("translations.app.super_admin.theme.standard", "Standard")
-        .equals("translations.app.super_admin.theme.blue", "Blau")
-        .equals("translations.app.super_admin.theme.warm", "Warm")
-        .equals("translations.app.super_admin.theme.saved", "Theme gespeichert.");
+        .says("app.super_admin.theme.title", "Theme")
+        .says("app.super_admin.theme.standard", "Standard")
+        .says("app.super_admin.theme.blue", "Blau")
+        .says("app.super_admin.theme.warm", "Warm")
+        .says("app.super_admin.theme.saved", "Theme gespeichert.");
 
     app.get(route!(theme::edit)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals(
-            "translations.app.super_admin.theme.hint",
+        .says(
+            "app.super_admin.theme.hint",
             "Colors, font and corners of the whole installation. Applies to everyone.",
         )
-        .equals("translations.app.super_admin.theme.blue", "Blue")
-        .equals("translations.app.super_admin.theme.saved", "Theme saved.");
+        .says("app.super_admin.theme.blue", "Blue")
+        .says("app.super_admin.theme.saved", "Theme saved.");
 
     app.put(route!(profile::appearance::update)?)
         .acting_as(&user)

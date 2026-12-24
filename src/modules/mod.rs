@@ -4,8 +4,8 @@ use std::fmt;
 use laravel::db;
 use laravel::feature::{self, AnyFlag};
 use laravel::foundation::Providers;
+use laravel::lang;
 use laravel::url::RouteParam;
-use laravel_rust_localization::trans;
 use laravel_rust_permissions::{HasPermissions, Permission, PermissionGroup};
 use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize, Serializer};
@@ -141,7 +141,7 @@ impl NavItem {
         };
 
         Self {
-            title: trans(title),
+            title: lang::get!(title),
             href,
             icon,
         }
@@ -205,7 +205,7 @@ impl Module {
 
     pub fn link(&self, current: Option<&Module>) -> ModuleLink {
         ModuleLink {
-            title: trans(self.title),
+            title: lang::get!(self.title),
             href: self.home(),
             icon: self.icon,
             active: current.is_some_and(|current| current == self),

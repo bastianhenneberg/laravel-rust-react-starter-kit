@@ -1,11 +1,12 @@
-import { type Translations } from '@/lib/i18n';
 import { messages as mcpWording } from '@/vendor/mcp-access/i18n';
 import { messages as permissionsWording } from '@/vendor/permissions/i18n';
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 
+type Group = { [key: string]: string | Group };
+
 // The pages' keys are checked by the type check; these are the texts it can't see.
-const files = import.meta.glob<Translations>(['/lang/*/*.json', '/lang/*/*/*.json'], {
+const files = import.meta.glob<Group>(['/lang/*/*.json', '/lang/*/*/*.json'], {
     eager: true,
     import: 'default',
 });
@@ -25,20 +26,20 @@ const pages = read(['resources/js/**/*.{ts,tsx}']);
 // `few` and `many`. A message from a fallback language names it under `@locale`.
 const pluralForm = /^(?:zero|one|two|few|many|other|=\d+|@locale)$/;
 
-function isPlural(value: Translations) {
+function isPlural(value: Group) {
     const forms = Object.entries(value);
 
     return forms.length > 0 && forms.every(([form, text]) => pluralForm.test(form) && typeof text === 'string');
 }
 
-function keys(translations: Translations, prefix = ''): string[] {
+function keys(translations: Group, prefix = ''): string[] {
     return Object.entries(translations).flatMap(([key, value]) =>
         typeof value === 'string' || isPlural(value) ? [`${prefix}${key}`] : keys(value, `${prefix}${key}.`),
     );
 }
 
 // An empty group, such as a plural message `{}`, has no key to compare and would show nothing.
-function emptyGroups(translations: Translations, prefix = ''): string[] {
+function emptyGroups(translations: Group, prefix = ''): string[] {
     return Object.entries(translations).flatMap(([key, value]) => {
         if (typeof value === 'string') {
             return [];
@@ -58,13 +59,13 @@ function prefix(name: string) {
     return `${name.split('/').at(-1)}.`;
 }
 
-// What the packages look up in the application's translations themselves: laravel-rust-mcp-access the answers of its
-// endpoint, laravel-rust-oauth the label of mcp-access's `WRITE` scope on its consent page, and every package its
-// errors by the names in its `MESSAGES`. Their sources are crates', out of this test's sight; `tests/languages.rs`
-// checks that every name of `MESSAGES` is here.
+// What laravel-rust-mcp-access looks up in the application's translations itself, the answers of its endpoint, and
+// laravel-rust-oauth, the label of mcp-access's `WRITE` scope on its consent page. Their sources are crates', out of
+// this test's sight; `tests/languages.rs` checks the endpoint's answers against `Notice::ALL`.
 const lookedUpByPackages = [
     'mcp-access.not_found',
     'mcp-access.forbidden',
+    'mcp-access.refused',
     'mcp-access.too_many_attempts',
     'mcp-access.try_again_in',
     'mcp-access.failed',
@@ -72,89 +73,11 @@ const lookedUpByPackages = [
     'mcp-access.too_large',
     'mcp-access.needs_write',
     'mcp-access.tokens.write',
-    'validation.mcp_access_areas_required',
-    'validation.mcp_access_area_closed',
-    'validation.mcp_access_write_closed',
-    'validation.mcp_access_arguments_unreadable',
-    'validation.permissions_undeclared',
-    'validation.permissions_grant_exceeds_own',
-    'validation.permissions_taking_exceeds_own',
-    'validation.permissions_kept_for_self',
-    'validation.permissions_name_taken',
-    'validation.permissions_system_role_locked',
-    'validation.permissions_invisible_characters',
-    'validation.permissions_password_required',
-    'validation.api_tokens_unauthenticated',
-    'validation.api_tokens_token_in_url',
-    'validation.api_tokens_several_tokens',
-    'validation.api_tokens_missing_ability',
-    'validation.api_tokens_too_many_tokens',
-    'validation.api_tokens_unknown_ability',
-    'validation.api_tokens_ability_not_grantable',
-    'validation.api_tokens_lifetime_out_of_range',
-    'validation.api_tokens_issuing_throttled',
-    'validation.api_tokens_issuing_throttled_one_second',
-    'validation.permissions_unknown_role',
-    'validation.permissions_permissions_as_list',
-    'validation.authentication_failed',
-    'validation.authentication_throttled',
-    'validation.authentication_throttled_one_second',
-    'validation.authentication_confirmations_throttled',
-    'validation.authentication_confirmations_throttled_one_second',
-    'validation.authentication_requests_throttled',
-    'validation.authentication_requests_throttled_one_second',
-    'validation.authentication_invalid_link',
-    'validation.authentication_invalid_first_password_link',
-    'validation.authentication_invalid_magic_link',
-    'validation.authentication_magic_link_other_browser',
-    'validation.authentication_invalid_magic_code',
-    'validation.authentication_magic_code_other_browser',
-    'validation.authentication_wrong_password',
-    'validation.authentication_confirm_first',
-    'validation.authentication_not_confirmed',
-    'validation.authentication_invisible_characters',
-    'validation.authentication_common_password',
-    'validation.authentication_context_password',
-    'validation.authentication_breached_password',
-    'validation.authentication_unchecked_password',
-    'validation.authentication_wrong_code',
-    'validation.authentication_code_required',
-    'validation.authentication_two_factor_on',
-    'validation.authentication_two_factor_not_pending',
-    'validation.authentication_two_factor_off',
-    'validation.authentication_two_factor_required',
-    'validation.authentication_sign_in_again',
-    'validation.authentication_set_up_two_factor',
-    'validation.authentication_this_device',
-    'validation.authentication_loosening_needs_sudo',
-    'validation.authentication_off_while_managers_need_it',
-    'validation.authentication_passkey_failed',
-    'validation.authentication_passkey_expired',
-    'validation.authentication_too_many_passkeys',
-    'validation.authentication_invalid_passkey_name',
-    'validation.authentication_last_passkey',
-    'validation.authentication_passkeys_need_server_sessions',
-    'validation.authentication_passkeys_unavailable',
-    'validation.authentication_password_too_long',
-    'validation.authentication_account_busy',
-    'validation.oauth_client_name_invalid',
-    'validation.oauth_redirect_uris_required',
-    'validation.oauth_redirect_uri_invalid',
-    'validation.oauth_scopes_required',
-    'validation.oauth_too_many_grants',
 ];
-
-// The `monitor` group is what laravel-rust-monitor looks up through `MonitorText`, its mails and the descriptions of
-// its MCP tools; `tests/languages.rs` checks it against `MonitorText::KEYS` both ways.
-const lookedUpByMonitor = (key: string) => key.startsWith('monitor.');
 
 // The `audit` group is what laravel-rust-audit looks up through `AuditTerm`: actions, kinds, columns and its MCP tools,
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
-
-// The descriptions of the tenants' console's MCP tools, which `TenantHolder::describe` in `src/tenancy.rs` looks up as
-// `tenants.mcp.<tool>`; `tests/tenant_console.rs` checks them against the tools both ways.
-const lookedUpByTenants = (key: string) => key.startsWith('tenants.mcp.');
 
 const groups = [...new Set(Object.keys(files).map((path) => path.split('/').slice(3).join('/').replace('.json', '')))];
 
@@ -191,25 +114,8 @@ describe('translations', () => {
 
     it('uses every text it has', () => {
         const spelled = [...server, ...pages].flatMap(spelledKeys);
-        const rust = server.filter(({ path }) => path.endsWith('.rs')).map(({ source }) => source);
-        // What laravel-rust-localization looks up itself: `validation.attributes.<field>` for each field an input has,
-        // and `validation.<name>` for each template of the app's own, listed in `validation_templates` as
-        // `("<name>", ENGLISH)`.
-        const templates = rust
-            .flatMap((source) => [...source.matchAll(/fn validation_templates\(\)[^{]*\{([^}]*)\}/g)])
-            .flatMap((block) => [...block[1].matchAll(/\("(\w+)", [A-Z_]+\)/g)])
-            .map((match) => `validation.${match[1]}`);
-        const field = (key: string) =>
-            key.startsWith('validation.attributes.') &&
-            rust.some((source) => new RegExp(`\\b${key.split('.')[2]}: [A-Z]`).test(source));
         const used = (key: string) =>
-            spelled.some((pattern) => pattern.test(key)) ||
-            templates.includes(key) ||
-            field(key) ||
-            lookedUpByPackages.includes(key) ||
-            lookedUpByMonitor(key) ||
-            lookedUpByAudit(key) ||
-            lookedUpByTenants(key);
+            spelled.some((pattern) => pattern.test(key)) || lookedUpByPackages.includes(key) || lookedUpByAudit(key);
 
         const unused = groups.flatMap((name) => keys(group('en', name), prefix(name))).filter((key) => !used(key));
 

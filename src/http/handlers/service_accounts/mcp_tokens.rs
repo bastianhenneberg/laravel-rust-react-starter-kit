@@ -22,7 +22,7 @@ pub async fn store(
     me.authorize(ServiceAccountPolicy::view, &account).await?;
     laravel::abort_unless(me.may_use_mcp().await?, 403)?;
 
-    let issued = db::transaction(async |_| {
+    let issued = Box::pin(db::transaction(async |_| {
         let account = service_accounts::hold(&me, &account).await?;
         let input: NewMcpToken = request.validate().await?;
         current_password::confirm(
@@ -39,7 +39,7 @@ pub async fn store(
         service_accounts::record(&me, &account, Change::TokenCreated, summary).await?;
 
         Ok(issued)
-    })
+    }))
     .await?;
     show_once(issued)?;
 
@@ -59,8 +59,9 @@ pub async fn destroy(
     Box::pin(db::transaction(async |_| {
         let account = service_accounts::hold(&me, &account).await?;
         let token = service_accounts::token_of(&account, token.id).await?;
-        service_accounts::record(&me, &account, Change::TokenDeleted, json!({ "name": token.name })).await?;
-        token.revoke().await
+        let summary = json!({ "name": token.name });
+        token.revoke().await?;
+        service_accounts::record(&me, &account, Change::TokenDeleted, summary).await
     }))
     .await?;
 

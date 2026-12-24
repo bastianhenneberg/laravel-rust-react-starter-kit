@@ -7,6 +7,7 @@ use app::mail::SignInSettingOpened;
 use app::models::{StoredLocale, User};
 use app::modules::{self as app_modules, fixture};
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::{PageTexts, props_without_texts};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::mail;
 use laravel::model::create;
@@ -137,7 +138,7 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Module")
         .equals("super_admin_menu.0.href", "/super-admin/modules")
-        .equals("translations.app.nav.super_admin", "Super-Admin");
+        .says("app.nav.super_admin", "Super-Admin");
 
     app.get(route!(modules::index)?)
         .acting_as(&user)
@@ -149,8 +150,8 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
         .equals(&format!("modules.{fixture}.title"), "Testmodul")
         .equals(&format!("modules.{fixture}.enabled"), true)
         .equals(&format!("modules.{fixture}.href"), route!(modules::update, "fixture")?)
-        .equals("translations.app.super_admin.modules.title", "Module")
-        .equals("translations.app.super_admin.modules.off", "ausgeschaltet");
+        .says("app.super_admin.modules.title", "Module")
+        .says("app.super_admin.modules.off", "ausgeschaltet");
 
     Ok(())
 }
@@ -189,20 +190,20 @@ async fn super_admins_find_the_switches_in_english(app: Application) -> laravel:
         .await
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Modules")
-        .equals("translations.app.nav.super_admin", "Super admin");
+        .says("app.nav.super_admin", "Super admin");
 
     app.get(route!(modules::index)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .equals("translations.app.super_admin.modules.title", "Modules")
-        .equals(
-            "translations.app.super_admin.modules.hint",
+        .says("app.super_admin.modules.title", "Modules")
+        .says(
+            "app.super_admin.modules.hint",
             "Switch the modules of this installation on and off. A switched-off module is gone for everyone.",
         )
-        .equals("translations.app.super_admin.modules.on", "on")
-        .equals("translations.app.super_admin.modules.off", "off");
+        .says("app.super_admin.modules.on", "on")
+        .says("app.super_admin.modules.off", "off");
 
     Ok(())
 }
@@ -383,12 +384,9 @@ async fn only_a_super_admin_learns_who_is_super_admin(app: Application) -> larav
         route!(app::http::handlers::users::index)?,
         route!(app::http::handlers::users::edit, &admin)?,
     ] {
-        app.get(&page)
-            .acting_as(&admin)
-            .await
-            .assert_ok()
-            .assert_see(admin.email.as_str())
-            .assert_dont_see("is_super_admin");
+        let response = app.get(&page).acting_as(&admin).await;
+        response.assert_ok().assert_see(admin.email.as_str());
+        assert!(!props_without_texts(&response.assert_inertia()).contains("is_super_admin"));
     }
 
     // Their own pages carry it only where the badge shows, never in what every page shares.
@@ -397,11 +395,8 @@ async fn only_a_super_admin_learns_who_is_super_admin(app: Application) -> larav
         route!(modules::index)?,
         route!(app::http::handlers::users::edit, &admin)?,
     ] {
-        app.get(&page)
-            .acting_as(&super_admin)
-            .await
-            .assert_ok()
-            .assert_dont_see("is_super_admin");
+        let response = app.get(&page).acting_as(&super_admin).await;
+        assert!(!props_without_texts(&response.assert_ok().assert_inertia()).contains("is_super_admin"));
     }
 
     app.get(route!(app::http::handlers::users::index)?)

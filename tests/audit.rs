@@ -1,10 +1,12 @@
 //! The audit log here: who reads it, what it records of users, service accounts and modules, and its MCP tools.
 
+mod common;
+
 use std::sync::atomic::Ordering;
 
 use app::audit::{ACTIONS, MODULE_SWITCHED};
 use app::features::MailStatus;
-use app::http::handlers::{super_admin::modules, users};
+use app::http::handlers::{profile, super_admin::modules, users};
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
 #[cfg(feature = "notes")]
@@ -13,10 +15,14 @@ use app::models::Note;
 use app::models::ServiceAccount;
 use app::models::{StoredLocale, User};
 use app::modules::fixture;
+#[cfg(feature = "notes")]
+use app::modules::notes::handlers::notes;
+#[cfg(feature = "notes")]
+use app::permissions::MANAGE_NOTES;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
 use app::permissions::{MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{SESSION_READ, audit_trail, count_queries};
+use app::testing::{SESSION_READ, audit_trail, count_queries, refuse_audit_entries};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db;
@@ -1064,4 +1070,78 @@ fn tenant_words() -> Vec<String> {
     words.extend(modules.flat_map(|module| ["on", "off"].map(|value| format!("audit.values.tenant.{module}.{value}"))));
 
     words
+}
+
+// Each of these changes and its entry are one transaction: with the log refusing, the change is undone.
+#[laravel::test]
+async fn a_change_of_ones_own_profile_never_stays_without_its_entry(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let anna = create!(
+        User::factory() { name: "Anna", email: "anna@example.com", locale: StoredLocale::stored("de") }
+    )
+    .await?;
+    let sudo = common::with_sudo(&app, &anna, "password").await;
+    let before = as_stored(&anna).await?;
+    refuse_audit_entries().await?;
+
+    for (path, form) in [
+        (
+            route!(profile::update)?,
+            vec![("name", "Berta"), ("email", "anna@example.com")],
+        ),
+        (
+            route!(profile::update)?,
+            vec![("name", "Berta"), ("email", "berta@example.com")],
+        ),
+        (route!(profile::locale::update)?, vec![("locale", "en")]),
+        (route!(profile::appearance::update)?, vec![("appearance", "dark")]),
+    ] {
+        app.put(&path)
+            .with_cookies_from(&sudo)
+            .acting_as(&anna)
+            .form(form)
+            .await
+            .assert_status(500);
+
+        assert_eq!(as_stored(&anna).await?, before, "{path}");
+    }
+
+    Ok(())
+}
+
+async fn as_stored(user: &User) -> laravel::Result<String> {
+    let user = app::testing::fresh(user).await?;
+
+    Ok(format!(
+        "{} {:?} {:?} {:?}",
+        user.name, user.pending_email, user.locale, user.appearance
+    ))
+}
+
+#[cfg(feature = "notes")]
+#[laravel::test]
+async fn a_change_of_a_note_never_stays_without_its_entry(app: Application) -> laravel::Result<()> {
+    app::testing::with_notes().await?;
+    let ada = User::factory().create().await?;
+    ada.give_permission(&MANAGE_NOTES).await?;
+    let note = create!(Note::factory() { title: "Einkauf" }).await?;
+    refuse_audit_entries().await?;
+
+    let written = [("title", "Neu")];
+    let created = app.post(route!(notes::store)?).acting_as(&ada).form(written).await;
+    let changed = app
+        .put(route!(notes::update, &note)?)
+        .acting_as(&ada)
+        .form(written)
+        .await;
+    let deleted = app.delete(route!(notes::destroy, &note)?).acting_as(&ada).await;
+
+    for response in [created, changed, deleted] {
+        response.assert_status(500);
+    }
+    assert_eq!(Note::query().count().await?, 1);
+    app.assert_database_has("notes", json!({ "id": note.id, "title": "Einkauf" }))
+        .await;
+
+    Ok(())
 }

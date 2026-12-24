@@ -4,9 +4,9 @@
 use laravel::OrAbort;
 use laravel::hash::Password;
 use laravel::http::Request;
+use laravel::lang;
 use laravel::validation::invalid;
 use laravel_rust_authentication::passwords::{self, PasswordCheck};
-use laravel_rust_localization::{trans, trans_with};
 use laravel_rust_permissions::PasswordConfirmation;
 
 use crate::models::User;
@@ -23,7 +23,7 @@ pub async fn confirm(
     required: &str,
 ) -> laravel::Result<()> {
     let Some(password) = password else {
-        invalid!(current_password => trans(required));
+        invalid!(current_password => lang::get!(required));
     };
 
     check(user, password, request).await
@@ -33,11 +33,10 @@ pub async fn confirm(
 async fn check(user: &User, password: &Password, request: &Request) -> laravel::Result<()> {
     match passwords::check(user, password, request).await? {
         PasswordCheck::Right => Ok(()),
-        PasswordCheck::Throttled { seconds } => invalid!(current_password => trans_with(
-            "app.current_password.throttled",
-            [("seconds", seconds)]
-        )),
-        _ => invalid!(current_password => trans("app.current_password.wrong")),
+        PasswordCheck::Throttled { seconds } => {
+            invalid!(current_password => lang::get!("app.current_password.throttled", seconds = seconds))
+        }
+        _ => invalid!(current_password => lang::get!("app.current_password.wrong")),
     }
 }
 

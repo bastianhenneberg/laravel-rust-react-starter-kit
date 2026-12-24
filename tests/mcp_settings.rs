@@ -4,6 +4,7 @@ use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
+use app::testing::PageTexts;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::HasApiTokens;
@@ -207,7 +208,7 @@ async fn the_mcp_page_speaks_german_and_english(app: Application) -> laravel::Re
             .await
             .assert_inertia()
             .equals("locale", language)
-            .equals("translations.app.mcp.areas.profile", area);
+            .says("app.mcp.areas.profile", area);
     }
 
     Ok(())

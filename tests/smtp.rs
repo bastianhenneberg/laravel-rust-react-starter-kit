@@ -9,6 +9,7 @@ use laravel::mail::{self, Email, Message, Transport};
 use laravel::testing::prelude::*;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
 
 /// What a minimal SMTP server saw: every command, and the message after `DATA`.
 #[derive(Default)]
@@ -550,20 +551,19 @@ async fn a_tls_handshake_that_hangs_runs_into_the_timeout(_app: Application) -> 
     Ok(())
 }
 
-#[laravel::test]
-async fn an_email_given_up_on_is_not_delivered_later(_app: Application) -> laravel::Result<()> {
+/// Answers one connection slowly, counting in `delivered` what it was handed whole, until the client is gone.
+async fn slow_server(delivered: &Arc<AtomicUsize>) -> laravel::Result<(u16, JoinHandle<()>)> {
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let port = listener.local_addr()?.port();
-    let delivered = Arc::new(AtomicUsize::new(0));
-    let queued = Arc::clone(&delivered);
-    tokio::spawn(async move {
+    let queued = Arc::clone(delivered);
+    let server = tokio::spawn(async move {
         let Ok((stream, _)) = listener.accept().await else {
             return;
         };
         let (reader, mut writer) = stream.into_split();
         let mut lines = BufReader::new(reader).lines();
         let mut in_data = false;
-        let slowly = Duration::from_millis(700);
+        let slowly = Duration::from_millis(400);
 
         tokio::time::sleep(slowly).await;
         let _ = writer.write_all(b"220 test ESMTP\r\n").await;
@@ -586,21 +586,30 @@ async fn an_email_given_up_on_is_not_delivered_later(_app: Application) -> larav
             let _ = writer.write_all(reply).await;
         }
     });
+
+    Ok((port, server))
+}
+
+// Sent to the end, the same server takes the email; given up on halfway, the connection closes and it never does.
+#[laravel::test]
+async fn an_email_given_up_on_is_not_delivered_later(_app: Application) -> laravel::Result<()> {
     let email = rendered(Message::new().subject("Testmail").text("Hallo")).await?;
-    let transport = SmtpTransport::new(&Settings {
-        timeout: Duration::from_secs(1),
-        ..settings(port)
-    })?;
 
-    let given_up = tokio::time::timeout(Duration::from_millis(1500), transport.send(&email)).await;
-    tokio::time::sleep(Duration::from_secs(5)).await;
+    for (patience, takes) in [(Duration::from_secs(60), 1), (Duration::from_millis(900), 0)] {
+        let delivered = Arc::new(AtomicUsize::new(0));
+        let (port, server) = slow_server(&delivered).await?;
+        let transport = SmtpTransport::new(&settings(port))?;
 
-    assert!(!matches!(given_up, Ok(Ok(_))));
-    assert_eq!(
-        delivered.load(Ordering::SeqCst),
-        0,
-        "the server queued an email its job had already given up on, so the retry sends it twice"
-    );
+        let sent = tokio::time::timeout(patience, transport.send(&email)).await;
+        tokio::time::timeout(Duration::from_secs(60), server).await??;
+
+        assert_eq!(matches!(sent, Ok(Ok(_))), takes == 1, "{patience:?}: {sent:?}");
+        assert_eq!(
+            delivered.load(Ordering::SeqCst),
+            takes,
+            "{patience:?}: an email its job gave up on is sent again by the retry"
+        );
+    }
 
     Ok(())
 }

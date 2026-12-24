@@ -1,13 +1,13 @@
 //! Service accounts: set up, changed and deleted the same way by their pages and their MCP tools.
 
 use laravel::db;
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::validation::{Sometimes, invalid};
 use laravel_rust_api_tokens::{ApiToken, HasApiTokens};
-use laravel_rust_localization::trans;
-use laravel_rust_mcp_access::record_from_browser;
+use laravel_rust_mcp_access::{McpHolder, McpSettings, offered_to, record_from_browser};
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, ensure_may_grant, is_same_holder};
@@ -17,6 +17,7 @@ use ts_rs::TS;
 use crate::actions::through::Through;
 use crate::actions::users::{changes_access, chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
 use crate::http::listing::Direction;
+use crate::mcp::Area;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::{Printable, PrintableLines};
 
@@ -151,7 +152,7 @@ pub async fn create(
 ) -> laravel::Result<ServiceAccount> {
     ensure_name_free(&input.name, None).await?;
     if input.may_act_as_super_admin && !me.is_super_admin() {
-        invalid!(may_act_as_super_admin => trans("validation.super_admin_only"));
+        invalid!(may_act_as_super_admin => lang::get!("validation.super_admin_only"));
     }
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
@@ -181,6 +182,21 @@ pub async fn create(
     .or_else(name_taken_meanwhile)
 }
 
+/// What `me` reads once `account` is set up: to make a token next only where the account's page offers one.
+pub async fn created_notice(
+    me: &impl McpHolder<Area = Area>,
+    account: &ServiceAccount,
+) -> laravel::Result<&'static str> {
+    let token_offered =
+        McpSettings::current().await?.is_enabled() && me.may_use_mcp().await? && !offered_to(account).await?.is_empty();
+
+    Ok(if token_offered {
+        "app.service_accounts.created"
+    } else {
+        "app.service_accounts.created_without_token"
+    })
+}
+
 /// Saves `changes` to `account` for `me`, in the transaction that [holds](hold) it.
 pub async fn update(
     me: &impl HasPermissions,
@@ -191,7 +207,7 @@ pub async fn update(
     let is_active = changes.is_active.present().copied().unwrap_or(account.is_active);
     // Switched off by its own token, nothing could switch it on but a person.
     if is_same_holder(me, account) && !is_active {
-        invalid!(is_active => trans("validation.deactivate_self"));
+        invalid!(is_active => lang::get!("validation.deactivate_self"));
     }
     ensure_name_free(&changes.name, Some(account.id)).await?;
     let may_act_as_super_admin = changes
@@ -200,7 +216,7 @@ pub async fn update(
         .copied()
         .unwrap_or(account.may_act_as_super_admin);
     if may_act_as_super_admin != account.may_act_as_super_admin && !me.is_super_admin() {
-        invalid!(may_act_as_super_admin => trans("validation.super_admin_only"));
+        invalid!(may_act_as_super_admin => lang::get!("validation.super_admin_only"));
     }
     let roles = match changes.roles {
         Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
@@ -352,7 +368,7 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
     }
 
     if others.exists().await? {
-        invalid!(name => trans("validation.service_account_name_taken"));
+        invalid!(name => lang::get!("validation.service_account_name_taken"));
     }
 
     Ok(())
@@ -362,7 +378,7 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
 /// as when it had come second.
 fn name_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
     if db::is_unique_violation(&error) {
-        invalid!(name => trans("validation.service_account_name_taken"));
+        invalid!(name => lang::get!("validation.service_account_name_taken"));
     }
 
     Err(error)

@@ -137,14 +137,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         }
         .into_props();
 
-        // `mcp-access` for the label of its write scope, which the consent page of an agent shows.
-        shared.extend(laravel_rust_localization::inertia::shared(&[
-            "app",
-            "auth",
-            "permissions",
-            #[cfg(feature = "mcp")]
-            "mcp-access",
-        ]));
+        shared.extend(laravel_rust_localization::inertia::shared().await?);
 
         Ok(shared)
     }

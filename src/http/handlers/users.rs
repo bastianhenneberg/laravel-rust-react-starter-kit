@@ -6,6 +6,7 @@ pub mod super_admin;
 
 use laravel::auth::Passwords;
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel::validation::ValidRequest;
@@ -13,7 +14,6 @@ use laravel::validation::ValidRequest;
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::security::Confirmation;
 use laravel_rust_authentication::two_factor;
-use laravel_rust_localization::trans;
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{Holder, ListedToken};
 #[cfg(feature = "mcp")]
@@ -329,7 +329,7 @@ impl EditedUser {
         let lacking = held_beyond(me, &user)
             .await?
             .into_iter()
-            .map(|permission| trans(permission.label()))
+            .map(|permission| lang::get!(permission.label()))
             .collect();
         let avatar = match &user.avatar {
             Some(name) => Some(Avatar {

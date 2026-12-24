@@ -1,8 +1,8 @@
 use laravel::auth::Passwords;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel_rust_authentication::passwords::FirstPasswordLink;
-use laravel_rust_localization::trans;
 
 use crate::actions::through::{Browser, Through};
 use crate::actions::users;
@@ -22,7 +22,7 @@ pub async fn store(
             .replacing("seconds", seconds)
             .flash()?,
         FirstPasswordLink::Sent => Toast::success("app.users.password_link_sent").flash()?,
-        _ => invalid!(password_link => trans("validation.password_link_not_waiting")),
+        _ => invalid!(password_link => lang::get!("validation.password_link_not_waiting")),
     }
 
     Ok(Redirect::back())

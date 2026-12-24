@@ -2,10 +2,10 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ t("mail.setting_opened.heading") }}</h1>
-    <p>{{ t("mail.setting_opened.body", app=app_name, name=by) }}</p>
-    <p><strong>{{ t(what) }}</strong></p>
-    <p>{{ t("mail.setting_opened.not_wanted") }}</p>
+    <h1>{{ __("mail.setting_opened.heading") }}</h1>
+    <p>{{ __("mail.setting_opened.body", app=app_name, name=by) }}</p>
+    <p><strong>{{ __(what) }}</strong></p>
+    <p>{{ __("mail.setting_opened.not_wanted") }}</p>
 
-    {{ mail.button(t("mail.setting_opened.button"), settings) }}
+    {{ mail.button(__("mail.setting_opened.button"), settings) }}
 {% endblock %}

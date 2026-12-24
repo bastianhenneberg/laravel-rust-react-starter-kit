@@ -3,9 +3,7 @@ import { usePage } from '@inertiajs/react';
 import { renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
-type Translations = { [key: string]: string | Translations };
-
-function translation(locale: string, translations: Translations = {}) {
+function translation(locale: string, translations: Record<string, string> = {}) {
     vi.mocked(usePage).mockReturnValue({ props: { locale, translations } } as unknown as ReturnType<typeof usePage>);
 
     return renderHook(() => useTranslation()).result.current;
@@ -26,7 +24,7 @@ describe("the tenants' console wording", () => {
     });
 
     it('leaves a placeholder named as a member of every object as it is', () => {
-        const { t } = translation('en', { tenants: { title: 'Tenants of :constructor and :toString' } });
+        const { t } = translation('en', { 'tenants.title': 'Tenants of :constructor and :toString' });
 
         expect(t('tenants.title')).toBe('Tenants of :constructor and :toString');
         expect(t('tenants.title', { constructor: 'Acme' })).toBe('Tenants of Acme and :toString');

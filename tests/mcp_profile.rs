@@ -115,8 +115,8 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
     // MCP's switch, token, user, the other switches and the permissions, then the tool's own.
     assert!(listing <= 5, "tools/list: {listing} queries");
     assert!(used <= 5, "profile_get: {used} queries");
-    // ...and the audit log's entry of the change.
-    assert!(written <= 10, "profile_appearance_update: {written} queries");
+    // ...and the audit log's entry of the change, with the beginning and the end of the transaction they share.
+    assert!(written <= 12, "profile_appearance_update: {written} queries");
     assert_eq!(
         profile["structuredContent"],
         json!({

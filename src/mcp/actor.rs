@@ -1,7 +1,6 @@
 use laravel::auth::Access;
 use laravel::feature;
 use laravel::time::Timestamp;
-use laravel::validation::InvalidInput;
 use laravel_rust_api_tokens::{Ability, HasApiTokens};
 use laravel_rust_mcp_access::{McpHolder, Notice, Reach};
 use laravel_rust_permissions::{HasPermissions, HolderTables};
@@ -180,13 +179,6 @@ impl McpHolder for Actor {
         match self {
             Actor::User(user) => user.translate(notice),
             Actor::Service(account) => account.translate(notice),
-        }
-    }
-
-    fn translate_errors(&self, errors: InvalidInput) -> InvalidInput {
-        match self {
-            Actor::User(user) => user.translate_errors(errors),
-            Actor::Service(account) => account.translate_errors(errors),
         }
     }
 }

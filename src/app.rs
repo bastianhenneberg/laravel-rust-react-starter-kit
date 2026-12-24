@@ -5,12 +5,11 @@ use laravel::errors::Errors;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::TokenMismatch;
 use laravel::prelude::*;
-use laravel::validation::InvalidInput;
 use laravel::{inertia, model};
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::{Abilities, ApiTokensServiceProvider};
 use laravel_rust_devtools::DevtoolsServiceProvider;
-use laravel_rust_localization::{LocalizationExt, Scope, ValidationTranslator};
+use laravel_rust_localization::LocalizationExt;
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::MonitorServiceProvider;
 #[cfg(feature = "oauth")]
@@ -39,7 +38,6 @@ use crate::models::ServiceAccount;
 use crate::models::User;
 use crate::permissions::KEPT_FOR_SELF;
 use crate::routes;
-use crate::support::printable::CONTROL_CHARACTERS;
 use crate::support::smtp::{self, SmtpTransport};
 use crate::{modules, permissions};
 
@@ -68,33 +66,6 @@ pub const TEXT_SETS: &[&str] = &[
     "testing",
 ];
 
-/// Every message translated under `validation.<name>`: the app's own and those the packages name themselves.
-pub fn validation_templates() -> impl Iterator<Item = (&'static str, &'static str)> {
-    [("control_characters", CONTROL_CHARACTERS)]
-        .into_iter()
-        .chain(laravel_rust_permissions::MESSAGES.iter().copied())
-        .chain(MCP_MESSAGES.iter().flat_map(|messages| messages.iter().copied()))
-        .chain(laravel_rust_authentication::MESSAGES.iter().copied())
-}
-
-/// The messages of MCP's packages, which a build without MCP doesn't have.
-#[cfg(feature = "mcp")]
-const MCP_MESSAGES: &[&[(&str, &str)]] = &[laravel_rust_mcp_access::MESSAGES, laravel_rust_api_tokens::MESSAGES];
-#[cfg(not(feature = "mcp"))]
-const MCP_MESSAGES: &[&[(&str, &str)]] = &[];
-
-/// `errors` in the language of the current scope, where no request's middleware translates them: an MCP call or a
-/// console command.
-pub(crate) fn translate_errors(errors: InvalidInput) -> InvalidInput {
-    let Some(scope) = Scope::current() else {
-        return errors;
-    };
-
-    ValidationTranslator::with_templates(scope.translator().clone(), validation_templates())
-        .translate(&errors, scope.locale())
-        .unwrap_or(errors)
-}
-
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_migrations(migrations())
@@ -108,9 +79,6 @@ pub fn configure() -> ApplicationBuilder {
         .with_localization_config(|localization| {
             for set in TEXT_SETS {
                 localization.include(*set);
-            }
-            for (name, english) in validation_templates() {
-                localization.add_validation_template(name, english);
             }
         })
         .with_errors(|errors, _| answer_errors(errors))

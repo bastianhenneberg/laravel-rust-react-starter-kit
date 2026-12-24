@@ -16,12 +16,12 @@ use app::models::User;
 use app::modules::fixture;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_USERS, USE_MCP};
+use app::testing::{PageTexts, text};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
-use laravel_rust_localization::{Locale, Translator};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
 #[cfg(feature = "mcp")]
@@ -94,7 +94,7 @@ async fn no_page_or_menu_names_the_notes(app: Application) -> laravel::Result<()
         .satisfies("module_links", |links: Vec<Value>| {
             links.iter().all(|link| link["href"] != "/notes")
         })
-        .missing("translations.app.notes");
+        .lacks_text("app.notes");
 
     Ok(())
 }
@@ -115,14 +115,9 @@ async fn no_mcp_tool_or_area_names_the_notes(app: Application) -> laravel::Resul
 
 #[laravel::test]
 async fn the_texts_of_the_notes_are_not_loaded(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in ["app.notes.title", "mcp.tools.notes_list", "permissions.groups.notes"] {
-            assert_eq!(
-                translator.translate(&Locale::parse(language)?, key, ()),
-                key,
-                "{language}"
-            );
+            assert_eq!(text(&app, language, key).await, key, "{language}");
         }
     }
 

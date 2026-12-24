@@ -79,12 +79,9 @@ async fn the_system_role_brings_no_super_admin_powers(app: Application) -> larav
         .await
         .assert_not_found();
 
-    app.get(route!(users::index)?)
-        .acting_as(&admin)
-        .await
-        .assert_ok()
-        .assert_dont_see("is_super_admin")
-        .assert_dont_see(operator.email.as_str());
+    let listed = app.get(route!(users::index)?).acting_as(&admin).await;
+    listed.assert_ok().assert_dont_see(operator.email.as_str());
+    assert!(!app::testing::props_without_texts(&listed.assert_inertia()).contains("is_super_admin"));
 
     assert!(fixture::MODULE.is_enabled().await?);
 

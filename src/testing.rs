@@ -10,6 +10,8 @@ use laravel::config::database::Source;
 use laravel::crypt;
 use laravel::db;
 use laravel::foundation::ApplicationBuilder;
+use laravel::inertia::AssertablePage;
+use laravel::lang;
 use laravel::lottery::Lottery;
 use laravel::mail::{MailFake, QueuedEmail};
 use laravel::prelude::ToSpan;
@@ -18,7 +20,7 @@ use laravel::testing::{MakesConsoleRequests, TestResponse};
 use laravel_rust_audit::{AuditEntry, AuditFilter};
 use laravel_rust_authentication::ResetPasswordLink;
 use laravel_rust_permissions::{HasPermissions, Permission, Role};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use totp_rs::{Builder, Secret};
 
 use crate::http::toast::INERTIA_FLASH;
@@ -52,6 +54,65 @@ pub fn run_tenants_with(program: Vec<OsString>) {
 #[cfg(feature = "tenancy")]
 pub(crate) fn tenant_program() -> Option<Vec<OsString>> {
     TENANT_PROGRAM.get().cloned()
+}
+
+/// The texts a page brings, by their whole key: `props.translations` holds them flat, so a path with dots finds none.
+pub trait PageTexts {
+    /// Asserts that the page has `text` under `key`.
+    fn says(&self, key: &str, text: &str) -> &Self;
+
+    /// Asserts that the page has a text under `key`.
+    fn has_text(&self, key: &str) -> &Self;
+
+    /// Asserts that the page has no text under `key`, nor under a key below it.
+    fn lacks_text(&self, key: &str) -> &Self;
+}
+
+impl PageTexts for AssertablePage {
+    fn says(&self, key: &str, text: &str) -> &Self {
+        assert_eq!(texts(self).get(key), Some(&Value::from(text)), "the page's text {key}");
+        self
+    }
+
+    fn has_text(&self, key: &str) -> &Self {
+        assert!(texts(self).contains_key(key), "the page has no text {key}");
+        self
+    }
+
+    fn lacks_text(&self, key: &str) -> &Self {
+        let below = format!("{key}.");
+        let texts = texts(self);
+        let found: Vec<_> = texts
+            .keys()
+            .filter(|other| *other == key || other.starts_with(&below))
+            .collect();
+        assert!(found.is_empty(), "the page has the texts {found:?}");
+        self
+    }
+}
+
+/// The props of `page` as JSON, without its texts, which are the same for everyone.
+pub fn props_without_texts(page: &AssertablePage) -> String {
+    let mut props = page.page().props.clone();
+    props.remove("translations");
+
+    Value::Object(props).to_string()
+}
+
+fn texts(page: &AssertablePage) -> Map<String, Value> {
+    let texts = page.prop("translations").and_then(Value::as_object).cloned();
+    assert!(texts.is_some(), "the page brings no translations");
+
+    texts.unwrap_or_default()
+}
+
+/// The text `app` has under `key` in `language`, or the key itself when it has none.
+pub async fn text(app: &Application, language: &str, key: &str) -> String {
+    app.scope(async || {
+        lang::set_locale(language);
+        lang::get!(key)
+    })
+    .await
 }
 
 /// Create a fresh application for tests, reading `.env.testing` or `.env` with the overrides below.
@@ -287,12 +348,22 @@ pub async fn fresh(user: &User) -> laravel::Result<User> {
 
 /// Refuses every new entry of the security log, as a full disk or a lost connection would.
 pub async fn refuse_security_log_entries() -> laravel::Result<()> {
-    db::query!(
-        "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
-         CREATE TRIGGER refuse_logging BEFORE INSERT ON authentication_events FOR EACH ROW EXECUTE FUNCTION refuse();"
-    )
-    .unprepared()
-    .await?;
+    refuse_rows_in("authentication_events").await
+}
+
+/// Refuses every new entry of the audit log.
+pub async fn refuse_audit_entries() -> laravel::Result<()> {
+    refuse_rows_in("audit_entries").await
+}
+
+async fn refuse_rows_in(table: &str) -> laravel::Result<()> {
+    db::default_connection()?
+        .query(db::AssertSqlSafe(format!(
+            "CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''refused''; END';
+         CREATE TRIGGER refuse_logging BEFORE INSERT ON {table} FOR EACH ROW EXECUTE FUNCTION refuse();"
+        )))
+        .unprepared()
+        .await?;
 
     Ok(())
 }

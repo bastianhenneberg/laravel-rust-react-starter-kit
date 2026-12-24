@@ -1,8 +1,8 @@
 //! The user's own profile, as far as it changes without a password.
 
+use laravel::lang;
 use laravel_rust_authentication::security_log::{Whose, visible};
 use laravel_rust_authentication::{devices, two_factor};
-use laravel_rust_localization::{Locale, Scope, trans};
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use laravel_rust_permissions::HasPermissions;
 use serde_json::{Map, Value, json};
@@ -11,7 +11,7 @@ use super::{Actor, Area, acting, log_reader, object};
 use crate::actions::email_change;
 use crate::actions::profile::{self, ChosenAppearance, ChosenLocale};
 use crate::avatar;
-use crate::models::{Appearance, User};
+use crate::models::{Appearance, User, offered_locales};
 use crate::permissions;
 use crate::support::printable::Printable;
 
@@ -31,7 +31,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_get")
+        lang::get!("mcp.tools.profile_get")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -75,7 +75,7 @@ impl Tool<Actor> for Rename {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_update")
+        lang::get!("mcp.tools.profile_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -93,7 +93,7 @@ impl Tool<Actor> for Rename {
             let renamed: Renamed = arguments(input).await?;
             let user = profile::rename(user.clone(), &renamed.name).await?;
 
-            Ok(json!({ "message": trans("app.profile.saved"), "name": user.name }))
+            Ok(json!({ "message": lang::get!("app.profile.saved"), "name": user.name }))
         })
     }
 }
@@ -114,13 +114,13 @@ impl Tool<Actor> for ChooseLocale {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_locale_update")
+        lang::get!("mcp.tools.profile_locale_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
         object(json!({
             "type": "object",
-            "properties": { "locale": { "type": ["string", "null"], "enum": offered_locales() } },
+            "properties": { "locale": { "type": ["string", "null"], "enum": offered_locale_tags() } },
         }))
     }
 
@@ -130,18 +130,15 @@ impl Tool<Actor> for ChooseLocale {
             let chosen: ChosenLocale = arguments(input).await?;
             let user = profile::change_locale(user.clone(), chosen.locale.as_deref()).await?;
 
-            Ok(json!({ "message": trans("app.profile.locale_saved"), "locale": user.locale }))
+            Ok(json!({ "message": lang::get!("app.profile.locale_saved"), "locale": user.locale }))
         })
     }
 }
 
 /// The locales the application offers, and `null` to leave the choice to the browser.
-fn offered_locales() -> Vec<Value> {
-    let offered = Scope::current()
-        .and_then(|scope| scope.supported().map(<[Locale]>::to_vec))
-        .unwrap_or_default();
-
-    offered
+fn offered_locale_tags() -> Vec<Value> {
+    offered_locales()
+        .unwrap_or_default()
         .iter()
         .map(|locale| Value::from(locale.tag()))
         .chain([Value::Null])
@@ -164,7 +161,7 @@ impl Tool<Actor> for ChooseAppearance {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_appearance_update")
+        lang::get!("mcp.tools.profile_appearance_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -181,7 +178,7 @@ impl Tool<Actor> for ChooseAppearance {
             let chosen: ChosenAppearance = arguments(input).await?;
             let user = profile::change_appearance(user.clone(), chosen.appearance).await?;
 
-            Ok(json!({ "message": trans("app.profile.appearance_saved"), "appearance": user.appearance }))
+            Ok(json!({ "message": lang::get!("app.profile.appearance_saved"), "appearance": user.appearance }))
         })
     }
 }
@@ -202,7 +199,7 @@ impl Tool<Actor> for RemoveAvatar {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_avatar_remove")
+        lang::get!("mcp.tools.profile_avatar_remove")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -213,7 +210,7 @@ impl Tool<Actor> for RemoveAvatar {
         Box::pin(async move {
             avatar::remove(&mut actor.user()?.clone()).await?;
 
-            Ok(json!({ "message": trans("app.profile.avatar_removed") }))
+            Ok(json!({ "message": lang::get!("app.profile.avatar_removed") }))
         })
     }
 }
@@ -234,7 +231,7 @@ impl Tool<Actor> for ResendEmailLink {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_email_resend")
+        lang::get!("mcp.tools.profile_email_resend")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -245,7 +242,7 @@ impl Tool<Actor> for ResendEmailLink {
         Box::pin(async move {
             email_change::resend(actor.user()?).await?;
 
-            Ok(json!({ "message": trans("app.email_change.link_sent") }))
+            Ok(json!({ "message": lang::get!("app.email_change.link_sent") }))
         })
     }
 }
@@ -266,7 +263,7 @@ impl Tool<Actor> for DiscardEmailChange {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.profile_email_discard")
+        lang::get!("mcp.tools.profile_email_discard")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -277,7 +274,7 @@ impl Tool<Actor> for DiscardEmailChange {
         Box::pin(async move {
             email_change::discard(&mut actor.user()?.clone()).await?;
 
-            Ok(json!({ "message": trans("app.email_change.discarded") }))
+            Ok(json!({ "message": lang::get!("app.email_change.discarded") }))
         })
     }
 }
@@ -313,7 +310,7 @@ impl Tool<Actor> for SecurityStatus {
 
     // The text set `passkeys` words it with the passkeys a build with them counts.
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.security_status")
+        lang::get!("mcp.tools.security_status")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -355,7 +352,7 @@ impl Tool<Actor> for DevicesList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.devices_list")
+        lang::get!("mcp.tools.devices_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -384,7 +381,7 @@ impl Tool<Actor> for SecurityLogList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.security_log_list")
+        lang::get!("mcp.tools.security_log_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {

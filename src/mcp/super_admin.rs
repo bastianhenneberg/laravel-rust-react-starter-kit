@@ -1,8 +1,10 @@
 //! What the super admin switches for the whole installation.
 
+use laravel::lang;
 use laravel::validation::invalid;
-use laravel_rust_localization::{trans, trans_with};
-use laravel_rust_mcp_access::{Called, Effect, McpArea, McpRequest, McpSettings, Tool, arguments};
+use laravel_rust_mcp_access::{
+    ARGUMENTS_UNREADABLE, Called, Effect, McpArea, McpRequest, McpSettings, Tool, arguments,
+};
 use serde_json::{Map, Value, json};
 
 use super::{Actor, Area, object};
@@ -33,7 +35,7 @@ macro_rules! super_admin_tool {
             }
 
             fn description(&self, _: &Actor) -> String {
-                trans($description)
+                lang::get!($description)
             }
 
             fn input_schema(&self) -> Map<String, Value> {
@@ -81,7 +83,7 @@ impl ModulesList {
         for module in modules::ALL {
             listed.push(json!({
                 "name": module.name,
-                "title": trans(module.title),
+                "title": lang::get!(module.title),
                 "enabled": module.is_enabled().await?,
             }));
         }
@@ -116,13 +118,13 @@ impl ModulesSwitch {
         let Switch { module, enabled } = arguments(input).await?;
         // The schema names every module, so only a module removed in the meantime gets here.
         let Some(module) = Module::named(&module) else {
-            invalid!(module => trans("validation.mcp_access_arguments_unreadable"));
+            invalid!(module => lang::get!(ARGUMENTS_UNREADABLE));
         };
 
         module.switch(enabled).await?;
 
         Ok(json!({
-            "message": trans(if enabled {
+            "message": lang::get!(if enabled {
                 "app.super_admin.modules.enabled"
             } else {
                 "app.super_admin.modules.disabled"
@@ -168,7 +170,7 @@ impl DevtoolsSwitch {
         Devtools::show(shown).await?;
 
         Ok(json!({
-            "message": trans(if shown {
+            "message": lang::get!(if shown {
                 "app.super_admin.devtools.shown"
             } else {
                 "app.super_admin.devtools.hidden"
@@ -218,7 +220,7 @@ impl MonitoringSwitch {
         monitor::switch_recording(recording).await?;
 
         Ok(json!({
-            "message": trans(if recording {
+            "message": lang::get!(if recording {
                 "app.super_admin.monitoring.on"
             } else {
                 "app.super_admin.monitoring.off"
@@ -260,7 +262,7 @@ impl ThemeSet {
         let chosen: ChosenTheme = arguments(input).await?;
         chosen.theme.choose().await?;
 
-        Ok(json!({ "message": trans("app.super_admin.theme.saved"), "theme": chosen.theme }))
+        Ok(json!({ "message": lang::get!("app.super_admin.theme.saved"), "theme": chosen.theme }))
     }
 }
 
@@ -343,7 +345,7 @@ impl AuthenticationUpdate {
         // Onto the settings as stored once held: another save meanwhile keeps what it changed.
         let settings = Methods::update_without_sudo(|held| changed.applied_to(held)).await?;
 
-        Ok(json!({ "message": trans("auth.settings.saved"), "settings": settings }))
+        Ok(json!({ "message": lang::get!("auth.settings.saved"), "settings": settings }))
     }
 }
 
@@ -396,12 +398,14 @@ impl TestMailSend {
         // It goes within the call, not in `db::after_commit`: whether it arrived is the answer. Should the database
         // end the call for a conflict, the server runs it again and a second test email goes, which harms no one.
         let Actor::User(me) = me else {
-            invalid!(mail => trans("mcp.test_mail.no_inbox"));
+            invalid!(mail => lang::get!("mcp.test_mail.no_inbox"));
         };
         Ok(match test_mail::send(me).await? {
-            Sent::Delivered => json!({ "sent": true, "message": trans("auth.test_mail.sent"), "to": me.email }),
-            Sent::Failed(error) => json!({ "sent": false, "message": trans("auth.test_mail.failed"), "error": error }),
-            Sent::Wait(seconds) => invalid!(mail => trans_with("auth.test_mail.throttled", [("seconds", seconds)])),
+            Sent::Delivered => json!({ "sent": true, "message": lang::get!("auth.test_mail.sent"), "to": me.email }),
+            Sent::Failed(error) => {
+                json!({ "sent": false, "message": lang::get!("auth.test_mail.failed"), "error": error })
+            }
+            Sent::Wait(seconds) => invalid!(mail => lang::get!("auth.test_mail.throttled", seconds = seconds)),
         })
     }
 }

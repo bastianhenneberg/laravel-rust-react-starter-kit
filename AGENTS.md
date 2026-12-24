@@ -64,7 +64,7 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
 
 ## Product rules
 
-- Every visible text exists in German and English: `lang/de` and `lang/en` for the app, the package's `i18n.ts` for packages. This includes validation messages, toasts and aria-labels; tests and E2E checks cover both languages.
+- Every visible text exists in German and English: `lang/de` and `lang/en` for the app, the package's `i18n.ts` and its `lang/de.json` for packages. `lang/de.json` holds what is looked up by its English text: the names of the fields in validation messages, and any package text the app words its own way, which wins over the package's. Every page gets all of the app's texts, a guest's too, so nothing confidential goes into `lang/`. This includes validation messages, toasts and aria-labels; tests and E2E checks cover both languages.
 - Every action that changes something answers with a toast (Sonner via `inertia::flash`, see `src/http/toast.rs`).
 - Pages use the layout's frame and `PageHeader` at full width. Tables and lists span the full width; forms and settings use `FormSection` (title and explanation left, fields right). No page-level `max-w-*`; reuse the shared components instead of rebuilding them per page.
 - Theming goes through shadcn components and tokens only, nothing hand-rolled.

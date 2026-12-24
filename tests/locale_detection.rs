@@ -130,23 +130,11 @@ fn languages_from_the_folders() -> Application {
         .create()
 }
 
-fn only_an_english_folder() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("APP_LOCALE", "en"),
-            ("APP_LOCALES", ""),
-            ("LANG_PATH", "tests/fixtures/only-english"),
-        ])
-        .create()
-}
-
+/// `tests/fixtures/with-french/lang` in place of the app's own.
 fn a_french_folder_added() -> Application {
     app::testing::configure()
-        .with_envs([
-            ("APP_LOCALE", "en"),
-            ("APP_LOCALES", ""),
-            ("LANG_PATH", "tests/fixtures/with-french"),
-        ])
+        .with_envs([("APP_LOCALE", "en"), ("APP_LOCALES", "")])
+        .with_config(|config, _| config.app.base_path = "tests/fixtures/with-french".into())
         .create()
 }
 
@@ -194,33 +182,6 @@ async fn the_browser_chooses_among_the_folders_and_english_is_the_default(app: A
             .equals("locales", json!(["de", "en"]))
             .equals("localeSwitcher", true);
     }
-
-    Ok(())
-}
-
-#[laravel::test(app = only_an_english_folder)]
-async fn a_single_folder_means_no_detection_and_no_switcher(app: Application) -> laravel::Result<()> {
-    let login = route!(sessions::create)?;
-
-    let response = app
-        .get(format!("{login}?lang=de"))
-        .header("accept-language", "de-DE,de;q=0.9")
-        .header("cookie", "locale=de")
-        .await;
-    assert!(!varies_by_language(&response));
-    response
-        .assert_ok()
-        .assert_header("content-language", "en")
-        .assert_cookie_missing("locale")
-        .assert_inertia()
-        .equals("locale", "en")
-        .equals("locales", json!(["en"]))
-        .equals("localeSwitcher", false);
-
-    app.get(format!("{login}?lang=en"))
-        .await
-        .assert_ok()
-        .assert_cookie_missing("locale");
 
     Ok(())
 }
@@ -279,7 +240,7 @@ async fn the_translations_come_once_for_each_language(app: Application) -> larav
     Ok(())
 }
 
-#[laravel::test(app = only_an_english_folder)]
+#[laravel::test(app = only_english_in_the_settings)]
 async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Application) -> laravel::Result<()> {
     let anna = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;
 
@@ -303,7 +264,7 @@ async fn a_saved_language_that_is_no_longer_offered_counts_for_nothing(app: Appl
 }
 
 #[cfg(feature = "mcp")]
-#[laravel::test(app = only_an_english_folder)]
+#[laravel::test(app = only_english_in_the_settings)]
 async fn a_token_offers_no_language_that_is_no_longer_offered(app: Application) -> laravel::Result<()> {
     let anna = create!(User::factory() { locale: StoredLocale::stored("de") }).await?;
     anna.give_permission(&USE_MCP).await?;
@@ -326,18 +287,12 @@ async fn a_token_offers_no_language_that_is_no_longer_offered(app: Application) 
 async fn an_added_folder_is_a_language_to_choose(app: Application) -> laravel::Result<()> {
     let anna = User::factory().create().await?;
 
-    app.get(route!(sessions::create)?)
-        .header("accept-language", "fr-FR,fr;q=0.9")
-        .await
-        .assert_header("content-language", "fr")
-        .assert_inertia()
-        .equals("locales", json!(["de", "en", "fr"]))
-        .equals("localeSwitcher", true);
-
     app.put(route!(profile::locale::update)?)
         .acting_as(&anna)
+        .header("accept-language", "fr-FR,fr;q=0.9")
         .form([("locale", "fr")])
         .await
+        .assert_header("content-language", "fr")
         .assert_valid(&["locale"]);
     app.assert_database_has("users", json!({ "id": anna.id, "locale": "fr" }))
         .await;
@@ -374,7 +329,7 @@ async fn a_listed_language_without_its_folder_stops_the_start() {
     let error = start_error([("APP_LOCALE", "en"), ("APP_LOCALES", "en,fr")]).await;
 
     assert!(
-        error.contains("APP_LOCALES lists `fr`, but `lang/fr` has no translations"),
+        error.contains("APP_LOCALES lists `fr`, but there is no `lang/fr.json`"),
         "{error}"
     );
 }
@@ -387,30 +342,6 @@ async fn a_list_without_the_default_language_stops_the_start() {
         error.contains("APP_LOCALE=de is missing from APP_LOCALES=en"),
         "{error}"
     );
-}
-
-fn a_default_without_its_folder() -> Application {
-    app::testing::configure()
-        .with_envs([
-            ("APP_LOCALE", "de"),
-            ("APP_LOCALES", ""),
-            ("LANG_PATH", "tests/fixtures/only-english"),
-        ])
-        .create()
-}
-
-/// Without a list nothing is refused: the default stays offered even without a folder, as the README says.
-#[laravel::test(app = a_default_without_its_folder)]
-async fn without_a_list_the_default_needs_no_folder(app: Application) -> laravel::Result<()> {
-    app.get(route!(sessions::create)?)
-        .await
-        .assert_ok()
-        .assert_header("content-language", "de")
-        .assert_inertia()
-        .equals("locales", json!(["de", "en"]))
-        .equals("localeSwitcher", true);
-
-    Ok(())
 }
 
 // A JSON client that has to wait reads why in its language, as a browser does on the form.

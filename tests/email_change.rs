@@ -539,7 +539,8 @@ async fn asking_and_confirming_stay_within_their_query_budget(app: Application) 
     app.put(&url).acting_as(&anna).await.assert_redirect();
     let confirmed = queries.load(Ordering::SeqCst);
 
-    assert!(asked <= 8, "ask took {asked} queries");
+    // Two of them begin and end the transaction that keeps the change and its entry in the audit log together.
+    assert!(asked <= 7 + SESSION_READ + SESSION_WRITE, "ask took {asked} queries");
     // One each asks whether everyone has to use a second factor, as on every page of an account without one.
     assert!(shown <= 6, "show took {shown} queries");
     // The eighth writes the move into the security log.

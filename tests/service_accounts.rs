@@ -185,6 +185,36 @@ async fn the_list_is_filtered_and_asks_the_same_however_many(app: Application) -
     Ok(())
 }
 
+// The notice sends its maker on to a token only where the account's page offers one.
+#[laravel::test]
+async fn the_notice_names_a_token_only_when_the_account_can_get_one(app: Application) -> laravel::Result<()> {
+    let olga = administrator().await?;
+    olga.give_permission(&USE_MCP).await?;
+    let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
+
+    for (name, permission, notice) in [
+        ("Ohne Bereich", None, "app.service_accounts.created_without_token"),
+        ("Agent", Some("administration.users"), "app.service_accounts.created"),
+    ] {
+        let mut form = vec![("name", name), ("is_active", "1")];
+        form.extend(permission.map(|permission| ("permissions[]", permission)));
+        let created = app
+            .post(route!(service_accounts::store)?)
+            .with_cookies_from(&sudo)
+            .acting_as(&olga)
+            .form(form)
+            .await;
+
+        assert_eq!(
+            flashed(&created, "toast"),
+            Some(json!({ "type": "success", "message": notice })),
+            "{name}"
+        );
+    }
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn an_account_is_set_up_with_what_its_maker_holds_and_logged(app: Application) -> laravel::Result<()> {
     let olga = administrator().await?;
@@ -210,7 +240,8 @@ async fn an_account_is_set_up_with_what_its_maker_holds_and_logged(app: Applicat
     created.assert_redirect_to(route!(service_accounts::edit, &import)?);
     assert_eq!(
         flashed(&created, "toast"),
-        Some(json!({ "type": "success", "message": "app.service_accounts.created" }))
+        Some(json!({ "type": "success", "message": "app.service_accounts.created_without_token" })),
+        "who may not use MCP makes no token"
     );
     assert!(import.is_active);
     assert_eq!(import.created_by, Some(olga.id));

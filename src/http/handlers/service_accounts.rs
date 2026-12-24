@@ -6,11 +6,11 @@ pub mod oauth_clients;
 
 use laravel::db;
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
 use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::security::Confirmation;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{ListedAction, ListedToken, McpHolder, McpSettings, OfferedArea, offered_to};
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
@@ -213,7 +213,7 @@ pub async fn store(session: Browser, Valid(input): Valid<NewServiceAccount>) -> 
     }))
     .await?;
 
-    Toast::success("app.service_accounts.created").flash()?;
+    Toast::success(service_accounts::created_notice(me, &account).await?).flash()?;
 
     Ok(redirect!(edit, &account))
 }
@@ -234,7 +234,7 @@ pub async fn edit(
         lacking: held_beyond(&me, &account)
             .await?
             .into_iter()
-            .map(|permission| trans(permission.label()))
+            .map(|permission| lang::get!(permission.label()))
             .collect(),
         mcp: token_section(&account, locked, may_make).await?,
         mcp_log: users::mcp_log(&me, &account).await?,

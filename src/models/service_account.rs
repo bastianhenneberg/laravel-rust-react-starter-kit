@@ -1,7 +1,7 @@
 use laravel::auth::{Access, policy};
+use laravel::lang;
 use laravel::model::{Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use laravel_rust_localization::trans;
 use laravel_rust_permissions::{HasPermissions, HolderTables, may_change};
 
 use crate::models::User;
@@ -104,7 +104,7 @@ impl ServiceAccountPolicy {
         Ok(if may_change(me, account).await? {
             Access::allow()
         } else {
-            Access::deny(trans("validation.account_holds_beyond_yours"))
+            Access::deny(lang::get!("validation.account_holds_beyond_yours"))
         })
     }
 }

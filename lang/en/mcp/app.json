@@ -62,6 +62,7 @@
         "save": "Save",
         "cancel": "Cancel",
         "created": "Service account created. Now create a token.",
+        "created_without_token": "Service account created.",
         "saved": "Service account saved.",
         "deleted": "Service account deleted.",
         "delete": "Delete service account",

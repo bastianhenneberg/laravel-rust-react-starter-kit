@@ -1,7 +1,7 @@
 //! The agents a person connected in the browser, as the page of connected agents shows them, and ending one.
 
+use laravel::lang;
 use laravel::validation::Validate;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -24,7 +24,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.agents_list")
+        lang::get!("mcp.tools.agents_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -45,7 +45,7 @@ impl Tool<Actor> for List {
                         "allowed": connection
                             .scopes
                             .iter()
-                            .map(|scope| scope.label.map_or_else(|| scope.name.clone(), trans))
+                            .map(|scope| scope.label.map_or_else(|| scope.name.clone(), |label| lang::get!(label)))
                             .collect::<Vec<_>>(),
                         "connected_at": connection.created_at,
                         "used_at": connection.used_at,
@@ -80,7 +80,7 @@ impl Tool<Actor> for Disconnect {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.agents_disconnect")
+        lang::get!("mcp.tools.agents_disconnect")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -99,7 +99,7 @@ impl Tool<Actor> for Disconnect {
                 return Err(laravel::abort(404));
             }
 
-            Ok(json!({ "message": trans("app.profile.agent_disconnected") }))
+            Ok(json!({ "message": lang::get!("app.profile.agent_disconnected") }))
         })
     }
 }

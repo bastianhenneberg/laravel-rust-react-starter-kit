@@ -1,11 +1,11 @@
 use laravel::db;
 use laravel::hash::Password;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
 use laravel_rust_api_tokens::{ApiToken, NewAccessToken};
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{
-    Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
+    AREA_CLOSED, Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
 };
 use laravel_rust_permissions::HasPermissions;
 use serde::{Deserialize, Serialize};
@@ -45,7 +45,7 @@ impl NewMcpToken {
             .map(|name| Area::named(name))
             .collect()
         else {
-            invalid!(areas => trans("validation.mcp_access_area_closed"));
+            invalid!(areas => lang::get!(AREA_CLOSED));
         };
 
         Ok(NewToken {

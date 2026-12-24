@@ -5,9 +5,9 @@
 mod clients;
 
 use laravel::db;
+use laravel::lang;
 use laravel::validation::{Validate, invalid};
 use laravel_rust_api_tokens::HasApiTokens;
-use laravel_rust_localization::trans;
 use laravel_rust_mcp_access::{Called, Effect, McpRequest, Tool, arguments};
 use laravel_rust_permissions::{HasPermissions, Role};
 use serde::Deserialize;
@@ -139,7 +139,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_accounts_list")
+        lang::get!("mcp.tools.service_accounts_list")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -193,7 +193,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_accounts_get")
+        lang::get!("mcp.tools.service_accounts_get")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -221,7 +221,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_accounts_create")
+        lang::get!("mcp.tools.service_accounts_create")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -244,7 +244,7 @@ impl Tool<Actor> for Create {
             .await?;
 
             Ok(
-                json!({ "message": trans("app.service_accounts.created"), "service_account": described(&account).await? }),
+                json!({ "message": lang::get!(service_accounts::created_notice(me.holder(), &account).await?), "service_account": described(&account).await? }),
             )
         })
     }
@@ -266,7 +266,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_accounts_update")
+        lang::get!("mcp.tools.service_accounts_update")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -286,7 +286,9 @@ impl Tool<Actor> for Update {
             }))
             .await?;
 
-            Ok(json!({ "message": trans("app.service_accounts.saved"), "service_account": described(&account).await? }))
+            Ok(
+                json!({ "message": lang::get!("app.service_accounts.saved"), "service_account": described(&account).await? }),
+            )
         })
     }
 }
@@ -307,7 +309,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        trans("mcp.tools.service_accounts_delete")
+        lang::get!("mcp.tools.service_accounts_delete")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -320,14 +322,14 @@ impl Tool<Actor> for Delete {
             let account = found(me, &input).await?;
             // A token can't end the account it acts as: that would leave nobody to see why it stopped.
             if matches!(me.holder(), Actor::Service(acting) if acting.id == account.id) {
-                invalid!(service_account => trans("validation.service_account_delete_self"));
+                invalid!(service_account => lang::get!("validation.service_account_delete_self"));
             }
             Box::pin(db::transaction(async |_| {
                 service_accounts::delete(service_accounts::hold(me, &account).await?).await
             }))
             .await?;
 
-            Ok(json!({ "message": trans("app.service_accounts.deleted") }))
+            Ok(json!({ "message": lang::get!("app.service_accounts.deleted") }))
         })
     }
 }

@@ -1,3 +1,6 @@
+use std::future::ready;
+
+use laravel::db;
 use laravel::model::update;
 use laravel::validation::{Field, RuleError, ValidationRule};
 
@@ -32,11 +35,15 @@ pub struct Offered;
 
 impl ValidationRule for Offered {
     fn validate(&self, field: &Field<'_>) -> impl Future<Output = Result<(), RuleError>> {
-        std::future::ready(match field.value.and_then(|value| value.as_str()) {
-            Some(tag) if !tag.is_empty() && StoredLocale::offered(tag).is_none() => {
-                Err(field.reject("The selected :attribute is invalid."))
-            }
-            _ => Ok(()),
+        let offered = match field.value.and_then(|value| value.as_str()) {
+            Some(tag) if !tag.is_empty() => StoredLocale::offered(tag).map(|locale| locale.is_some()),
+            _ => Ok(true),
+        };
+
+        ready(match offered {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(field.reject("The selected :attribute is invalid.")),
+            Err(error) => Err(error.into()),
         })
     }
 }
@@ -50,31 +57,21 @@ pub struct ChosenAppearance {
 
 /// Changes only the name: the address has its own way, through [`email_change::request`](super::email_change::request).
 pub async fn rename(mut user: User, name: &str) -> laravel::Result<User> {
-    update!(user { name: name }).await?;
+    db::transaction(async |_| update!(user { name: name }).await).await?;
 
     Ok(user)
 }
 
 /// The language `user` reads the app in, as `ChosenLocale` checked it; left empty, their browser decides.
 pub async fn change_locale(mut user: User, chosen: Option<&str>) -> laravel::Result<User> {
-    let locale = chosen.and_then(StoredLocale::offered);
-    update!(user { locale }).await?;
+    let locale = chosen.map(StoredLocale::offered).transpose()?.flatten();
+    db::transaction(async |_| update!(user { locale }).await).await?;
 
     Ok(user)
 }
 
 pub async fn change_appearance(mut user: User, appearance: Appearance) -> laravel::Result<User> {
-    update!(user { appearance }).await?;
+    db::transaction(async |_| update!(user { appearance }).await).await?;
 
     Ok(user)
-}
-
-/// Remembers the language `user`'s browser asks for, for mail while they chose none; `None` when the app doesn't
-/// offer it, so their mail speaks the default.
-pub async fn remember_mail_locale(user: &User, mail_locale: Option<StoredLocale>) -> laravel::Result<()> {
-    if user.mail_locale != mail_locale {
-        update!(User::query().filter(User::id.eq(user.id)) { mail_locale }).await?;
-    }
-
-    Ok(())
 }

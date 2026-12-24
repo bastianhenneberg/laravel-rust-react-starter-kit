@@ -1,6 +1,6 @@
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
-use laravel_rust_localization::trans;
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -65,7 +65,7 @@ pub async fn index() -> laravel::Result<inertia::Page> {
     for module in modules::ALL {
         listed.push(ListedModule {
             name: module.name,
-            title: trans(module.title),
+            title: lang::get!(module.title),
             icon: module.icon,
             enabled: module.is_enabled().await?,
             href: route!(update, module)?,

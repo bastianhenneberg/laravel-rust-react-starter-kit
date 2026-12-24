@@ -9,12 +9,12 @@ use app::mcp::Area;
 use app::models::User;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
+use app::testing::{PageTexts, text};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_token, mcp_tools};
 use laravel::db;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::http;
-use laravel_rust_localization::{Locale, Translator};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::McpArea;
 use serde_json::Value;
@@ -94,8 +94,8 @@ async fn no_page_route_or_menu_names_the_monitor(app: Application) -> laravel::R
         .satisfies("super_admin_menu", |menu: Vec<Value>| {
             menu.iter().all(|entry| entry["href"] != "/super-admin/monitor")
         })
-        .missing("translations.app.nav.monitor")
-        .missing("translations.app.super_admin.monitoring");
+        .lacks_text("app.nav.monitor")
+        .lacks_text("app.super_admin.monitoring");
 
     Ok(())
 }
@@ -115,7 +115,6 @@ async fn no_mcp_tool_names_the_monitor(app: Application) -> laravel::Result<()> 
 
 #[laravel::test]
 async fn the_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::Result<()> {
-    let translator = app.scope(laravel::resolve::<Translator>).await?;
     for language in ["de", "en"] {
         for key in [
             "monitor.mail.new_issue",
@@ -123,11 +122,7 @@ async fn the_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::R
             "app.super_admin.monitoring.section",
             "mcp.tools.monitoring_get",
         ] {
-            assert_eq!(
-                translator.translate(&Locale::parse(language)?, key, ()),
-                key,
-                "{language}"
-            );
+            assert_eq!(text(&app, language, key).await, key, "{language}");
         }
     }
 

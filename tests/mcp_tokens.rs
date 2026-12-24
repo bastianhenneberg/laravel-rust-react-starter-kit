@@ -341,7 +341,7 @@ async fn a_token_needs_the_password_a_name_and_areas_its_owner_may_use(app: Appl
             ],
         )
         .await?
-        .assert_invalid_messages(&[("areas", "Auf diesen Bereich hast du keinen Zugriff.")]);
+        .assert_invalid_messages(&[("areas", "Du hast keinen Zugang zu diesem Bereich.")]);
     }
 
     assert!(tokens_of(&user).await?.is_empty());

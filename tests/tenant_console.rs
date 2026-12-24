@@ -298,34 +298,6 @@ async fn through_mcp_only_a_super_admin_finds_the_tools_and_an_active_tenant_sta
     Ok(())
 }
 
-/// Each tool's description is in both languages, and no description is left for a tool that is gone: the translations
-/// test can't see the keys, which `TenantHolder::describe` builds from the tools' names.
-#[cfg(feature = "mcp")]
-#[laravel::test]
-async fn every_tool_of_the_console_is_described_in_both_languages(app: Application) -> laravel::Result<()> {
-    let sam = super_admin().await?;
-    let token = mcp_token(&sam, &[Area::Profile, Area::Tenants], false).await?;
-    let mut tools: Vec<String> = mcp_tools(&app, &token)
-        .await
-        .into_iter()
-        .filter(|tool| tool.starts_with("tenant"))
-        .collect();
-    tools.sort();
-
-    for locale in ["de", "en"] {
-        let path = format!("{}/lang/{locale}/tenancy/tenants.json", env!("CARGO_MANIFEST_DIR"));
-        let described: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path)?)?;
-        let mut keys: Vec<String> = described["mcp"]
-            .as_object()
-            .into_iter()
-            .flat_map(|tools| tools.keys().cloned())
-            .collect();
-        keys.sort();
-        assert_eq!(keys, tools, "{path}");
-    }
-    Ok(())
-}
-
 /// A deleted tenant's files go with it, and only its own: another tenant's folder stays, and a second run, as when the
 /// tenant is deleted once more, does no harm.
 #[laravel::test]

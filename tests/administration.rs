@@ -109,7 +109,7 @@ async fn the_last_administrator_cannot_lock_themselves_out_through_a_role(app: A
     let admin = User::factory().create().await?;
     admin.assign_role(&leads).await?;
     app::testing::with_second_factor(&admin).await?;
-    let message = "Dieses Recht kannst du dir nicht selbst nehmen.";
+    let message = "Dieses Recht kannst du dir nicht selbst entziehen.";
 
     app.put(route!(roles::update, &leads)?)
         .acting_as(&admin)
