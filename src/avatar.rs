@@ -174,11 +174,11 @@ pub fn serialize_url<S: Serializer>(name: &Option<String>, serializer: S) -> Res
 #[cfg(test)]
 mod tests {
     use std::io::Cursor;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
 
     use image::{ImageBuffer, ImageFormat, Rgba};
 
-    use super::{DRAWING, render};
+    use super::{DRAWING, SIZE, draw, render};
 
     /// The largest and deepest kind of picture a browser could send, which takes a while to draw.
     fn deep_picture() -> Vec<u8> {
@@ -188,6 +188,37 @@ mod tests {
             .unwrap();
 
         deep
+    }
+
+    /// The shortest of three runs: the machine's other work only ever adds to one.
+    fn time_to_draw(width: u32, height: u32) -> Duration {
+        let mut png = Vec::new();
+        ImageBuffer::from_pixel(width, height, Rgba([10_u8, 20, 30, 255]))
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .unwrap();
+
+        (0..3)
+            .map(|_| {
+                let started = Instant::now();
+                assert!(draw(&png).is_some(), "{width}x{height}");
+                started.elapsed()
+            })
+            .min()
+            .unwrap()
+    }
+
+    // Scaled to fill the square before it is cut, a strip of a few hundred bytes would grow to 500 times the pixels.
+    #[test]
+    fn a_long_thin_picture_takes_about_as_long_as_a_square_one() {
+        let square = time_to_draw(SIZE, SIZE);
+
+        for (width, height) in [(500, 1), (1, 500)] {
+            let strip = time_to_draw(width, height);
+            assert!(
+                strip < square * 5,
+                "{width}x{height} took {strip:?}, a square {square:?}"
+            );
+        }
     }
 
     // One test, as every upload of the process shares the turns.
