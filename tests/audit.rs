@@ -1097,6 +1097,34 @@ async fn a_change_of_ones_own_profile_never_stays_without_its_entry(app: Applica
     Ok(())
 }
 
+// With email verification in effect the new address waits for its link, a write of its own.
+#[laravel::test(app = app::testing::working)]
+async fn an_address_never_waits_without_its_entry(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    MailStatus::passed_test().await?;
+    Methods::current()
+        .await?
+        .with_password_reset(true)
+        .with_email_verification(true)
+        .save_without_sudo()
+        .await?;
+    let anna = create!(User::factory() { name: "Anna", email: "anna@example.com" }).await?;
+    let sudo = common::with_sudo(&app, &anna, "password").await;
+    let before = as_stored(&anna).await?;
+    refuse_audit_entries().await?;
+
+    app.put(route!(profile::update)?)
+        .with_cookies_from(&sudo)
+        .acting_as(&anna)
+        .form([("name", "Berta"), ("email", "berta@example.com")])
+        .await
+        .assert_status(500);
+
+    assert_eq!(as_stored(&anna).await?, before);
+
+    Ok(())
+}
+
 async fn as_stored(user: &User) -> laravel::Result<String> {
     let user = app::testing::fresh(user).await?;
 
