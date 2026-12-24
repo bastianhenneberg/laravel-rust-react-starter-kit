@@ -123,22 +123,22 @@ async fn caches_are_told_what_the_language_depends_on(app: Application) -> larav
     Ok(())
 }
 
-/// The languages are the folders under `lang/`, here `de` and `en`, with English as the default.
-fn languages_from_the_folders() -> Application {
+/// The languages are the files in `lang/`, here `de` and `en`, with English as the default.
+fn languages_from_the_files() -> Application {
     app::testing::configure()
         .with_envs([("APP_LOCALE", "en"), ("APP_LOCALES", "")])
         .create()
 }
 
 /// `tests/fixtures/with-french/lang` in place of the app's own.
-fn a_french_folder_added() -> Application {
+fn a_french_file_added() -> Application {
     app::testing::configure()
         .with_envs([("APP_LOCALE", "en"), ("APP_LOCALES", "")])
         .with_config(|config, _| config.app.base_path = "tests/fixtures/with-french".into())
         .create()
 }
 
-/// Both folders exist, but the settings offer only English.
+/// Both files exist, but the settings offer only English.
 fn only_english_in_the_settings() -> Application {
     app::testing::configure()
         .with_envs([("APP_LOCALE", "en"), ("APP_LOCALES", "en")])
@@ -158,8 +158,8 @@ fn varies_by_language(response: &TestResponse) -> bool {
         })
 }
 
-#[laravel::test(app = languages_from_the_folders)]
-async fn the_browser_chooses_among_the_folders_and_english_is_the_default(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = languages_from_the_files)]
+async fn the_browser_chooses_among_the_files_and_english_is_the_default(app: Application) -> laravel::Result<()> {
     let login = route!(sessions::create)?;
 
     for (accept_language, expected) in [
@@ -187,7 +187,7 @@ async fn the_browser_chooses_among_the_folders_and_english_is_the_default(app: A
 }
 
 #[laravel::test(app = only_english_in_the_settings)]
-async fn the_settings_can_narrow_the_folders_down(app: Application) -> laravel::Result<()> {
+async fn the_settings_can_narrow_the_files_down(app: Application) -> laravel::Result<()> {
     let response = app
         .get(route!(sessions::create)?)
         .header("accept-language", "de-DE,de;q=0.9")
@@ -283,8 +283,8 @@ async fn a_token_offers_no_language_that_is_no_longer_offered(app: Application) 
     Ok(())
 }
 
-#[laravel::test(app = a_french_folder_added)]
-async fn an_added_folder_is_a_language_to_choose(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = a_french_file_added)]
+async fn an_added_file_is_a_language_to_choose(app: Application) -> laravel::Result<()> {
     let anna = User::factory().create().await?;
 
     app.put(route!(profile::locale::update)?)
@@ -301,8 +301,8 @@ async fn an_added_folder_is_a_language_to_choose(app: Application) -> laravel::R
 }
 
 #[cfg(feature = "mcp")]
-#[laravel::test(app = a_french_folder_added)]
-async fn a_token_offers_an_added_folder(app: Application) -> laravel::Result<()> {
+#[laravel::test(app = a_french_file_added)]
+async fn a_token_offers_an_added_file(app: Application) -> laravel::Result<()> {
     let anna = User::factory().create().await?;
     anna.give_permission(&USE_MCP).await?;
 
@@ -325,7 +325,7 @@ async fn start_error<const N: usize>(envs: [(&str, &str); N]) -> String {
 }
 
 #[laravel::test]
-async fn a_listed_language_without_its_folder_stops_the_start() {
+async fn a_listed_language_without_its_file_stops_the_start() {
     let error = start_error([("APP_LOCALE", "en"), ("APP_LOCALES", "en,fr")]).await;
 
     assert!(

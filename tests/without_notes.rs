@@ -16,7 +16,7 @@ use app::models::User;
 use app::modules::fixture;
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_USERS, USE_MCP};
-use app::testing::{PageTexts, text};
+use app::testing::text;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token, mcp_tools};
 use laravel::db;
@@ -93,8 +93,7 @@ async fn no_page_or_menu_names_the_notes(app: Application) -> laravel::Result<()
         })
         .satisfies("module_links", |links: Vec<Value>| {
             links.iter().all(|link| link["href"] != "/notes")
-        })
-        .lacks_text("app.notes");
+        });
 
     Ok(())
 }
@@ -114,11 +113,10 @@ async fn no_mcp_tool_or_area_names_the_notes(app: Application) -> laravel::Resul
 }
 
 #[laravel::test]
-async fn the_texts_of_the_notes_are_not_loaded(app: Application) -> laravel::Result<()> {
+async fn the_server_texts_of_the_notes_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in ["app.notes.title", "mcp.tools.notes_list", "permissions.groups.notes"] {
-            assert_eq!(text(&app, language, key).await, key, "{language}");
-        }
+        let key = "mcp.tools.notes_list";
+        assert_eq!(text(&app, language, key).await, key, "{language}");
     }
 
     Ok(())

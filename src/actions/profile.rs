@@ -29,7 +29,7 @@ pub struct ChosenLocale {
     pub locale: Option<String>,
 }
 
-/// A locale the application offers: one of the folders under `lang/`, or what the settings narrow them to.
+/// A locale the application offers: one with a file in `lang/`, or what the settings narrow them to.
 #[derive(Debug)]
 pub struct Offered;
 

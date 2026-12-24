@@ -9,61 +9,21 @@ import { usePage } from '@inertiajs/react';
 
 import { choose, type Message, written } from './choose';
 
-import type app from '../../../lang/en/app.json';
-import type auth from '../../../lang/en/auth.json';
-import type mcpApp from '../../../lang/en/mcp/app.json';
-import type mcpPermissionLabels from '../../../lang/en/mcp/permissions.json';
-import type monitorApp from '../../../lang/en/monitor/app.json';
-import type notesApp from '../../../lang/en/notes/app.json';
-import type notesPermissionLabels from '../../../lang/en/notes/permissions.json';
-import type oauthApp from '../../../lang/en/oauth/app.json';
-import type permissionLabels from '../../../lang/en/permissions.json';
-import type tenancyApp from '../../../lang/en/tenancy/app.json';
+import type texts from '../../../lang/en.json';
 
 /** The texts of the app by their whole key, `app.users.title`; a plural message is one key with its forms. */
 export type Translations = Record<string, Message>;
 
-// The names a plural message gives its texts: the CLDR forms, exact numbers, and the language a message from a
-// fallback came from.
-type PluralForm = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other' | `=${number}` | '@locale';
+// What `lang/en.json` holds under whole keys, not the names of fields in validation messages, which go by their English
+// text. A misspelled key fails the type check.
+type Key = Extract<keyof typeof texts, `${'app' | 'auth' | 'permissions'}.${string}`>;
 
-type IsPlural<Value> =
-    Value extends Readonly<Record<string, string>>
-        ? [Exclude<keyof Value, PluralForm>] extends [never]
-            ? true
-            : false
-        : false;
-
-// A text's key when `Leaf` is 'text', a plural message's when it is 'plural': a plural message is one key, read
-// with `choice`, not a group of `one` and `other`.
-type Keys<Group, Prefix extends string, Leaf extends 'text' | 'plural'> = {
-    [Key in keyof Group & string]: Group[Key] extends string
-        ? Leaf extends 'text'
-            ? `${Prefix}.${Key}`
-            : never
-        : IsPlural<Group[Key]> extends true
-          ? Leaf extends 'plural'
-              ? `${Prefix}.${Key}`
-              : never
-          : Keys<Group[Key], `${Prefix}.${Key}`, Leaf>;
-}[keyof Group & string];
-
-// The groups under lang/ whose texts the pages show, with what the text sets of the features lay over them, and the
-// packages' own wording; a misspelled key fails the type check.
 /** A plural message's key, read with `choice`. */
-export type PluralKey = Keys<typeof app, 'app', 'plural'>;
+export type PluralKey = { [K in Key]: (typeof texts)[K] extends string ? never : K }[Key];
 
+/** The key of a text the pages show: the app's, or a package's own wording. */
 export type TranslationKey =
-    | Keys<typeof app, 'app', 'text'>
-    | Keys<typeof mcpApp, 'app', 'text'>
-    | Keys<typeof monitorApp, 'app', 'text'>
-    | Keys<typeof notesApp, 'app', 'text'>
-    | Keys<typeof oauthApp, 'app', 'text'>
-    | Keys<typeof tenancyApp, 'app', 'text'>
-    | Keys<typeof auth, 'auth', 'text'>
-    | Keys<typeof permissionLabels, 'permissions', 'text'>
-    | Keys<typeof notesPermissionLabels, 'permissions', 'text'>
-    | Keys<typeof mcpPermissionLabels, 'permissions', 'text'>
+    | Exclude<Key, PluralKey>
     | PermissionsToast
     | McpToast
     | MonitorToast

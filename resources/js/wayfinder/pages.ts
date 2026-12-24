@@ -445,7 +445,11 @@ lacking: Array<string>,
  * Where to delete it, for whoever may change it and isn't looking at their own: theirs they delete in their
  * profile.
  */
-destroy: string | null, };
+destroy: string | null, 
+/**
+ * What goes with the account when it is deleted, which depends on the features of the build.
+ */
+delete_hint: string, };
 
 export type FrameLinks = { home: string, profile: string, logout: string, };
 
@@ -1438,6 +1442,8 @@ export type ProfileEdit = {
     security: string;
     /** What changing the address asks for first. */
     confirmation: AuthenticationConfirmation;
+    /** What goes with the account when it is deleted, which depends on the features of the build. */
+    delete_hint: string;
     /** Only for those who may use MCP. */
     mcp?: OwnTokens;
     /** The page of the agents connected in the browser, for those who may use MCP while the OAuth server is on. */

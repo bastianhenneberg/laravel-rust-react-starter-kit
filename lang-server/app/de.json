@@ -237,5 +237,7 @@
     "app.console.tenant_admin_mailed": ":email ist Super-Admin des Mandanten. Der Link zum ersten Passwort ist per Mail unterwegs und gilt einmal, :minutes Minuten lang.",
     "app.console.confirm_delete": "Das Konto :email mit seinen Anmeldungen löschen?",
     "app.console.nothing_deleted": "Nichts gelöscht; :email bleibt.",
-    "app.console.user_deleted": ":email ist gelöscht."
+    "app.console.user_deleted": ":email ist gelöscht.",
+    "app.users.delete_hint": "Das Konto und seine Anmeldungen sind sofort weg. Die Protokolle behalten den Namen.",
+    "app.profile.delete_hint": "Dein Konto und deine Anmeldungen sind endgültig weg. Die Protokolle behalten deinen Namen."
 }

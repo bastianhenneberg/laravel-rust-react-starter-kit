@@ -60,5 +60,7 @@
     "mcp-access.needs_write": "Dieses Werkzeug ändert Daten, und das Token darf nur lesen: melde dich neu an und erlaube mcp:write.",
     "validation.service_account_name_taken": "Ein Dienstkonto mit diesem Namen gibt es schon.",
     "validation.service_account_delete_self": "Ein Dienstkonto kann sich nicht selbst löschen.",
-    "app.console.confirm_delete": "Das Konto :email mit seinen Tokens und Anmeldungen löschen?"
+    "app.console.confirm_delete": "Das Konto :email mit seinen Tokens und Anmeldungen löschen?",
+    "app.users.delete_hint": "Das Konto, seine Tokens und Anmeldungen sind sofort weg. Die Protokolle behalten den Namen.",
+    "app.profile.delete_hint": "Dein Konto, deine Tokens und Anmeldungen sind endgültig weg. Die Protokolle behalten deinen Namen."
 }

@@ -18,6 +18,7 @@ const user: EditedUser = {
     locked: false,
     lacking: [],
     destroy: null,
+    delete_hint: 'The account and its tokens are gone at once.',
 };
 const access = { roles: [], assigned: [], direct: [], groups: [], switched_off: [] };
 const confirmation = { action: '/profile/confirm-password', confirmed: true, needs_code: false, passkey: null };
@@ -352,7 +353,8 @@ describe.each(locales)('users/Form deleting (%s)', (locale) => {
         const events = renderForm(destroy);
 
         await events.click(screen.getByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
+        const dialog = screen.getByRole('alertdialog', { name: t('delete_title') });
+        expect(within(dialog).getByText(user.delete_hint)).toBeTruthy();
         expect(remove).not.toHaveBeenCalledWith(destroy, expect.anything());
         await events.click(screen.getByRole('button', { name: t('delete_confirm') }));
 

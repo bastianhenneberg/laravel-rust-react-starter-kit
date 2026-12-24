@@ -1,7 +1,7 @@
 import { type TranslationKey, type Translations } from '@/lib/i18n';
 import { type SharedData as Shared } from '@/wayfinder/pages';
 
-// A locale is any folder under `lang/`.
+// A locale is any `lang/<locale>.json`.
 export type Locale = string;
 
 // What every change answers with, see `src/http/toast.rs`.

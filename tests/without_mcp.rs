@@ -12,7 +12,7 @@ mod create_service_accounts_tables;
 use app::http::handlers::{profile, users};
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
-use app::testing::{PageTexts, text};
+use app::testing::text;
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
@@ -142,10 +142,7 @@ async fn no_menu_names_mcp_or_the_service_accounts(app: Application) -> laravel:
         .satisfies("super_admin_menu", |menu: Vec<Value>| {
             menu.iter()
                 .all(|entry| !entry["href"].as_str().unwrap_or_default().contains("/mcp"))
-        })
-        .lacks_text("app.nav.mcp")
-        .lacks_text("app.nav.service_accounts")
-        .lacks_text("mcp-access");
+        });
 
     Ok(())
 }
@@ -182,18 +179,11 @@ async fn the_profile_and_an_accounts_page_list_no_tokens(app: Application) -> la
 }
 
 #[laravel::test]
-async fn the_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()> {
+async fn the_server_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
         for key in [
-            "app.nav.mcp",
-            "app.service_accounts.title",
-            "app.users.mcp_tokens",
-            "app.profile.agents",
-            "app.users.created_link_by_a_person",
             "mcp.tools.profile_get",
-            "mcp-access.not_found",
-            "permissions.mcp.use",
-            "permissions.administration.service_accounts",
+            "mcp-access.needs_write",
             "validation.api_tokens_unauthenticated",
             "validation.service_account_name_taken",
         ] {

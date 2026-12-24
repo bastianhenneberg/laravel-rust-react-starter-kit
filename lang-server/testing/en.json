@@ -1,0 +1,5 @@
+{
+    "app.modules.fixture": "Test module",
+    "permissions.groups.fixture": "Test module",
+    "permissions.fixture.use": "Use the test module"
+}

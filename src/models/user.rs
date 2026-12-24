@@ -71,7 +71,7 @@ pub struct User {
 pub struct StoredLocale(String);
 
 impl StoredLocale {
-    /// `tag`, when the app offers that language: one with texts under `lang/`, or what the settings narrow them to.
+    /// `tag`, when the app offers that language: one with a file in `lang/`, or what the settings narrow them to.
     pub fn offered(tag: &str) -> laravel::Result<Option<Self>> {
         let Ok(locale) = Locale::parse(tag) else {
             return Ok(None);

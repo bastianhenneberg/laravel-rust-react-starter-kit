@@ -1,7 +1,7 @@
 use laravel::config::app::Environment;
-use laravel::container::Registrar;
 use laravel::cookie::EncryptCookies;
 use laravel::crypt::Encrypter;
+use laravel::embed::Embedded;
 use laravel::errors::Errors;
 use laravel::foundation::ApplicationBuilder;
 use laravel::http::middleware::TokenMismatch;
@@ -48,41 +48,25 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 /// Changing it ends no token: each keeps the prefix it was issued with.
 pub const TOKEN_PREFIX: &str = "app";
 
-/// The text sets under `lang/<locale>/` this build loads, for its pages: each the texts of a part a build may leave
-/// out, which a build without it doesn't have.
-pub const TEXT_SETS: &[&str] = &[
+/// The texts only the server says, in mails, logs, MCP answers, refusals and on the console, by the name of their set.
+///
+/// Every page gets all of `lang/`, a guest's too, and these tell of what a visitor must not learn, such as that there
+/// are hidden accounts. The set `app` is every build's, the others come with the feature of their name. Later sets replace a text of earlier ones, as `passkeys` does one of `mcp`.
+pub const SERVER_TEXTS: &[(&str, Embedded)] = &[
+    ("app", laravel::embed!("lang-server/app")),
     #[cfg(feature = "mcp")]
-    "mcp",
+    ("mcp", laravel::embed!("lang-server/mcp")),
     #[cfg(feature = "monitor")]
-    "monitor",
+    ("monitor", laravel::embed!("lang-server/monitor")),
     #[cfg(feature = "notes")]
-    "notes",
+    ("notes", laravel::embed!("lang-server/notes")),
     #[cfg(feature = "oauth")]
-    "oauth",
+    ("oauth", laravel::embed!("lang-server/oauth")),
     #[cfg(feature = "passkeys")]
-    "passkeys",
-    #[cfg(feature = "tenancy")]
-    "tenancy",
+    ("passkeys", laravel::embed!("lang-server/passkeys")),
     #[cfg(feature = "testing")]
-    "testing",
+    ("testing", laravel::embed!("lang-server/testing")),
 ];
-
-/// The texts only the server says, in mails, logs, MCP answers, refusals and on the console: every page gets all of
-/// `lang/`, a guest's too, and these tell of what a visitor must not learn, such as that there are hidden accounts.
-/// Later sets replace a text of earlier ones, as `passkeys` does one of `mcp`.
-fn server_texts(app: &mut Registrar) {
-    app.translations(laravel::embed!("lang-server/app"));
-    #[cfg(feature = "mcp")]
-    app.translations(laravel::embed!("lang-server/mcp"));
-    #[cfg(feature = "monitor")]
-    app.translations(laravel::embed!("lang-server/monitor"));
-    #[cfg(feature = "notes")]
-    app.translations(laravel::embed!("lang-server/notes"));
-    #[cfg(feature = "oauth")]
-    app.translations(laravel::embed!("lang-server/oauth"));
-    #[cfg(feature = "passkeys")]
-    app.translations(laravel::embed!("lang-server/passkeys"));
-}
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -94,14 +78,12 @@ pub fn configure() -> ApplicationBuilder {
             auth.discover("laravel_rust_authentication");
         })
         // The default language is APP_LOCALE, so each installation can choose its own.
-        .with_localization_config(|localization| {
-            for set in TEXT_SETS {
-                localization.include(*set);
-            }
-        })
+        .with_localization()
         .with_errors(|errors, _| answer_errors(errors))
         .with_services(|app| {
-            server_texts(app);
+            for (_, texts) in SERVER_TEXTS {
+                app.translations(*texts);
+            }
             app.mail().extend(smtp::DRIVER, async |_app, mailer| {
                 SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
             });

@@ -49,7 +49,7 @@ const APPEARANCE_NAMES: Record<Appearance, TranslationKey> = {
 const APPEARANCES = Object.keys(APPEARANCE_NAMES) as Appearance[];
 
 export default function Edit(props: PageProps<'profile/Edit'>) {
-    const { profile, security, confirmation } = props;
+    const { profile, security, confirmation, delete_hint } = props;
     // Only a build with MCP sends these, and only for who may use it.
     const usesMcp = 'mcp' in props && props.mcp !== undefined;
     const { t } = useTranslation();
@@ -120,14 +120,22 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
                 )}
             </Form>
 
-            <DeleteOwnAccount email={profile.email} confirmation={confirmation} />
+            <DeleteOwnAccount email={profile.email} hint={delete_hint} confirmation={confirmation} />
         </>
     );
 }
 
 // Deleting needs the password confirmed first, apart from the dialog, as confirming reloads the page: asked for once
 // someone wants to delete. Typing the address in the dialog keeps a slip of the hand from deleting the account.
-function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation: AuthenticationConfirmation }) {
+function DeleteOwnAccount({
+    email,
+    hint,
+    confirmation,
+}: {
+    email: string;
+    hint: string;
+    confirmation: AuthenticationConfirmation;
+}) {
     const { t } = useTranslation();
     const form = useForm({ email: '' });
     const [wanting, setWanting] = useState(false);
@@ -135,7 +143,7 @@ function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation
     const { errors } = usePage().props;
 
     return (
-        <FormSection title={t('app.profile.delete')} description={t('app.profile.delete_hint')}>
+        <FormSection title={t('app.profile.delete')} description={hint}>
             {wanting && !confirmation.confirmed && (
                 <Suspense>
                     <AccessConfirmation confirmation={confirmation} />
@@ -157,7 +165,7 @@ function DeleteOwnAccount({ email, confirmation }: { email: string; confirmation
             <ConfirmDialog
                 open={asking}
                 title={t('app.profile.delete_title')}
-                description={t('app.profile.delete_hint')}
+                description={hint}
                 cancel={t('app.profile.delete_cancel')}
                 confirm={t('app.profile.delete_confirm')}
                 destructive

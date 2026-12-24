@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import Edit from '@/pages/profile/Edit';
 
 const security = '/profile/security';
+const deleteHint = 'Your account and your tokens are gone for good.';
 const unconfirmed = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
 const post = vi.spyOn(router, 'post');
 const remove = vi.spyOn(router, 'delete');
@@ -28,6 +29,7 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
                 avatar: null,
             }}
             security={security}
+            delete_hint={deleteHint}
             confirmation={confirmation}
         />
     );
@@ -146,6 +148,7 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
                     avatar: null,
                 }}
                 security={security}
+                delete_hint={deleteHint}
                 confirmation={unconfirmed}
                 {...(mcp ? { mcp } : {})}
                 {...(mcp && withAgents ? { agents } : {})}
@@ -209,6 +212,7 @@ describe.each(locales)('profile/Edit language (%s)', (locale) => {
                     avatar: null,
                 }}
                 security={security}
+                delete_hint={deleteHint}
                 confirmation={unconfirmed}
             />,
         );
@@ -272,6 +276,7 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
                     avatar: null,
                 }}
                 security={security}
+                delete_hint={deleteHint}
                 confirmation={confirmation}
             />,
         );
@@ -294,6 +299,7 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
 
         await events.click(screen.getByRole('button', { name: t('delete') }));
         const dialog = screen.getByRole('alertdialog', { name: t('delete_title') });
+        expect(within(dialog).getByText(deleteHint)).toBeTruthy();
         const confirm = within(dialog).getByRole('button', { name: t('delete_confirm') });
         expect(confirm.hasAttribute('disabled')).toBe(true);
 

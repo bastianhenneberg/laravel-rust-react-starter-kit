@@ -188,22 +188,13 @@ async fn mcp_works_with_personal_tokens(app: Application) -> laravel::Result<()>
 }
 
 #[laravel::test]
-async fn the_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<()> {
+async fn the_server_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in [
-            "app.profile.agents",
-            "app.oauth_clients.title",
-            "mcp.tools.agents_list",
-            "validation.oauth_scopes_required",
-        ] {
-            assert_eq!(text(&app, language, key).await, key, "{language}");
-        }
+        let key = "mcp.tools.agents_list";
+        assert_eq!(text(&app, language, key).await, key, "{language}");
         // MCP's own texts stay.
-        assert_ne!(
-            text(&app, language, "app.service_accounts.title").await,
-            "app.service_accounts.title",
-            "{language}"
-        );
+        let key = "mcp.tools.profile_get";
+        assert_ne!(text(&app, language, key).await, key, "{language}");
     }
 
     Ok(())

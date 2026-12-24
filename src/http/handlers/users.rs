@@ -126,6 +126,8 @@ struct EditedUser {
     /// Where to delete it, for whoever may change it and isn't looking at their own: theirs they delete in their
     /// profile.
     destroy: Option<String>,
+    /// What goes with the account when it is deleted, which depends on the features of the build.
+    delete_hint: String,
 }
 
 /// Two-factor sign-in of a user someone else looks at.
@@ -345,6 +347,7 @@ impl EditedUser {
             destroy: (changeable && someone_else)
                 .then(|| route!(destroy, &user))
                 .transpose()?,
+            delete_hint: lang::get!("app.users.delete_hint"),
             locked: !changeable,
             lacking,
             avatar,

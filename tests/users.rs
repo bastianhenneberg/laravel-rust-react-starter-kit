@@ -776,6 +776,7 @@ async fn the_form_shows_what_the_user_holds(app: Application) -> laravel::Result
                 "locked": false,
                 "lacking": [],
                 "destroy": route!(users::destroy, &bob)?,
+                "delete_hint": app::testing::text(&app, "en", "app.users.delete_hint").await,
             }),
         )
         .equals("access.assigned", json!([sales.id]))

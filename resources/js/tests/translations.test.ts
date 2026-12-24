@@ -1,15 +1,14 @@
+import { type Message } from '@/lib/choose';
 import { messages as mcpWording } from '@/vendor/mcp-access/i18n';
 import { messages as permissionsWording } from '@/vendor/permissions/i18n';
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vite-plus/test';
 
-type Group = { [key: string]: string | Group };
+type Texts = Record<string, Message>;
 
-// The pages' keys are checked by the type check; these are the texts it can't see.
-const files = import.meta.glob<Group>(['/lang/*/*.json', '/lang/*/*/*.json', '/lang-server/*/*.json'], {
-    eager: true,
-    import: 'default',
-});
+// What the pages get, `lang/<locale>.json`, and what only the server says, `lang-server/<set>/<locale>.json`. The
+// pages' keys are checked by the type check; these are the texts it can't see.
+const files = import.meta.glob<Texts>(['/lang/*.json', '/lang-server/*/*.json'], { eager: true, import: 'default' });
 
 // Read from disk, not through import.meta.glob, which knip would count as importing every file it names. The
 // tests are left out: they must not keep a text alive.
@@ -22,42 +21,14 @@ function read(patterns: string[]) {
 const server = read(['src/**/*.rs', 'resources/views/**/*.html']);
 const pages = read(['resources/js/**/*.{ts,tsx}']);
 
-// A plural message is one key, whose forms differ between languages: German has `one` and `other`, Polish also
-// `few` and `many`. A message from a fallback language names it under `@locale`.
-const pluralForm = /^(?:zero|one|two|few|many|other|=\d+|@locale)$/;
+// The app's own keys. `lang/<locale>.json` also holds the names of fields in validation messages, by their English
+// text, and any text of a package the app words its own way, in the languages it wants to.
+const ownKey = /^(?:app|auth|audit|mail|mcp|mcp-access|permissions|validation)\./;
 
-function isPlural(value: Group) {
-    const forms = Object.entries(value);
+const folders = [...new Set(Object.keys(files).map((path) => path.slice(1, path.lastIndexOf('/'))))];
 
-    return forms.length > 0 && forms.every(([form, text]) => pluralForm.test(form) && typeof text === 'string');
-}
-
-function keys(translations: Group, prefix = ''): string[] {
-    return Object.entries(translations).flatMap(([key, value]) =>
-        typeof value === 'string' || isPlural(value) ? [`${prefix}${key}`] : keys(value, `${prefix}${key}.`),
-    );
-}
-
-// An empty group, such as a plural message `{}`, has no key to compare and would show nothing.
-function emptyGroups(translations: Group, prefix = ''): string[] {
-    return Object.entries(translations).flatMap(([key, value]) => {
-        if (typeof value === 'string') {
-            return [];
-        }
-
-        return Object.keys(value).length === 0 ? [`${prefix}${key}`] : emptyGroups(value, `${prefix}${key}.`);
-    });
-}
-
-// A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/auth` for the group `auth` of the text
-// set `passkeys`, `lang/en/passkeys/auth.json`, whose keys start with `auth.` as the group's own do. What only the
-// server says is `lang-server/mcp` for `lang-server/mcp/en.json`, which holds whole keys.
-function group(locale: string, name: string) {
-    return files[`/lang/${locale}/${name}.json`] ?? files[`/${name}/${locale}.json`] ?? {};
-}
-
-function prefix(name: string) {
-    return name.startsWith('lang-server/') ? '' : `${name.split('/').at(-1)}.`;
+function keys(folder: string, locale = 'en') {
+    return Object.keys(files[`/${folder}/${locale}.json`] ?? {}).filter((key) => ownKey.test(key));
 }
 
 // What laravel-rust-mcp-access looks up in the application's translations itself, the answers of its endpoint, and
@@ -80,38 +51,36 @@ const lookedUpByPackages = [
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
 
-const groups = [
-    ...new Set(
-        Object.keys(files).map((path) =>
-            path.startsWith('/lang-server/')
-                ? path.split('/').slice(1, -1).join('/')
-                : path.split('/').slice(3).join('/').replace('.json', ''),
-        ),
-    ),
-];
-
 describe('translations', () => {
-    it.each(groups)('has every text of %s in German and English', (name) => {
-        expect(keys(group('de', name)).sort()).toEqual(keys(group('en', name)).sort());
+    it.each(folders)('has every text of %s in German and English', (folder) => {
+        expect(keys(folder, 'en').length).toBeGreaterThan(0);
+        expect(keys(folder, 'de').sort()).toEqual(keys(folder, 'en').sort());
     });
 
-    it.each(groups)('has no empty group in %s', (name) => {
-        expect(['de', 'en'].flatMap((locale) => emptyGroups(group(locale, name), `${locale}/${name}.`))).toEqual([]);
+    it.each(Object.keys(files))('has no empty text in %s', (path) => {
+        const empty = Object.entries(files[path]).filter(
+            ([, text]) => text === '' || (typeof text !== 'string' && Object.keys(text).length === 0),
+        );
+
+        expect(empty).toEqual([]);
+    });
+
+    // Groups, `lang/<locale>/<group>.json`, are what laravel-rust-localization stops reading in 1.0 and warns about at
+    // every start.
+    it('has no groups of texts left', () => {
+        expect(globSync('lang/*/**/*.json')).toEqual([]);
     });
 
     // Every page brings all of lang/, a guest's too: what no page shows would only tell a visitor of the app's inside.
     it('keeps what only the server says out of lang/', () => {
-        const shared = groups
-            .filter((name) => !name.startsWith('lang-server/'))
-            .flatMap((name) => keys(group('en', name), prefix(name)));
+        const shared = keys('lang');
 
-        expect(shared.length).toBeGreaterThan(0);
         expect(shared.filter((key) => /^(?:audit|mail|mcp|validation|app\.console)\./.test(key))).toEqual([]);
     });
 
     it('knows every key the server names', () => {
         const known = new Set([
-            ...groups.flatMap((name) => keys(group('en', name), prefix(name))),
+            ...folders.flatMap((folder) => keys(folder)),
             ...Object.keys(permissionsWording.en),
             ...Object.keys(mcpWording.en),
         ]);
@@ -136,7 +105,7 @@ describe('translations', () => {
         const used = (key: string) =>
             spelled.some((pattern) => pattern.test(key)) || lookedUpByPackages.includes(key) || lookedUpByAudit(key);
 
-        const unused = groups.flatMap((name) => keys(group('en', name), prefix(name))).filter((key) => !used(key));
+        const unused = folders.flatMap((folder) => keys(folder)).filter((key) => !used(key));
 
         expect(spelled.length).toBeGreaterThan(0);
         expect(unused).toEqual([]);

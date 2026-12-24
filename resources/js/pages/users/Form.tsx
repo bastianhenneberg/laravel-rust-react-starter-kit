@@ -165,7 +165,7 @@ export default function Form(props: PageProps<'users/Form'>) {
             {user?.destroy && (
                 <DeleteSection
                     title={t('app.users.delete')}
-                    description={t('app.users.delete_hint')}
+                    description={user.delete_hint}
                     question={t('app.users.delete_title', { name: user.name })}
                     cancel={t('app.users.cancel')}
                     confirm={t('app.users.delete_confirm')}

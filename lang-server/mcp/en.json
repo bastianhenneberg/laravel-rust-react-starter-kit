@@ -60,5 +60,7 @@
     "mcp-access.needs_write": "This tool changes data, and the token may only read: sign in again and allow mcp:write.",
     "validation.service_account_name_taken": "A service account with this name already exists.",
     "validation.service_account_delete_self": "A service account can’t delete itself.",
-    "app.console.confirm_delete": "Delete the account :email with its tokens and sign-ins?"
+    "app.console.confirm_delete": "Delete the account :email with its tokens and sign-ins?",
+    "app.users.delete_hint": "The account, its tokens and sign-ins are gone at once. The logs keep its name.",
+    "app.profile.delete_hint": "Your account, your tokens and sign-ins are gone for good. The logs keep your name."
 }

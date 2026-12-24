@@ -1,8 +1,0 @@
-{
-    "groups": {
-        "fixture": "Testmodul"
-    },
-    "fixture": {
-        "use": "Testmodul benutzen"
-    }
-}

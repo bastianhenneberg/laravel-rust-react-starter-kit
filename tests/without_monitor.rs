@@ -9,7 +9,7 @@ use app::mcp::Area;
 use app::models::User;
 #[cfg(feature = "mcp")]
 use app::permissions::USE_MCP;
-use app::testing::{PageTexts, text};
+use app::testing::text;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_token, mcp_tools};
 use laravel::db;
@@ -93,9 +93,7 @@ async fn no_page_route_or_menu_names_the_monitor(app: Application) -> laravel::R
         .has_count("super_admin_menu", if cfg!(feature = "mcp") { 5 } else { 4 })
         .satisfies("super_admin_menu", |menu: Vec<Value>| {
             menu.iter().all(|entry| entry["href"] != "/super-admin/monitor")
-        })
-        .lacks_text("app.nav.monitor")
-        .lacks_text("app.super_admin.monitoring");
+        });
 
     Ok(())
 }
@@ -114,14 +112,9 @@ async fn no_mcp_tool_names_the_monitor(app: Application) -> laravel::Result<()> 
 }
 
 #[laravel::test]
-async fn the_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::Result<()> {
+async fn the_server_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in [
-            "monitor.mail.new_issue",
-            "app.nav.monitor",
-            "app.super_admin.monitoring.section",
-            "mcp.tools.monitoring_get",
-        ] {
+        for key in ["monitor.mail.new_issue", "mcp.tools.monitoring_get"] {
             assert_eq!(text(&app, language, key).await, key, "{language}");
         }
     }

@@ -308,7 +308,7 @@ impl Tool<Actor> for SecurityStatus {
         Effect::Reads
     }
 
-    // The text set `passkeys` words it with the passkeys a build with them counts.
+    // The set `passkeys` of `lang-server/` words it with the passkeys a build with them counts.
     fn description(&self, _: &Actor) -> String {
         lang::get!("mcp.tools.security_status")
     }

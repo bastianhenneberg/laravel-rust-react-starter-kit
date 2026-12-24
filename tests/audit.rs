@@ -763,7 +763,7 @@ fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
 )))]
 fn no_word_nothing_writes(_: &str, _: &[String], _: &[String]) {}
 
-/// Only the MCP tools' descriptions are in their text set: every other word is in the file every build loads.
+/// Only the MCP tools' descriptions are in the set `mcp`: every other word is in the file every build loads.
 #[cfg(all(
     feature = "mcp",
     feature = "monitor",
@@ -782,11 +782,11 @@ fn all_in_the_file_every_build_loads(language: &str, wanted: &[String]) {
     );
 }
 
-/// The log's words as this build loads them: those every build has and those of its text sets.
+/// The log's words as this build loads them: those every build has and those of its features.
 fn audit_group(language: &str) -> Vec<String> {
-    let mut keys: Vec<String> = std::iter::once("app")
-        .chain(app::TEXT_SETS.iter().copied())
-        .flat_map(|set| audit_words(language, set))
+    let mut keys: Vec<String> = app::SERVER_TEXTS
+        .iter()
+        .flat_map(|(set, _)| audit_words(language, set))
         .collect();
     keys.sort();
     keys.dedup();
@@ -794,12 +794,10 @@ fn audit_group(language: &str) -> Vec<String> {
     keys
 }
 
-/// The keys of the log's words in `lang-server/<set>/<language>.json`, none for a set without that file.
+/// The keys of the log's words in `lang-server/<set>/<language>.json`.
 fn audit_words(language: &str, set: &str) -> Vec<String> {
     let path = format!("{}/lang-server/{set}/{language}.json", env!("CARGO_MANIFEST_DIR"));
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return Vec::new();
-    };
+    let text = std::fs::read_to_string(&path).unwrap();
     let texts: std::collections::BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
 
     texts.into_keys().filter(|key| key.starts_with("audit.")).collect()

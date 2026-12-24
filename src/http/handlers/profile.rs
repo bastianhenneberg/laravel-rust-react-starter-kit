@@ -10,6 +10,7 @@ use laravel::auth::Auth;
 #[cfg(feature = "oauth")]
 use laravel::feature;
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use laravel_rust_authentication::security::{self, Confirmation};
@@ -34,6 +35,8 @@ struct Edit {
     security: String,
     /// What changing the address asks for first.
     confirmation: Confirmation,
+    /// What goes with the account when it is deleted, which depends on the features of the build.
+    delete_hint: String,
     /// Only for those who may use MCP.
     #[cfg(feature = "mcp")]
     #[page(omit_if_none)]
@@ -75,6 +78,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         },
         security: laravel::url::route(security::show::<User>, ())?,
         confirmation,
+        delete_hint: lang::get!("app.profile.delete_hint"),
         #[cfg(feature = "mcp")]
         mcp,
         #[cfg(feature = "oauth")]

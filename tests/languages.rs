@@ -1,9 +1,10 @@
 mod common;
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use app::TEXT_SETS;
+use app::SERVER_TEXTS;
 use app::http::handlers::{home, profile, users};
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
@@ -332,6 +333,36 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
     Ok(())
 }
 
+// What goes with an account depends on the build, so the server words it, for one's own account and someone else's.
+#[laravel::test]
+async fn deleting_an_account_names_what_this_build_takes_with_it(app: Application) -> laravel::Result<()> {
+    let bob = User::factory().create().await?;
+    for (locale, starts) in [
+        ("de", ["Dein Konto", "Das Konto"]),
+        ("en", ["Your account", "The account"]),
+    ] {
+        let manager = create!(User::factory() { locale: StoredLocale::stored(locale) }).await?;
+        manager.give_permission(&MANAGE_USERS).await?;
+        with_second_factor(&manager).await?;
+        let own = app.get(route!(profile::edit)?).acting_as(&manager).await;
+        let other = app.get(route!(users::edit, &bob)?).acting_as(&manager).await;
+
+        for (page, hint, start) in [
+            (&own, "delete_hint", starts[0]),
+            (&other, "user.delete_hint", starts[1]),
+        ] {
+            page.assert_inertia().satisfies(hint, |text: String| {
+                let lower = text.to_lowercase();
+                text.starts_with(start)
+                    && lower.contains("token") == cfg!(feature = "mcp")
+                    && lower.contains("agent") == cfg!(feature = "oauth")
+            });
+        }
+    }
+
+    Ok(())
+}
+
 #[cfg(feature = "mcp")]
 #[laravel::test]
 async fn every_notice_of_the_mcp_endpoint_speaks_german_and_english(app: Application) -> laravel::Result<()> {
@@ -361,7 +392,7 @@ async fn a_guests_page_brings_none_of_the_texts_only_the_server_says(app: Applic
         let page = response.assert_inertia();
         page.has_text("auth.login.email");
 
-        for set in std::iter::once("app").chain(TEXT_SETS.iter().copied()) {
+        for (set, _) in SERVER_TEXTS {
             for (key, _) in server_texts(language, set) {
                 page.lacks_text(&key);
                 assert_ne!(
@@ -485,128 +516,78 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
     Ok(())
 }
 
-fn lang() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("lang")
-}
-
-fn read(path: &Path) -> Map<String, Value> {
-    match serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap() {
-        Value::Object(texts) => texts,
-        _ => panic!("{} is no group of texts", path.display()),
-    }
-}
-
-/// The texts of a set as `(key, text)`; a plural message, whose forms the translator chooses by a count, as
-/// `(key, None)`.
-type Texts = Vec<(String, Option<String>)>;
-
-/// What `lang-server/<set>/<language>.json` holds under whole keys, or nothing for a set the server says nothing of.
-fn server_texts(language: &str, set: &str) -> Texts {
-    let path = lang()
-        .with_file_name("lang-server")
-        .join(set)
-        .join(format!("{language}.json"));
-    let mut texts = Vec::new();
-    if path.is_file() {
-        for (key, value) in read(&path) {
-            flatten(&key, &value, &mut texts);
-        }
-    }
+/// What `lang-server/<set>/<language>.json` holds, each text by its whole key; a plural message, whose forms the
+/// translator chooses by a count, as `(key, None)`.
+fn server_texts(language: &str, set: &str) -> Vec<(String, Option<String>)> {
+    let path = lang_server().join(set).join(format!("{language}.json"));
+    let texts: Map<String, Value> = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
 
     texts
+        .into_iter()
+        .map(|(key, text)| (key, text.as_str().map(str::to_owned)))
+        .collect()
 }
 
-/// Every text set under `lang/<language>/`, with each text it brings, those only the server says included.
-fn text_sets(language: &str) -> Vec<(String, Texts)> {
-    let mut sets = Vec::new();
-    for entry in fs::read_dir(lang().join(language)).unwrap() {
-        let folder = entry.unwrap().path();
-        if !folder.is_dir() {
-            continue;
-        }
-        let mut texts = Vec::new();
-        for file in fs::read_dir(&folder).unwrap() {
-            let file = file.unwrap().path();
-            let group = file.file_stem().unwrap().to_string_lossy().into_owned();
-            flatten(&group, &Value::Object(read(&file)), &mut texts);
-        }
-        let name = folder.file_name().unwrap().to_string_lossy().into_owned();
-        texts.extend(server_texts(language, &name));
-        sets.push((name, texts));
-    }
-
-    sets
+fn lang_server() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("lang-server")
 }
 
-fn flatten(prefix: &str, value: &Value, texts: &mut Texts) {
-    match value {
-        Value::Object(forms) if forms.keys().all(|form| PLURAL_FORMS.contains(&form.as_str())) => {
-            texts.push((prefix.to_owned(), None));
-        }
-        Value::Object(entries) => {
-            for (key, value) in entries {
-                flatten(&format!("{prefix}.{key}"), value, texts);
-            }
-        }
-        Value::String(text) => texts.push((prefix.to_owned(), Some(text.clone()))),
-        _ => {}
-    }
+/// Every set in `lang-server/`, whether or not this build loads it.
+fn sets() -> Vec<String> {
+    fs::read_dir(lang_server())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .collect()
 }
 
-const PLURAL_FORMS: &[&str] = &["zero", "one", "two", "few", "many", "other"];
+fn is_loaded(set: &str) -> bool {
+    SERVER_TEXTS.iter().any(|(loaded, _)| *loaded == set)
+}
 
-/// Whether this build has the part a text set belongs to: each set is named after its feature.
+/// Whether this build has the part a set belongs to: each is named after its feature, and `app` is every build's.
 fn built_with(set: &str) -> bool {
     match set {
+        "app" => true,
         "mcp" => cfg!(feature = "mcp"),
         "monitor" => cfg!(feature = "monitor"),
         "notes" => cfg!(feature = "notes"),
         "oauth" => cfg!(feature = "oauth"),
         "passkeys" => cfg!(feature = "passkeys"),
-        "tenancy" => cfg!(feature = "tenancy"),
         "testing" => cfg!(feature = "testing"),
-        other => panic!("lang/en/{other} is a text set of no feature this test knows"),
+        other => panic!("lang-server/{other} is a set of no feature this test knows"),
     }
 }
 
 #[test]
-fn a_build_loads_the_text_set_of_each_feature_it_has() {
-    for (set, _) in text_sets("en") {
-        assert_eq!(
-            TEXT_SETS.contains(&set.as_str()),
-            built_with(&set),
-            "the text set {set}"
-        );
+fn a_build_loads_the_server_texts_of_each_feature_it_has() {
+    let sets = sets();
+    assert!(sets.len() > 1, "{sets:?}");
+    for set in sets {
+        assert_eq!(is_loaded(&set), built_with(&set), "lang-server/{set}");
     }
 }
 
-// A build without a feature has none of its texts, and one with it has them all, in either language.
+// The server of a build without a feature has none of the texts only that feature says, and of one with it all of them,
+// in either language.
 #[laravel::test]
-async fn a_build_has_the_texts_of_its_features_only(app: Application) -> laravel::Result<()> {
+async fn a_build_has_the_server_texts_of_its_features_only(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        let sets = text_sets(language);
-        assert!(
-            sets.iter().any(|(set, _)| set == "passkeys"),
-            "{language} has no text set"
-        );
-        // A set later in `TEXT_SETS` that this build loads words a key of an earlier one anew, as `passkeys` does a
-        // tool of `mcp`.
-        let worded_anew = |set: &str, key: &str| {
-            let later = TEXT_SETS.iter().skip_while(|loaded| **loaded != set).skip(1);
-            later
-                .filter_map(|later| sets.iter().find(|(name, _)| name == later))
-                .any(|(_, texts)| texts.iter().any(|(other, _)| other == key))
-        };
-        for (set, texts) in &sets {
-            let loaded = TEXT_SETS.contains(&set.as_str());
-            for (key, text) in texts {
-                if loaded && worded_anew(set, key) {
+        // Which set words a key: the last one that has it, as `passkeys` words a tool of `mcp` anew.
+        let mut worded_by = HashMap::new();
+        for (set, _) in SERVER_TEXTS {
+            for (key, _) in server_texts(language, set) {
+                worded_by.insert(key, *set);
+            }
+        }
+        for set in sets() {
+            for (key, text) in server_texts(language, &set) {
+                if worded_by.get(&key).is_some_and(|winner| *winner != set) {
                     continue;
                 }
-                let shown = app::testing::text(&app, language, key).await;
-                let found = text.as_ref().map_or(shown != *key, |text| shown == *text);
+                let shown = app::testing::text(&app, language, &key).await;
+                let found = text.as_ref().map_or(shown != key, |text| shown == *text);
 
-                assert_eq!(found, loaded, "{key} of the text set {set} in {language}");
+                assert_eq!(found, is_loaded(&set), "{key} of lang-server/{set} in {language}");
             }
         }
     }

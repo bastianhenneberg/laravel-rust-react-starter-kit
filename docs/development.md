@@ -98,8 +98,7 @@ Seven parts are Cargo features, all on by default. A build without one has neith
 
 Entries the audit log holds about a part a build leaves out, such as a switched monitor or a changed note, stay
 readable there in the language of the reader: the log's words for every part, its actions, kinds, fields and values,
-are in `lang-server/app/<locale>.json`, which every build loads. Only its MCP tools' descriptions stay in the text set
-`mcp`.
+are in `lang-server/app/<locale>.json`, which every build loads. Only its MCP tools' descriptions stay in the set `mcp`.
 
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
@@ -115,25 +114,24 @@ bundles the pages that `wayfinder:generate` finds in the program, in `resources/
 files in git are the default build's, and for another build, run `wayfinder:generate` with its features before
 `npm run build`. `npx tsc -p tsconfig.build.json --noEmit` checks what that build's frontend reaches.
 
-The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
-`lang/en/notes/app.json`: its keys are those of the group (`app.`), and a build without the feature doesn't load
-them. `TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with
-its feature and only with it. A text a build without the feature words differently stays where it is, and the set words
-it anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `oauth` words
-`app.profile.delete_hint` of the set `mcp` anew.
+The texts the pages show are in one file for each language, `lang/<locale>.json`, under whole keys such as
+`app.notes.title`, those of every feature included: a build without the feature keeps them unused. What only the server
+says belongs in `lang-server/<set>/<locale>.json` instead, because every page gets all of `lang/`, a guest's too: the
+words of the audit log, the mails, the descriptions of the MCP tools, the refusals under `validation.` and what the
+console says. They tell of what a visitor must not learn, such as that there are hidden accounts, and each page would
+carry them for nothing. `SERVER_TEXTS` in `src/app.rs` registers these sets as a package does its own, whose texts stay
+on the server too: `app` is every build's, the others come with the feature of their name.
 
-Every page gets all of `lang/`, a guest's too. A text no page shows, because only the server says it, belongs in
-`lang-server/<set>/<locale>.json` instead: the words of the audit log, the mails, the descriptions of the MCP tools, the
-refusals under `validation.` and what the console says. They tell of what a visitor must not learn, such as that there
-are hidden accounts, and each page would carry them for nothing. The files hold whole keys (`"audit.kinds.user"`); the
-set `app` is every build's, the others come with their feature, and `server_texts` in `src/app.rs` registers them as a
-package does its own, whose texts stay on the server too. `tests/languages.rs` checks that a guest's page has none.
+A text that reads differently in a build with a feature is such a text of the server, which the page gets as a prop.
+The feature's set words it anew under the same key, since each set is laid over those before it in `SERVER_TEXTS`: what
+deleting an account takes with it, `app.profile.delete_hint`, is in `app`, in `mcp` with the tokens and in `oauth` with
+the agents. `tests/languages.rs` checks that each set comes with its feature and only with it, and that a guest's page
+has none of them.
 
-Over all of them lies `lang/<locale>.json`, whose keys are whole English texts or whole keys. It holds the names of the
-fields in validation messages (`"avatar": "Profilbild"`), and it is where the app words a package's text its own way:
-by the English text for what the server says (`"These credentials do not match our records."`), by the key for what a
-page shows (`"authentication.login.title"`). Validation messages themselves need no entry: German comes with the
-packages.
+`lang/<locale>.json` also holds the names of the fields in validation messages, by their English text
+(`"avatar": "Profilbild"`), and it is where the app words a package's text its own way: by the English text for what
+the server says (`"These credentials do not match our records."`), by the key for what a page shows
+(`"authentication.login.title"`). Validation messages themselves need no entry: German comes with the packages.
 
 ## A build with tenants
 
@@ -202,4 +200,4 @@ To bring a preset in again, after a shadcn update for example:
 3. If the copy's `package.json` has a new `@fontsource-variable/*` version, install it here as well.
 
 A new theme also needs a variant in `Theme` (`src/features.rs`), an `@import` in `resources/css/app.css` and its name in
-`lang/*/app.json` under `super_admin.theme`.
+`lang/*.json` under `app.super_admin.theme`.

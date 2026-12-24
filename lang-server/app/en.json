@@ -237,5 +237,7 @@
     "app.console.tenant_admin_mailed": ":email is the tenant's super admin. The link to their first password is on its way by mail and works once, within :minutes minutes.",
     "app.console.confirm_delete": "Delete the account :email with its sign-ins?",
     "app.console.nothing_deleted": "Nothing deleted; :email stays.",
-    "app.console.user_deleted": ":email is deleted."
+    "app.console.user_deleted": ":email is deleted.",
+    "app.users.delete_hint": "The account and its sign-ins are gone at once. The logs keep its name.",
+    "app.profile.delete_hint": "Your account and your sign-ins are gone for good. The logs keep your name."
 }

@@ -12,7 +12,7 @@ purpose. It shows every piece a module of your own needs, each where it belongs.
 | Its permission | `MANAGE_NOTES` and the group `NOTES` in `src/permissions.rs` |
 | MCP tools | `src/mcp/notes.rs`, the area `Area::Notes` in `src/mcp/mod.rs` |
 | Audit log | `impl Auditable for Note` and `.audit::<Note>()` in `src/audit.rs` |
-| Texts | the text set `notes`, `lang/de/notes/` and `lang/en/notes/`, and `lang-server/notes/` for its MCP tools |
+| Texts | `app.notes.*` and what else names them in `lang/de.json` and `lang/en.json`, and `lang-server/notes/` for its MCP tools |
 | Tests | `tests/notes.rs`, `tests/mcp_notes.rs`, `tests/without_notes.rs`, `resources/js/tests/notes/` |
 | Leaving it out of a build | the Cargo feature `notes`, behind which every piece above sits |
 
@@ -30,8 +30,8 @@ least one is open.
 without it, let `enabled()` in `src/modules/notes/mod.rs` return `false`.
 
 **Leaving it out.** Build without the feature `notes` (`default` in `Cargo.toml`, see "Leaving out what you don't
-use" in [development.md](development.md#leaving-out-what-you-dont-use)): nothing of it is in the program, its texts
-aren't loaded and its pages aren't bundled. A database that had it
+use" in [development.md](development.md#leaving-out-what-you-dont-use)): nothing of it is in the program, its MCP
+tools' texts aren't loaded and its pages aren't bundled. A database that had it
 keeps the table, and its MCP area keeps its switch. Saving a role or an account in such a build drops the right
 `notes.manage`, which the build doesn't know, as it drops any right no code declares: a later build with the notes
 needs it granted again.
@@ -44,13 +44,12 @@ needs it granted again.
    from `src/audit.rs`. The compiler lists what still refers to them.
 3. The table: before your first deploy, delete `database/migrations/notes/`. After it, add a migration that drops
    `notes`; migrations only go forward.
-4. Delete the text sets `lang/*/notes/` and `lang-server/notes/` with `"notes"` in `TEXT_SETS` and `server_texts`
-   (`src/app.rs`) and in `tests/languages.rs`, their imports in `resources/js/lib/i18n.ts`, the fixtures
-   `tests/fixtures/with-french/lang/en/notes/`, the feature `notes` in `Cargo.toml`, the note tests, the parts of
-   other tests behind `feature = "notes"`, and `with_notes()` and `note_keeper()` in `src/testing.rs`. The module
-   system's own tests use a module of the tests, `src/modules/fixture.rs`, and stay.
+4. Delete `lang-server/notes/` with `"notes"` in `SERVER_TEXTS` (`src/app.rs`) and in `tests/languages.rs`, the feature
+   `notes` in `Cargo.toml`, the note tests, the parts of other tests behind `feature = "notes"`, and `with_notes()` and
+   `note_keeper()` in `src/testing.rs`. The module system's own tests use a module of the tests,
+   `src/modules/fixture.rs`, and stay.
 5. Run `cargo run -- wayfinder:generate`, `cargo test`, `npm test` and `npm run types:check`. The translations test
-   names any text no code uses any more.
+   names the texts in `lang/` that no code uses any more; delete them.
 
 **A module of your own.** Copy the pattern:
 
