@@ -77,8 +77,5 @@
         "log_title": "Log",
         "log_hint": "What this account did through MCP, action by action.",
         "log": "This service account’s log"
-    },
-    "console": {
-        "confirm_delete": "Delete the account :email with its tokens and sign-ins?"
     }
 }

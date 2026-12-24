@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vite-plus/test';
 type Group = { [key: string]: string | Group };
 
 // The pages' keys are checked by the type check; these are the texts it can't see.
-const files = import.meta.glob<Group>(['/lang/*/*.json', '/lang/*/*/*.json'], {
+const files = import.meta.glob<Group>(['/lang/*/*.json', '/lang/*/*/*.json', '/lang-server/*/*.json'], {
     eager: true,
     import: 'default',
 });
@@ -50,13 +50,14 @@ function emptyGroups(translations: Group, prefix = ''): string[] {
 }
 
 // A file's name below its language: `app` for `lang/en/app.json`, and `passkeys/mcp` for the group `mcp` of the text
-// set `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do.
+// set `passkeys`, `lang/en/passkeys/mcp.json`, whose keys start with `mcp.` as the group's own do. What only the server
+// says is `lang-server/mcp` for `lang-server/mcp/en.json`, which holds whole keys.
 function group(locale: string, name: string) {
-    return files[`/lang/${locale}/${name}.json`] ?? {};
+    return files[`/lang/${locale}/${name}.json`] ?? files[`/${name}/${locale}.json`] ?? {};
 }
 
 function prefix(name: string) {
-    return `${name.split('/').at(-1)}.`;
+    return name.startsWith('lang-server/') ? '' : `${name.split('/').at(-1)}.`;
 }
 
 // What laravel-rust-mcp-access looks up in the application's translations itself, the answers of its endpoint, and
@@ -79,7 +80,15 @@ const lookedUpByPackages = [
 // by keys built from their names; `tests/audit.rs` checks it against what the log watches and writes both ways.
 const lookedUpByAudit = (key: string) => key.startsWith('audit.');
 
-const groups = [...new Set(Object.keys(files).map((path) => path.split('/').slice(3).join('/').replace('.json', '')))];
+const groups = [
+    ...new Set(
+        Object.keys(files).map((path) =>
+            path.startsWith('/lang-server/')
+                ? path.split('/').slice(1, -1).join('/')
+                : path.split('/').slice(3).join('/').replace('.json', ''),
+        ),
+    ),
+];
 
 describe('translations', () => {
     it.each(groups)('has every text of %s in German and English', (name) => {
@@ -88,6 +97,16 @@ describe('translations', () => {
 
     it.each(groups)('has no empty group in %s', (name) => {
         expect(['de', 'en'].flatMap((locale) => emptyGroups(group(locale, name), `${locale}/${name}.`))).toEqual([]);
+    });
+
+    // Every page brings all of lang/, a guest's too: what no page shows would only tell a visitor of the app's inside.
+    it('keeps what only the server says out of lang/', () => {
+        const shared = groups
+            .filter((name) => !name.startsWith('lang-server/'))
+            .flatMap((name) => keys(group('en', name), prefix(name)));
+
+        expect(shared.length).toBeGreaterThan(0);
+        expect(shared.filter((key) => /^(?:audit|mail|mcp|validation|app\.console)\./.test(key))).toEqual([]);
     });
 
     it('knows every key the server names', () => {

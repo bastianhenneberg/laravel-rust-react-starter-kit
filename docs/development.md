@@ -98,7 +98,7 @@ Seven parts are Cargo features, all on by default. A build without one has neith
 
 Entries the audit log holds about a part a build leaves out, such as a switched monitor or a changed note, stay
 readable there in the language of the reader: the log's words for every part, its actions, kinds, fields and values,
-are in `lang/<locale>/audit.json`, which every build loads. Only its MCP tools' descriptions stay in the text set
+are in `lang-server/app/<locale>.json`, which every build loads. Only its MCP tools' descriptions stay in the text set
 `mcp`.
 
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
@@ -116,11 +116,18 @@ files in git are the default build's, and for another build, run `wayfinder:gene
 `npm run build`. `npx tsc -p tsconfig.build.json --noEmit` checks what that build's frontend reaches.
 
 The texts of a feature are a text set of the same name, `lang/<locale>/<feature>/<group>.json`, such as
-`lang/en/passkeys/mcp.json`: its keys are those of the group (`mcp.`), and a build without the feature doesn't load
+`lang/en/notes/app.json`: its keys are those of the group (`app.`), and a build without the feature doesn't load
 them. `TEXT_SETS` in `src/app.rs` names the sets a build loads, and `tests/languages.rs` checks that each set comes with
 its feature and only with it. A text a build without the feature words differently stays where it is, and the set words
-it anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `passkeys` words
-`mcp.tools.security_status` of the set `mcp` anew.
+it anew under the same key: each set is laid over the groups and the sets before it in `TEXT_SETS`, as `oauth` words
+`app.profile.delete_hint` of the set `mcp` anew.
+
+Every page gets all of `lang/`, a guest's too. A text no page shows, because only the server says it, belongs in
+`lang-server/<set>/<locale>.json` instead: the words of the audit log, the mails, the descriptions of the MCP tools, the
+refusals under `validation.` and what the console says. They tell of what a visitor must not learn, such as that there
+are hidden accounts, and each page would carry them for nothing. The files hold whole keys (`"audit.kinds.user"`); the
+set `app` is every build's, the others come with their feature, and `server_texts` in `src/app.rs` registers them as a
+package does its own, whose texts stay on the server too. `tests/languages.rs` checks that a guest's page has none.
 
 Over all of them lies `lang/<locale>.json`, whose keys are whole English texts or whole keys. It holds the names of the
 fields in validation messages (`"avatar": "Profilbild"`), and it is where the app words a package's text its own way:

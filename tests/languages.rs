@@ -333,16 +333,54 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
 }
 
 #[cfg(feature = "mcp")]
-#[test]
-fn every_notice_of_the_mcp_endpoint_speaks_german_and_english() {
-    for language in ["de", "en"] {
-        let texts = group(language, "mcp-access");
+#[laravel::test]
+async fn every_notice_of_the_mcp_endpoint_speaks_german_and_english(app: Application) -> laravel::Result<()> {
+    for notice in Notice::ALL {
+        let english = app::testing::text(&app, "en", notice.key()).await;
+        let german = app::testing::text(&app, "de", notice.key()).await;
 
-        for notice in Notice::ALL {
-            let name = notice.key().trim_start_matches("mcp-access.");
-            assert!(texts.contains_key(name), "{} is missing in {language}", notice.key());
+        assert_ne!(english, notice.key(), "missing in en");
+        assert_ne!(german, english, "{} is missing in de", notice.key());
+    }
+
+    Ok(())
+}
+
+// Every page brings all of `lang/`, so a guest reads it. What only the server says tells of hidden accounts, rights and
+// settings: it stays on the server, as the packages' texts do.
+#[laravel::test]
+async fn a_guests_page_brings_none_of_the_texts_only_the_server_says(app: Application) -> laravel::Result<()> {
+    for (language, hidden_account, package_text) in [
+        ("de", "verborgenes Konto", "Änderungsprotokoll umgeschaltet"),
+        ("en", "hidden account", "Audit log switched"),
+    ] {
+        let response = app
+            .get(route!(sessions::create)?)
+            .header("accept-language", language)
+            .await;
+        let page = response.assert_inertia();
+        page.has_text("auth.login.email");
+
+        for set in std::iter::once("app").chain(TEXT_SETS.iter().copied()) {
+            for (key, _) in server_texts(language, set) {
+                page.lacks_text(&key);
+                assert_ne!(
+                    app::testing::text(&app, language, &key).await,
+                    key,
+                    "the server has {key}"
+                );
+            }
+        }
+        for (key, text) in [
+            ("audit.hidden_account", hidden_account),
+            ("Audit log switched", package_text),
+        ] {
+            assert_eq!(app::testing::text(&app, language, key).await, text);
+            response.assert_dont_see(text);
         }
     }
+
+    Ok(())
 }
 
 // A JSON client reads the answers of the authentication package in its language too, not only the validation messages.
@@ -458,40 +496,27 @@ fn read(path: &Path) -> Map<String, Value> {
     }
 }
 
-/// A group of texts as this build loads it: `lang/<language>/<name>.json`, and over it the same group of each text set
-/// the build loads, as the localization package lays them. A group a text set brings alone, such as `mcp-access`, has
-/// no file of its own.
-#[cfg(feature = "mcp")]
-fn group(language: &str, name: &str) -> Map<String, Value> {
-    let own = lang().join(language).join(format!("{name}.json"));
-    let mut texts = if own.is_file() { read(&own) } else { Map::new() };
-    for set in TEXT_SETS {
-        let path = lang().join(language).join(set).join(format!("{name}.json"));
-        if path.is_file() {
-            lay_over(&mut texts, read(&path));
+/// The texts of a set as `(key, text)`; a plural message, whose forms the translator chooses by a count, as
+/// `(key, None)`.
+type Texts = Vec<(String, Option<String>)>;
+
+/// What `lang-server/<set>/<language>.json` holds under whole keys, or nothing for a set the server says nothing of.
+fn server_texts(language: &str, set: &str) -> Texts {
+    let path = lang()
+        .with_file_name("lang-server")
+        .join(set)
+        .join(format!("{language}.json"));
+    let mut texts = Vec::new();
+    if path.is_file() {
+        for (key, value) in read(&path) {
+            flatten(&key, &value, &mut texts);
         }
     }
 
     texts
 }
 
-#[cfg(feature = "mcp")]
-fn lay_over(texts: &mut Map<String, Value>, upper: Map<String, Value>) {
-    for (key, value) in upper {
-        match (texts.get_mut(&key), value) {
-            (Some(Value::Object(lower)), Value::Object(upper)) => lay_over(lower, upper),
-            (_, value) => {
-                texts.insert(key, value);
-            }
-        }
-    }
-}
-
-/// The texts of a set as `(key, text)`; a plural message, whose forms the translator chooses by a count, as
-/// `(key, None)`.
-type Texts = Vec<(String, Option<String>)>;
-
-/// Every text set under `lang/<language>/`, with each text it brings.
+/// Every text set under `lang/<language>/`, with each text it brings, those only the server says included.
 fn text_sets(language: &str) -> Vec<(String, Texts)> {
     let mut sets = Vec::new();
     for entry in fs::read_dir(lang().join(language)).unwrap() {
@@ -506,6 +531,7 @@ fn text_sets(language: &str) -> Vec<(String, Texts)> {
             flatten(&group, &Value::Object(read(&file)), &mut texts);
         }
         let name = folder.file_name().unwrap().to_string_lossy().into_owned();
+        texts.extend(server_texts(language, &name));
         sets.push((name, texts));
     }
 

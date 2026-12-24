@@ -77,8 +77,5 @@
         "log_title": "Protokoll",
         "log_hint": "Was dieses Konto über MCP getan hat, Aktion für Aktion.",
         "log": "Protokoll dieses Dienstkontos"
-    },
-    "console": {
-        "confirm_delete": "Das Konto :email mit seinen Tokens und Anmeldungen löschen?"
     }
 }

@@ -12,7 +12,7 @@ purpose. It shows every piece a module of your own needs, each where it belongs.
 | Its permission | `MANAGE_NOTES` and the group `NOTES` in `src/permissions.rs` |
 | MCP tools | `src/mcp/notes.rs`, the area `Area::Notes` in `src/mcp/mod.rs` |
 | Audit log | `impl Auditable for Note` and `.audit::<Note>()` in `src/audit.rs` |
-| Texts | the text set `notes`, `lang/de/notes/` and `lang/en/notes/` |
+| Texts | the text set `notes`, `lang/de/notes/` and `lang/en/notes/`, and `lang-server/notes/` for its MCP tools |
 | Tests | `tests/notes.rs`, `tests/mcp_notes.rs`, `tests/without_notes.rs`, `resources/js/tests/notes/` |
 | Leaving it out of a build | the Cargo feature `notes`, behind which every piece above sits |
 
@@ -44,7 +44,8 @@ needs it granted again.
    from `src/audit.rs`. The compiler lists what still refers to them.
 3. The table: before your first deploy, delete `database/migrations/notes/`. After it, add a migration that drops
    `notes`; migrations only go forward.
-4. Delete the text sets `lang/*/notes/` with `"notes"` in `TEXT_SETS` (`src/app.rs`) and in `tests/languages.rs`,
+4. Delete the text sets `lang/*/notes/` and `lang-server/notes/` with `"notes"` in `TEXT_SETS` and `server_texts`
+   (`src/app.rs`) and in `tests/languages.rs`,
    their imports in `resources/js/lib/i18n.ts`, the fixtures `tests/fixtures/*/en/notes/`, the feature `notes` in
    `Cargo.toml`, the note tests, the parts of other tests behind `feature = "notes"`, and `with_notes()` and
    `note_keeper()` in `src/testing.rs`. The module system's own tests use a module of the tests,

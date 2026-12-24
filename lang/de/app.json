@@ -215,18 +215,6 @@
         "send_test": "Testmail an mich senden",
         "error": "Letzter Versuch:"
     },
-    "console": {
-        "no_user": "Es gibt keinen Benutzer mit der E-Mail-Adresse :email.",
-        "super_admin_granted": ":email ist Super-Admin.",
-        "super_admin_revoked": ":email ist kein Super-Admin mehr.",
-        "ask_email": "Wie lautet die E-Mail-Adresse des Super-Admins?",
-        "ask_name": "Wie heißt die Person?",
-        "super_admin_created": ":email ist Super-Admin. Mit dem Link oben wird das Passwort gewählt, einmal, innerhalb von :minutes Minuten; danach wird die Zwei-Faktor-Anmeldung eingerichtet. Abgelaufen? `authentication:first-password-link :email` erstellt einen neuen.",
-        "tenant_admin_mailed": ":email ist Super-Admin des Mandanten. Der Link zum ersten Passwort ist per Mail unterwegs und gilt einmal, :minutes Minuten lang.",
-        "confirm_delete": "Das Konto :email mit seinen Anmeldungen löschen?",
-        "nothing_deleted": "Nichts gelöscht; :email bleibt.",
-        "user_deleted": ":email ist gelöscht."
-    },
     "close": "Schließen",
     "data_table": {
         "columns": "Spalten",

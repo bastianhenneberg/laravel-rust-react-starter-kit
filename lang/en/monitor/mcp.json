@@ -1,6 +1,0 @@
-{
-    "tools": {
-        "monitoring_get": "Whether the monitor records errors, slow pages, slow queries and jobs.",
-        "monitoring_switch": "Switches the monitor's recording on or off for every server."
-    }
-}

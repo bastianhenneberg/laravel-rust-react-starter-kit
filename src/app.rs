@@ -1,4 +1,5 @@
 use laravel::config::app::Environment;
+use laravel::container::Registrar;
 use laravel::cookie::EncryptCookies;
 use laravel::crypt::Encrypter;
 use laravel::errors::Errors;
@@ -47,8 +48,8 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 /// Changing it ends no token: each keeps the prefix it was issued with.
 pub const TOKEN_PREFIX: &str = "app";
 
-/// The text sets under `lang/<locale>/` this build loads: each the texts of a part a build may leave out, which a
-/// build without it doesn't have.
+/// The text sets under `lang/<locale>/` this build loads, for its pages: each the texts of a part a build may leave
+/// out, which a build without it doesn't have.
 pub const TEXT_SETS: &[&str] = &[
     #[cfg(feature = "mcp")]
     "mcp",
@@ -65,6 +66,23 @@ pub const TEXT_SETS: &[&str] = &[
     #[cfg(feature = "testing")]
     "testing",
 ];
+
+/// The texts only the server says, in mails, logs, MCP answers, refusals and on the console: every page gets all of
+/// `lang/`, a guest's too, and these tell of what a visitor must not learn, such as that there are hidden accounts.
+/// Later sets replace a text of earlier ones, as `passkeys` does one of `mcp`.
+fn server_texts(app: &mut Registrar) {
+    app.translations(laravel::embed!("lang-server/app"));
+    #[cfg(feature = "mcp")]
+    app.translations(laravel::embed!("lang-server/mcp"));
+    #[cfg(feature = "monitor")]
+    app.translations(laravel::embed!("lang-server/monitor"));
+    #[cfg(feature = "notes")]
+    app.translations(laravel::embed!("lang-server/notes"));
+    #[cfg(feature = "oauth")]
+    app.translations(laravel::embed!("lang-server/oauth"));
+    #[cfg(feature = "passkeys")]
+    app.translations(laravel::embed!("lang-server/passkeys"));
+}
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -83,6 +101,7 @@ pub fn configure() -> ApplicationBuilder {
         })
         .with_errors(|errors, _| answer_errors(errors))
         .with_services(|app| {
+            server_texts(app);
             app.mail().extend(smtp::DRIVER, async |_app, mailer| {
                 SmtpTransport::new(mailer.settings::<smtp::Settings>()?)
             });

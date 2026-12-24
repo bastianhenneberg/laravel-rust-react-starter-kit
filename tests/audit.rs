@@ -735,10 +735,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     for language in ["de", "en"] {
         let keys = audit_group(language);
         let missing: Vec<&String> = wanted.iter().filter(|key| !keys.contains(key)).collect();
-        assert!(
-            missing.is_empty(),
-            "lang/{language}/audit.json and its text sets lack {missing:?}"
-        );
+        assert!(missing.is_empty(), "lang-server/*/{language}.json lack {missing:?}");
         no_word_nothing_writes(language, &keys, &wanted);
     }
 }
@@ -753,7 +750,7 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     feature = "tenancy"
 ))]
 fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
-    assert_eq!(keys, wanted, "lang/{language}/audit.json and its text sets");
+    assert_eq!(keys, wanted, "lang-server/*/{language}.json");
     all_in_the_file_every_build_loads(language, wanted);
 }
 
@@ -775,37 +772,37 @@ fn no_word_nothing_writes(_: &str, _: &[String], _: &[String]) {}
     feature = "tenancy"
 ))]
 fn all_in_the_file_every_build_loads(language: &str, wanted: &[String]) {
-    let path = format!("{}/lang/{language}/audit.json", env!("CARGO_MANIFEST_DIR"));
-    let texts: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
-    let mut keys = Vec::new();
-    leaves(&texts, "audit", &mut keys);
-    keys.sort();
+    let keys = audit_words(language, "app");
     let in_every_build: Vec<&String> = wanted.iter().filter(|key| !key.starts_with("audit.mcp.")).collect();
 
     assert_eq!(
         keys.iter().collect::<Vec<_>>(),
         in_every_build,
-        "lang/{language}/audit.json"
+        "lang-server/app/{language}.json"
     );
 }
 
-/// The group as this build loads it: `lang/<language>/audit.json` and the same group of each of its text sets.
+/// The log's words as this build loads them: those every build has and those of its text sets.
 fn audit_group(language: &str) -> Vec<String> {
-    let lang = format!("{}/lang/{language}", env!("CARGO_MANIFEST_DIR"));
-    let mut keys = Vec::new();
-    for path in std::iter::once(format!("{lang}/audit.json"))
-        .chain(app::TEXT_SETS.iter().map(|set| format!("{lang}/{set}/audit.json")))
-    {
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let texts: serde_json::Value = serde_json::from_str(&text).unwrap();
-        leaves(&texts, "audit", &mut keys);
-    }
+    let mut keys: Vec<String> = std::iter::once("app")
+        .chain(app::TEXT_SETS.iter().copied())
+        .flat_map(|set| audit_words(language, set))
+        .collect();
     keys.sort();
     keys.dedup();
 
     keys
+}
+
+/// The keys of the log's words in `lang-server/<set>/<language>.json`, none for a set without that file.
+fn audit_words(language: &str, set: &str) -> Vec<String> {
+    let path = format!("{}/lang-server/{set}/{language}.json", env!("CARGO_MANIFEST_DIR"));
+    let Ok(text) = std::fs::read_to_string(&path) else {
+        return Vec::new();
+    };
+    let texts: std::collections::BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
+
+    texts.into_keys().filter(|key| key.starts_with("audit.")).collect()
 }
 
 /// What a reset of an account's second factor took away.
@@ -883,17 +880,6 @@ const AGENT_ENDINGS: &[&str] = &[
     "holder_deleted",
     "credentials_changed",
 ];
-
-fn leaves(value: &serde_json::Value, prefix: &str, keys: &mut Vec<String>) {
-    match value.as_object() {
-        Some(entries) => {
-            for (name, inner) in entries {
-                leaves(inner, &format!("{prefix}.{name}"), keys);
-            }
-        }
-        None => keys.push(prefix.to_owned()),
-    }
-}
 
 const CHOSEN: &str = "a-long-chosen-password";
 

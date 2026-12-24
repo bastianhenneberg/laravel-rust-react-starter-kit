@@ -1,16 +1,4 @@
 {
-    "not_found": "Not found.",
-    "forbidden": "You may not do that.",
-    "refused": "That can't be done.",
-    "too_many_attempts": "Too many attempts. Try again in a moment.",
-    "try_again_in": {
-        "one": "Too many attempts. Try again in :count second.",
-        "other": "Too many attempts. Try again in :count seconds."
-    },
-    "failed": "Something went wrong.",
-    "conflict": "Others changed the same data at the same time. Nothing was changed; try again.",
-    "too_large": "The answer is larger than 1 MiB. Ask for less, such as with a filter or a smaller page.",
-    "needs_write": "This tool changes data, and the token may only read: sign in again and allow mcp:write.",
     "tokens": {
         "write": "Change things through MCP"
     }

@@ -1,16 +1,4 @@
 {
-    "not_found": "Nicht gefunden.",
-    "forbidden": "Das darfst du nicht.",
-    "refused": "Das geht nicht.",
-    "too_many_attempts": "Zu viele Versuche. Versuch es gleich noch einmal.",
-    "try_again_in": {
-        "one": "Zu viele Versuche. Versuch es in :count Sekunde noch einmal.",
-        "other": "Zu viele Versuche. Versuch es in :count Sekunden noch einmal."
-    },
-    "failed": "Da ist etwas schiefgegangen.",
-    "conflict": "Andere haben gleichzeitig dieselben Daten geändert. Es wurde nichts geändert; versuche es noch einmal.",
-    "too_large": "Die Antwort ist größer als 1 MiB. Frag nach weniger, etwa mit einem Filter oder einer kleineren Seite.",
-    "needs_write": "Dieses Werkzeug ändert Daten, und das Token darf nur lesen: melde dich neu an und erlaube mcp:write.",
     "tokens": {
         "write": "Über MCP ändern"
     }

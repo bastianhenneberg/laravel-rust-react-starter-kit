@@ -1,6 +1,0 @@
-{
-    "mcp": {
-        "audit_entries_list": "Das Änderungsprotokoll: wer was an welchem Datensatz wann geändert hat, neueste zuerst, 50 je Seite. Eingrenzen auf einen Datensatz (`subject`, als `art:schlüssel` wie `user:5`), auf das, was ein Konto getan hat (`actor`, als `art:id`, oder `guest`, `console`, `schedule` bzw. `system`), auf eine Aktion, auf eine Massenänderung (`batch`) oder auf Tage. `next` ist der `cursor` der nächsten Seite.",
-        "audit_entry_show": "Ein Eintrag des Änderungsprotokolls mit dem alten und neuen Wert jeder erfassten Spalte."
-    }
-}

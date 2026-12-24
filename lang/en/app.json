@@ -215,18 +215,6 @@
         "send_test": "Send me a test email",
         "error": "Last attempt:"
     },
-    "console": {
-        "no_user": "There is no user with the email address :email.",
-        "super_admin_granted": ":email is super admin.",
-        "super_admin_revoked": ":email is no longer super admin.",
-        "ask_email": "What is the super admin's email address?",
-        "ask_name": "What is their name?",
-        "super_admin_created": ":email is super admin. With the link above they choose their password, once, within :minutes minutes; then they set up two-factor sign-in. Expired? `authentication:first-password-link :email` makes a new one.",
-        "tenant_admin_mailed": ":email is the tenant's super admin. The link to their first password is on its way by mail and works once, within :minutes minutes.",
-        "confirm_delete": "Delete the account :email with its sign-ins?",
-        "nothing_deleted": "Nothing deleted; :email stays.",
-        "user_deleted": ":email is deleted."
-    },
     "close": "Close",
     "data_table": {
         "columns": "Columns",
