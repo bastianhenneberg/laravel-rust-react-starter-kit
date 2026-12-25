@@ -1,8 +1,5 @@
 import '../css/app.css';
-import AppLayout from '@/layouts/app-layout';
-import FeedbackLayout from '@/layouts/feedback-layout';
-import PackageLayout from '@/layouts/package-layout';
-import { frameOf } from '@/layouts/frame';
+import { layoutsOf } from '@/layouts/frame';
 import { syncDocumentWithPage } from '@/lib/page';
 import { pageModules } from '@/wayfinder/page-modules';
 import { createInertiaApp, router } from '@inertiajs/react';
@@ -20,6 +17,8 @@ setNonce(nonce ?? '');
 
 // Every page comes from what this build renders, so a page a Cargo feature leaves out isn't bundled.
 const pages: Partial<Record<string, () => Promise<unknown>>> = pageModules;
+// The layouts of each page, loaded together with the page, since Inertia asks for them while it renders.
+const layouts = new Map<string, Awaited<ReturnType<typeof layoutsOf>>>();
 
 void createInertiaApp({
     resolve: async (name) => {
@@ -27,25 +26,15 @@ void createInertiaApp({
         if (!load) {
             throw new Error(`This build renders no page ${name}`);
         }
-        const module = (await load()) as { default: ComponentType };
+        const [module, frame] = await Promise.all([load() as Promise<{ default: ComponentType }>, layoutsOf(name)]);
+        layouts.set(name, frame);
 
         return module.default;
     },
     serverHead: true,
     nonce,
     title: (title, page) => [title, String(page.props.name)].filter(Boolean).join(' · '),
-    layout: (name) => {
-        switch (frameOf(name)) {
-            case 'bare':
-                return FeedbackLayout;
-            case 'guest':
-                return [FeedbackLayout, PackageLayout];
-            case 'package':
-                return [FeedbackLayout, AppLayout, PackageLayout];
-            case 'app':
-                return [FeedbackLayout, AppLayout];
-        }
-    },
+    layout: (name) => layouts.get(name),
     progress: {
         color: 'var(--primary)',
     },

@@ -1,0 +1,104 @@
+import { syncDocumentWithPage } from '@/lib/page';
+import { type SharedData } from '@/types';
+import { type Appearance } from '@/wayfinder/pages';
+import { router } from '@inertiajs/react';
+import { beforeAll, expect, it, vi } from 'vite-plus/test';
+
+function propsWith(appearance: Appearance, locale = 'de') {
+    return { locale, dir: 'ltr', theme: 'default', auth: { user: { appearance } } } as unknown as SharedData;
+}
+
+function fire(name: string, detail: object) {
+    document.dispatchEvent(new CustomEvent(`inertia:${name}`, { detail }));
+}
+
+function navigate(type: 'initial' | 'visit' | 'history', props: SharedData) {
+    fire('navigate', { page: { props }, type });
+}
+
+let visits = 0;
+
+/** A request the server answers, for all of the page or `only` for a part of it, with `props` on screen after it. */
+function answer(props: SharedData, only: string[] = []) {
+    const visit = { id: `visit-${++visits}`, method: 'get', completed: true, only, except: [], reset: [] };
+    fire('start', { visit });
+    fire('success', { page: { props }, visitId: visit.id });
+    fire('finish', { visit });
+}
+
+function finish(method: string, completed: boolean) {
+    fire('finish', { visit: { method, completed } });
+}
+
+const isDark = () => document.documentElement.classList.contains('dark');
+
+beforeAll(() => syncDocumentWithPage());
+
+it('follows the first page, which comes without a request', () => {
+    navigate('initial', propsWith('dark'));
+
+    expect(isDark()).toBe(true);
+});
+
+it('follows the appearance just saved', () => {
+    answer(propsWith('light'));
+    answer(propsWith('dark'));
+
+    expect(isDark()).toBe(true);
+});
+
+// Back and forward bring a page back with the props it had then, the appearance of before among them.
+it('keeps the newest appearance on a page from the history', () => {
+    answer(propsWith('dark'));
+    navigate('history', propsWith('light', 'en'));
+
+    expect(isDark()).toBe(true);
+    expect(document.documentElement.lang).toBe('en');
+
+    answer(propsWith('light'));
+
+    expect(isDark()).toBe(false);
+});
+
+// Both carry on the props on screen, which on a page from the history are those of before.
+it('keeps the newest appearance when a page from the history reloads a part', () => {
+    const before = propsWith('light');
+    answer(propsWith('dark'));
+    navigate('history', before);
+    answer({ ...before }, ['contacts']);
+
+    expect(isDark()).toBe(true);
+});
+
+it('keeps the newest appearance when a page from the history changes its address', () => {
+    const before = propsWith('light');
+    answer(propsWith('dark'));
+    navigate('history', before);
+    navigate('visit', before);
+
+    expect(isDark()).toBe(true);
+});
+
+// Inertia keeps the object on screen for a prop whose value is the same, so the answer looks like nothing new.
+it('follows an appearance saved again on a page from the history that still has it', () => {
+    const before = propsWith('light');
+    answer(propsWith('dark'));
+    navigate('history', before);
+    answer({ ...before });
+
+    expect(isDark()).toBe(false);
+});
+
+// A prefetched page carries the shared props of before: after a change none of them may be shown.
+it('forgets the prefetched pages after a change', () => {
+    const flushAll = vi.spyOn(router, 'flushAll');
+
+    finish('get', true);
+    finish('put', false);
+
+    expect(flushAll).not.toHaveBeenCalled();
+
+    finish('put', true);
+
+    expect(flushAll).toHaveBeenCalledOnce();
+});

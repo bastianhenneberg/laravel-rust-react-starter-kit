@@ -1,3 +1,7 @@
+import AppLayout from '@/layouts/app-layout';
+import FeedbackLayout from '@/layouts/feedback-layout';
+import { type ComponentType, type ReactNode } from 'react';
+
 type Frame = 'bare' | 'guest' | 'package' | 'app';
 
 const pagesWithoutAppLayout = ['Error'];
@@ -24,4 +28,21 @@ export function frameOf(page: string): Frame {
     }
 
     return page.startsWith('vendor/') ? 'package' : 'app';
+}
+
+/**
+ * The layouts around `page`, outermost first. The packages' table loads with the first page that has it, so the pages
+ * without it leave it out of their download.
+ */
+export async function layoutsOf(page: string): Promise<ComponentType<{ children: ReactNode }>[]> {
+    switch (frameOf(page)) {
+        case 'bare':
+            return [FeedbackLayout];
+        case 'guest':
+            return [FeedbackLayout, (await import('@/layouts/package-layout')).default];
+        case 'package':
+            return [FeedbackLayout, AppLayout, (await import('@/layouts/package-layout')).default];
+        case 'app':
+            return [FeedbackLayout, AppLayout];
+    }
 }

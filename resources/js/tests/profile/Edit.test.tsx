@@ -14,7 +14,6 @@ const deleteHint = 'Your account and your tokens are gone for good.';
 const unconfirmed = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
 const post = vi.spyOn(router, 'post');
 const remove = vi.spyOn(router, 'delete');
-const put = vi.spyOn(router, 'put');
 
 describe.each(locales)('profile/Edit address (%s)', (locale) => {
     const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
@@ -265,22 +264,6 @@ describe.each(locales)('profile/Edit language (%s)', (locale) => {
         renderEdit(['en', 'en-u-ca-gregory'], true);
         expect(screen.getByRole('radio', { name: 'en-u-ca-gregory' })).toBeTruthy();
         expect(screen.getByRole('radio', { name: 'English' })).toBeTruthy();
-    });
-
-    // A page prefetched before the change would come from Inertia's cache in the old language, or without texts at
-    // all, as the server sends them once for each language.
-    it('forgets the prefetched pages once the language is saved', async () => {
-        const flushAll = vi.spyOn(router, 'flushAll').mockImplementation(() => undefined);
-        renderEdit(['de', 'en'], true);
-
-        await userEvent.click(screen.getByRole('radio', { name: 'English' }));
-        const section = screen.getByRole('radio', { name: 'English' }).closest('form');
-        await userEvent.click(within(section as HTMLElement).getByRole('button'));
-
-        const options = put.mock.lastCall?.[2];
-        expect(flushAll).not.toHaveBeenCalled();
-        options?.onSuccess?.({} as never);
-        expect(flushAll).toHaveBeenCalledOnce();
     });
 
     it('hides the choice when there is only one language', () => {
