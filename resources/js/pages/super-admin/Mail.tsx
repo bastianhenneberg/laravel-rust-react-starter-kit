@@ -30,7 +30,7 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
             />
 
             <FormSection
-                title={t('app.mail_setup.section')}
+                title={t('Status')}
                 description={t(
                     state.status === 'working'
                         ? 'A test email to you shows whether sending works.'

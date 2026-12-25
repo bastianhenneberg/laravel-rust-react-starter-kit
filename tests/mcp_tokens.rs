@@ -276,7 +276,7 @@ async fn a_token_needs_the_password_a_name_and_areas_its_owner_may_use(app: Appl
         ],
     )
     .await?
-    .assert_invalid_messages(&[("current_password", "Das Passwort stimmt nicht.")]);
+    .assert_invalid_messages(&[("current_password", "Das Passwort ist falsch.")]);
     issue(
         &app,
         &user,

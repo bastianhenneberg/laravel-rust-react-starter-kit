@@ -66,7 +66,7 @@ async fn a_role_people_hold_changes_only_with_the_right_password(app: Applicatio
         .acting_as(&admin)
         .json(granting_users(Some("falsch")))
         .await
-        .assert_invalid_messages(&[("current_password", "Das Passwort stimmt nicht.")]);
+        .assert_invalid_messages(&[("current_password", "Das Passwort ist falsch.")]);
     app.put(&url)
         .acting_as(&admin)
         .header("accept-language", "en")
@@ -106,7 +106,7 @@ async fn deleting_a_role_people_hold_takes_the_password(app: Application) -> lar
         .acting_as(&admin)
         .form([("current_password", "falsch")])
         .await
-        .assert_invalid_messages(&[("current_password", "Das Passwort stimmt nicht.")]);
+        .assert_invalid_messages(&[("current_password", "Das Passwort ist falsch.")]);
     app.assert_model_exists(&sales).await;
 
     app.delete(&url)

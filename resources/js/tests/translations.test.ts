@@ -27,9 +27,9 @@ const rust = read(['src/**/*.rs']).map((source) => source.replace(/cfg!\([^)]*\)
 const templates = read(['resources/views/**/*.html']);
 const pages = read(['resources/js/**/*.{ts,tsx}']);
 
-// Keys that are no English text: `mcp-access.tokens.write` is fixed by laravel-rust-mcp-access, the label of its `WRITE`
-// ability on the consent page; the others are texts German says two ways, so the English alone doesn't tell which.
-const keysByName = ['mcp-access.tokens.write', 'app.current_password.wrong', 'app.mail_setup.section'];
+// The one key that is no English text: laravel-rust-mcp-access fixes it, the label of its `WRITE` ability on the consent
+// page.
+const keysByName = ['mcp-access.tokens.write'];
 
 // What laravel-rust-mcp-access says through the application's translations: the answers of the endpoint, which
 // `tests/languages.rs` checks against `Notice::ALL`, and the label above.
@@ -46,7 +46,11 @@ const saidByPackages = [
 ];
 
 // What the app says in the words of laravel-rust-authentication and laravel-rust-permissions, which bring the German.
-const wordedByPackages = ['Confirm your password first.', 'The selected role does not exist.'];
+const wordedByPackages = [
+    'Confirm your password first.',
+    'The password is incorrect.',
+    'The selected role does not exist.',
+];
 
 // The words laravel-rust-audit builds from the names of actions, records and columns, such as `Is super admin`.
 // `tests/audit.rs` checks them against what the log watches and writes, both ways.
@@ -104,13 +108,12 @@ describe('translations', () => {
     });
 
     // A key by name shows on the page as it is where a file lacks it, so English needs it too.
-    it('names a text by a key of its own only where the English is not enough', () => {
-        const byName = folders.flatMap((folder) => texts(folder)).filter((key) => /^[a-z-]+(?:\.[a-z_]+)+$/.test(key));
+    it('looks every text up by its English but the ones a package names', () => {
+        const byName = (locale: string) =>
+            folders.flatMap((folder) => texts(folder, locale)).filter((key) => /^[a-z-]+(?:\.[a-z_]+)+$/.test(key));
 
-        expect(byName.sort()).toEqual([...keysByName].sort());
-        expect(
-            keysByName.filter((key) => !texts('lang', 'en').concat(texts('lang-server/app', 'en')).includes(key)),
-        ).toEqual([]);
+        expect(byName('de')).toEqual(keysByName);
+        expect(byName('en')).toEqual(keysByName);
     });
 
     // The server reads all of them as one: a text in two places could differ between them, and only one would show.

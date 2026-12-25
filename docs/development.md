@@ -120,9 +120,9 @@ for a number `lang::choice!(n, ":count entry", ":count entries", ...)` and `choi
 says what English words otherwise than the key. The texts of every feature are in the one file: a build without the
 feature keeps them unused. The type check reads the texts from `lang/de.json`, so a page can't show one without German.
 
-Where German says the same English two ways, the English doesn't tell which: one of them gets a key by name, such as
-`app.mail_setup.section`, with its text in both languages. `mcp-access.tokens.write` is such a key as well, fixed by
-`laravel-rust-mcp-access`.
+The same English has one German everywhere, so the app and the packages say the same thing in the same words. The one
+key that is no English text is `mcp-access.tokens.write`, which `laravel-rust-mcp-access` fixes; it has its text in both
+languages.
 
 What only the server says belongs in `lang-server/<set>/de.json` instead, because every page gets all of `lang/`, a
 guest's too: the mails, the descriptions of the MCP tools, refusals, the words of the audit log and what the console
