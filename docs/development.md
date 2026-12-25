@@ -98,7 +98,7 @@ Seven parts are Cargo features, all on by default. A build without one has neith
 
 Entries the audit log holds about a part a build leaves out, such as a switched monitor or a changed note, stay
 readable there in the language of the reader: the log's words for every part, its actions, kinds, fields and values,
-are in `lang-server/app/<locale>.json`, which every build loads. Only its MCP tools' descriptions stay in the set `mcp`.
+are in the sets `audit` and `app` of `lang-server/`, which every build loads.
 
 To leave all of them out, make `default = []` in `Cargo.toml`'s `[features]`, or pick the ones you keep. A single
 build without changing the file: `cargo build --release --no-default-features --features passkeys`; the tests take
@@ -114,23 +114,35 @@ bundles the pages that `wayfinder:generate` finds in the program, in `resources/
 files in git are the default build's, and for another build, run `wayfinder:generate` with its features before
 `npm run build`. `npx tsc -p tsconfig.build.json --noEmit` checks what that build's frontend reaches.
 
-The texts the pages show are in one file for each language, `lang/<locale>.json`, under whole keys such as
-`app.notes.title`, those of every feature included: a build without the feature keeps them unused. What only the server
-says belongs in `lang-server/<set>/<locale>.json` instead, because every page gets all of `lang/`, a guest's too: the
-words of the audit log, the mails, the descriptions of the MCP tools, the refusals under `validation.` and what the
-console says. They tell of what a visitor must not learn, such as that there are hidden accounts, and each page would
-carry them for nothing. `SERVER_TEXTS` in `src/app.rs` registers these sets as a package does its own, whose texts stay
-on the server too: `app` is every build's, the others come with the feature of their name.
+The code spells every text in English, which is also its key: `lang::get!("Save")` in Rust, `t('Save')` on a page, and
+for a number `lang::choice!(n, ":count entry", ":count entries", ...)` and `choice(n, ':count entry', ':count entries')`.
+`lang/de.json` has the German, a plural message under its English plural with a text for each form. `lang/en.json` only
+says what English words otherwise than the key. The texts of every feature are in the one file: a build without the
+feature keeps them unused. The type check reads the texts from `lang/de.json`, so a page can't show one without German.
 
-A text that reads differently in a build with a feature is such a text of the server, which the page gets as a prop.
-The feature's set words it anew under the same key, since each set is laid over those before it in `SERVER_TEXTS`: what
-deleting an account takes with it, `app.profile.delete_hint`, is in `app`, in `mcp` with the tokens and in `oauth` with
-the agents. `tests/languages.rs` checks that each set comes with its feature and only with it, and that a guest's page
-has none of them.
+Where German says the same English two ways, the English doesn't tell which: one of them gets a key by name, such as
+`app.mail_setup.section`, with its text in both languages. `mcp-access.tokens.write` is such a key as well, fixed by
+`laravel-rust-mcp-access`.
 
-`lang/<locale>.json` also holds the names of the fields in validation messages, by their English text
-(`"avatar": "Profilbild"`), and it is where the app words a package's text its own way: by the English text for what
-the server says (`"These credentials do not match our records."`), by the key for what a page shows
+What only the server says belongs in `lang-server/<set>/de.json` instead, because every page gets all of `lang/`, a
+guest's too: the mails, the descriptions of the MCP tools, refusals, the words of the audit log and what the console
+says. They tell of what a visitor must not learn, such as that there are hidden accounts, and each page would carry
+them for nothing. `SERVER_TEXTS` in `src/app.rs` registers these sets as a package does its own, whose texts stay on
+the server too: `app` and `audit` are every build's, the others come with the feature of their name. The server reads
+all of them as one, so a text is in one file only.
+
+The set `audit` holds the words `laravel-rust-audit` builds from names: a column `is_super_admin` is looked up as
+`Is super admin`, and `en.json` there says it better where the name alone reads badly. A column named like something
+else the app says, and the values stored by a name, are worded in `translate` in `src/audit.rs`.
+
+A text that reads differently in a build with a feature is chosen in Rust, as `DELETE_HINT` in
+`src/http/handlers/profile.rs` says what deleting an account takes with it; a page gets it as a prop.
+`tests/languages.rs` checks that each set comes with its feature and only with it, and that a guest's page has none of
+them.
+
+`lang/de.json` also holds the names of the fields in validation messages (`"avatar": "Profilbild"`), and it is where the
+app words a package's text its own way: by the English for what the server says
+(`"These credentials do not match our records."`), by the key for what a page of the package shows
 (`"authentication.login.title"`). Validation messages themselves need no entry: German comes with the packages.
 
 ## A build with tenants
@@ -200,4 +212,4 @@ To bring a preset in again, after a shadcn update for example:
 3. If the copy's `package.json` has a new `@fontsource-variable/*` version, install it here as well.
 
 A new theme also needs a variant in `Theme` (`src/features.rs`), an `@import` in `resources/css/app.css` and its name in
-`lang/*.json` under `app.super_admin.theme`.
+`lang/de.json`, by its English label.

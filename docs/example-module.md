@@ -12,7 +12,7 @@ purpose. It shows every piece a module of your own needs, each where it belongs.
 | Its permission | `MANAGE_NOTES` and the group `NOTES` in `src/permissions.rs` |
 | MCP tools | `src/mcp/notes.rs`, the area `Area::Notes` in `src/mcp/mod.rs` |
 | Audit log | `impl Auditable for Note` and `.audit::<Note>()` in `src/audit.rs` |
-| Texts | `app.notes.*` and what else names them in `lang/de.json` and `lang/en.json`, and `lang-server/notes/` for its MCP tools |
+| Texts | the German of its pages, permission and toasts in `lang/de.json`, `lang-server/notes/` for its MCP tools and `lang-server/audit/` for its columns in the audit log |
 | Tests | `tests/notes.rs`, `tests/mcp_notes.rs`, `tests/without_notes.rs`, `resources/js/tests/notes/` |
 | Leaving it out of a build | the Cargo feature `notes`, behind which every piece above sits |
 
