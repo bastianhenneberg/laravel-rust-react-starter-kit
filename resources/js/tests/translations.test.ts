@@ -126,6 +126,20 @@ describe('translations', () => {
         expect(globSync('lang/*/**/*.json')).toEqual([]);
     });
 
+    // Every page brings all of lang/, a guest's too: what no page shows would only tell a visitor of the app's inside.
+    it('keeps what only the server says out of lang/', () => {
+        const onPages = new Set(pages.flatMap(spelledInPages));
+        const count = (strings: string[], key: string) => strings.filter((text) => text === key).length;
+        const spelled = [...rust.flatMap(spelledInRust), ...templates.flatMap(spelledInRust)];
+        const said = [...rust, ...templates].flatMap((source) => spelledWithin(source, says));
+
+        const onlySaid = texts('lang').filter(
+            (key) => !onPages.has(key) && count(said, key) > 0 && count(said, key) === count(spelled, key),
+        );
+
+        expect(onlySaid).toEqual([]);
+    });
+
     it('knows every text the server names', () => {
         const known = new Set([...folders.flatMap((folder) => texts(folder)), ...wordedByPackages]);
         const named = [
