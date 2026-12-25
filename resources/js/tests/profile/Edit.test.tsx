@@ -3,7 +3,7 @@ import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { messages } from '@/vendor/mcp-access/i18n';
 import { type OwnTokens } from '@/wayfinder/pages';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -57,7 +57,8 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
         await userEvent.type(email, 'neu@example.com');
 
         expect(screen.getByText(t('A new address needs your confirmed password.'))).toBeTruthy();
-        expect(confirming()).toBeTruthy();
+        // Loaded only now, it takes as long as the machine needs.
+        await waitFor(() => expect(confirming()).toBeTruthy());
 
         await userEvent.clear(email);
         await userEvent.type(email, 'Anna@Example.com');
@@ -304,7 +305,7 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
         expect(document.getElementById('confirm_password')).toBeNull();
         await events.click(screen.getByRole('button', { name: t('Delete account') }));
 
-        expect(document.getElementById('confirm_password')).toBeTruthy();
+        await waitFor(() => expect(document.getElementById('confirm_password')).toBeTruthy());
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
