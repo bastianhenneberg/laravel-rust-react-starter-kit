@@ -125,7 +125,10 @@ async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {
 fn acting<'a>(actor: &'a Actor, request: &McpRequest) -> Acting<'a> {
     Acting {
         actor,
-        as_super_admin: actor.is_super_admin() && request.token().can(Area::SuperAdmin.ability()),
+        as_super_admin: actor.is_super_admin()
+            && request
+                .token()
+                .is_some_and(|token| token.can(Area::SuperAdmin.ability())),
     }
 }
 

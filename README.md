@@ -103,14 +103,14 @@ The kit is built from these community packages, all by the same author, each usa
 
 | Package | Version | In one sentence |
 |---|---|---|
-| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.19 | Sign-in with second factor, passkeys and magic links, devices and security log |
+| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.20 | Sign-in with second factor, passkeys and magic links, devices and security log |
 | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.12 | Roles and permissions, with permissions in code |
 | [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.9 | Bearer tokens with abilities and an expiry |
-| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.13 | An MCP server that acts with its holder's permissions |
+| [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.14 | An MCP server that acts with its holder's permissions |
 | [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.11 | OAuth 2.1 for agents and service accounts |
-| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.13 | Audit log of the watched models' changes and of recorded actions |
-| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.13 | Monitoring in production: errors, slow pages and queries, failed jobs |
-| [`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant) | 0.6 | Tenants, in the optional build with tenants |
+| [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.14 | Audit log of the watched models' changes and of recorded actions |
+| [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.14 | Monitoring in production: errors, slow pages and queries, failed jobs |
+| [`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant) | 0.7 | Tenants, in the optional build with tenants |
 | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.9 | Languages, from the profile, a link or the browser |
 | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.5 | Typed routes and page props for TypeScript |
 | [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.5 | CSP with nonces, HSTS and the other security headers |

@@ -27,12 +27,8 @@ const rust = read(['src/**/*.rs']).map((source) => source.replace(/cfg!\([^)]*\)
 const templates = read(['resources/views/**/*.html']);
 const pages = read(['resources/js/**/*.{ts,tsx}']);
 
-// The one key that is no English text: laravel-rust-mcp-access fixes it, the label of its `WRITE` ability on the consent
-// page.
-const keysByName = ['mcp-access.tokens.write'];
-
 // What laravel-rust-mcp-access says through the application's translations: the answers of the endpoint, which
-// `tests/languages.rs` checks against `Notice::ALL`, and the label above.
+// `tests/languages.rs` checks against `Notice::ALL`, and the label of its `WRITE` ability on the consent page.
 const saidByPackages = [
     'Not found.',
     'You may not do that.',
@@ -40,9 +36,10 @@ const saidByPackages = [
     'Too many attempts. Try again in a moment.',
     'Something went wrong.',
     'Others changed the same data at the same time. Nothing was changed; try again.',
+    'That took too long. Try again.',
     'The answer is larger than 1 MiB. Ask for less, such as with a filter or a smaller page.',
     'This tool changes data, and the token may only read: sign in again and allow mcp:write.',
-    'mcp-access.tokens.write',
+    'Change things through MCP',
 ];
 
 // What the app says in the words of laravel-rust-authentication and laravel-rust-permissions, which bring the German.
@@ -107,13 +104,12 @@ describe('translations', () => {
         expect(empty).toEqual([]);
     });
 
-    // A key by name shows on the page as it is where a file lacks it, so English needs it too.
-    it('looks every text up by its English but the ones a package names', () => {
+    it('looks every text up by its English', () => {
         const byName = (locale: string) =>
             folders.flatMap((folder) => texts(folder, locale)).filter((key) => /^[a-z-]+(?:\.[a-z_]+)+$/.test(key));
 
-        expect(byName('de')).toEqual(keysByName);
-        expect(byName('en')).toEqual(keysByName);
+        expect(byName('de')).toEqual([]);
+        expect(byName('en')).toEqual([]);
     });
 
     // The server reads all of them as one: a text in two places could differ between them, and only one would show.

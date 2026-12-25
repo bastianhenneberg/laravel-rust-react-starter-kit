@@ -3010,12 +3010,11 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f029c65463fa5cf2eb2efc37299eaad8c1e4376fca768b958d056278a6c88f61"
+checksum = "9801a6d15ea34443801b521ad3f257d267e2651ee6d28a49ba67dcb239d76356"
 dependencies = [
  "laravel-rust",
- "laravel-rust-api-tokens",
  "laravel-rust-mcp-access",
  "laravel-rust-support",
  "laravel-rust-wayfinder",
@@ -3027,9 +3026,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.19.0"
+version = "0.20.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db29fb60b5933d244ef5cd69fa9f07749f2ec98eae6fb3530c47cc9e217a46cd"
+checksum = "759175c0fba8e3c2bf57d582bf5fe477f732c521183c3ae3bad42f96010c1151"
 dependencies = [
  "base64 0.23.1",
  "email_address",
@@ -3407,9 +3406,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-mcp-access"
-version = "0.13.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d8cec3dd5806e406bcaec6a05e2d56fc2952442c86739711d856dbc690846ef5"
+checksum = "733c6dc3b79b0bab03714c04a99768b126359e1e6d50d0b628e0811c5ca1ad8e"
 dependencies = [
  "base64 0.23.1",
  "laravel-rust",
@@ -3441,9 +3440,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1856a3148a954db04067955becae7827892692eb6eaa271cf2365a1ba6c5981e"
+checksum = "00e304efe712a4f75d7afaf8eb52cfe59ecc7c74851f6e87f29175da7243b719"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3460,9 +3459,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-multi-tenant"
-version = "0.6.0"
+version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "92979cbfda8e6d83e55f774b6cef55a38e39b6588c8b5fd2821035bb846a7ca4"
+checksum = "16451a79e8cfa32846a1232c719d586c75adf3b93a30fed553441959e7662923"
 dependencies = [
  "hickory-resolver",
  "icu_properties",

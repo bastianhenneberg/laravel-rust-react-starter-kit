@@ -3,6 +3,5 @@
     "body": "text",
     "email": "email address",
     "is active": "active",
-    "locale": "language",
-    "mcp-access.tokens.write": "Change things through MCP"
+    "locale": "language"
 }

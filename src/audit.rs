@@ -8,9 +8,7 @@ use std::sync::Arc;
 
 use laravel::lang;
 #[cfg(feature = "mcp")]
-use laravel_rust_api_tokens::ApiToken;
-#[cfg(feature = "mcp")]
-use laravel_rust_audit::mcp::{AuditHolder, Kind};
+use laravel_rust_audit::mcp::{AuditHolder, CalledBy, Kind};
 use laravel_rust_audit::{
     Action, AuditServiceProvider, AuditTerm, AuditViewer, Auditable, Audited, SecretNames, Subject, audit,
 };
@@ -218,27 +216,37 @@ impl AuditHolder for Actor {
 
     /// The other super admins, for a super admin whose token lacks the area `super_admin`, as the user list hides
     /// them there. Whom the person doesn't see the log leaves out anyway.
-    async fn hidden_through(&self, token: &ApiToken) -> laravel::Result<Vec<Subject>> {
+    async fn hidden_through(&self, called_by: CalledBy<'_>) -> laravel::Result<Vec<Subject>> {
         match self {
-            Actor::User(user) if sees_super_admins(user.as_ref()) && !token.can(Area::SuperAdmin.ability()) => {
+            Actor::User(user) if sees_super_admins(user.as_ref()) && !reaches(called_by, Area::SuperAdmin) => {
                 other_super_admins(user).await
             }
             Actor::User(_) | Actor::Service(_) => Ok(Vec::new()),
         }
     }
 
-    /// What belongs to an area the token doesn't reach. Accounts belong to none: the log is about who changed what,
+    /// What belongs to an area the call doesn't reach. Accounts belong to none: the log is about who changed what,
     /// and leaving out an account leaves out all it did too.
-    fn hidden_kinds_through(&self, token: &ApiToken) -> Vec<Kind> {
+    fn hidden_kinds_through(&self, called_by: CalledBy<'_>) -> Vec<Kind> {
         kinds_of_areas()
             .into_iter()
-            .filter(|(_, area)| !token.can(area.ability()))
+            .filter(|(_, area)| !reaches(called_by, *area))
             .map(|(kind, _)| kind)
             .collect()
     }
 
     fn describe(&self, term: AuditTerm<'_>) -> String {
         translate(term)
+    }
+}
+
+/// Whether the call may show what belongs to `area`: a token given it does. An agent holds no abilities and sees as
+/// little as a token without the area.
+#[cfg(feature = "mcp")]
+fn reaches(called_by: CalledBy<'_>, area: Area) -> bool {
+    match called_by {
+        CalledBy::Token(token) => token.can(area.ability()),
+        CalledBy::Agent(_) => false,
     }
 }
 

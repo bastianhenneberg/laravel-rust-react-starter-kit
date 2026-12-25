@@ -676,6 +676,34 @@ async fn the_user_page_links_to_their_log_for_whoever_manages_mcp(app: Applicati
 }
 
 #[laravel::test]
+async fn the_mcp_log_names_whom_an_agent_acted_for(app: Application) -> laravel::Result<()> {
+    let olga = overseer("en").await?;
+    let token = mcp_token(&olga, &[Area::Mcp], false).await?;
+    for (session, tool) in [(Some("chat-7"), "users_update"), (None, "users_create")] {
+        create!(McpAction {
+            holder_type: USER.to_owned(),
+            holder_id: olga.id,
+            holder_name: olga.name.clone(),
+            agent_principal: Some("job:42".to_owned()),
+            agent_session: session.map(ToOwned::to_owned),
+            tool: tool.to_owned(),
+            arguments: Json(json!({})),
+            outcome: Outcome::Done,
+            created_at: laravel::now().timestamp(),
+        })
+        .await?;
+
+        let log = mcp_call(&app, &token, "mcp_actions_list", json!({ "tool": tool })).await;
+        let action = &log["structuredContent"]["actions"][0];
+        assert_eq!(action["source"], "agent", "{log}");
+        assert_eq!(action["agent"], json!({ "principal": "job:42", "session": session }));
+        assert_eq!(action.get("token"), None);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
 async fn the_mcp_tools_read_as_the_pages_and_only_with_the_right(app: Application) -> laravel::Result<()> {
     let olga = overseer("de").await?;
     let everyday = mcp_token(&olga, &[Area::Profile], false).await?;

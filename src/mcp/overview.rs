@@ -137,8 +137,8 @@ impl Tool<Actor> for ActionsList {
 
     fn description(&self, _: &Actor) -> String {
         lang::get!(
-            "The log of every account you may see, 50 a page, newest first: what tokens changed, refused attempts \
-             included. Filter by account (holder), token, tool, outcome and period (from/to, dates in UTC)."
+            "The log of every account you may see, 50 a page, newest first: what tokens and agents changed, refused \
+             attempts included. Filter by account (holder), token, tool, outcome and period (from/to, dates in UTC)."
         )
     }
 
@@ -195,6 +195,10 @@ impl Tool<Actor> for ActionsList {
                         Origin::Browser { by, name } => {
                             entry["source"] = "web".into();
                             entry["by"] = mcp::made_by(&by, &name, &hidden).into();
+                        }
+                        Origin::Agent { principal, session } => {
+                            entry["source"] = "agent".into();
+                            entry["agent"] = json!({ "principal": principal, "session": session });
                         }
                         // Unrecorded, or an origin a later version of the package adds.
                         _ => entry["source"] = "web".into(),

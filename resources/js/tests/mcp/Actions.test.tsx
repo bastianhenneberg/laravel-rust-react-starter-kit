@@ -17,6 +17,8 @@ const action = {
     via_browser: false,
     by: null,
     token: 'Laptop',
+    agent: null,
+    session: null,
     tool: 'users_update',
     arguments: { name: 'Nora' },
     outcome: 'done' as const,
@@ -40,7 +42,7 @@ const props = {
     holders: [{ id: 'user:2', name: 'Ada Lovelace' }],
     tokens: [],
     tools: ['users_update'],
-    outcomes: ['done', 'invalid', 'denied', 'failed'] as const,
+    outcomes: ['done', 'suggested', 'invalid', 'denied', 'failed'] as const,
     token_list: '/administration/mcp/tokens',
 };
 

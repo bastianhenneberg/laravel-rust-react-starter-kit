@@ -31,12 +31,14 @@ use laravel::lang;
 use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::testing::prelude::*;
+#[cfg(feature = "mcp")]
+use laravel_rust_audit::mcp::{AuditHolder, CalledBy, Kind};
 use laravel_rust_audit::{Action, Actor, AuditEntry, AuditTerm, AuditViewer, Auditable, http};
 #[cfg(feature = "mcp")]
 use laravel_rust_audit::{Subject, audit};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::McpArea;
+use laravel_rust_mcp_access::{Agent, McpArea};
 #[cfg(feature = "monitor")]
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
 #[cfg(all(feature = "mcp", feature = "tenancy"))]
@@ -185,6 +187,25 @@ async fn a_super_admins_everyday_token_reads_of_no_other_super_admin(app: Applic
         Some(1),
         "{listed}"
     );
+
+    Ok(())
+}
+
+// An agent has no abilities, so should the app ever let agents read the log, they'd see what a token without any area does.
+#[cfg(feature = "mcp")]
+#[laravel::test]
+async fn an_agent_reads_of_no_area_and_no_other_super_admin(_app: Application) -> laravel::Result<()> {
+    let root = super_admin().await?;
+    let sam = app::mcp::Actor::User(Box::new(super_admin().await?));
+    let agent = Agent::new("person");
+    let by_agent = CalledBy::Agent(&agent);
+
+    let hidden = sam.hidden_through(by_agent).await?;
+    assert!(hidden.contains(&Subject::of(&root)), "{hidden:?}");
+    let kinds = sam.hidden_kinds_through(by_agent);
+    for (kind, _) in KINDS_OF_AREAS {
+        assert!(kinds.contains(&Kind::named(kind)), "{kind}");
+    }
 
     Ok(())
 }
