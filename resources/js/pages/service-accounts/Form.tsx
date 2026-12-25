@@ -27,15 +27,11 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
     return (
         <>
             <PageHeader
-                title={account ? account.name : t('app.service_accounts.new')}
+                title={account ? account.name : t('New service account')}
                 actions={
                     <>
-                        {account && !account.is_active && (
-                            <Badge variant="secondary">{t('app.service_accounts.inactive')}</Badge>
-                        )}
-                        {account?.may_act_as_super_admin && (
-                            <Badge variant="secondary">{t('app.service_accounts.super_admin_badge')}</Badge>
-                        )}
+                        {account && !account.is_active && <Badge variant="secondary">{t('Deactivated')}</Badge>}
+                        {account?.may_act_as_super_admin && <Badge variant="secondary">{t('Super admin')}</Badge>}
                     </>
                 }
             />
@@ -60,14 +56,16 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                 {({ errors, processing }) => (
                     <fieldset disabled={account?.locked} className="contents">
                         <FormSection
-                            title={t('app.service_accounts.account')}
-                            description={t('app.service_accounts.account_hint')}
+                            title={t('Service account')}
+                            description={t(
+                                'An account for programs that work only through MCP tokens. It never signs in in the browser.',
+                            )}
                         >
                             <div className="grid gap-7 xl:grid-cols-2">
                                 <TextField
                                     id="name"
                                     name="name"
-                                    label={t('app.service_accounts.name')}
+                                    label={t('Name')}
                                     required
                                     maxLength={255}
                                     autoFocus={!account}
@@ -77,8 +75,8 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                                 <TextField
                                     id="description"
                                     name="description"
-                                    label={t('app.service_accounts.description')}
-                                    hint={t('app.service_accounts.description_hint')}
+                                    label={t('Description')}
+                                    hint={t('What the account is for, such as which program uses its tokens.')}
                                     maxLength={1000}
                                     defaultValue={account?.description ?? ''}
                                     error={errors.description}
@@ -93,10 +91,10 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                                         defaultChecked={account?.is_active ?? true}
                                         aria-describedby="is_active_hint"
                                     />
-                                    <FieldLabel htmlFor="is_active">{t('app.service_accounts.active')}</FieldLabel>
+                                    <FieldLabel htmlFor="is_active">{t('Active')}</FieldLabel>
                                 </Field>
                                 <FieldDescription id="is_active_hint">
-                                    {t('app.service_accounts.active_hint')}
+                                    {t('Switched off, none of its tokens works.')}
                                 </FieldDescription>
                                 <FieldError>{errors.is_active}</FieldError>
                             </Field>
@@ -111,11 +109,13 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                                             aria-describedby="may_act_as_super_admin_hint"
                                         />
                                         <FieldLabel htmlFor="may_act_as_super_admin">
-                                            {t('app.service_accounts.super_admin')}
+                                            {t('May act as super admin')}
                                         </FieldLabel>
                                     </Field>
                                     <FieldDescription id="may_act_as_super_admin_hint">
-                                        {t('app.service_accounts.super_admin_hint')}
+                                        {t(
+                                            'Only a super admin sets this. Even then a token acts as one only when its Super admin area was ticked.',
+                                        )}
                                     </FieldDescription>
                                     <FieldError>{errors.may_act_as_super_admin}</FieldError>
                                 </Field>
@@ -126,11 +126,11 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
 
                         <FormFooter>
                             <Button variant="outline" asChild>
-                                <Link href={back}>{t('app.service_accounts.cancel')}</Link>
+                                <Link href={back}>{t('Cancel')}</Link>
                             </Button>
                             {!account?.locked && (
                                 <Button type="submit" disabled={processing}>
-                                    {t('app.service_accounts.save')}
+                                    {t('Save')}
                                 </Button>
                             )}
                         </FormFooter>
@@ -143,13 +143,13 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                     <PackageUi>
                         {!account.mcp.may_issue || account.mcp.areas.length === 0 ? (
                             <FormSection
-                                title={t('app.service_accounts.tokens_title')}
+                                title={t('MCP tokens')}
                                 description={t(
                                     account.locked
-                                        ? 'app.service_accounts.tokens_hint_locked'
+                                        ? 'This service account’s tokens.'
                                         : !account.mcp.may_issue
-                                          ? 'app.service_accounts.tokens_hint_without_mcp'
-                                          : 'app.service_accounts.tokens_hint_without_areas',
+                                          ? 'This service account’s tokens. Only someone who may use MCP themselves creates a new one.'
+                                          : 'This service account’s tokens. Its roles and permissions open no MCP area, so a token would reach nothing: give it a role or a permission in an area first.',
                                 )}
                             >
                                 <McpTokenList tokens={account.mcp.tokens} />
@@ -157,8 +157,10 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                         ) : (
                             <McpTokensSection
                                 mcp={account.mcp}
-                                title={t('app.service_accounts.tokens_title')}
-                                description={t('app.service_accounts.tokens_hint')}
+                                title={t('MCP tokens')}
+                                description={t(
+                                    'This service account’s tokens. You confirm a new token with your own password, and it is shown only once.',
+                                )}
                             />
                         )}
                     </PackageUi>
@@ -168,23 +170,20 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
             {'clients' in props && <BuildPart name="parts/ServiceAccountClients" props={props} />}
 
             {account?.mcp_log && (
-                <FormSection
-                    title={t('app.service_accounts.log_title')}
-                    description={t('app.service_accounts.log_hint')}
-                >
+                <FormSection title={t('Log')} description={t('What this account did through MCP, action by action.')}>
                     <TextLink href={account.mcp_log} className="w-fit text-sm">
-                        {t('app.service_accounts.log')}
+                        {t('This service account’s log')}
                     </TextLink>
                 </FormSection>
             )}
 
             {account && !account.locked && (
                 <DeleteSection
-                    title={t('app.service_accounts.delete')}
-                    description={t('app.service_accounts.delete_hint')}
-                    question={t('app.service_accounts.delete_title', { name: account.name })}
-                    cancel={t('app.service_accounts.cancel')}
-                    confirm={t('app.service_accounts.delete_confirm')}
+                    title={t('Delete service account')}
+                    description={t('Its tokens stop working at once. The log keeps its name.')}
+                    question={t('Delete “:name”?', { name: account.name })}
+                    cancel={t('Cancel')}
+                    confirm={t('Delete')}
                     destroy={account.destroy}
                 />
             )}
@@ -192,4 +191,4 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
     );
 }
 
-Form.layout = breadcrumb('app.service_accounts.title');
+Form.layout = breadcrumb('Service accounts');

@@ -25,14 +25,14 @@ export function SuperAdminMenu() {
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" aria-label={t('app.nav.super_admin')}>
+                <Button variant="outline" size="sm" aria-label={t('Super admin')}>
                     <ShieldCheck />
-                    <span className="hidden sm:inline">{t('app.nav.super_admin')}</span>
+                    <span className="hidden sm:inline">{t('Super admin')}</span>
                     <ChevronDown className="hidden sm:block" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-48">
-                <DropdownMenuLabel>{t('app.nav.super_admin')}</DropdownMenuLabel>
+                <DropdownMenuLabel>{t('Super admin')}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {menu.map((item) => (
                     <DropdownMenuItem key={item.href} asChild>

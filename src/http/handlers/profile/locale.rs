@@ -10,7 +10,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     profile::change_locale(user, input.locale.as_deref()).await?;
 
-    Toast::success("app.profile.locale_saved").flash()?;
+    Toast::success("Language saved.").flash()?;
 
     Ok(Redirect::back())
 }

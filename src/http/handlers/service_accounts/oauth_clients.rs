@@ -76,7 +76,7 @@ pub async fn store(session: Browser, account: ServiceAccount, request: Request) 
         Flash::ClientSecret(ShownSecret::of(&new.client, secret)).flash()?;
     }
 
-    Toast::success("app.oauth_clients.created").flash()?;
+    Toast::success("Client created. Copy its secret now.").flash()?;
 
     Ok(Redirect::back())
 }
@@ -101,7 +101,7 @@ pub async fn destroy(
     })
     .await?;
 
-    Toast::success("app.oauth_clients.deleted").flash()?;
+    Toast::success("Client deleted.").flash()?;
 
     Ok(Redirect::back())
 }

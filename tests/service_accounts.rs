@@ -193,8 +193,12 @@ async fn the_notice_names_a_token_only_when_the_account_can_get_one(app: Applica
     let sudo = common::with_sudo(&app, &olga, PASSWORD).await;
 
     for (name, permission, notice) in [
-        ("Ohne Bereich", None, "app.service_accounts.created_without_token"),
-        ("Agent", Some("administration.users"), "app.service_accounts.created"),
+        ("Ohne Bereich", None, "Service account created."),
+        (
+            "Agent",
+            Some("administration.users"),
+            "Service account created. Now create a token.",
+        ),
     ] {
         let mut form = vec![("name", name), ("is_active", "1")];
         form.extend(permission.map(|permission| ("permissions[]", permission)));
@@ -240,7 +244,7 @@ async fn an_account_is_set_up_with_what_its_maker_holds_and_logged(app: Applicat
     created.assert_redirect_to(route!(service_accounts::edit, &import)?);
     assert_eq!(
         flashed(&created, "toast"),
-        Some(json!({ "type": "success", "message": "app.service_accounts.created_without_token" })),
+        Some(json!({ "type": "success", "message": "Service account created." })),
         "who may not use MCP makes no token"
     );
     assert!(import.is_active);
@@ -704,7 +708,7 @@ async fn deleting_an_account_ends_its_tokens_and_the_log_keeps_its_name(app: App
     deleted.assert_redirect_to(route!(service_accounts::index)?);
     assert_eq!(
         flashed(&deleted, "toast"),
-        Some(json!({ "type": "success", "message": "app.service_accounts.deleted" }))
+        Some(json!({ "type": "success", "message": "Service account deleted." }))
     );
 
     app.assert_database_missing("service_accounts", json!({ "id": import.id }))

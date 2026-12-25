@@ -152,7 +152,7 @@ pub async fn create(
 ) -> laravel::Result<ServiceAccount> {
     ensure_name_free(&input.name, None).await?;
     if input.may_act_as_super_admin && !me.is_super_admin() {
-        invalid!(may_act_as_super_admin => lang::get!("validation.super_admin_only"));
+        invalid!(may_act_as_super_admin => lang::get!("Only a super admin can change this."));
     }
     let roles = chosen_roles(input.roles).await?;
     let permissions = chosen_permissions(input.permissions).await?;
@@ -191,9 +191,9 @@ pub async fn created_notice(
         McpSettings::current().await?.is_enabled() && me.may_use_mcp().await? && !offered_to(account).await?.is_empty();
 
     Ok(if token_offered {
-        "app.service_accounts.created"
+        "Service account created. Now create a token."
     } else {
-        "app.service_accounts.created_without_token"
+        "Service account created."
     })
 }
 
@@ -207,7 +207,7 @@ pub async fn update(
     let is_active = changes.is_active.present().copied().unwrap_or(account.is_active);
     // Switched off by its own token, nothing could switch it on but a person.
     if is_same_holder(me, account) && !is_active {
-        invalid!(is_active => lang::get!("validation.deactivate_self"));
+        invalid!(is_active => lang::get!("You cannot deactivate yourself."));
     }
     ensure_name_free(&changes.name, Some(account.id)).await?;
     let may_act_as_super_admin = changes
@@ -216,7 +216,7 @@ pub async fn update(
         .copied()
         .unwrap_or(account.may_act_as_super_admin);
     if may_act_as_super_admin != account.may_act_as_super_admin && !me.is_super_admin() {
-        invalid!(may_act_as_super_admin => lang::get!("validation.super_admin_only"));
+        invalid!(may_act_as_super_admin => lang::get!("Only a super admin can change this."));
     }
     let roles = match changes.roles {
         Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
@@ -368,7 +368,7 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
     }
 
     if others.exists().await? {
-        invalid!(name => lang::get!("validation.service_account_name_taken"));
+        invalid!(name => lang::get!("A service account with this name already exists."));
     }
 
     Ok(())
@@ -378,7 +378,7 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
 /// as when it had come second.
 fn name_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
     if db::is_unique_violation(&error) {
-        invalid!(name => lang::get!("validation.service_account_name_taken"));
+        invalid!(name => lang::get!("A service account with this name already exists."));
     }
 
     Err(error)

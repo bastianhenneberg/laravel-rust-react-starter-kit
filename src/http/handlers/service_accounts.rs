@@ -271,7 +271,7 @@ pub async fn update(session: Browser, account: ServiceAccount, request: Request)
     }))
     .await?;
 
-    Toast::success("app.service_accounts.saved").flash()?;
+    Toast::success("Service account saved.").flash()?;
 
     Ok(redirect!(index))
 }
@@ -299,7 +299,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAcc
     }))
     .await?;
 
-    Toast::success("app.service_accounts.deleted").flash()?;
+    Toast::success("Service account deleted.").flash()?;
 
     Ok(redirect!(index))
 }

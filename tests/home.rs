@@ -137,8 +137,11 @@ async fn without_any_module_the_page_says_so_in_german_and_english(app: Applicat
         .component("Home")
         .has_count("navigation", 0)
         .has_count("module_links", 0)
-        .says("app.home.title", "Noch kein Modul")
-        .says("app.home.empty", "Für dich ist noch kein Modul freigeschaltet.");
+        .says("No module yet", "Noch kein Modul")
+        .says(
+            "No module has been enabled for you yet.",
+            "Für dich ist noch kein Modul freigeschaltet.",
+        );
 
     app.get(route!(home::show)?)
         .acting_as(&user)
@@ -146,8 +149,11 @@ async fn without_any_module_the_page_says_so_in_german_and_english(app: Applicat
         .await
         .assert_inertia()
         .component("Home")
-        .says("app.home.title", "No module yet")
-        .says("app.home.empty", "No module has been enabled for you yet.");
+        .says("No module yet", "No module yet")
+        .says(
+            "No module has been enabled for you yet.",
+            "No module has been enabled for you yet.",
+        );
 
     Ok(())
 }

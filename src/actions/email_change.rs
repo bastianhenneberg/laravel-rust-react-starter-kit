@@ -97,7 +97,7 @@ pub async fn request(
 /// Sends the waiting address a new link, when the last one expired or got lost.
 pub async fn resend(user: &User) -> laravel::Result<()> {
     let Some(email) = user.pending_email.as_deref() else {
-        invalid!(pending_email => lang::get!("app.email_change.nothing_pending"));
+        invalid!(pending_email => lang::get!("No new address is awaiting confirmation."));
     };
     // Named under `pending_email`: the profile shows it beneath the buttons that resend.
     if let Some(wait) = mail_throttled(user).await? {
@@ -131,7 +131,7 @@ pub fn is_link_valid(user: &User, email: &str) -> bool {
 /// log shows the move, as it shows one made right away: the link stands in for the sudo asked for then.
 pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Result<()> {
     if !is_link_valid(user, email) {
-        invalid!(email => lang::get!("app.email_change.link_invalid"));
+        invalid!(email => lang::get!("This link no longer works."));
     }
 
     // Decided in one statement, so a link for an older address, a second click or an account taking the address
@@ -149,14 +149,16 @@ pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Re
 
         let moved = match moved {
             Ok(mut moved) => moved.pop(),
-            Err(error) if db::is_unique_violation(&error) => invalid!(email => lang::get!("app.email_change.taken")),
+            Err(error) if db::is_unique_violation(&error) => {
+                invalid!(email => lang::get!("This address already belongs to another account."))
+            }
             Err(error) => return Err(error),
         };
         let Some(moved) = moved else {
             if is_link_valid(&User::find_or_fail(user.id).await?, email) {
-                invalid!(email => lang::get!("app.email_change.taken"));
+                invalid!(email => lang::get!("This address already belongs to another account."));
             }
-            invalid!(email => lang::get!("app.email_change.link_invalid"));
+            invalid!(email => lang::get!("This link no longer works."));
         };
 
         laravel_rust_audit::audit_updated(user, &moved).await?;
@@ -167,7 +169,7 @@ pub async fn confirm(user: &User, email: &str, request: &Request) -> laravel::Re
 
 async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result<()> {
     if User::query().filter(User::email.eq(email)).exists().await? {
-        invalid!(email => lang::get!("app.email_change.taken"));
+        invalid!(email => lang::get!("This address already belongs to another account."));
     }
 
     let changed = update!(user {
@@ -178,7 +180,9 @@ async fn change_now(user: &mut User, name: &str, email: &str) -> laravel::Result
     .await;
 
     match changed {
-        Err(error) if db::is_unique_violation(&error) => invalid!(email => lang::get!("app.email_change.taken")),
+        Err(error) if db::is_unique_violation(&error) => {
+            invalid!(email => lang::get!("This address already belongs to another account."))
+        }
         changed => changed,
     }
 }
@@ -221,7 +225,7 @@ async fn mail_throttled(user: &User) -> laravel::Result<Option<String>> {
 
     Ok(throttle::attempt(&key, MAILS_PER_ACCOUNT)
         .await?
-        .map(|seconds| lang::get!("app.email_change.mail_throttled", seconds = seconds)))
+        .map(|seconds| lang::get!("Just sent. Please try again in :seconds s.", seconds = seconds)))
 }
 
 // The address of another account gets a note rather than a link, in its owner's language, so asking never tells

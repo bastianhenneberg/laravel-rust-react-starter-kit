@@ -118,9 +118,9 @@ pub async fn update(Params(module): Params<&'static Module>, Valid(input): Valid
     module.switch(input.enabled).await?;
 
     Toast::success(if input.enabled {
-        "app.super_admin.modules.enabled"
+        "Module switched on."
     } else {
-        "app.super_admin.modules.disabled"
+        "Module switched off."
     })
     .flash()?;
 

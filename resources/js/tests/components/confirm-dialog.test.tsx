@@ -40,7 +40,7 @@ it.each([
     [
         'the close button',
         (user: ReturnType<typeof userEvent.setup>) =>
-            user.click(screen.getByRole('button', { name: text('en', 'app.close') })),
+            user.click(screen.getByRole('button', { name: text('en', 'Close') })),
     ],
 ])('gives the focus back to the button that opened it after %s', async (_, close) => {
     setPage('en');

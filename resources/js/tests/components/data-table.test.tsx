@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { type DataTableColumn, DataTable, type TableQuery } from '@/components/data-table/data-table';
 import { DataTableDate, DataTableSearch, DataTableSelect } from '@/components/data-table/filters';
 import { locales, setPage, text } from '@/tests/page';
@@ -31,7 +32,7 @@ const pages = { current: 2, last: 3, total: 55, previous: '/people?page=1', next
 beforeAll(() => import('@/components/data-table/day-picker'));
 
 describe.each(locales)('Data table (%s)', (locale) => {
-    const t = (key: string, replace?: Record<string, string | number>) => text(locale, `app.${key}`, replace);
+    const t = (key: TranslationKey, replace?: Record<string, string | number>) => text(locale, key, replace);
 
     beforeEach(() => {
         localStorage.clear();
@@ -84,18 +85,18 @@ describe.each(locales)('Data table (%s)', (locale) => {
     ])('counts %i entries in the right number', (total, said) => {
         renderTable({}, people.slice(0, total), undefined, { ...pages, current: 1, last: 1, total });
 
-        expect(screen.getByRole('navigation', { name: t('data_table.pages') }).textContent).toContain(said[locale]);
+        expect(screen.getByRole('navigation', { name: t('Pages') }).textContent).toContain(said[locale]);
     });
 
     it('pages with the links the server made and counts the entries', () => {
         renderTable({ sort: 'name', direction: 'asc', page: 2 });
-        const nav = screen.getByRole('navigation', { name: t('data_table.pages') });
+        const nav = screen.getByRole('navigation', { name: t('Pages') });
 
         expect(within(nav).getByText(new RegExp({ de: '55 Einträge', en: '55 entries' }[locale]))).toBeTruthy();
-        expect(within(nav).getByText(new RegExp(t('data_table.page', { current: 2, last: 3 })))).toBeTruthy();
+        expect(within(nav).getByText(new RegExp(t('Page :current of :last', { current: 2, last: 3 })))).toBeTruthy();
         expect(
             within(nav)
-                .getByRole('link', { name: t('data_table.next') })
+                .getByRole('link', { name: t('Next') })
                 .getAttribute('href'),
         ).toBe(pages.next);
     });
@@ -115,7 +116,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
             />,
         );
 
-        expect(screen.queryByRole('button', { name: t('data_table.columns_label') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Show or hide columns') })).toBeNull();
     });
 
     it('says when the list is empty', () => {
@@ -127,7 +128,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
     it('hides a column on request and remembers it', async () => {
         const user = renderTable({ sort: 'name', direction: 'asc' });
 
-        await user.click(screen.getByRole('button', { name: t('data_table.columns_label') }));
+        await user.click(screen.getByRole('button', { name: t('Show or hide columns') }));
         await user.click(screen.getByRole('menuitemcheckbox', { name: 'E-Mail' }));
 
         expect(screen.queryByRole('columnheader', { name: /E-Mail/ })).toBeNull();
@@ -171,7 +172,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
         );
 
         // The first step of a search adds an entry to the history, the following ones replace it.
-        const search = screen.getByLabelText(t('data_table.search'));
+        const search = screen.getByLabelText(t('Search'));
         await user.type(search, 'a');
         await act(() => vi.advanceTimersByTimeAsync(300));
         expect(get).toHaveBeenLastCalledWith(
@@ -197,14 +198,14 @@ describe.each(locales)('Data table (%s)', (locale) => {
         );
         vi.useRealTimers();
 
-        await user.click(screen.getByRole('button', { name: t('data_table.reset') }));
+        await user.click(screen.getByRole('button', { name: t('Reset filters') }));
         expect(get).toHaveBeenLastCalledWith('/', { sort: 'email', direction: 'desc' }, expect.anything());
     });
 
     it('is a plain list without a toolbar or pages when the server neither sorts nor pages it', () => {
         renderTable(undefined);
 
-        expect(screen.queryByRole('group', { name: t('data_table.filters') })).toBeNull();
+        expect(screen.queryByRole('group', { name: t('Filters') })).toBeNull();
         expect(screen.queryByRole('navigation')).toBeNull();
         expect(screen.getByText('Bob')).toBeTruthy();
     });
@@ -219,7 +220,7 @@ describe.each(locales)('Data table (%s)', (locale) => {
         renderTable({ sort: 'name', direction: 'asc' });
 
         act(() => listeners.start());
-        expect(screen.getByRole('status').textContent).toBe(t('data_table.loading'));
+        expect(screen.getByRole('status').textContent).toBe(t('Loading…'));
         act(() => listeners.finish());
         expect(screen.queryByRole('status')).toBeNull();
         on.mockRestore();

@@ -298,7 +298,10 @@ async fn a_user_is_created_with_roles_and_extra_permissions(app: Application) ->
         .await
         .assert_inertia()
         .component("users/Index")
-        .flash("toast", json!({ "type": "success", "message": "app.users.created" }));
+        .flash(
+            "toast",
+            json!({ "type": "success", "message": "User created. A link to choose a password went to the address." }),
+        );
 
     let ada = User::query()
         .filter(User::email.eq("ada@example.com"))
@@ -437,11 +440,6 @@ async fn no_administrator_sets_a_password(app: Application) -> laravel::Result<(
             .assert_unprocessable();
     }
     assert_eq!(User::find_or_fail(bob.id).await?.password.as_str(), before);
-    app.get(route!(users::create)?)
-        .acting_as(&admin)
-        .await
-        .assert_inertia()
-        .lacks_text("app.users.password_unchanged");
 
     Ok(())
 }
@@ -627,7 +625,7 @@ async fn a_move_the_security_log_cannot_record_does_not_happen(app: Application)
             .assert_inertia()
             .component("Error")
             .equals("error.status", 500)
-            .says("app.errors.500", says);
+            .says("Something went wrong on the server.", says);
     }
 
     let kept = fresh(&owner).await?;
@@ -776,7 +774,7 @@ async fn the_form_shows_what_the_user_holds(app: Application) -> laravel::Result
                 "locked": false,
                 "lacking": [],
                 "destroy": route!(users::destroy, &bob)?,
-                "delete_hint": app::testing::text(&app, "en", "app.users.delete_hint").await,
+                "delete_hint": users::DELETE_HINT,
             }),
         )
         .equals("access.assigned", json!([sales.id]))
@@ -837,7 +835,7 @@ async fn an_update_replaces_roles_and_keeps_an_empty_password(app: Application) 
         .await
         .assert_inertia()
         .component("users/Index")
-        .flash("toast", json!({ "type": "success", "message": "app.users.saved" }));
+        .flash("toast", json!({ "type": "success", "message": "User saved." }));
 
     let bob = User::find_or_fail(bob.id).await?;
 
@@ -1094,9 +1092,9 @@ async fn the_menu_entry_for_users_speaks_english_too(app: Application) -> larave
         .await
         .assert_inertia()
         .equals("navigation.0.title", "Users")
-        .says("app.users.title", "Users")
-        .says("app.users.inactive", "deactivated")
-        .says("permissions.administration.users", "Manage users");
+        .says("Users", "Users")
+        .says("deactivated", "deactivated")
+        .says("Manage users", "Manage users");
 
     Ok(())
 }
@@ -1758,7 +1756,10 @@ async fn running_into_a_hidden_account_is_written_down_and_guessing_stops(app: A
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
+        .flash(
+            "toast",
+            json!({ "type": "error", "message": "Too many requests. Please wait a moment." }),
+        );
     app.assert_database_missing("users", json!({ "email": "free@example.com" }))
         .await;
     assert_eq!(tried().await?, 2);
@@ -1831,7 +1832,10 @@ async fn waiting_too_long_for_ones_own_checks_reads_as_throttled(app: Applicatio
             .follow_redirects()
             .await
             .assert_inertia()
-            .flash("toast", json!({ "type": "error", "message": "app.errors.429" }));
+            .flash(
+                "toast",
+                json!({ "type": "error", "message": "Too many requests. Please wait a moment." }),
+            );
     }
     checking.release().await?;
     app.assert_database_missing("users", json!({ "email": "free@example.com" }))

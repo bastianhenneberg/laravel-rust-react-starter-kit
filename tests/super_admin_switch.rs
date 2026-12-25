@@ -41,7 +41,7 @@ async fn a_super_admin_makes_someone_super_admin_and_takes_it_back(app: Applicat
         .equals("super_admin.granted", true)
         .flash(
             "toast",
-            json!({ "type": "success", "message": "app.users.super_admin_granted" }),
+            json!({ "type": "success", "message": "The user is now a super admin." }),
         );
 
     assert!(is_super_admin(&ada).await?);
@@ -56,7 +56,7 @@ async fn a_super_admin_makes_someone_super_admin_and_takes_it_back(app: Applicat
         .equals("super_admin.granted", false)
         .flash(
             "toast",
-            json!({ "type": "success", "message": "app.users.super_admin_revoked" }),
+            json!({ "type": "success", "message": "The user is no longer a super admin." }),
         );
 
     assert!(!is_super_admin(&ada).await?);

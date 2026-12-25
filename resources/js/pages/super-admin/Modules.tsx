@@ -15,9 +15,14 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
 
     return (
         <>
-            <PageHeader title={t('app.super_admin.modules.title')} />
+            <PageHeader title={t('Modules')} />
 
-            <FormSection title={t('app.super_admin.modules.section')} description={t('app.super_admin.modules.hint')}>
+            <FormSection
+                title={t("This installation's modules")}
+                description={t(
+                    'Switch the modules of this installation on and off. A switched-off module is gone for everyone.',
+                )}
+            >
                 <ItemGroup>
                     {modules.map((module) => (
                         <Item key={module.name} asChild variant="outline" size="sm" role="listitem">
@@ -44,11 +49,13 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
 
             {monitoring && (
                 <FormSection
-                    title={t('app.super_admin.monitoring.section')}
-                    description={t('app.super_admin.monitoring.hint')}
+                    title={t('Monitor')}
+                    description={t(
+                        'Records errors, slow pages, slow queries and jobs on every server, and mails super admins about a new error. Switched off, nothing is recorded and nothing is mailed; what was recorded stays.',
+                    )}
                 >
                     <Field orientation="horizontal">
-                        <FieldLabel htmlFor="monitoring">{t('app.super_admin.monitoring.label')}</FieldLabel>
+                        <FieldLabel htmlFor="monitoring">{t('Record')}</FieldLabel>
                         <StateSwitch
                             id="monitoring"
                             checked={monitoring.recording}
@@ -57,19 +64,19 @@ export default function Modules({ modules, devtools, monitoring }: PageProps<'su
                             }
                         />
                     </Field>
-                    {monitoring.monitor && (
-                        <TextLink href={monitoring.monitor}>{t('app.super_admin.monitoring.open')}</TextLink>
-                    )}
+                    {monitoring.monitor && <TextLink href={monitoring.monitor}>{t('Open the monitor')}</TextLink>}
                 </FormSection>
             )}
 
             {devtools && (
                 <FormSection
-                    title={t('app.super_admin.devtools.section')}
-                    description={t('app.super_admin.devtools.hint')}
+                    title={t('Developer tools')}
+                    description={t(
+                        "Switches the developer tools of this installation on and off. On, you, and only super admins, see their toolbar on every page, without a key; off, they are gone for everyone, on the application's machine too. Only developer builds with APP_ENV=local have them, never production.",
+                    )}
                 >
                     <Field orientation="horizontal">
-                        <FieldLabel htmlFor="devtools">{t('app.super_admin.devtools.label')}</FieldLabel>
+                        <FieldLabel htmlFor="devtools">{t('Tools available')}</FieldLabel>
                         <StateSwitch
                             id="devtools"
                             checked={devtools.shown}
@@ -88,10 +95,10 @@ function StateSwitch({ checked, ...props }: ComponentProps<typeof Switch> & { ch
 
     return (
         <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            {checked ? t('app.super_admin.modules.on') : t('app.super_admin.modules.off')}
+            {checked ? t('on') : t('off')}
             <Switch checked={checked} {...props} />
         </span>
     );
 }
 
-Modules.layout = breadcrumb('app.super_admin.modules.title');
+Modules.layout = breadcrumb('Modules');

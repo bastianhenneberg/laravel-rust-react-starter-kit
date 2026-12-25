@@ -47,7 +47,10 @@ impl Tool<Actor> for DeleteClient {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_account_clients_delete")
+        lang::get!(
+            "Deletes a client of a service account, by its `client_id`. It stops getting tokens, and its token stops \
+             working at once. New clients and secrets are made in the browser only."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -73,7 +76,7 @@ impl Tool<Actor> for DeleteClient {
             }))
             .await?;
 
-            Ok(json!({ "message": lang::get!("app.oauth_clients.deleted") }))
+            Ok(json!({ "message": lang::get!("Client deleted.") }))
         })
     }
 }

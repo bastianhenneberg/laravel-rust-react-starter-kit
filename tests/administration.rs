@@ -155,7 +155,7 @@ async fn a_role_that_is_gone_leads_back_to_the_list(app: Application) -> laravel
     admin.give_permission(&MANAGE_ROLES).await?;
     let gone = create!(Role { name: "Vertrieb" }).await?;
     Role::query().filter(Role::id.eq(gone.id)).delete().await?;
-    let toast = json!({ "type": "error", "message": "app.roles.gone" });
+    let toast = json!({ "type": "error", "message": "This role no longer exists." });
 
     for request in [
         app.get(route!(roles::edit, &gone)?),

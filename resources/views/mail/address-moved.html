@@ -1,12 +1,12 @@
 {% extends "laravel::mail.message" %}
 
 {% block content %}
-    <h1>{{ __("mail.address_moved.heading") }}</h1>
+    <h1>{{ __("Your sign-in address was changed") }}</h1>
     {% if by %}
-    <p>{{ __("mail.address_moved.body", app=app_name, by=by, email=masked, at=at) }}</p>
-    <p>{{ __("mail.address_moved.not_expected", by=by) }}</p>
+    <p>{{ __(":by changed the sign-in address of your :app account to :email on :at. This address no longer signs you in, and links such as to reset the password go to the new one from now on.", app=app_name, by=by, email=masked, at=at) }}</p>
+    <p>{{ __("If you didn't expect this, contact :by or your administrators right away: someone else may now be able to reset your password.", by=by) }}</p>
     {% else %}
-    <p>{{ __("mail.address_moved.body_own", app=app_name, email=masked, at=at) }}</p>
-    <p>{{ __("mail.address_moved.not_expected_own") }}</p>
+    <p>{{ __("The sign-in address of your :app account was changed to :email on :at. This address no longer signs you in, and links such as to reset the password go to the new one from now on.", app=app_name, email=masked, at=at) }}</p>
+    <p>{{ __("If that wasn't you, contact your administrators right away: someone else may now be able to reset your password.") }}</p>
     {% endif %}
 {% endblock %}

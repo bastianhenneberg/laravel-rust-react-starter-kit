@@ -69,7 +69,7 @@ function SheetContent({
                     <SheetPrimitive.Close data-slot="sheet-close" asChild>
                         <Button variant="ghost" className="absolute top-4 right-4 bg-secondary" size="icon-sm">
                             <XIcon />
-                            <span className="sr-only">{t('app.close')}</span>
+                            <span className="sr-only">{t('Close')}</span>
                         </Button>
                     </SheetPrimitive.Close>
                 )}

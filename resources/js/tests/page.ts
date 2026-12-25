@@ -1,4 +1,4 @@
-import { translate, type Translations } from '@/lib/i18n';
+import { translate, type TranslationKey, type Translations } from '@/lib/i18n';
 import { usePage } from '@inertiajs/react';
 import { vi } from 'vite-plus/test';
 
@@ -11,7 +11,7 @@ function translations(locale: string): Translations {
     return files[`/lang/${locale}.json`];
 }
 
-export function text(locale: string, key: string, replace?: Record<string, string | number>) {
+export function text(locale: string, key: TranslationKey, replace?: Record<string, string | number>) {
     return translate(translations(locale), locale, key, replace);
 }
 

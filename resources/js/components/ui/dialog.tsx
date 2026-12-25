@@ -68,7 +68,7 @@ function DialogContent({
                     <DialogPrimitive.Close data-slot="dialog-close" asChild>
                         <Button variant="ghost" className="absolute top-4 right-4 bg-secondary" size="icon-sm">
                             <XIcon />
-                            <span className="sr-only">{t('app.close')}</span>
+                            <span className="sr-only">{t('Close')}</span>
                         </Button>
                     </DialogPrimitive.Close>
                 )}
@@ -100,7 +100,7 @@ function DialogFooter({
             {children}
             {showCloseButton && (
                 <DialogPrimitive.Close asChild>
-                    <Button variant="outline">{t('app.close')}</Button>
+                    <Button variant="outline">{t('Close')}</Button>
                 </DialogPrimitive.Close>
             )}
         </div>

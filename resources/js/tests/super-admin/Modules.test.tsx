@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -18,7 +19,7 @@ const monitoring: Monitoring = {
 };
 
 describe.each(locales)('super-admin/Modules (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.super_admin.devtools.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     function renderPage(devtools: Switched | null, recording = true) {
         setPage(locale);
@@ -35,9 +36,15 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
 
     it('shows the developer tools for super admins with their switch', async () => {
         const user = renderPage({ shown: false, href: '/super-admin/devtools' });
-        expect(screen.getByRole('region', { name: t('section') })).toBeTruthy();
-        expect(screen.getByText(t('hint'))).toBeTruthy();
-        const toggle = screen.getByRole('switch', { name: t('label') });
+        expect(screen.getByRole('region', { name: t('Developer tools') })).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    "Switches the developer tools of this installation on and off. On, you, and only super admins, see their toolbar on every page, without a key; off, they are gone for everyone, on the application's machine too. Only developer builds with APP_ENV=local have them, never production.",
+                ),
+            ),
+        ).toBeTruthy();
+        const toggle = screen.getByRole('switch', { name: t('Tools available') });
         expect(toggle.getAttribute('aria-checked')).toBe('false');
 
         await user.click(toggle);
@@ -48,16 +55,18 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
     it('has no switch in a build without the developer tools', () => {
         renderPage(null);
 
-        expect(screen.queryByRole('region', { name: t('section') })).toBeNull();
+        expect(screen.queryByRole('region', { name: t('Developer tools') })).toBeNull();
         expect(screen.getAllByRole('switch')).toHaveLength(2);
     });
 
     it('switches the monitor off and links to it', async () => {
-        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        const m = (key: TranslationKey) => text(locale, key);
         const user = renderPage(null);
-        expect(screen.getByRole('region', { name: m('section') })).toBeTruthy();
-        expect(screen.getByRole('link', { name: m('open') }).getAttribute('href')).toBe('/super-admin/monitor');
-        const toggle = screen.getByRole('switch', { name: m('label') });
+        expect(screen.getByRole('region', { name: m('Monitor') })).toBeTruthy();
+        expect(screen.getByRole('link', { name: m('Open the monitor') }).getAttribute('href')).toBe(
+            '/super-admin/monitor',
+        );
+        const toggle = screen.getByRole('switch', { name: m('Record') });
         expect(toggle.getAttribute('aria-checked')).toBe('true');
 
         await user.click(toggle);
@@ -66,37 +75,37 @@ describe.each(locales)('super-admin/Modules (%s)', (locale) => {
     });
 
     it('links to the monitor only while it records, as its pages are gone otherwise', () => {
-        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        const m = (key: TranslationKey) => text(locale, key);
         renderPage(null, false);
 
-        expect(screen.getByRole('switch', { name: m('label') }).getAttribute('aria-checked')).toBe('false');
-        expect(screen.queryByRole('link', { name: m('open') })).toBeNull();
+        expect(screen.getByRole('switch', { name: m('Record') }).getAttribute('aria-checked')).toBe('false');
+        expect(screen.queryByRole('link', { name: m('Open the monitor') })).toBeNull();
     });
 
     it('has no monitor in a build without it', () => {
-        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        const m = (key: TranslationKey) => text(locale, key);
         setPage(locale);
         render(<Modules modules={modules} devtools={null} />);
 
-        expect(screen.queryByRole('region', { name: m('section') })).toBeNull();
+        expect(screen.queryByRole('region', { name: m('Monitor') })).toBeNull();
         expect(screen.getAllByRole('switch')).toHaveLength(1);
     });
 
     it('says the state of every switch in a word right beside it', () => {
-        const state = (key: string) => text(locale, `app.super_admin.modules.${key}`);
-        const m = (key: string) => text(locale, `app.super_admin.monitoring.${key}`);
+        const state = (key: TranslationKey) => text(locale, key);
+        const m = (key: TranslationKey) => text(locale, key);
         const wordBeside = (toggle: HTMLElement) => toggle.parentElement?.textContent;
 
         renderPage({ shown: false, href: '/super-admin/devtools' }, true);
-        const devtools = screen.getByRole('switch', { name: t('label') });
+        const devtools = screen.getByRole('switch', { name: t('Tools available') });
         expect(devtools.getAttribute('aria-checked')).toBe('false');
         expect(wordBeside(devtools)).toBe(state('off'));
-        expect(wordBeside(screen.getByRole('switch', { name: m('label') }))).toBe(state('on'));
+        expect(wordBeside(screen.getByRole('switch', { name: m('Record') }))).toBe(state('on'));
         expect(wordBeside(screen.getByRole('switch', { name: /Notes/ }))).toBe(state('on'));
         cleanup();
 
         renderPage({ shown: true, href: '/super-admin/devtools' }, false);
-        expect(wordBeside(screen.getByRole('switch', { name: t('label') }))).toBe(state('on'));
-        expect(wordBeside(screen.getByRole('switch', { name: m('label') }))).toBe(state('off'));
+        expect(wordBeside(screen.getByRole('switch', { name: t('Tools available') }))).toBe(state('on'));
+        expect(wordBeside(screen.getByRole('switch', { name: m('Record') }))).toBe(state('off'));
     });
 });

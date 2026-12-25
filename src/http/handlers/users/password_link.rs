@@ -18,11 +18,11 @@ pub async fn store(
     session.authorize(UserPolicy::update, &user).await?;
 
     match users::send_password_link(Through::browser(&session), &passwords, &user, &request).await? {
-        FirstPasswordLink::Wait { seconds } => Toast::error("app.users.password_link_throttled")
+        FirstPasswordLink::Wait { seconds } => Toast::error("Just sent. Please try again in :seconds s.")
             .replacing("seconds", seconds)
             .flash()?,
-        FirstPasswordLink::Sent => Toast::success("app.users.password_link_sent").flash()?,
-        _ => invalid!(password_link => lang::get!("validation.password_link_not_waiting")),
+        FirstPasswordLink::Sent => Toast::success("A new link to choose a password went to the address.").flash()?,
+        _ => invalid!(password_link => lang::get!("This account isn't waiting for a password.")),
     }
 
     Ok(Redirect::back())

@@ -49,7 +49,8 @@ async fn left_by_a_build_with_mcp(user: &User) -> laravel::Result<Role> {
         .update()
         .await?;
     db::query!(
-        "INSERT INTO service_accounts (name, created_by, created_at, updated_at) VALUES ('Wartung', {user.id}, now(), now())"
+        "INSERT INTO service_accounts (name, created_by, created_at, updated_at) VALUES ('Wartung', {user.id}, now(), \
+         now())"
     )
     .update()
     .await?;
@@ -182,10 +183,9 @@ async fn the_profile_and_an_accounts_page_list_no_tokens(app: Application) -> la
 async fn the_server_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
         for key in [
-            "mcp.tools.profile_get",
-            "mcp-access.needs_write",
-            "validation.api_tokens_unauthenticated",
-            "validation.service_account_name_taken",
+            "Your profile: name, email address, language, appearance and your permissions.",
+            "This tool changes data, and the token may only read: sign in again and allow mcp:write.",
+            "A service account with this name already exists.",
         ] {
             assert_eq!(text(&app, language, key).await, key, "{language}");
         }
@@ -197,13 +197,9 @@ async fn the_server_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Re
 #[laravel::test]
 async fn deleting_an_account_speaks_of_no_tokens(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in [
-            "app.users.delete_hint",
-            "app.profile.delete_hint",
-            "app.console.confirm_delete",
-        ] {
+        for key in [users::DELETE_HINT, profile::DELETE_HINT] {
             let text = text(&app, language, key).await;
-            assert_ne!(text, key, "{language}");
+            assert_eq!(text == key, language == "en", "{language}: {text}");
             let lower = text.to_lowercase();
             assert!(
                 !lower.contains("token") && !lower.contains("agent"),

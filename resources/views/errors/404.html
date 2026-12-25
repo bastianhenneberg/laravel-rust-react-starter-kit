@@ -3,4 +3,4 @@
 {# Every 404 the framework renders as HTML, outside Inertia: above all a form posted to an address that doesn't exist,
    which finds no route and so no Inertia middleware that would show the Error page. #}
 {% block heading %}404{% endblock %}
-{% block message %}{{ __("app.errors.404") }}{% endblock %}
+{% block message %}{{ __("This page doesn't exist.") }}{% endblock %}

@@ -13,7 +13,7 @@ pub const INERTIA_FLASH: &str = "inertia.flash_data";
 
 /// What a change answers with: the page's `flash.toast`, shown by the toaster that wraps every page.
 ///
-/// The message is a translation key, translated with the page it arrives on, so a message about a change of language
+/// The message is the English text, translated with the page it arrives on, so a message about a change of language
 /// already speaks the new one.
 #[derive(Debug, Serialize)]
 pub struct Toast {

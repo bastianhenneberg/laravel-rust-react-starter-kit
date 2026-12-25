@@ -20,7 +20,7 @@ export function UserMenuContent({ user }: { user: SignedIn }) {
             <DropdownMenuItem asChild>
                 <Link className="block w-full" href={links.profile} prefetch>
                     <UserRound className="mr-2 size-4" />
-                    {t('app.user.profile')}
+                    {t('Profile')}
                 </Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
@@ -34,7 +34,7 @@ export function UserMenuContent({ user }: { user: SignedIn }) {
                     onClick={() => router.flushAll()}
                 >
                     <LogOut className="mr-2 size-4" />
-                    {t('app.user.logout')}
+                    {t('Log out')}
                 </Link>
             </DropdownMenuItem>
         </>

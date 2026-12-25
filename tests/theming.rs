@@ -69,10 +69,7 @@ async fn the_chosen_appearance_is_rendered_before_the_page_loads(app: Applicatio
         .await
         .assert_inertia()
         .component("profile/Edit")
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "app.profile.appearance_saved" }),
-        );
+        .flash("toast", json!({ "type": "success", "message": "Appearance saved." }));
 
     app.assert_database_has("users", json!({ "id": user.id, "appearance": "dark" }))
         .await;
@@ -179,10 +176,7 @@ async fn only_the_super_admin_chooses_the_theme(app: Application) -> laravel::Re
         .assert_inertia()
         .component("super-admin/Theme")
         .equals("theme", "warm")
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "app.super_admin.theme.saved" }),
-        );
+        .flash("toast", json!({ "type": "success", "message": "Theme saved." }));
 
     assert_eq!(Theme::current().await?, Theme::Warm);
 
@@ -210,32 +204,32 @@ async fn appearance_and_theme_speak_german_and_english(app: Application) -> lara
         .acting_as(&user)
         .await
         .assert_inertia()
-        .says("app.profile.appearance", "Darstellung")
-        .says("app.profile.light", "Hell")
-        .says("app.profile.dark", "Dunkel")
-        .says("app.profile.system", "Wie das System")
-        .says("app.profile.appearance_saved", "Darstellung gespeichert.");
+        .says("Appearance", "Darstellung")
+        .says("Light", "Hell")
+        .says("Dark", "Dunkel")
+        .says("Same as the system", "Wie das System")
+        .says("Appearance saved.", "Darstellung gespeichert.");
 
     app.get(route!(profile::edit)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .says("app.profile.appearance", "Appearance")
-        .says("app.profile.light", "Light")
-        .says("app.profile.dark", "Dark")
-        .says("app.profile.system", "Same as the system")
-        .says("app.profile.appearance_saved", "Appearance saved.");
+        .says("Appearance", "Appearance")
+        .says("Light", "Light")
+        .says("Dark", "Dark")
+        .says("Same as the system", "Same as the system")
+        .says("Appearance saved.", "Appearance saved.");
 
     app.get(route!(theme::edit)?)
         .acting_as(&user)
         .await
         .assert_inertia()
-        .says("app.super_admin.theme.title", "Theme")
-        .says("app.super_admin.theme.standard", "Standard")
-        .says("app.super_admin.theme.blue", "Blau")
-        .says("app.super_admin.theme.warm", "Warm")
-        .says("app.super_admin.theme.saved", "Theme gespeichert.");
+        .says("Theme", "Theme")
+        .says("Standard", "Standard")
+        .says("Blue", "Blau")
+        .says("Warm", "Warm")
+        .says("Theme saved.", "Theme gespeichert.");
 
     app.get(route!(theme::edit)?)
         .acting_as(&user)
@@ -243,11 +237,11 @@ async fn appearance_and_theme_speak_german_and_english(app: Application) -> lara
         .await
         .assert_inertia()
         .says(
-            "app.super_admin.theme.hint",
+            "Colors, font and corners of the whole installation. Applies to everyone.",
             "Colors, font and corners of the whole installation. Applies to everyone.",
         )
-        .says("app.super_admin.theme.blue", "Blue")
-        .says("app.super_admin.theme.saved", "Theme saved.");
+        .says("Blue", "Blue")
+        .says("Theme saved.", "Theme saved.");
 
     app.put(route!(profile::appearance::update)?)
         .acting_as(&user)

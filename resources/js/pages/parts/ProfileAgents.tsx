@@ -13,10 +13,15 @@ export default function ProfileAgents({ agents }: PageProps<'profile/Edit'>) {
     }
 
     return (
-        <FormSection title={t('app.profile.agents')} description={t('app.profile.agents_hint')}>
+        <FormSection
+            title={t('Connected agents')}
+            description={t(
+                'Agents such as Claude Code that you connected in the browser. See what each may do, and disconnect it.',
+            )}
+        >
             <div>
                 <Button variant="outline" asChild>
-                    <Link href={agents}>{t('app.profile.agents_open')}</Link>
+                    <Link href={agents}>{t('Open connected agents')}</Link>
                 </Button>
             </div>
         </FormSection>

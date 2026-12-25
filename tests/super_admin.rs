@@ -138,7 +138,7 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Module")
         .equals("super_admin_menu.0.href", "/super-admin/modules")
-        .says("app.nav.super_admin", "Super-Admin");
+        .says("Super admin", "Super-Admin");
 
     app.get(route!(modules::index)?)
         .acting_as(&user)
@@ -150,8 +150,8 @@ async fn super_admins_find_the_switches_in_german(app: Application) -> laravel::
         .equals(&format!("modules.{fixture}.title"), "Testmodul")
         .equals(&format!("modules.{fixture}.enabled"), true)
         .equals(&format!("modules.{fixture}.href"), route!(modules::update, "fixture")?)
-        .says("app.super_admin.modules.title", "Module")
-        .says("app.super_admin.modules.off", "ausgeschaltet");
+        .says("Modules", "Module")
+        .says("off", "ausgeschaltet");
 
     Ok(())
 }
@@ -190,20 +190,20 @@ async fn super_admins_find_the_switches_in_english(app: Application) -> laravel:
         .await
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Modules")
-        .says("app.nav.super_admin", "Super admin");
+        .says("Super admin", "Super admin");
 
     app.get(route!(modules::index)?)
         .acting_as(&user)
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .says("app.super_admin.modules.title", "Modules")
+        .says("Modules", "Modules")
         .says(
-            "app.super_admin.modules.hint",
+            "Switch the modules of this installation on and off. A switched-off module is gone for everyone.",
             "Switch the modules of this installation on and off. A switched-off module is gone for everyone.",
         )
-        .says("app.super_admin.modules.on", "on")
-        .says("app.super_admin.modules.off", "off");
+        .says("on", "on")
+        .says("off", "off");
 
     Ok(())
 }
@@ -224,10 +224,7 @@ async fn a_switched_off_module_is_gone_for_everyone_until_switched_on(app: Appli
         .assert_inertia()
         .component("super-admin/Modules")
         .equals(&format!("modules.{fixture}.enabled"), false)
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "app.super_admin.modules.disabled" }),
-        );
+        .flash("toast", json!({ "type": "success", "message": "Module switched off." }));
 
     assert!(!fixture::MODULE.is_enabled().await?);
 
@@ -249,10 +246,7 @@ async fn a_switched_off_module_is_gone_for_everyone_until_switched_on(app: Appli
         .await
         .assert_inertia()
         .equals(&format!("modules.{fixture}.enabled"), true)
-        .flash(
-            "toast",
-            json!({ "type": "success", "message": "app.super_admin.modules.enabled" }),
-        );
+        .flash("toast", json!({ "type": "success", "message": "Module switched on." }));
 
     app.get(route!(fixture::index)?).acting_as(&colleague).await.assert_ok();
 
@@ -466,7 +460,7 @@ async fn managers_lose_their_second_factor_only_through_sudo_and_every_super_adm
     );
     assert_eq!(
         told[0].mailable().what,
-        "mail.setting_opened.managers_no_longer_need_second_factor"
+        "Super admins and user managers no longer need a second factor."
     );
     assert_eq!(told[0].mailable().by, "Wurzel");
 
@@ -530,7 +524,10 @@ async fn the_second_factor_goes_off_only_through_sudo_and_never_while_managers_n
         .filter(|queued| queued.to()[0].email() == sam.email)
         .map(|queued| queued.mailable().what)
         .collect();
-    assert!(told.contains(&"mail.setting_opened.second_factor_off"), "{told:?}");
+    assert!(
+        told.contains(&"Two-factor sign-in is switched off: nobody can set up a second factor any more."),
+        "{told:?}"
+    );
 
     Ok(())
 }
@@ -613,14 +610,17 @@ async fn the_page_sends_three_test_emails_a_minute(app: Application) -> laravel:
         let sent = app.post(route!(test_mail::store)?).acting_as(&root).await;
         assert_eq!(
             app::testing::flashed(&sent, "toast").and_then(|toast| toast.get("message").cloned()),
-            Some(json!("auth.test_mail.sent"))
+            Some(json!("Test email sent. Check your inbox."))
         );
     }
     let fourth = app.post(route!(test_mail::store)?).acting_as(&root).await;
     let toast = app::testing::flashed(&fourth, "toast");
     assert_eq!(
         toast.as_ref().map(|toast| (&toast["type"], &toast["message"])),
-        Some((&json!("error"), &json!("auth.test_mail.throttled"))),
+        Some((
+            &json!("error"),
+            &json!("Too many test emails. Please try again in :seconds s.")
+        )),
         "{toast:?}"
     );
 

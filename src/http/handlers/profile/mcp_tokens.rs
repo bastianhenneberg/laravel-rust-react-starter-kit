@@ -123,7 +123,7 @@ pub async fn store(
         &me,
         input.current_password.as_ref(),
         &request,
-        "app.mcp_tokens.password_required",
+        "Confirm with your password.",
     )
     .await?;
     let token = input.token()?;
@@ -150,7 +150,7 @@ pub fn show_once(issued: NewAccessToken) -> laravel::Result<()> {
         plain,
     })
     .flash()?;
-    Toast::success("app.mcp_tokens.created").flash()
+    Toast::success("Token created.").flash()
 }
 
 // Someone else's token is none of your business, nor whether it exists.
@@ -159,7 +159,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, token: ApiToken) ->
 
     token.revoke().await?;
 
-    Toast::success("app.mcp_tokens.revoked").flash()?;
+    Toast::success("Token revoked.").flash()?;
 
     Ok(Redirect::back())
 }

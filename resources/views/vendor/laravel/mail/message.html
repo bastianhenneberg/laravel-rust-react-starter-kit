@@ -5,4 +5,4 @@
 
 {% block header %}{{ mail.header(app_name, app_url, logo=mail_logo) }}{% endblock %}
 
-{% block footer %}{% call mail.footer() %}{{ __("mail.footer", app=app_name) }}{% endcall %}{% endblock %}
+{% block footer %}{% call mail.footer() %}{{ __("© :app. All rights reserved.", app=app_name) }}{% endcall %}{% endblock %}

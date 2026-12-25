@@ -2,6 +2,7 @@
 
 mod common;
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::Ordering;
 
 use app::audit::{ACTIONS, MODULE_SWITCHED};
@@ -26,10 +27,11 @@ use app::testing::{SESSION_READ, audit_trail, count_queries, refuse_audit_entrie
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_call, mcp_token, mcp_tools};
 use laravel::db;
+use laravel::lang;
 use laravel::mail;
 use laravel::model::{Model, create};
 use laravel::testing::prelude::*;
-use laravel_rust_audit::{Action, Actor, AuditEntry, Auditable, http};
+use laravel_rust_audit::{Action, Actor, AuditEntry, AuditTerm, AuditViewer, Auditable, http};
 #[cfg(feature = "mcp")]
 use laravel_rust_audit::{Subject, audit};
 use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
@@ -39,6 +41,8 @@ use laravel_rust_mcp_access::McpArea;
 use laravel_rust_monitor::heartbeat::HeartbeatKind;
 #[cfg(all(feature = "mcp", feature = "tenancy"))]
 use laravel_rust_multi_tenant::Tenant;
+#[cfg(feature = "tenancy")]
+use laravel_rust_multi_tenant::{TenantAction, TenantStatus};
 use laravel_rust_permissions::{HasPermissions, Permission};
 
 /// The log's tools, which come with MCP.
@@ -637,17 +641,14 @@ async fn a_change_through_mcp_names_the_token(app: Application) -> laravel::Resu
     Ok(())
 }
 
+// The package brings the German of its own actions and tools, and builds the rest from the names: `Is super admin` for
+// `is_super_admin`.
 #[test]
-fn the_log_has_its_words_in_german_and_english_and_no_others() {
-    let mut wanted: Vec<String> = Vec::new();
-    #[cfg(feature = "mcp")]
-    wanted.extend(TOOLS.iter().map(|tool| format!("audit.mcp.{tool}")));
-    wanted.extend(
-        Action::BUILT_IN
-            .iter()
-            .chain(ACTIONS)
-            .map(|action| format!("audit.actions.{action}")),
-    );
+fn the_log_has_its_words_in_german_and_no_others() {
+    let mut wanted: BTreeSet<String> = ACTIONS
+        .iter()
+        .map(|action| AuditTerm::Action(action.name()).english())
+        .collect();
     let owned = |names: &[&str]| names.iter().map(|&name| name.to_owned()).collect::<Vec<_>>();
     // MCP's areas, each with its switch.
     #[cfg(feature = "mcp")]
@@ -688,33 +689,14 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
         #[cfg(feature = "monitor")]
         ("monitor_heartbeat", owned(&["kind", "name"])),
     ] {
-        wanted.push(format!("audit.kinds.{kind}"));
-        wanted.extend(fields.iter().map(|field| format!("audit.fields.{kind}.{field}")));
+        wanted.insert(AuditTerm::Kind(kind).english());
+        wanted.extend(fields.iter().map(|field| AuditTerm::Field { kind, field }.english()));
     }
-    // ...the answers to whether a token or an agent may change, kept as `yes` and `no`, why an agent ended.
-    #[cfg(feature = "mcp")]
-    wanted.extend(token_values());
-    // ...the choices of the sign-in settings, kept by their names.
-    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
-    wanted.extend(
-        [TwoFactor::Off, TwoFactor::Optional, TwoFactor::Required]
-            .map(|choice| format!("audit.values.feature.two_factor.{}", named(json!(choice)))),
-    );
-    wanted.extend(
-        [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
-            .map(|choice| format!("audit.values.feature.magic_link.{}", named(json!(choice)))),
-    );
-    // ...what gave a sign of life the monitor stops watching.
-    #[cfg(feature = "monitor")]
-    wanted.extend(
-        [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
-            .map(|kind| format!("audit.values.monitor_heartbeat.kind.{}", named(json!(kind)))),
-    );
     // ...what the tenants' console does to a tenant: its status, its domains and the modules it has.
     #[cfg(feature = "tenancy")]
     wanted.extend(tenant_words());
-    // ...the address an administrator tried, named for the hidden account it belongs to.
-    wanted.extend(["audit.kinds.address".to_owned(), "audit.hidden_account".to_owned()]);
+    // ...the address an administrator tried.
+    wanted.insert(AuditTerm::Kind("address").english());
     // ...and what the packages' entries note besides their changes.
     wanted.extend(
         [
@@ -728,16 +710,16 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
             "oauth_client_id",
             "ended_sessions",
         ]
-        .map(|name| format!("audit.context.{name}")),
+        .map(|name| AuditTerm::Context(name).english()),
     );
-    wanted.sort();
 
-    for language in ["de", "en"] {
-        let keys = audit_group(language);
-        let missing: Vec<&String> = wanted.iter().filter(|key| !keys.contains(key)).collect();
-        assert!(missing.is_empty(), "lang-server/*/{language}.json lack {missing:?}");
-        no_word_nothing_writes(language, &keys, &wanted);
-    }
+    let known: BTreeSet<String> = ["lang", "lang-server/app", "lang-server/audit"]
+        .into_iter()
+        .flat_map(german_texts)
+        .collect();
+    let missing: Vec<&String> = wanted.difference(&known).collect();
+    assert!(missing.is_empty(), "lang-server/audit/de.json lacks {missing:?}");
+    no_word_nothing_writes(&wanted);
 }
 
 /// Every build has the words of every part, for the entries a build with more of them wrote: only a build with all of
@@ -749,9 +731,12 @@ fn the_log_has_its_words_in_german_and_english_and_no_others() {
     feature = "oauth",
     feature = "tenancy"
 ))]
-fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
-    assert_eq!(keys, wanted, "lang-server/*/{language}.json");
-    all_in_the_file_every_build_loads(language, wanted);
+fn no_word_nothing_writes(wanted: &BTreeSet<String>) {
+    let unused: Vec<String> = german_texts("lang-server/audit")
+        .into_iter()
+        .filter(|word| !wanted.contains(word))
+        .collect();
+    assert!(unused.is_empty(), "lang-server/audit/de.json has {unused:?}");
 }
 
 #[cfg(not(all(
@@ -761,46 +746,80 @@ fn no_word_nothing_writes(language: &str, keys: &[String], wanted: &[String]) {
     feature = "oauth",
     feature = "tenancy"
 )))]
-fn no_word_nothing_writes(_: &str, _: &[String], _: &[String]) {}
+fn no_word_nothing_writes(_: &BTreeSet<String>) {}
 
-/// Only the MCP tools' descriptions are in the set `mcp`: every other word is in the file every build loads.
-#[cfg(all(
-    feature = "mcp",
-    feature = "monitor",
-    feature = "notes",
-    feature = "oauth",
-    feature = "tenancy"
-))]
-fn all_in_the_file_every_build_loads(language: &str, wanted: &[String]) {
-    let keys = audit_words(language, "app");
-    let in_every_build: Vec<&String> = wanted.iter().filter(|key| !key.starts_with("audit.mcp.")).collect();
+/// The English of every text in `<folder>/de.json`.
+fn german_texts(folder: &str) -> Vec<String> {
+    let path = format!("{}/{folder}/de.json", env!("CARGO_MANIFEST_DIR"));
+    let texts: BTreeMap<String, serde_json::Value> =
+        serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
 
-    assert_eq!(
-        keys.iter().collect::<Vec<_>>(),
-        in_every_build,
-        "lang-server/app/{language}.json"
+    texts.into_keys().collect()
+}
+
+// Four columns are named like something else the app says, and a value of a few choices is kept by its name.
+#[laravel::test]
+async fn the_log_says_columns_and_choices_in_the_readers_words(app: Application) -> laravel::Result<()> {
+    let olga = auditor().await?;
+    let said = async |language: &str, term: AuditTerm<'_>| {
+        app.scope(async || {
+            lang::set_locale(language);
+            AuditViewer::translate(&olga, term)
+        })
+        .await
+    };
+
+    for (kind, field, english, german) in [
+        ("feature", "active", "Status", "Status"),
+        ("note", "created_by", "Written by", "Geschrieben von"),
+        ("tenant", "notes", "Notes module", "Modul Notizen"),
+        ("user", "email", "Email address", "E-Mail-Adresse"),
+        ("user", "is_super_admin", "Super admin", "Super-Admin"),
+    ] {
+        let term = AuditTerm::Field { kind, field };
+        assert_eq!(said("en", term).await, english);
+        assert_eq!(said("de", term).await, german);
+    }
+
+    let known: BTreeSet<String> = ["lang", "lang-server/app"].into_iter().flat_map(german_texts).collect();
+    for (kind, field, value) in choices() {
+        let term = AuditTerm::Value {
+            kind,
+            field,
+            value: &value,
+        };
+        let english = said("en", term).await;
+
+        assert_ne!(english, value, "{kind}.{field} has no words for {value}");
+        assert!(known.contains(&english), "{english} has no German");
+    }
+
+    Ok(())
+}
+
+/// Every value the log keeps by its name, with the kind and the column it stands in.
+fn choices() -> Vec<(&'static str, &'static str, String)> {
+    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
+    let mut choices = Vec::new();
+    choices.extend(
+        [TwoFactor::Off, TwoFactor::Optional, TwoFactor::Required]
+            .map(|choice| ("feature", "two_factor", named(json!(choice)))),
     );
-}
+    choices.extend(
+        [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
+            .map(|choice| ("feature", "magic_link", named(json!(choice)))),
+    );
+    #[cfg(feature = "mcp")]
+    choices.extend(token_choices());
+    #[cfg(feature = "monitor")]
+    choices.extend(
+        [HeartbeatKind::Scheduler, HeartbeatKind::Queue, HeartbeatKind::Task]
+            .map(|kind| ("monitor_heartbeat", "kind", named(json!(kind)))),
+    );
+    #[cfg(feature = "tenancy")]
+    choices.extend(tenant_choices());
 
-/// The log's words as this build loads them: those every build has and those of its features.
-fn audit_group(language: &str) -> Vec<String> {
-    let mut keys: Vec<String> = app::SERVER_TEXTS
-        .iter()
-        .flat_map(|(set, _)| audit_words(language, set))
-        .collect();
-    keys.sort();
-    keys.dedup();
-
-    keys
-}
-
-/// The keys of the log's words in `lang-server/<set>/<language>.json`.
-fn audit_words(language: &str, set: &str) -> Vec<String> {
-    let path = format!("{}/lang-server/{set}/{language}.json", env!("CARGO_MANIFEST_DIR"));
-    let text = std::fs::read_to_string(&path).unwrap();
-    let texts: std::collections::BTreeMap<String, serde_json::Value> = serde_json::from_str(&text).unwrap();
-
-    texts.into_keys().filter(|key| key.starts_with("audit.")).collect()
+    choices
 }
 
 /// What a reset of an account's second factor took away.
@@ -849,21 +868,23 @@ const HOLDER_FIELDS: &[&str] = &[
 /// Whether a token or, with OAuth, an agent may change, kept as `yes` and `no`, and why an agent ended, on either kind
 /// of account.
 #[cfg(feature = "mcp")]
-fn token_values() -> Vec<String> {
-    let mut values = Vec::new();
+fn token_choices() -> Vec<(&'static str, &'static str, String)> {
+    let mut choices = Vec::new();
     for kind in ["user", "service_account"] {
-        values.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.mcp_access_may_write.{answer}")));
+        for answer in ["yes", "no"] {
+            choices.push((kind, "mcp_access_may_write", answer.to_owned()));
+            #[cfg(feature = "oauth")]
+            choices.push((kind, "mcp_agent_may_write", answer.to_owned()));
+        }
         #[cfg(feature = "oauth")]
-        values.extend(["yes", "no"].map(|answer| format!("audit.values.{kind}.mcp_agent_may_write.{answer}")));
-        #[cfg(feature = "oauth")]
-        values.extend(
+        choices.extend(
             AGENT_ENDINGS
                 .iter()
-                .map(|ending| format!("audit.values.{kind}.mcp_agent_ended_because.{ending}")),
+                .map(|&ending| (kind, "mcp_agent_ended_because", ending.to_owned())),
         );
     }
 
-    values
+    choices
 }
 
 /// Why an agent was disconnected, kept by its name.
@@ -1027,35 +1048,45 @@ fn every_write_to_accounts_by_query_is_written_down() {
 /// The words of the tenants' console's entries: its actions, a tenant, its status, domains and modules.
 #[cfg(feature = "tenancy")]
 fn tenant_words() -> Vec<String> {
-    use laravel_rust_multi_tenant::{TenantAction, TenantStatus};
-
-    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
-    let mut words = Vec::new();
-    words.extend(TenantAction::ALL.map(|action| format!("audit.actions.{}", action.name())));
-    words.push("audit.kinds.tenant".to_owned());
-    // The test's own module never reaches a tenant's console.
-    let modules = app::modules::ALL
-        .iter()
-        .map(|module| module.name)
-        .filter(|&name| name != fixture::MODULE.name);
+    let mut words = vec![AuditTerm::Kind("tenant").english()];
+    words.extend(TenantAction::ALL.map(|action| AuditTerm::Action(action.name()).english()));
     words.extend(
         ["status", "domain", "primary_domain"]
             .into_iter()
-            .chain(modules.clone())
-            .map(|field| format!("audit.fields.tenant.{field}")),
+            .chain(tenants_modules())
+            .map(|field| AuditTerm::Field { kind: "tenant", field }.english()),
     );
-    words.extend(
+
+    words
+}
+
+/// The modules a tenant can have: the test's own never reaches a tenant's console.
+#[cfg(feature = "tenancy")]
+fn tenants_modules() -> impl Iterator<Item = &'static str> {
+    app::modules::ALL
+        .iter()
+        .map(|module| module.name)
+        .filter(|&name| name != fixture::MODULE.name)
+}
+
+/// A tenant's status and whether it has a module, kept by their names.
+#[cfg(feature = "tenancy")]
+fn tenant_choices() -> Vec<(&'static str, &'static str, String)> {
+    let named = |choice: serde_json::Value| choice.as_str().unwrap_or_default().to_owned();
+    let mut choices = Vec::new();
+    choices.extend(
         [
             TenantStatus::Active,
             TenantStatus::Suspended,
             TenantStatus::Provisioning,
             TenantStatus::Deleting,
         ]
-        .map(|status| format!("audit.values.tenant.status.{}", named(json!(status)))),
+        .map(|status| ("tenant", "status", named(json!(status)))),
     );
-    words.extend(modules.flat_map(|module| ["on", "off"].map(|value| format!("audit.values.tenant.{module}.{value}"))));
+    choices
+        .extend(tenants_modules().flat_map(|module| ["on", "off"].map(|value| ("tenant", module, value.to_owned()))));
 
-    words
+    choices
 }
 
 // Each of these changes and its entry are one transaction: with the log refusing, the change is undone.

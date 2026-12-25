@@ -34,7 +34,7 @@ async fn check(user: &User, password: &Password, request: &Request) -> laravel::
     match passwords::check(user, password, request).await? {
         PasswordCheck::Right => Ok(()),
         PasswordCheck::Throttled { seconds } => {
-            invalid!(current_password => lang::get!("app.current_password.throttled", seconds = seconds))
+            invalid!(current_password => lang::get!("Too many wrong passwords. Please try again in :seconds s.", seconds = seconds))
         }
         _ => invalid!(current_password => lang::get!("app.current_password.wrong")),
     }

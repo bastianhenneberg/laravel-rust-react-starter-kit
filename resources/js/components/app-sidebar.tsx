@@ -34,7 +34,7 @@ export function AppSidebar() {
             </SidebarHeader>
 
             <SidebarContent>
-                <NavMain items={navigation} label={administration?.active ? t('app.nav.administration') : undefined} />
+                <NavMain items={navigation} label={administration?.active ? t('Administration') : undefined} />
             </SidebarContent>
 
             <SidebarFooter>

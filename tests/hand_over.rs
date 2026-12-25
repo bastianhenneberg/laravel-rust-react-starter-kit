@@ -100,7 +100,7 @@ async fn switching_on_hands_the_account_to_whoever_reads_the_mailbox(app: Applic
     switched.assert_redirect_to(route!(users::index)?);
     assert_eq!(
         flashed(&switched, "toast"),
-        Some(json!({ "type": "success", "message": "app.users.activated_link_sent" }))
+        Some(json!({ "type": "success", "message": "Activated. A link to choose a password went to the address." }))
     );
     let ada = fresh(&ada).await?;
     assert!(ada.is_active);
@@ -238,7 +238,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
     held_back.assert_redirect_to(route!(users::edit, &ada)?);
     assert_eq!(
         flashed(&held_back, "toast").and_then(|toast| toast.get("message").cloned()),
-        Some(json!("app.users.password_link_throttled"))
+        Some(json!("Just sent. Please try again in :seconds s."))
     );
     mail.assert_queued_times::<SetPassword>(1);
 
@@ -246,7 +246,7 @@ async fn the_administrator_sends_a_waiting_account_a_new_link(app: Application) 
     let sent = send_link_as(&app, &admin, &ada).await?;
     assert_eq!(
         flashed(&sent, "toast"),
-        Some(json!({ "type": "success", "message": "app.users.password_link_sent" }))
+        Some(json!({ "type": "success", "message": "A new link to choose a password went to the address." }))
     );
     mail.assert_queued_times::<SetPassword>(2);
     let second = link(&mail).expect("a second link");

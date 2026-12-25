@@ -69,7 +69,7 @@ describe.each(locales)('MCP log (%s)', (locale) => {
             expect(screen.getByRole('combobox', { name: t(filter) })).toBeTruthy();
         }
         expect(screen.queryByRole('combobox', { name: t('token') })).toBeNull();
-        expect(screen.queryByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeNull();
+        expect(screen.queryByRole('button', { name: text(locale, 'Reset filters') })).toBeNull();
     });
 
     it('narrows to a holder’s tokens and a period, keeping the other filters, and offers to reset', async () => {
@@ -82,7 +82,7 @@ describe.each(locales)('MCP log (%s)', (locale) => {
         });
 
         expect(screen.getByRole('combobox', { name: t('token') })).toBeTruthy();
-        expect(screen.getByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeTruthy();
+        expect(screen.getByRole('button', { name: text(locale, 'Reset filters') })).toBeTruthy();
 
         await user.click(screen.getByLabelText(t('from')));
         await user.click(within((await screen.findAllByRole('gridcell', { name: '1' }))[0]).getByRole('button'));

@@ -32,7 +32,10 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.passkeys_list")
+        lang::get!(
+            "Your passkeys, with name, when added, when last used and whether they are synced. Adding and removing \
+             them happens only in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -69,7 +72,7 @@ impl Tool<Actor> for Rename {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.passkeys_rename")
+        lang::get!("Gives one of your passkeys a new name of at most 100 characters.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -98,7 +101,7 @@ impl Tool<Actor> for Rename {
             };
             passkeys::rename(user, id, &name).await?;
 
-            Ok(json!({ "message": lang::get!("auth.passkeys.renamed"), "passkey": id, "name": name.as_str() }))
+            Ok(json!({ "message": lang::get!("Passkey renamed."), "passkey": id, "name": name.as_str() }))
         })
     }
 }

@@ -223,7 +223,7 @@ async fn the_super_admin_switches_the_recording(app: Application) -> laravel::Re
     on.assert_redirect_to(&route!(modules::index)?);
     assert_eq!(
         flashed(&on, "toast"),
-        Some(json!({ "type": "success", "message": "app.super_admin.monitoring.on" }))
+        Some(json!({ "type": "success", "message": "Monitor switched on." }))
     );
 
     app.get(route!(modules::index)?)
@@ -236,7 +236,7 @@ async fn the_super_admin_switches_the_recording(app: Application) -> laravel::Re
     let off = app.put(&switch).acting_as(&sam).form([("recording", "0")]).await;
     assert_eq!(
         flashed(&off, "toast"),
-        Some(json!({ "type": "success", "message": "app.super_admin.monitoring.off" }))
+        Some(json!({ "type": "success", "message": "Monitor switched off." }))
     );
     // The test remembers the switch as it read it first; a request reads it as stored.
     app.get(route!(modules::index)?)
@@ -366,7 +366,8 @@ async fn a_super_admin_works_with_the_monitor_through_mcp(app: Application) -> l
     assert_eq!(
         described,
         Some(json!(
-            "Markiert eine Fehlergruppe als erledigt. Schlägt sie wieder fehl, ist sie wieder offen und kommt wieder per Mail."
+            "Markiert eine Fehlergruppe als erledigt. Schlägt sie wieder fehl, ist sie wieder offen und kommt wieder \
+             per Mail."
         ))
     );
 

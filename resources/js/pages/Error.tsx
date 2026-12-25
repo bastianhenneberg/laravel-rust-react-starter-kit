@@ -13,13 +13,13 @@ interface Props {
 
 // A status without its own text keeps the framework's message.
 const MESSAGES: Partial<Record<number, TranslationKey>> = {
-    401: 'app.errors.401',
-    403: 'app.errors.403',
-    404: 'app.errors.404',
-    405: 'app.errors.405',
-    429: 'app.errors.429',
-    500: 'app.errors.500',
-    503: 'app.errors.503',
+    401: 'Please sign in.',
+    403: "You don't have permission to do that.",
+    404: "This page doesn't exist.",
+    405: "This action isn't possible here.",
+    429: 'Too many requests. Please wait a moment.',
+    500: 'Something went wrong on the server.',
+    503: 'The service is unavailable right now. Please try again shortly.',
 };
 
 export default function ErrorPage({ error }: Props) {
@@ -40,7 +40,7 @@ export default function ErrorPage({ error }: Props) {
                         <p className="text-sm">{message}</p>
                     </div>
                     <Button variant="outline" asChild>
-                        <Link href={home.url()}>{t('app.errors.home')}</Link>
+                        <Link href={home.url()}>{t('Go to the start page')}</Link>
                     </Button>
                 </main>
             </div>

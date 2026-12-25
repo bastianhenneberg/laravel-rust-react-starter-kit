@@ -33,7 +33,7 @@ async fn held_by_nobody(role: &Role) -> laravel::Result<()> {
         .exists()
         .await?;
     if held {
-        invalid!(role => lang::get!("validation.role_held_by_people"));
+        invalid!(role => lang::get!("People hold this role. It changes or goes only in the browser."));
     }
 
     Ok(())

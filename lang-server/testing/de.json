@@ -1,5 +1,4 @@
 {
-    "app.modules.fixture": "Testmodul",
-    "permissions.groups.fixture": "Testmodul",
-    "permissions.fixture.use": "Testmodul benutzen"
+    "Test module": "Testmodul",
+    "Use the test module": "Testmodul benutzen"
 }

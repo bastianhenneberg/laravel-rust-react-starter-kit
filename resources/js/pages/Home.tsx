@@ -8,17 +8,17 @@ export default function Home() {
 
     return (
         <>
-            <PageHeader title={t('app.home.title')} />
+            <PageHeader title={t('No module yet')} />
             <Empty className="border">
                 <EmptyHeader>
                     <EmptyMedia variant="icon">
                         <LayoutGrid />
                     </EmptyMedia>
-                    <EmptyDescription>{t('app.home.empty')}</EmptyDescription>
+                    <EmptyDescription>{t('No module has been enabled for you yet.')}</EmptyDescription>
                 </EmptyHeader>
             </Empty>
         </>
     );
 }
 
-Home.layout = breadcrumb('app.home.title');
+Home.layout = breadcrumb('No module yet');

@@ -26,6 +26,15 @@ use crate::actions::users::{self, DeletedAccount};
 use crate::http::toast::Toast;
 use crate::models::{Appearance, User};
 
+/// What goes with one's own account, which depends on the build.
+pub const DELETE_HINT: &str = if cfg!(feature = "oauth") {
+    "Your account, your tokens, connected agents and sign-ins are gone for good. The logs keep your name."
+} else if cfg!(feature = "mcp") {
+    "Your account, your tokens and sign-ins are gone for good. The logs keep your name."
+} else {
+    "Your account and your sign-ins are gone for good. The logs keep your name."
+};
+
 /// The signed-in user's own settings.
 #[derive(Page)]
 #[page("profile/Edit")]
@@ -78,7 +87,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         },
         security: laravel::url::route(security::show::<User>, ())?,
         confirmation,
-        delete_hint: lang::get!("app.profile.delete_hint"),
+        delete_hint: lang::get!(DELETE_HINT),
         #[cfg(feature = "mcp")]
         mcp,
         #[cfg(feature = "oauth")]
@@ -107,7 +116,7 @@ pub async fn destroy(
     auth.logout().await?;
     laravel::inertia::clear_history()?;
 
-    Toast::success("app.profile.deleted").flash()?;
+    Toast::success("Your account is deleted.").flash()?;
 
     Ok(Redirect::to(laravel::url::route(sessions::create, ())?))
 }
@@ -123,8 +132,8 @@ pub async fn update(
     let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref(), &request).await?;
 
     Toast::success(match requested {
-        Requested::Pending => "app.email_change.pending",
-        Requested::Unchanged | Requested::Changed => "app.profile.saved",
+        Requested::Pending => "Saved. Please confirm the new address through the link we sent there.",
+        Requested::Unchanged | Requested::Changed => "Profile saved.",
     })
     .flash()?;
 

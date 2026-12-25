@@ -1,6 +1,6 @@
 mod common;
 
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -10,14 +10,16 @@ use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::PageTexts;
 use app::testing::with_second_factor;
+#[cfg(feature = "mcp")]
+use laravel::lang;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::Notice;
+use laravel_rust_mcp_access::{McpHolder, Notice};
 use laravel_rust_permissions::HasPermissions;
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 /// An installation that names no language, as a fresh one from `.env.example` without the line.
 fn without_a_language() -> Application {
@@ -30,7 +32,7 @@ async fn an_installation_without_a_language_speaks_english(app: Application) -> 
         .await
         .assert_inertia()
         .equals("locale", "en")
-        .says("auth.login.email", "Email address");
+        .says("Email address", "Email address");
 
     Ok(())
 }
@@ -41,14 +43,14 @@ async fn pages_speak_english_unless_the_browser_asks_for_german(app: Application
         .await
         .assert_inertia()
         .equals("locale", "en")
-        .says("auth.login.email", "Email address");
+        .says("Email address", "Email address");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "de-DE,de;q=0.9")
         .await
         .assert_inertia()
         .equals("locale", "de")
-        .says("auth.login.email", "E-Mail-Adresse");
+        .says("Email address", "E-Mail-Adresse");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "fr")
@@ -67,7 +69,7 @@ async fn a_german_installation_speaks_german_unless_the_browser_asks_for_english
         .await
         .assert_inertia()
         .equals("locale", "de")
-        .says("auth.login.email", "E-Mail-Adresse");
+        .says("Email address", "E-Mail-Adresse");
 
     app.get(route!(sessions::create)?)
         .header("accept-language", "en-GB,en;q=0.9")
@@ -126,13 +128,13 @@ async fn error_pages_bring_their_text_in_the_visitors_language(app: Application)
         .assert_inertia()
         .component("Error")
         .equals("error.status", 404)
-        .says("app.errors.404", "Diese Seite gibt es nicht.");
+        .says("This page doesn't exist.", "Diese Seite gibt es nicht.");
 
     app.get("/does-not-exist")
         .header("accept-language", "en")
         .await
         .assert_inertia()
-        .says("app.errors.404", "This page doesn't exist.");
+        .says("This page doesn't exist.", "This page doesn't exist.");
 
     Ok(())
 }
@@ -309,25 +311,25 @@ async fn the_page_gets_the_toasts_in_german_and_english(app: Application) -> lar
     // Whether every key the code names has both texts, `resources/js/tests/translations.test.ts` checks; here one
     // toast from each part of the app shows that the page gets its texts.
     let toasts = [
-        "app.profile.saved",
-        "app.users.created",
-        "app.super_admin.theme.saved",
-        "app.page_expired",
-        "auth.settings.saved",
-        "auth.test_mail.sent",
+        "Profile saved.",
+        "User created. A link to choose a password went to the address.",
+        "Theme saved.",
+        "The page had expired. Please try again.",
+        "Test email sent. Check your inbox.",
     ];
 
-    for language in ["de", "en"] {
-        let response = app
-            .get(route!(sessions::create)?)
-            .header("accept-language", language)
-            .await;
-        let page = response.assert_inertia();
-        page.equals("locale", language).has_text("app.notifications");
+    let response = app.get(route!(sessions::create)?).header("accept-language", "de").await;
+    let page = response.assert_inertia();
+    page.equals("locale", "de").has_text("Notifications");
+    for key in toasts {
+        page.has_text(key);
+    }
 
-        for key in toasts {
-            page.has_text(key);
-        }
+    let response = app.get(route!(sessions::create)?).header("accept-language", "en").await;
+    let page = response.assert_inertia();
+    page.equals("locale", "en");
+    for key in toasts {
+        page.says(key, key);
     }
 
     Ok(())
@@ -366,12 +368,18 @@ async fn deleting_an_account_names_what_this_build_takes_with_it(app: Applicatio
 #[cfg(feature = "mcp")]
 #[laravel::test]
 async fn every_notice_of_the_mcp_endpoint_speaks_german_and_english(app: Application) -> laravel::Result<()> {
-    for notice in Notice::ALL {
-        let english = app::testing::text(&app, "en", notice.key()).await;
-        let german = app::testing::text(&app, "de", notice.key()).await;
+    let holder = User::factory().create().await?;
+    for &notice in Notice::ALL {
+        for language in ["en", "de"] {
+            let said = app
+                .scope(async || {
+                    lang::set_locale(language);
+                    McpHolder::translate(&holder, notice)
+                })
+                .await;
 
-        assert_ne!(english, notice.key(), "missing in en");
-        assert_ne!(german, english, "{} is missing in de", notice.key());
+            assert_eq!(said == notice.english(), language == "en", "{language}: {said}");
+        }
     }
 
     Ok(())
@@ -381,31 +389,28 @@ async fn every_notice_of_the_mcp_endpoint_speaks_german_and_english(app: Applica
 // settings: it stays on the server, as the packages' texts do.
 #[laravel::test]
 async fn a_guests_page_brings_none_of_the_texts_only_the_server_says(app: Application) -> laravel::Result<()> {
-    for (language, hidden_account, package_text) in [
-        ("de", "verborgenes Konto", "Änderungsprotokoll umgeschaltet"),
-        ("en", "hidden account", "Audit log switched"),
+    for (language, email_address, hidden_account, package_text) in [
+        (
+            "de",
+            "E-Mail-Adresse",
+            "verborgenes Konto",
+            "Änderungsprotokoll umgeschaltet",
+        ),
+        ("en", "Email address", "hidden account", "Audit log switched"),
     ] {
         let response = app
             .get(route!(sessions::create)?)
             .header("accept-language", language)
             .await;
         let page = response.assert_inertia();
-        page.has_text("auth.login.email");
+        page.says("Email address", email_address);
 
         for (set, _) in SERVER_TEXTS {
-            for (key, _) in server_texts(language, set) {
+            for key in ["de", "en"].iter().flat_map(|file| server_texts(file, set).into_keys()) {
                 page.lacks_text(&key);
-                assert_ne!(
-                    app::testing::text(&app, language, &key).await,
-                    key,
-                    "the server has {key}"
-                );
             }
         }
-        for (key, text) in [
-            ("audit.hidden_account", hidden_account),
-            ("Audit log switched", package_text),
-        ] {
+        for (key, text) in [("hidden account", hidden_account), ("Audit log switched", package_text)] {
             assert_eq!(app::testing::text(&app, language, key).await, text);
             response.assert_dont_see(text);
         }
@@ -516,16 +521,12 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
     Ok(())
 }
 
-/// What `lang-server/<set>/<language>.json` holds, each text by its whole key; a plural message, whose forms the
-/// translator chooses by a count, as `(key, None)`.
-fn server_texts(language: &str, set: &str) -> Vec<(String, Option<String>)> {
+/// What `lang-server/<set>/<language>.json` holds, by the English text; nothing without the file, as where English says
+/// no text otherwise than its key.
+fn server_texts(language: &str, set: &str) -> BTreeMap<String, Value> {
     let path = lang_server().join(set).join(format!("{language}.json"));
-    let texts: Map<String, Value> = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
 
-    texts
-        .into_iter()
-        .map(|(key, text)| (key, text.as_str().map(str::to_owned)))
-        .collect()
+    fs::read_to_string(path).map_or_else(|_| BTreeMap::new(), |texts| serde_json::from_str(&texts).unwrap())
 }
 
 fn lang_server() -> PathBuf {
@@ -544,10 +545,11 @@ fn is_loaded(set: &str) -> bool {
     SERVER_TEXTS.iter().any(|(loaded, _)| *loaded == set)
 }
 
-/// Whether this build has the part a set belongs to: each is named after its feature, and `app` is every build's.
+/// Whether this build has the part a set belongs to: each is named after its feature, and `app` and `audit` are every
+/// build's.
 fn built_with(set: &str) -> bool {
     match set {
-        "app" => true,
+        "app" | "audit" => true,
         "mcp" => cfg!(feature = "mcp"),
         "monitor" => cfg!(feature = "monitor"),
         "notes" => cfg!(feature = "notes"),
@@ -567,28 +569,19 @@ fn a_build_loads_the_server_texts_of_each_feature_it_has() {
     }
 }
 
-// The server of a build without a feature has none of the texts only that feature says, and of one with it all of them,
-// in either language.
+// The server of a build without a feature has none of the texts only that feature says, and of one with it all of them.
+// English needs no text of its own.
 #[laravel::test]
 async fn a_build_has_the_server_texts_of_its_features_only(app: Application) -> laravel::Result<()> {
-    for language in ["de", "en"] {
-        // Which set words a key: the last one that has it, as `passkeys` words a tool of `mcp` anew.
-        let mut worded_by = HashMap::new();
-        for (set, _) in SERVER_TEXTS {
-            for (key, _) in server_texts(language, set) {
-                worded_by.insert(key, *set);
+    for set in sets() {
+        for (key, text) in server_texts("de", &set) {
+            // One that German says as English does shows nothing, and a plural message is chosen by a number.
+            if text == key || !text.is_string() {
+                continue;
             }
-        }
-        for set in sets() {
-            for (key, text) in server_texts(language, &set) {
-                if worded_by.get(&key).is_some_and(|winner| *winner != set) {
-                    continue;
-                }
-                let shown = app::testing::text(&app, language, &key).await;
-                let found = text.as_ref().map_or(shown != key, |text| shown == *text);
+            let shown = app::testing::text(&app, "de", &key).await;
 
-                assert_eq!(found, is_loaded(&set), "{key} of lang-server/{set} in {language}");
-            }
+            assert_eq!(text == shown, is_loaded(&set), "{key} of lang-server/{set}");
         }
     }
 

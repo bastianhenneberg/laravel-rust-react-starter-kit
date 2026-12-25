@@ -1,7 +1,7 @@
 {
-    "mcp.tools.notes_list": "Notizen seitenweise (25 je Seite), die zuletzt geänderte zuerst, mit ID, Titel, Text und Verfasser. Filter: Suche in Titel und Text.",
-    "mcp.tools.notes_get": "Eine Notiz nach ihrer ID, mit Titel, Text, Verfasser und wann sie geschrieben und zuletzt geändert wurde.",
-    "mcp.tools.notes_create": "Schreibt eine Notiz mit Titel und optionalem Text.",
-    "mcp.tools.notes_update": "Ändert Titel und Text einer Notiz; ein weggelassener oder leerer Text wird entfernt.",
-    "mcp.tools.notes_delete": "Löscht eine Notiz für alle."
+    "Changes a note's title and text; a text left out or empty is removed.": "Ändert Titel und Text einer Notiz; ein weggelassener oder leerer Text wird entfernt.",
+    "Deletes a note for everyone.": "Löscht eine Notiz für alle.",
+    "Notes a page at a time (25 per page), the latest change first, with ID, title, text and author. Filter: search in title and text.": "Notizen seitenweise (25 je Seite), die zuletzt geänderte zuerst, mit ID, Titel, Text und Verfasser. Filter: Suche in Titel und Text.",
+    "One note by its ID, with title, text, author and when it was written and last changed.": "Eine Notiz nach ihrer ID, mit Titel, Text, Verfasser und wann sie geschrieben und zuletzt geändert wurde.",
+    "Writes a note with a title and an optional text.": "Schreibt eine Notiz mit Titel und optionalem Text."
 }

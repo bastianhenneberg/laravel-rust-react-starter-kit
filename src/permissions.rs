@@ -1,18 +1,19 @@
-use laravel_rust_permissions::{Catalog, Permission, PermissionGroup, permission};
+use laravel_rust_permissions::{Catalog, Permission, PermissionGroup};
 
 use crate::modules::{self, Module};
 
-pub const MANAGE_ROLES: Permission = permission!("administration.roles");
-pub const MANAGE_USERS: Permission = permission!("administration.users");
+pub const MANAGE_ROLES: Permission = Permission::new("administration.roles", "Manage roles");
+pub const MANAGE_USERS: Permission = Permission::new("administration.users", "Manage users");
 #[cfg(feature = "mcp")]
-pub const MANAGE_SERVICE_ACCOUNTS: Permission = permission!("administration.service_accounts");
+pub const MANAGE_SERVICE_ACCOUNTS: Permission =
+    Permission::new("administration.service_accounts", "Manage service accounts");
 #[cfg(feature = "mcp")]
-pub const USE_MCP: Permission = permission!("mcp.use");
+pub const USE_MCP: Permission = Permission::new("mcp.use", "Use MCP");
 #[cfg(feature = "mcp")]
-pub const MANAGE_MCP: Permission = permission!("mcp.manage");
-pub const VIEW_AUDIT: Permission = permission!("audit.view");
+pub const MANAGE_MCP: Permission = Permission::new("mcp.manage", "Manage MCP");
+pub const VIEW_AUDIT: Permission = Permission::new("audit.view", "Read the audit log");
 #[cfg(feature = "notes")]
-pub const MANAGE_NOTES: Permission = permission!("notes.manage");
+pub const MANAGE_NOTES: Permission = Permission::new("notes.manage", "Keep notes");
 
 /// The names of `permissions`, as MCP answers list them.
 pub fn names<'a>(permissions: impl IntoIterator<Item = &'a Permission>) -> Vec<&'static str> {
@@ -32,7 +33,7 @@ pub const KEPT_FOR_SELF: &[Permission] = &[
 /// The permissions of the app itself, which hold whatever modules are on.
 const APP: &[PermissionGroup] = &[
     PermissionGroup::new(
-        "permissions.groups.administration",
+        "Administration",
         &[
             MANAGE_USERS,
             MANAGE_ROLES,
@@ -41,12 +42,12 @@ const APP: &[PermissionGroup] = &[
         ],
     ),
     #[cfg(feature = "mcp")]
-    PermissionGroup::new("permissions.groups.mcp", &[USE_MCP, MANAGE_MCP]),
-    PermissionGroup::new("permissions.groups.audit", &[VIEW_AUDIT]),
+    PermissionGroup::new("MCP", &[USE_MCP, MANAGE_MCP]),
+    PermissionGroup::new("Audit log", &[VIEW_AUDIT]),
 ];
 
 #[cfg(feature = "notes")]
-pub const NOTES: PermissionGroup = PermissionGroup::new("permissions.groups.notes", &[MANAGE_NOTES]);
+pub const NOTES: PermissionGroup = PermissionGroup::new("Notes", &[MANAGE_NOTES]);
 
 /// Every permission the code declares, whether its module is on or not: no two may share a name, and the audit log
 /// names those of earlier entries.

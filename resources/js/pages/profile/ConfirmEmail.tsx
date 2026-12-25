@@ -13,28 +13,28 @@ export default function ConfirmEmail({ email, action }: PageProps<'profile/Confi
 
     return (
         <>
-            <PageHeader title={t('app.email_change.confirm_title')} />
+            <PageHeader title={t('Confirm new address')} />
 
             <Form action={action} method="put">
                 {({ errors, processing }) => (
                     <FormSection
-                        title={t('app.email_change.confirm_email')}
-                        description={t('app.email_change.confirm_description')}
+                        title={t('New address')}
+                        description={t('Once confirmed, you sign in with this address; the current one stops working.')}
                     >
                         <TextField
                             id="email"
                             type="email"
-                            label={t('auth.login.email')}
+                            label={t('Email address')}
                             value={email}
                             readOnly
                             error={errors.email}
                         />
                         <FormActions>
                             <Button variant="outline" asChild>
-                                <Link href={edit.url()}>{t('app.email_change.back')}</Link>
+                                <Link href={edit.url()}>{t('Back to profile')}</Link>
                             </Button>
                             <Button type="submit" disabled={processing}>
-                                {t('app.email_change.confirm_submit')}
+                                {t('Confirm address')}
                             </Button>
                         </FormActions>
                     </FormSection>
@@ -44,4 +44,4 @@ export default function ConfirmEmail({ email, action }: PageProps<'profile/Confi
     );
 }
 
-ConfirmEmail.layout = breadcrumb('app.profile.title');
+ConfirmEmail.layout = breadcrumb('Profile');

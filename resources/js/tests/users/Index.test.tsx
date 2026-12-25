@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
@@ -30,29 +31,29 @@ const props: PageProps<'users/Index'> = {
 };
 
 describe.each(locales)('users/Index (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     it('lists the users sorted by name, each opening their page, with search and filters', () => {
         setPage(locale);
         render(<Index {...props} />);
 
-        const table = screen.getByRole('table', { name: t('title') });
+        const table = screen.getByRole('table', { name: t('Users') });
         expect(within(table).getByRole('link', { name: 'Ada Lovelace' }).getAttribute('href')).toBe(ada.href);
         expect(within(table).getAllByRole('columnheader')[0].getAttribute('aria-sort')).toBe('ascending');
-        expect(screen.getByLabelText(t('search'))).toBeTruthy();
-        expect(screen.getByRole('combobox', { name: t('status') })).toBeTruthy();
-        expect(screen.getByRole('combobox', { name: t('role') })).toBeTruthy();
+        expect(screen.getByLabelText(t('Search name or email'))).toBeTruthy();
+        expect(screen.getByRole('combobox', { name: t('Status') })).toBeTruthy();
+        expect(screen.getByRole('combobox', { name: t('Role') })).toBeTruthy();
         expect(screen.getByText({ de: '2 Einträge', en: '2 entries' }[locale])).toBeTruthy();
         // On a phone there is only the name's column, so nothing to choose from.
-        const choice = screen.getByRole('button', { name: text(locale, 'app.data_table.columns_label') });
+        const choice = screen.getByRole('button', { name: text(locale, 'Show or hide columns') });
         expect(choice.className).toContain('max-sm:hidden');
     });
 
-    it.each([
-        [{ is_active: true, verified: true }, 'active'],
-        [{ is_active: false, verified: true }, 'inactive'],
-        [{ is_active: true, verified: false }, 'awaiting_badge'],
-        [{ is_active: false, verified: false }, 'unverified'],
+    it.each<[{ is_active: boolean; verified: boolean }, TranslationKey]>([
+        [{ is_active: true, verified: true }, 'Active'],
+        [{ is_active: false, verified: true }, 'deactivated'],
+        [{ is_active: true, verified: false }, 'Awaiting password'],
+        [{ is_active: false, verified: false }, 'Not verified'],
     ])('says what state %o is in, on a phone beside the name instead of in a column', (state, word) => {
         setPage(locale);
         render(<Index {...props} users={[{ ...ada, ...state }]} />);
@@ -67,7 +68,7 @@ describe.each(locales)('users/Index (%s)', (locale) => {
         setPage(locale);
         render(<Index {...props} users={[]} query={{ ...props.query, search: 'nobody' }} />);
 
-        expect(screen.getByText(t('empty'))).toBeTruthy();
-        expect(screen.getByRole('button', { name: text(locale, 'app.data_table.reset') })).toBeTruthy();
+        expect(screen.getByText(t('No users found.'))).toBeTruthy();
+        expect(screen.getByRole('button', { name: text(locale, 'Reset filters') })).toBeTruthy();
     });
 });

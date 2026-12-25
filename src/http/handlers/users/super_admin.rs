@@ -7,14 +7,14 @@ use crate::models::User;
 
 pub async fn store(session: Browser, user: User) -> laravel::Result<Redirect> {
     super_admin::grant(Through::browser(&session), user).await?;
-    Toast::success("app.users.super_admin_granted").flash()?;
+    Toast::success("The user is now a super admin.").flash()?;
 
     Ok(Redirect::back())
 }
 
 pub async fn destroy(session: Browser, user: User) -> laravel::Result<Redirect> {
     super_admin::revoke(Through::browser(&session), user).await?;
-    Toast::success("app.users.super_admin_revoked").flash()?;
+    Toast::success("The user is no longer a super admin.").flash()?;
 
     Ok(Redirect::back())
 }

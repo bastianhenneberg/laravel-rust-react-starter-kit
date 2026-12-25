@@ -2,13 +2,13 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ __("mail.email_change.notice.heading") }}</h1>
-    <p>{{ __("mail.email_change.notice.body", app=app_name, email=masked) }}</p>
-    <p>{{ __("mail.email_change.notice.not_you") }}</p>
+    <h1>{{ __("Your address is about to change") }}</h1>
+    <p>{{ __("The new address :email was entered for your :app account. It only counts once the link in the email sent to it is confirmed; until then this address remains your sign-in.", app=app_name, email=masked) }}</p>
+    <p>{{ __("If this wasn't you, sign in, discard the change in your profile and change your password: someone else knows it.") }}</p>
 
-    {{ mail.button(__("mail.email_change.notice.button"), profile) }}
+    {{ mail.button(__("Go to profile"), profile) }}
 
     {% if reset %}
-        <p>{{ __("mail.email_change.notice.forgot") }} <a href="{{ reset }}">{{ __("mail.already_registered.reset") }}</a></p>
+        <p>{{ __("Don't have your password at hand?") }} <a href="{{ reset }}">{{ __("Choose a new one") }}</a></p>
     {% endif %}
 {% endblock %}

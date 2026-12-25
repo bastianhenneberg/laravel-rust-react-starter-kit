@@ -51,9 +51,11 @@ pub const TOKEN_PREFIX: &str = "app";
 /// The texts only the server says, in mails, logs, MCP answers, refusals and on the console, by the name of their set.
 ///
 /// Every page gets all of `lang/`, a guest's too, and these tell of what a visitor must not learn, such as that there
-/// are hidden accounts. The set `app` is every build's, the others come with the feature of their name. Later sets replace a text of earlier ones, as `passkeys` does one of `mcp`.
+/// are hidden accounts. The sets `app` and `audit`, the words of the log, are every build's, the others come with the
+/// feature of their name.
 pub const SERVER_TEXTS: &[(&str, Embedded)] = &[
     ("app", laravel::embed!("lang-server/app")),
+    ("audit", laravel::embed!("lang-server/audit")),
     #[cfg(feature = "mcp")]
     ("mcp", laravel::embed!("lang-server/mcp")),
     #[cfg(feature = "monitor")]
@@ -190,7 +192,7 @@ fn answer_errors(errors: &mut Errors) {
     errors.render(|_: &TokenMismatch, request, status| {
         if request.header("X-Inertia").is_some() {
             return Some(
-                Toast::info("app.page_expired")
+                Toast::info("The page had expired. Please try again.")
                     .with(Redirect::back().status(303))
                     .into_response(),
             );
@@ -202,7 +204,7 @@ fn answer_errors(errors: &mut Errors) {
     errors.respond(|response, _error, request| {
         // Too many tries in a row, such as of taken addresses: the form stays, and a toast says to wait.
         if response.status() == 429 && request.header("X-Inertia").is_some() {
-            return Toast::error("app.errors.429")
+            return Toast::error("Too many requests. Please wait a moment.")
                 .with(Redirect::back().status(303))
                 .into_response();
         }
@@ -212,7 +214,7 @@ fn answer_errors(errors: &mut Errors) {
             && (request.route_is(roles::edit) || request.route_is(roles::update) || request.route_is(roles::destroy))
             && let Ok(list) = route!(roles::index)
         {
-            return Toast::error("app.roles.gone")
+            return Toast::error("This role no longer exists.")
                 .with(Redirect::to(list).status(303))
                 .into_response();
         }

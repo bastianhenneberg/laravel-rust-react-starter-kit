@@ -172,7 +172,11 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     // The link to the first password goes out only after the administrator confirmed who they are, and only if it
     // arrives.
     through.confirm_access_change()?;
-    ensure_mail_works("email", "validation.creation_needs_mail").await?;
+    ensure_mail_works(
+        "email",
+        "Without working email the account can't be created: the link to choose a password wouldn't arrive.",
+    )
+    .await?;
 
     let user = Box::pin(db::transaction(async |_| {
         ensure_may_grant(me, &roles, &permissions).await?;
@@ -243,10 +247,11 @@ pub async fn ensure_no_super_admin() -> laravel::Result<()> {
             .iter()
             .all(|admin| admin.account_state() == AccountState::AwaitingPassword)
     {
-        invalid!(super_admin => lang::get!("validation.super_admin_awaits_password", email = waiting.email.as_str()));
+        invalid!(super_admin => lang::get!("The super admin :email still awaits their first password: \
+            `authentication:first-password-link :email` makes a new link.", email = waiting.email.as_str()));
     }
     if !active.is_empty() {
-        invalid!(super_admin => lang::get!("validation.super_admin_exists"));
+        invalid!(super_admin => lang::get!("There is a super admin already: create further accounts in the browser."));
     }
 
     Ok(())
@@ -287,7 +292,7 @@ pub async fn update(
     }
     // Locking yourself out needs a second administrator to undo.
     if is_same_holder(me, user) && !is_active {
-        invalid!(is_active => lang::get!("validation.deactivate_self"));
+        invalid!(is_active => lang::get!("You cannot deactivate yourself."));
     }
 
     // The address leads to the password through a reset link: moving it is a change of access.
@@ -303,7 +308,11 @@ pub async fn update(
     };
     let handing_over = is_active && user.account_state() == AccountState::SwitchedOffBeforeFirstPassword;
     if handing_over {
-        ensure_mail_works("is_active", "validation.activation_needs_mail").await?;
+        ensure_mail_works(
+            "is_active",
+            "Without working email the account can't be activated: the link to choose a password wouldn't arrive.",
+        )
+        .await?;
         through.confirm_access_change()?;
     }
     ensure_email_free_for(me, &email, Some(user.id)).await?;
@@ -325,7 +334,8 @@ pub async fn update(
         };
 
         if !is_active && super_admin::is_last_active(user).await? {
-            invalid!(is_active => lang::get!("validation.last_super_admin"));
+            invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
+                first."));
         }
 
         // An address the administrator sets counts right away, and no link for an older wish may replace it.
@@ -367,10 +377,10 @@ fn ensure_token_leaves_alone(user: &User, email: &str, changes: &ChangedUser, is
         ("permissions", !changes.permissions.is_missing()),
     ])?;
     if user.is_super_admin && is_active != user.is_active {
-        invalid!(is_active => lang::get!("validation.super_admin_switch_browser_only"));
+        invalid!(is_active => lang::get!("Only a person in the browser switches a super admin on or off."));
     }
     if is_active && !user.is_active {
-        invalid!(is_active => lang::get!("validation.reactivation_browser_only"));
+        invalid!(is_active => lang::get!("Only a person in the browser switches an account back on."));
     }
 
     Ok(())
@@ -412,9 +422,13 @@ pub async fn send_password_link(
     request: &Request,
 ) -> laravel::Result<FirstPasswordLink> {
     if user.account_state() != AccountState::AwaitingPassword {
-        invalid!(password_link => lang::get!("validation.password_link_not_waiting"));
+        invalid!(password_link => lang::get!("This account isn't waiting for a password."));
     }
-    ensure_mail_works("password_link", "validation.activation_needs_mail").await?;
+    ensure_mail_works(
+        "password_link",
+        "Without working email the account can't be activated: the link to choose a password wouldn't arrive.",
+    )
+    .await?;
     let proof = through.manage_proof(user).await?;
 
     first_password::send_password_link(&proof, passwords, request).await
@@ -428,12 +442,12 @@ pub async fn send_password_link(
 pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) -> laravel::Result<()> {
     if is_same_holder(me, &user) {
         if through.is_token() {
-            invalid!(user => lang::get!("validation.delete_own_account_by_token"));
+            invalid!(user => lang::get!("A token can't delete the account it acts for."));
         }
-        invalid!(user => lang::get!("validation.delete_self_in_profile"));
+        invalid!(user => lang::get!("You delete your own account in your profile."));
     }
     if through.is_token() && user.is_super_admin {
-        invalid!(user => lang::get!("validation.super_admin_delete_browser_only"));
+        invalid!(user => lang::get!("Only a person in the browser deletes a super admin."));
     }
     through.confirm_access_change()?;
 
@@ -458,7 +472,7 @@ pub async fn delete_own(through: Through<'_>, confirmed: DeletedAccount) -> lara
     through.confirm_access_change()?;
     // Addresses are stored in Unicode lower case, and the dialog compares the same way: `ÄNNE@…` is Änne's.
     if confirmed.email.trim().to_lowercase() != me.email.to_lowercase() {
-        invalid!(email => lang::get!("validation.delete_own_account_address"));
+        invalid!(email => lang::get!("Type the email address of your account."));
     }
 
     erase(me.clone()).await
@@ -477,7 +491,7 @@ async fn erase(user: User) -> laravel::Result<()> {
 
     Box::pin(db::transaction(async |_| {
         if super_admin::is_last_active(&user).await? {
-            invalid!(user => lang::get!("validation.last_super_admin"));
+            invalid!(user => lang::get!("This is the last active super admin. Make someone else super admin first."));
         }
         hold(&user).await?;
         laravel_rust_authentication::revoke_everything(&user).await?;
@@ -512,7 +526,7 @@ pub async fn hold(user: &User) -> laravel::Result<()> {
 /// answer as when it had come second.
 fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {
     if db::is_unique_violation(&error) {
-        invalid!(email => lang::get!("validation.email_taken"));
+        invalid!(email => lang::get!("Another account already uses this email address."));
     }
 
     Err(error)
@@ -571,7 +585,7 @@ async fn ensure_email_free_for(me: &impl HasPermissions, email: &str, except: Op
         audit::hidden_address_tried().await?;
         laravel::report(HiddenAddressTried);
     }
-    invalid!(email => lang::get!("validation.email_taken"));
+    invalid!(email => lang::get!("Another account already uses this email address."));
 }
 
 /// Requests of one administrator piled up for longer than the lock waits come from guessing as well: they get the
@@ -587,7 +601,7 @@ fn throttled_while_waiting(error: laravel::Error) -> laravel::Error {
 /// As [`ensure_email_free_for`], at the console, where whoever holds the server sees every account.
 async fn ensure_email_free(email: &str) -> laravel::Result<()> {
     if holder_of(email, None).await?.is_some() {
-        invalid!(email => lang::get!("validation.email_taken"));
+        invalid!(email => lang::get!("Another account already uses this email address."));
     }
 
     Ok(())
@@ -681,7 +695,7 @@ fn ensure_left_out_for_tokens<const N: usize>(fields: [(&str, bool); N]) -> lara
         .into_iter()
         .filter(|(_, sent)| *sent)
         .fold(InvalidInput::new(), |refused, (field, _)| {
-            refused.with(field, lang::get!("validation.browser_only"))
+            refused.with(field, lang::get!("Only in the browser."))
         });
 
     if refused.errors().is_empty() {

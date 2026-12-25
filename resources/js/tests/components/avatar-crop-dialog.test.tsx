@@ -30,5 +30,5 @@ it.each(locales)('names the zoom slider (%s)', async (locale) => {
 
     render(<AvatarCropDialog file={new File(['picture'], 'me.png', { type: 'image/png' })} onClose={() => {}} />);
 
-    expect(await screen.findByRole('slider', { name: text(locale, 'app.profile.avatar_zoom') })).toBeDefined();
+    expect(await screen.findByRole('slider', { name: text(locale, 'Zoom') })).toBeDefined();
 });

@@ -107,11 +107,11 @@ async fn a_super_admin_shows_and_hides_them_beside_the_modules(app: Application)
         .await
         .assert_inertia()
         .equals("devtools", json!({ "shown": true, "href": route!(devtools::update)? }))
-        .says("app.super_admin.devtools.section", "Entwickler-Werkzeuge");
+        .says("Developer tools", "Entwickler-Werkzeuge");
 
     for (shown, toast) in [
-        (false, "app.super_admin.devtools.hidden"),
-        (true, "app.super_admin.devtools.shown"),
+        (false, "Developer tools switched off."),
+        (true, "Developer tools switched on."),
     ] {
         let response = app
             .put(route!(devtools::update)?)
@@ -198,9 +198,9 @@ async fn the_switch_speaks_english(app: Application) -> laravel::Result<()> {
         .acting_as(&sam)
         .await
         .assert_inertia()
-        .says("app.super_admin.devtools.section", "Developer tools")
-        .says("app.super_admin.devtools.label", "Tools available")
-        .says("app.super_admin.devtools.shown", "Developer tools switched on.");
+        .says("Developer tools", "Developer tools")
+        .says("Tools available", "Tools available")
+        .says("Developer tools switched on.", "Developer tools switched on.");
 
     Ok(())
 }

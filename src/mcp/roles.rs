@@ -7,7 +7,7 @@ use laravel_rust_permissions::{Catalog, Role, RoleInput};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
-use super::{Actor, Area, acting, object, translated};
+use super::{Actor, Area, acting, object};
 use crate::actions::roles;
 use crate::permissions;
 
@@ -88,7 +88,7 @@ impl Tool<Actor> for ListPermissions {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.permissions_list")
+        lang::get!("Every permission there is, by group, with the name roles use.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -108,12 +108,12 @@ impl Tool<Actor> for ListPermissions {
                         .map(|permission| {
                             json!({
                                 "name": permission.name(),
-                                "label": translated(permission.label()),
+                                "label": lang::get!(permission.label()),
                             })
                         })
                         .collect();
 
-                    json!({ "label": translated(group.label()), "permissions": permissions })
+                    json!({ "label": lang::get!(group.label()), "permissions": permissions })
                 })
                 .collect();
 
@@ -138,7 +138,7 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.roles_list")
+        lang::get!("Lists every role with its ID; a system role grants every permission and is locked.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -176,7 +176,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.roles_get")
+        lang::get!("One role with the names of the permissions it grants.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -204,7 +204,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.roles_create")
+        lang::get!("Creates a role with a unique name and the permissions it grants (names from permissions_list).")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -216,7 +216,7 @@ impl Tool<Actor> for Create {
             let user = &acting(user, request);
             let role = Role::create_as(user, arguments::<RoleInput>(input).await?).await?;
 
-            Ok(json!({ "message": lang::get!("mcp.roles.created"), "role": described(&role).await? }))
+            Ok(json!({ "message": lang::get!("Role created."), "role": described(&role).await? }))
         })
     }
 }
@@ -237,7 +237,11 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.roles_update")
+        lang::get!(
+            "Renames a role and replaces its permissions with exactly these. You grant and take away only permissions \
+             you hold yourself. You cannot take your own right to manage roles or users this way. While people hold \
+             the role, you don't change it; that happens only in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -250,7 +254,7 @@ impl Tool<Actor> for Update {
             let mut role = chosen(&input).await?;
             roles::update_by_token(user, &mut role, input).await?;
 
-            Ok(json!({ "message": lang::get!("mcp.roles.saved"), "role": described(&role).await? }))
+            Ok(json!({ "message": lang::get!("Role saved."), "role": described(&role).await? }))
         })
     }
 }
@@ -271,7 +275,10 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.roles_delete")
+        lang::get!(
+            "Deletes a role; its holders lose what it granted. Only when you hold everything it grants yourself and \
+             no person holds it. A system role stays."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -283,7 +290,7 @@ impl Tool<Actor> for Delete {
             let user = &acting(user, request);
             roles::delete_by_token(user, chosen(&input).await?).await?;
 
-            Ok(json!({ "message": lang::get!("mcp.roles.deleted") }))
+            Ok(json!({ "message": lang::get!("Role deleted.") }))
         })
     }
 }

@@ -157,7 +157,7 @@ async fn a_client_is_made_with_confirmed_access_and_its_secret_shown_once(app: A
     made.assert_redirect_to(&page);
     let shown = flashed(&made, "client_secret").expect("the secret is shown once");
     let toast = flashed(&made, "toast").expect("a toast");
-    assert_eq!(toast["message"], json!("app.oauth_clients.created"));
+    assert_eq!(toast["message"], json!("Client created. Copy its secret now."));
     let client = Client::query()
         .first()
         .await?
@@ -288,7 +288,7 @@ async fn a_new_secret_ends_the_old_one_and_its_token(app: Application) -> larave
     assert_ne!(new_secret, old_secret);
     assert_eq!(
         flashed(&rotated, "toast").expect("a toast")["message"],
-        json!("app.oauth_clients.rotated")
+        json!("New secret created. Copy it now.")
     );
 
     token_with(&app, &new.client.client_id, &old_secret)
@@ -360,7 +360,7 @@ async fn deleting_a_client_ends_its_token(app: Application) -> laravel::Result<(
     deleted.assert_redirect_to(&page);
     assert_eq!(
         flashed(&deleted, "toast").expect("a toast")["message"],
-        json!("app.oauth_clients.deleted")
+        json!("Client deleted.")
     );
     app.assert_database_missing("oauth_clients", json!({ "id": new.client.id }))
         .await;

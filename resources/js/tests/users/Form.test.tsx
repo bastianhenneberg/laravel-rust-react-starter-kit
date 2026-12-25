@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { render, screen, within } from '@testing-library/react';
@@ -30,8 +31,8 @@ const remove = vi.spyOn(router, 'delete');
 const resetAction = '/administration/users/2/two-factor';
 
 describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`, { name: user.name });
-    const superAdmin = () => screen.getByRole('switch', { name: t('super_admin'), hidden: true });
+    const t = (key: TranslationKey) => text(locale, key, { name: user.name });
+    const superAdmin = () => screen.getByRole('switch', { name: t('Super admin'), hidden: true });
 
     function renderForm(granted: boolean, own = false) {
         setPage(locale);
@@ -52,7 +53,7 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
 
         expect(superAdmin().hasAttribute('disabled')).toBe(true);
         expect(superAdmin().getAttribute('aria-describedby')).toBe('super_admin_own');
-        expect(screen.getByText(t('super_admin_own'))).toBeTruthy();
+        expect(screen.getByText(t('You cannot change your own account here.'))).toBeTruthy();
     });
 
     it('says what granting means and grants only on confirmation, with no password of its own', async () => {
@@ -60,11 +61,17 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
 
         await userEvent.click(superAdmin());
 
-        const dialog = screen.getByRole('dialog', { name: t('super_admin_grant') });
-        expect(within(dialog).getByText(t('super_admin_grant_hint'))).toBeTruthy();
-        expect(within(dialog).queryByLabelText(text(locale, 'authentication.confirm.password'))).toBeNull();
+        const dialog = screen.getByRole('dialog', { name: t('Make :name a super admin?') });
+        expect(
+            within(dialog).getByText(
+                t(
+                    ':name will then be able to change the modules, design and sign-in of this installation and see every user.',
+                ),
+            ),
+        ).toBeTruthy();
+        expect(within(dialog).queryByLabelText({ de: 'Passwort', en: 'Password' }[locale])).toBeNull();
         expect(post).not.toHaveBeenCalled();
-        await userEvent.click(within(dialog).getByRole('button', { name: t('super_admin_confirm') }));
+        await userEvent.click(within(dialog).getByRole('button', { name: t('Confirm') }));
 
         expect(post).toHaveBeenCalledWith(action, {}, expect.anything());
     });
@@ -74,9 +81,9 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
 
         await userEvent.click(superAdmin());
 
-        const dialog = screen.getByRole('dialog', { name: t('super_admin_revoke') });
+        const dialog = screen.getByRole('dialog', { name: t('Take super admin from :name?') });
         expect(superAdmin().getAttribute('aria-checked')).toBe('true');
-        await userEvent.click(within(dialog).getByRole('button', { name: t('super_admin_confirm') }));
+        await userEvent.click(within(dialog).getByRole('button', { name: t('Confirm') }));
 
         expect(remove).toHaveBeenCalledWith(action, expect.objectContaining({ data: {} }));
     });
@@ -85,7 +92,7 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
         renderForm(false);
 
         await userEvent.click(superAdmin());
-        await userEvent.click(screen.getByRole('button', { name: t('cancel') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Cancel') }));
 
         expect(screen.queryByRole('dialog')).toBeNull();
         expect(superAdmin().getAttribute('aria-checked')).toBe('false');
@@ -95,7 +102,7 @@ describe.each(locales)('users/Form super admin switch (%s)', (locale) => {
 });
 
 describe.each(locales)('users/Form never verified account (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     function renderForm(verified: boolean, is_active = false) {
         setPage(locale);
@@ -114,18 +121,32 @@ describe.each(locales)('users/Form never verified account (%s)', (locale) => {
     it('marks it and says what switching it on does', () => {
         renderForm(false);
 
-        expect(screen.getByText(t('unverified'))).toBeTruthy();
-        expect(screen.getByText(t('unverified_hint'))).toBeTruthy();
+        expect(screen.getByText(t('Not verified'))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    'Switched off before a password was chosen. Switching the account on sends the address a new link to choose one. Only then does it count as verified.',
+                ),
+            ),
+        ).toBeTruthy();
     });
 
     it('says that a switched on account waits for its password and sends the link again', async () => {
         renderForm(false, true);
 
-        expect(screen.getByText(t('unverified'))).toBeTruthy();
-        expect(screen.getByText(t('awaiting_password'))).toBeTruthy();
-        expect(screen.queryByText(t('unverified_hint'))).toBeNull();
+        expect(screen.getByText(t('Not verified'))).toBeTruthy();
+        expect(
+            screen.getByText(t('Activated. Waiting for a password to be chosen through the link in the email.')),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(
+                t(
+                    'Switched off before a password was chosen. Switching the account on sends the address a new link to choose one. Only then does it count as verified.',
+                ),
+            ),
+        ).toBeNull();
 
-        await userEvent.click(screen.getByRole('button', { name: t('password_link_send') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Send the link again') }));
 
         expect(post).toHaveBeenCalledWith(passwordLink, {}, expect.objectContaining({ preserveScroll: true }));
     });
@@ -133,20 +154,26 @@ describe.each(locales)('users/Form never verified account (%s)', (locale) => {
     it('offers no new link before the account is switched on', () => {
         renderForm(false);
 
-        expect(screen.queryByRole('button', { name: t('password_link_send') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Send the link again') })).toBeNull();
     });
 
     it('says nothing of the kind for a verified account', () => {
         renderForm(true);
 
-        expect(screen.queryByText(t('unverified'))).toBeNull();
-        expect(screen.queryByText(t('unverified_hint'))).toBeNull();
+        expect(screen.queryByText(t('Not verified'))).toBeNull();
+        expect(
+            screen.queryByText(
+                t(
+                    'Switched off before a password was chosen. Switching the account on sends the address a new link to choose one. Only then does it count as verified.',
+                ),
+            ),
+        ).toBeNull();
     });
 });
 
 describe.each(locales)('users/Form two-factor reset (%s)', (locale) => {
-    const t = (key: string, replace: Record<string, string> = {}) =>
-        text(locale, `app.users.two_factor.${key}`, { name: user.name, ...replace });
+    const t = (key: TranslationKey, replace: Record<string, string> = {}) =>
+        text(locale, key, { name: user.name, ...replace });
     const since = '2026-12-03T10:00:00Z';
 
     function renderForm(twoFactor: { since: string | null; reset: string | null }) {
@@ -168,26 +195,34 @@ describe.each(locales)('users/Form two-factor reset (%s)', (locale) => {
     it('shows it off without a way to reset', () => {
         renderForm({ since: null, reset: null });
 
-        expect(screen.getByText(t('off'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('reset_button') })).toBeNull();
+        expect(screen.getByText(t('Off'))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('Reset') })).toBeNull();
     });
 
     it('never offers to reset the own account', () => {
         renderForm({ since, reset: null });
 
-        expect(screen.getByText(t('on', { date: new Date(since).toLocaleDateString(locale) }))).toBeTruthy();
-        expect(screen.getByText(t('own'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('reset_button') })).toBeNull();
+        expect(
+            screen.getByText(t('On since :date', { date: new Date(since).toLocaleDateString(locale) })),
+        ).toBeTruthy();
+        expect(screen.getByText(t("You can't reset your own account here, only in your profile."))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('Reset') })).toBeNull();
     });
 
     it('resets only on confirmation, after saying what happens', async () => {
         const user = renderForm({ since, reset: resetAction });
 
-        await user.click(screen.getByRole('button', { name: t('reset_button') }));
-        expect(screen.getByRole('alertdialog', { name: t('reset_title') })).toBeTruthy();
-        expect(screen.getByText(t('reset_body'))).toBeTruthy();
+        await user.click(screen.getByRole('button', { name: t('Reset') }));
+        expect(screen.getByRole('alertdialog', { name: t('Reset two-factor sign-in of :name?') })).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    ":name will be signed out on every device and sign in with the password alone until it's set up again. :name gets an email about it.",
+                ),
+            ),
+        ).toBeTruthy();
         expect(remove).not.toHaveBeenCalled();
-        await user.click(screen.getByRole('button', { name: t('confirm') }));
+        await user.click(screen.getByRole('button', { name: t('Reset') }));
 
         expect(remove).toHaveBeenCalledWith(resetAction, expect.objectContaining({ data: {} }));
     });
@@ -208,7 +243,7 @@ describe.each(locales)('users/Form without a password (%s)', (locale) => {
 });
 
 describe.each(locales)('users/Form of a stronger account (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     it('only shows it, and says why', () => {
         setPage(locale);
@@ -223,18 +258,30 @@ describe.each(locales)('users/Form of a stronger account (%s)', (locale) => {
             />,
         );
 
-        expect(screen.getByText(t('locked'))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    "This account holds permissions you don't. You can look at it; only someone holding at least the same may change it.",
+                ),
+            ),
+        ).toBeTruthy();
         const lacking = new Intl.ListFormat(locale).format(['Manage roles', 'Use MCP']);
-        expect(screen.getByText(text(locale, 'app.users.locked_lacking', { permissions: lacking }))).toBeTruthy();
-        expect(screen.getByText(t('locked_tip'))).toBeTruthy();
-        expect(screen.getByLabelText(t('name')).closest('fieldset')?.disabled).toBe(true);
-        expect(screen.queryByRole('button', { name: t('save') })).toBeNull();
-        expect(screen.getByRole('link', { name: t('cancel') })).toBeTruthy();
+        expect(screen.getByText(text(locale, 'You lack: :permissions.', { permissions: lacking }))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    'Tip: give full administrators the Administrator role. It gains every new permission by itself, so they all stay equally strong.',
+                ),
+            ),
+        ).toBeTruthy();
+        expect(screen.getByLabelText(t('Name')).closest('fieldset')?.disabled).toBe(true);
+        expect(screen.queryByRole('button', { name: t('Save') })).toBeNull();
+        expect(screen.getByRole('link', { name: t('Cancel') })).toBeTruthy();
     });
 });
 
 describe.each(locales)('users/Form active box (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     function renderForm() {
         setPage(locale);
@@ -257,9 +304,9 @@ describe.each(locales)('users/Form active box (%s)', (locale) => {
         renderForm();
 
         if (!active) {
-            await userEvent.click(screen.getByRole('checkbox', { name: t('active') }));
+            await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
         }
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/users/2',
@@ -271,7 +318,7 @@ describe.each(locales)('users/Form active box (%s)', (locale) => {
     it('sends empty lists when nothing is ticked, as unticked boxes send nothing', async () => {
         renderForm();
 
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/users/2',
@@ -306,7 +353,7 @@ describe.each(locales)('users/Form access confirmation (%s)', (locale) => {
         expect(password.closest('form')?.querySelector('#name')).toBeNull();
         expect(screen.getByText(refused)).toBeTruthy();
 
-        await userEvent.click(screen.getByRole('button', { name: text(locale, 'app.users.save') }));
+        await userEvent.click(screen.getByRole('button', { name: text(locale, 'Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/users/2',
@@ -324,7 +371,7 @@ describe.each(locales)('users/Form access confirmation (%s)', (locale) => {
 });
 
 describe.each(locales)('users/Form deleting (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`, { name: user.name });
+    const t = (key: TranslationKey) => text(locale, key, { name: user.name });
     const destroy = '/administration/users/2';
 
     function renderForm(deletable: string | null) {
@@ -346,24 +393,24 @@ describe.each(locales)('users/Form deleting (%s)', (locale) => {
     it('offers nothing for an account the administrator may not delete', () => {
         renderForm(null);
 
-        expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Delete account') })).toBeNull();
     });
 
     it('deletes only on confirmation, after saying what goes', async () => {
         const events = renderForm(destroy);
 
-        await events.click(screen.getByRole('button', { name: t('delete') }));
-        const dialog = screen.getByRole('alertdialog', { name: t('delete_title') });
+        await events.click(screen.getByRole('button', { name: t('Delete account') }));
+        const dialog = screen.getByRole('alertdialog', { name: t('Delete “:name”?') });
         expect(within(dialog).getByText(user.delete_hint)).toBeTruthy();
         expect(remove).not.toHaveBeenCalledWith(destroy, expect.anything());
-        await events.click(screen.getByRole('button', { name: t('delete_confirm') }));
+        await events.click(screen.getByRole('button', { name: t('Delete') }));
 
         expect(remove).toHaveBeenCalledWith(destroy, expect.objectContaining({ data: {} }));
     });
 });
 
 describe.each(locales)('users/Form MCP tokens (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.users.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
     const log = '/administration/mcp/actions?holder=user%3A2';
 
     function renderForm(mcpTokens?: UserMcpTokens) {
@@ -384,14 +431,24 @@ describe.each(locales)('users/Form MCP tokens (%s)', (locale) => {
     it('lists the tokens and links their log in a build with MCP', async () => {
         renderForm({ tokens: [], log });
 
-        expect(await screen.findByText(t('mcp_tokens_hint'))).toBeTruthy();
-        expect(screen.getByRole('link', { name: t('mcp_log') }).getAttribute('href')).toBe(log);
+        expect(
+            await screen.findByText(
+                t('This account’s personal tokens for MCP clients. Revoking one ends its access right away.'),
+            ),
+        ).toBeTruthy();
+        expect(screen.getByRole('link', { name: t('What this account’s tokens changed') }).getAttribute('href')).toBe(
+            log,
+        );
     });
 
     it('has no token section in a build without MCP', () => {
         renderForm();
 
-        expect(screen.queryByText(t('mcp_tokens_hint'))).toBeNull();
-        expect(screen.queryByRole('link', { name: t('mcp_log') })).toBeNull();
+        expect(
+            screen.queryByText(
+                t('This account’s personal tokens for MCP clients. Revoking one ends its access right away.'),
+            ),
+        ).toBeNull();
+        expect(screen.queryByRole('link', { name: t('What this account’s tokens changed') })).toBeNull();
     });
 });

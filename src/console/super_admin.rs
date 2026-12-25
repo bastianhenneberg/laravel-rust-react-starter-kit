@@ -31,9 +31,9 @@ async fn super_admin(
     };
 
     let message = if revoke {
-        "app.console.super_admin_revoked"
+        ":email is no longer super admin."
     } else {
-        "app.console.super_admin_granted"
+        ":email is super admin."
     };
     console.success(lang::get!(message, email = user.email.as_str()));
 

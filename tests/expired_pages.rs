@@ -22,7 +22,7 @@ async fn an_expired_inertia_form_goes_back_to_itself_with_a_toast(app: Applicati
     response.assert_status(303).assert_redirect_to(&login);
     assert_eq!(
         flashed(&response, "toast"),
-        Some(json!({ "type": "info", "message": "app.page_expired" }))
+        Some(json!({ "type": "info", "message": "The page had expired. Please try again." }))
     );
 
     Ok(())

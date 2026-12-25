@@ -12,7 +12,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, user: User, token: 
 
     token.revoke().await?;
 
-    Toast::success("app.mcp_tokens.revoked").flash()?;
+    Toast::success("Token revoked.").flash()?;
 
     Ok(Redirect::back())
 }

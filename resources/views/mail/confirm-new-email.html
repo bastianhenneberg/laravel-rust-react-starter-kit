@@ -2,14 +2,14 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ __("mail.email_change.confirm.heading") }}</h1>
-    <p>{{ __("mail.email_change.confirm.body", app=app_name) }}</p>
+    <h1>{{ __("Confirm your new address") }}</h1>
+    <p>{{ __("You want to sign in to :app with this address from now on. The button confirms it; you need to be signed in.", app=app_name) }}</p>
 
-    {{ mail.button(__("mail.email_change.confirm.button"), url) }}
+    {{ mail.button(__("Confirm new address"), url) }}
 
-    <p>{{ __("mail.email_change.confirm.expires", minutes=minutes) }}</p>
+    <p>{{ __("The link works for :minutes minutes. If this wasn't you, ignore this email; nothing changes without confirmation.", minutes=minutes) }}</p>
 {% endblock %}
 
 {% block subcopy %}
-    {% call mail.subcopy() %}{{ __("mail.password_reset.fallback") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
+    {% call mail.subcopy() %}{{ __("If the button doesn't work, paste this address into your browser:") }} <a href="{{ url }}">{{ url }}</a>{% endcall %}
 {% endblock %}

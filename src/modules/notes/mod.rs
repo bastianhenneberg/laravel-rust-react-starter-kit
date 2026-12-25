@@ -18,7 +18,7 @@ pub mod handlers;
 
 pub const MODULE: Module = Module {
     name: "notes",
-    title: "app.modules.notes",
+    title: "Notes",
     icon: NavIcon::NotebookPen,
     navigation,
     permission: Some(MANAGE_NOTES),
@@ -58,7 +58,7 @@ impl ServiceProvider for Provider {
 
 fn navigation() -> laravel::Result<Vec<NavItem>> {
     Ok(vec![NavItem::new(
-        "app.notes.title",
+        "Notes",
         route!(handlers::notes::index)?,
         NavIcon::NotebookPen,
     )])

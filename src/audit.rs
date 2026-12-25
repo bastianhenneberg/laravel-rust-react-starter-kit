@@ -17,7 +17,7 @@ use laravel_rust_audit::{
 use laravel_rust_localization::{Locale, PrefersLocale, in_locale_of};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
-use laravel_rust_permissions::{HasPermissions, PermissionGroup};
+use laravel_rust_permissions::{HasPermissions, Permission, PermissionGroup};
 use serde::Serialize;
 
 use crate::features::Theme;
@@ -30,7 +30,6 @@ use crate::models::ServiceAccount;
 use crate::models::{User, sees_super_admins};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
-use crate::support::texts;
 
 mod packages;
 
@@ -269,48 +268,98 @@ async fn other_super_admins(me: &User) -> laravel::Result<Vec<Subject>> {
 }
 
 fn translate(term: AuditTerm<'_>) -> String {
-    if let AuditTerm::Value { field, value, .. } = term
-        && let Some(key) = value_key(field, value)
-    {
-        return lang::get!(&key);
+    match term {
+        AuditTerm::Value { kind, field, value } => match value_text(kind, field, value) {
+            Some(text) => lang::get!(text),
+            None => term.translated(),
+        },
+        // Named alike and meaning something else, so the name can't be the key of the text.
+        AuditTerm::Field {
+            kind: "feature",
+            field: "active",
+        } => lang::get!("Status"),
+        AuditTerm::Field {
+            kind: "note",
+            field: "created_by",
+        } => lang::get!("Written by"),
+        AuditTerm::Field {
+            kind: "tenant",
+            field: "notes",
+        } => lang::get!("Notes module"),
+        AuditTerm::Field {
+            kind: "user",
+            field: "email",
+        } => lang::get!("Email address"),
+        _ => term.translated(),
     }
-    texts::find(&term.key()).unwrap_or_else(|| term.translated())
 }
 
-/// The key of the words for a value an entry stores by its name: a permission, an area of MCP or the state of one,
-/// or a theme. Stored as names, they read in each reader's language, and as the words are today.
-fn value_key(field: &str, value: &str) -> Option<String> {
+/// The English of a value an entry stores by its name, such as a permission, a theme or the choice of a setting.
+/// Stored as names, they read in each reader's language, and as the words are today.
+fn value_text(kind: &str, field: &str, value: &str) -> Option<&'static str> {
     match field {
         "theme" => serde_json::from_value::<Theme>(serde_json::Value::from(value))
             .ok()
-            .map(|theme| theme.label().to_owned()),
+            .map(Theme::label),
         "permissions" | "direct_permissions" => permissions::declared()
             .groups()
             .iter()
             .flat_map(PermissionGroup::permissions)
             .find(|permission| permission.name() == value)
-            .map(|permission| permission.label().to_owned()),
+            .map(Permission::label),
         #[cfg(feature = "mcp")]
         "mcp_access_areas" | "mcp_agent_areas" => Area::ALL
             .iter()
             .find(|area| area.name() == value)
-            .map(|area| area.ability().label().to_owned()),
+            .map(|area| area.ability().label()),
         #[cfg(feature = "mcp")]
         area if area.starts_with("area_") => serde_json::from_value::<AreaState>(serde_json::Value::from(value))
             .ok()
-            .and_then(area_state_label)
-            .map(str::to_owned),
-        _ => None,
+            .and_then(area_state_label),
+        _ => choice_text(kind, field, value),
     }
+}
+
+/// The English of one of the few values a column has.
+fn choice_text(kind: &str, field: &str, value: &str) -> Option<&'static str> {
+    Some(match (kind, field, value) {
+        ("feature", "two_factor", "off") => "Nobody can set one up",
+        ("feature", "two_factor", "optional") => "Everyone may set one up",
+        ("feature", "two_factor", "required") => "Everyone must set one up",
+        ("feature", "magic_link", "off") => "Nobody",
+        ("feature", "magic_link", "with_second_factor") => "Accounts with a second factor",
+        ("feature", "magic_link", "everyone") => "Every account",
+        (_, "mcp_access_may_write" | "mcp_agent_may_write", "yes") => "Yes",
+        (_, "mcp_access_may_write" | "mcp_agent_may_write", "no") => "No",
+        (_, "mcp_agent_ended_because", "revoked") => "disconnected by hand",
+        (_, "mcp_agent_ended_because", "client_asked") => "the agent asked for it",
+        (_, "mcp_agent_ended_because", "token_revoked") => "its token was revoked",
+        (_, "mcp_agent_ended_because", "reused") => "a code or refresh token came twice",
+        (_, "mcp_agent_ended_because", "client_removed") => "the client was removed",
+        (_, "mcp_agent_ended_because", "secret_rotated") => "the client got a new secret",
+        (_, "mcp_agent_ended_because", "holder_deleted") => "the account was deleted",
+        (_, "mcp_agent_ended_because", "credentials_changed") => "the password or sign-in changed since",
+        ("monitor_heartbeat", "kind", "scheduler") => "Scheduler",
+        ("monitor_heartbeat", "kind", "queue") => "Queue",
+        ("monitor_heartbeat", "kind", "task") => "Scheduled task",
+        ("tenant", "status", "active") => "Active",
+        ("tenant", "status", "suspended") => "Suspended",
+        ("tenant", "status", "provisioning") => "Being made",
+        ("tenant", "status", "deleting") => "Being deleted",
+        // A module of a tenant.
+        ("tenant", _, "on") => "On",
+        ("tenant", _, "off") => "Off",
+        _ => return None,
+    })
 }
 
 #[cfg(feature = "mcp")]
 /// The label of a state this app names; a state a later version of the package adds shows as it was stored.
 fn area_state_label(state: AreaState) -> Option<&'static str> {
     match state {
-        AreaState::On => Some("app.mcp.area_states.on"),
-        AreaState::ReadOnly => Some("app.mcp.area_states.read_only"),
-        AreaState::Off => Some("app.mcp.area_states.off"),
+        AreaState::On => Some("On"),
+        AreaState::ReadOnly => Some("Read only"),
+        AreaState::Off => Some("Off"),
         _ => None,
     }
 }
@@ -319,7 +368,7 @@ fn area_state_label(state: AreaState) -> Option<&'static str> {
 /// the log's readers may not see it either.
 pub async fn hidden_address_tried() -> laravel::Result<()> {
     audit(HIDDEN_ADDRESS_TRIED)
-        .on(Subject::named("address", "hidden").labeled(in_installation_language("audit.hidden_account").await))
+        .on(Subject::named("address", "hidden").labeled(in_installation_language("hidden account").await))
         .await
 }
 
@@ -348,10 +397,10 @@ pub async fn setting_changed(
         .await
 }
 
-/// `key` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
+/// `text` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
 /// language the one who changed it spoke.
-async fn in_installation_language(key: &str) -> String {
-    in_locale_of(&Installation, async { lang::get!(key) }).await
+async fn in_installation_language(text: &str) -> String {
+    in_locale_of(&Installation, async { lang::get!(text) }).await
 }
 
 /// Prefers no language, so what is written on its behalf comes in the installation's own.

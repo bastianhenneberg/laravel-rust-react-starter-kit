@@ -13,15 +13,13 @@ export default function Index({ accounts, pages, query, statuses, create }: Page
     const columns: DataTableColumn<ListedAccount>[] = [
         {
             id: 'name',
-            header: t('app.service_accounts.name'),
+            header: t('Name'),
             sortable: true,
             cell: (account) => (
                 <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                         <DataTableRowLink href={account.href}>{account.name}</DataTableRowLink>
-                        {account.may_act_as_super_admin && (
-                            <Badge variant="secondary">{t('app.service_accounts.super_admin_badge')}</Badge>
-                        )}
+                        {account.may_act_as_super_admin && <Badge variant="secondary">{t('Super admin')}</Badge>}
                     </div>
                     {account.description && (
                         <span className="block text-muted-foreground wrap-anywhere">{account.description}</span>
@@ -34,37 +32,35 @@ export default function Index({ accounts, pages, query, statuses, create }: Page
         },
         {
             id: 'roles',
-            header: t('app.service_accounts.roles'),
+            header: t('Roles'),
             showFrom: 'md',
             className: 'text-muted-foreground',
             cell: (account) => account.roles.join(', '),
         },
         {
             id: 'tokens',
-            header: t('app.service_accounts.tokens'),
+            header: t('Tokens'),
             showFrom: 'md',
             className: 'text-muted-foreground tabular-nums',
             cell: (account) => account.tokens,
         },
         {
             id: 'last_used',
-            header: t('app.service_accounts.last_used'),
+            header: t('Last used'),
             showFrom: 'lg',
             className: 'text-muted-foreground',
             cell: (account) =>
-                account.last_used_at
-                    ? new Date(account.last_used_at).toLocaleDateString(locale)
-                    : t('app.service_accounts.never_used'),
+                account.last_used_at ? new Date(account.last_used_at).toLocaleDateString(locale) : t('Never'),
         },
         {
             id: 'status',
-            header: t('app.service_accounts.status'),
+            header: t('Status'),
             className: 'text-right',
             cell: (account) =>
                 account.is_active ? (
-                    <span className="text-muted-foreground">{t('app.service_accounts.active')}</span>
+                    <span className="text-muted-foreground">{t('Active')}</span>
                 ) : (
-                    <Badge variant="secondary">{t('app.service_accounts.inactive')}</Badge>
+                    <Badge variant="secondary">{t('Deactivated')}</Badge>
                 ),
         },
     ];
@@ -72,36 +68,32 @@ export default function Index({ accounts, pages, query, statuses, create }: Page
     return (
         <>
             <PageHeader
-                title={t('app.service_accounts.title')}
+                title={t('Service accounts')}
                 actions={
                     <Button asChild>
-                        <Link href={create}>{t('app.service_accounts.new')}</Link>
+                        <Link href={create}>{t('New service account')}</Link>
                     </Button>
                 }
             />
 
             <DataTable
                 id="service-accounts"
-                label={t('app.service_accounts.title')}
+                label={t('Service accounts')}
                 columns={columns}
                 rows={accounts}
                 rowKey={(account) => account.href}
-                empty={t('app.service_accounts.empty')}
+                empty={t('No service accounts found.')}
                 query={query}
                 pages={pages}
                 filters={
                     <>
-                        <DataTableSearch label={t('app.service_accounts.search')} />
+                        <DataTableSearch label={t('Search name or description')} />
                         <DataTableSelect
                             name="status"
-                            label={t('app.service_accounts.status')}
+                            label={t('Status')}
                             options={statuses.map((status) => ({
                                 value: status,
-                                label: t(
-                                    status === 'active'
-                                        ? 'app.service_accounts.active'
-                                        : 'app.service_accounts.inactive',
-                                ),
+                                label: t(status === 'active' ? 'Active' : 'Deactivated'),
                             }))}
                         />
                     </>
@@ -111,4 +103,4 @@ export default function Index({ accounts, pages, query, statuses, create }: Page
     );
 }
 
-Index.layout = breadcrumb('app.service_accounts.title');
+Index.layout = breadcrumb('Service accounts');

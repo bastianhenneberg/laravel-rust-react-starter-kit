@@ -92,14 +92,14 @@ pub async fn tell_the_super_admins_a_sign_in_setting_opened(event: Event<Setting
 
 fn opened(what: Loosening) -> &'static str {
     match what {
-        Loosening::SecondFactorNoLongerRequired => "mail.setting_opened.second_factor_no_longer_required",
-        Loosening::SecondFactorOff => "mail.setting_opened.second_factor_off",
-        Loosening::ManagersNoLongerNeedSecondFactor => "mail.setting_opened.managers_no_longer_need_second_factor",
-        Loosening::MagicLinkForEveryone => "mail.setting_opened.magic_link_for_everyone",
-        Loosening::MagicLinkLongerThanRecommended => "mail.setting_opened.magic_link_longer_than_recommended",
-        Loosening::RegistrationOpened => "mail.setting_opened.registration_opened",
-        Loosening::NewDeviceMailOff => "mail.setting_opened.new_device_mail_off",
-        Loosening::PasswordResetOn => "mail.setting_opened.password_reset_on",
-        _ => "mail.setting_opened.something",
+        Loosening::SecondFactorNoLongerRequired => "A second factor is no longer required of everyone.",
+        Loosening::SecondFactorOff => "Two-factor sign-in is switched off: nobody can set up a second factor any more.",
+        Loosening::ManagersNoLongerNeedSecondFactor => "Super admins and user managers no longer need a second factor.",
+        Loosening::MagicLinkForEveryone => "Sign-in links now sign in accounts without a second factor, too.",
+        Loosening::MagicLinkLongerThanRecommended => "Sign-in links now work longer than the recommended 10 minutes.",
+        Loosening::RegistrationOpened => "Anyone may now register themselves.",
+        Loosening::NewDeviceMailOff => "The email about a sign-in on a new device is off.",
+        Loosening::PasswordResetOn => "A forgotten password can be reset by mail again.",
+        _ => "A setting protects less now.",
     }
 }

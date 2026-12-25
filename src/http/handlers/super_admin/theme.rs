@@ -31,7 +31,7 @@ pub async fn edit() -> laravel::Result<inertia::Page> {
 pub async fn update(Valid(input): Valid<ChosenTheme>) -> laravel::Result<Redirect> {
     input.theme.choose().await?;
 
-    Toast::success("app.super_admin.theme.saved").flash()?;
+    Toast::success("Theme saved.").flash()?;
 
     Ok(redirect!(edit))
 }

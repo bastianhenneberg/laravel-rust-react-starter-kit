@@ -43,7 +43,8 @@ async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
 async fn chosen(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
     let user = found(me, input).await?;
     if !UserPolicy::changing(me, &user).await?.allowed() {
-        invalid!(user => lang::get!("validation.account_holds_beyond_yours"));
+        invalid!(user => lang::get!("This account holds permissions you don't. Only someone holding at least the same \
+            may change it."));
     }
 
     Ok(user)
@@ -153,7 +154,10 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_list")
+        lang::get!(
+            "Users a page at a time (25 per page) by name, with ID, status and roles. Only a super admin sees super \
+             admins."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -212,7 +216,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_get")
+        lang::get!("A user with their roles, direct permissions and every permission they hold through them.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -243,7 +247,10 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_create")
+        lang::get!(
+            "Creates a user without a password and without access: the person gets a link to choose their password. A \
+             person gives roles and permissions in the browser. Needs working email."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -267,9 +274,12 @@ impl Tool<Actor> for Create {
                 Actor::User(_) => {
                     let passwords = request.extract::<Passwords<User>>().await?;
                     users::send_password_link(through, &passwords, &user, &http_request(request).await?).await?;
-                    lang::get!("app.users.created")
+                    lang::get!("User created. A link to choose a password went to the address.")
                 }
-                Actor::Service(_) => lang::get!("app.users.created_link_by_a_person"),
+                Actor::Service(_) => lang::get!(
+                    "User created. A person who looks after users sends the link to the first password: in the \
+                     browser or with their own token."
+                ),
             };
 
             Ok(json!({ "message": message, "user": described(me, &user).await? }))
@@ -293,7 +303,11 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_update")
+        lang::get!(
+            "Changes the name and switches accounts off. Switching back on, email address, password, roles and \
+             permissions happen only in the browser, as does switching a super admin on or off. Only accounts holding \
+             no permission you lack."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -317,7 +331,7 @@ impl Tool<Actor> for Update {
             let through = Through::token(request, me.holder());
             let _ = users::update(me, through, &mut user, changes, &http_request(request).await?).await?;
 
-            Ok(json!({ "message": lang::get!("app.users.saved"), "user": described(me, &user).await? }))
+            Ok(json!({ "message": lang::get!("User saved."), "user": described(me, &user).await? }))
         })
     }
 }
@@ -338,7 +352,10 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_delete")
+        lang::get!(
+            "Deletes an account with its tokens, connected agents and sign-ins; the logs keep its name. Not your own \
+             account, and not a super admin."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -351,7 +368,7 @@ impl Tool<Actor> for Delete {
             let user = chosen(me, &input).await?;
             users::delete(me, Through::token(request, me.holder()), user).await?;
 
-            Ok(json!({ "message": lang::get!("app.users.deleted") }))
+            Ok(json!({ "message": lang::get!("Account deleted.") }))
         })
     }
 }
@@ -372,7 +389,7 @@ impl Tool<Actor> for RemoveAvatar {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_avatar_remove")
+        lang::get!("Removes a user's profile picture.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -384,7 +401,7 @@ impl Tool<Actor> for RemoveAvatar {
             let me = &acting(me, request);
             avatar::remove(&mut chosen(me, &input).await?).await?;
 
-            Ok(json!({ "message": lang::get!("app.users.avatar_removed") }))
+            Ok(json!({ "message": lang::get!("Profile picture removed.") }))
         })
     }
 }
@@ -405,7 +422,10 @@ impl Tool<Actor> for SendPasswordLink {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.users_password_link_send")
+        lang::get!(
+            "Sends a switched on account that still waits for its first password a new link. At most one in 15 \
+             minutes. Only with the own token of a person who may look after the account."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -420,11 +440,13 @@ impl Tool<Actor> for SendPasswordLink {
             let through = Through::token(request, me.holder());
 
             match users::send_password_link(through, &passwords, &user, &http_request(request).await?).await? {
-                FirstPasswordLink::Sent => Ok(json!({ "message": lang::get!("app.users.password_link_sent") })),
-                FirstPasswordLink::Wait { seconds } => {
-                    invalid!(password_link => lang::get!("app.users.password_link_throttled", seconds = seconds))
+                FirstPasswordLink::Sent => {
+                    Ok(json!({ "message": lang::get!("A new link to choose a password went to the address.") }))
                 }
-                _ => invalid!(password_link => lang::get!("validation.password_link_not_waiting")),
+                FirstPasswordLink::Wait { seconds } => {
+                    invalid!(password_link => lang::get!("Just sent. Please try again in :seconds s.", seconds = seconds))
+                }
+                _ => invalid!(password_link => lang::get!("This account isn't waiting for a password.")),
             }
         })
     }
@@ -454,7 +476,10 @@ impl Tool<Actor> for SecurityLogAll {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.security_log_all")
+        lang::get!(
+            "The sign-in log of every account you see, newest first, 25 a page; with user, only that account's. Only \
+             a super admin sees the entries of super admins."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {

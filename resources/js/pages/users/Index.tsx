@@ -13,24 +13,20 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
 
     const status = (user: ListedUser) => {
         if (!user.verified) {
-            return (
-                <Badge variant="outline">
-                    {t(user.is_active ? 'app.users.awaiting_badge' : 'app.users.unverified')}
-                </Badge>
-            );
+            return <Badge variant="outline">{t(user.is_active ? 'Awaiting password' : 'Not verified')}</Badge>;
         }
 
         return user.is_active ? (
-            <span className="text-muted-foreground">{t('app.users.active')}</span>
+            <span className="text-muted-foreground">{t('Active')}</span>
         ) : (
-            <Badge variant="secondary">{t('app.users.inactive')}</Badge>
+            <Badge variant="secondary">{t('deactivated')}</Badge>
         );
     };
 
     const columns: DataTableColumn<ListedUser>[] = [
         {
             id: 'name',
-            header: t('app.users.name'),
+            header: t('Name'),
             sortable: true,
             cell: (user) => (
                 <div className="flex items-center gap-3">
@@ -38,8 +34,8 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <DataTableRowLink href={user.href}>{user.name}</DataTableRowLink>
-                            {user.is_super_admin && <Badge variant="secondary">{t('app.users.super_admin')}</Badge>}
-                            {user.two_factor && <Badge variant="outline">{t('app.users.two_factor.badge')}</Badge>}
+                            {user.is_super_admin && <Badge variant="secondary">{t('Super admin')}</Badge>}
+                            {user.two_factor && <Badge variant="outline">{t('2FA')}</Badge>}
                             <span className="md:hidden">{status(user)}</span>
                         </div>
                         <span className="block text-muted-foreground wrap-anywhere md:hidden">
@@ -51,7 +47,7 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
         },
         {
             id: 'email',
-            header: t('auth.login.email'),
+            header: t('Email address'),
             sortable: true,
             showFrom: 'md',
             className: 'text-muted-foreground',
@@ -59,14 +55,14 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
         },
         {
             id: 'roles',
-            header: t('app.users.roles'),
+            header: t('Roles'),
             showFrom: 'md',
             className: 'text-muted-foreground',
             cell: (user) => user.roles.join(', '),
         },
         {
             id: 'status',
-            header: t('app.users.status'),
+            header: t('Status'),
             showFrom: 'md',
             className: 'text-right',
             cell: status,
@@ -76,37 +72,37 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
     return (
         <>
             <PageHeader
-                title={t('app.users.title')}
+                title={t('Users')}
                 actions={
                     <Button asChild>
-                        <Link href={create}>{t('app.users.new')}</Link>
+                        <Link href={create}>{t('New user')}</Link>
                     </Button>
                 }
             />
 
             <DataTable
                 id="users"
-                label={t('app.users.title')}
+                label={t('Users')}
                 columns={columns}
                 rows={users}
                 rowKey={(user) => user.href}
-                empty={t('app.users.empty')}
+                empty={t('No users found.')}
                 query={query}
                 pages={pages}
                 filters={
                     <>
-                        <DataTableSearch label={t('app.users.search')} />
+                        <DataTableSearch label={t('Search name or email')} />
                         <DataTableSelect
                             name="status"
-                            label={t('app.users.status')}
+                            label={t('Status')}
                             options={statuses.map((status) => ({
                                 value: status,
-                                label: t(status === 'active' ? 'app.users.active' : 'app.users.deactivated'),
+                                label: t(status === 'active' ? 'Active' : 'Deactivated'),
                             }))}
                         />
                         <DataTableSelect
                             name="role"
-                            label={t('app.users.role')}
+                            label={t('Role')}
                             options={roles.map((role) => ({ value: role.id, label: role.name }))}
                         />
                     </>
@@ -116,4 +112,4 @@ export default function Index({ users, pages, query, statuses, roles, create }: 
     );
 }
 
-Index.layout = breadcrumb('app.users.title');
+Index.layout = breadcrumb('Users');

@@ -41,9 +41,9 @@ function languageName(locale: Locale) {
 }
 
 const APPEARANCE_NAMES: Record<Appearance, TranslationKey> = {
-    light: 'app.profile.light',
-    dark: 'app.profile.dark',
-    system: 'app.profile.system',
+    light: 'Light',
+    dark: 'Dark',
+    system: 'Same as the system',
 };
 // Every appearance Rust knows, in this order: the record above names each one.
 const APPEARANCES = Object.keys(APPEARANCE_NAMES) as Appearance[];
@@ -57,7 +57,7 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
 
     return (
         <>
-            <PageHeader title={t('app.profile.title')} />
+            <PageHeader title={t('Profile')} />
 
             <AvatarSection profile={profile} />
 
@@ -68,12 +68,16 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
             />
 
             <FormSection
-                title={t('app.profile.security')}
-                description={t(usesMcp ? 'app.profile.security_hint_mcp' : 'app.profile.security_hint')}
+                title={t('Security')}
+                description={t(
+                    usesMcp
+                        ? "Password, two-factor sign-in, signed-in devices and your account's log. A new password ends your MCP access."
+                        : "Password, two-factor sign-in, signed-in devices and your account's log.",
+                )}
             >
                 <div>
                     <Button variant="outline" asChild>
-                        <Link href={security}>{t('app.profile.security_open')}</Link>
+                        <Link href={security}>{t('Open security')}</Link>
                     </Button>
                 </div>
             </FormSection>
@@ -85,13 +89,13 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
             {localeSwitcher && (
                 <Form action={updateLocale()} options={{ preserveScroll: true }} onSuccess={() => router.flushAll()}>
                     {({ errors, processing }) => (
-                        <FormSection title={t('app.profile.language')} description={t('app.profile.language_hint')}>
+                        <FormSection title={t('Language')} description={t('Applies on every device you sign in on.')}>
                             <Choices
                                 name="locale"
-                                label={t('app.profile.language')}
+                                label={t('Language')}
                                 choices={[null, ...locales].map((locale) => ({
                                     value: locale ?? '',
-                                    label: locale ? languageName(locale) : t('app.profile.browser'),
+                                    label: locale ? languageName(locale) : t('Same as the browser'),
                                 }))}
                                 checked={profile.locale ?? ''}
                                 error={errors.locale}
@@ -104,10 +108,10 @@ export default function Edit(props: PageProps<'profile/Edit'>) {
 
             <Form action={updateAppearance()} options={{ preserveScroll: true }}>
                 {({ errors, processing }) => (
-                    <FormSection title={t('app.profile.appearance')} description={t('app.profile.appearance_hint')}>
+                    <FormSection title={t('Appearance')} description={t('Applies on every device you sign in on.')}>
                         <Choices
                             name="appearance"
-                            label={t('app.profile.appearance')}
+                            label={t('Appearance')}
                             choices={APPEARANCES.map((appearance) => ({
                                 value: appearance,
                                 label: t(APPEARANCE_NAMES[appearance]),
@@ -143,7 +147,7 @@ function DeleteOwnAccount({
     const { errors } = usePage().props;
 
     return (
-        <FormSection title={t('app.profile.delete')} description={hint}>
+        <FormSection title={t('Delete account')} description={hint}>
             {wanting && !confirmation.confirmed && (
                 <Suspense>
                     <AccessConfirmation confirmation={confirmation} />
@@ -156,7 +160,7 @@ function DeleteOwnAccount({
                         variant="destructive"
                         onClick={() => (confirmation.confirmed ? setAsking(true) : setWanting(true))}
                     >
-                        {t('app.profile.delete')}
+                        {t('Delete account')}
                     </Button>
                 </div>
                 <FieldError>{errors.user}</FieldError>
@@ -164,10 +168,10 @@ function DeleteOwnAccount({
 
             <ConfirmDialog
                 open={asking}
-                title={t('app.profile.delete_title')}
+                title={t('Delete your account?')}
                 description={hint}
-                cancel={t('app.profile.delete_cancel')}
-                confirm={t('app.profile.delete_confirm')}
+                cancel={t('Cancel')}
+                confirm={t('Delete my account')}
                 destructive
                 canConfirm={form.data.email.trim().toLowerCase() === email}
                 processing={form.processing}
@@ -182,7 +186,7 @@ function DeleteOwnAccount({
                 <TextField
                     id="delete_email"
                     type="email"
-                    label={t('app.profile.delete_type', { email })}
+                    label={t('Type :email to confirm.', { email })}
                     autoComplete="off"
                     value={form.data.email}
                     onChange={(event) => form.setData('email', event.target.value)}
@@ -215,11 +219,11 @@ function AvatarSection({ profile }: { profile: Profile }) {
         }
 
         if (!AVATAR_TYPES.includes(file.type)) {
-            setProblem(t('app.profile.avatar_wrong_type'));
+            setProblem(t('Please choose a JPG, PNG or WebP picture.'));
         } else if (file.size > AVATAR_MAX_BYTES) {
-            setProblem(t('app.profile.avatar_too_large'));
+            setProblem(t('The picture may be at most 5 MB.'));
         } else if (!(await readable(file))) {
-            setProblem(t('app.profile.avatar_unreadable'));
+            setProblem(t("The picture can't be read. Please choose another one."));
         } else {
             setProblem(undefined);
             setChosen(file);
@@ -229,13 +233,16 @@ function AvatarSection({ profile }: { profile: Profile }) {
     const error = problem ?? errors.avatar;
 
     return (
-        <FormSection title={t('app.profile.avatar')} description={t('app.profile.avatar_hint')}>
+        <FormSection
+            title={t('Profile picture')}
+            description={t('Shown in the menu and the user list. JPG, PNG or WebP, up to 5 MB.')}
+        >
             <Field>
                 <div className="flex flex-wrap items-center gap-6">
                     <UserAvatar name={profile.name} src={profile.avatar} large />
                     <div className="flex flex-wrap gap-3">
                         <Button type="button" variant="outline" onClick={() => input.current?.click()}>
-                            {t('app.profile.avatar_choose')}
+                            {t('Choose picture')}
                         </Button>
                         {profile.avatar && (
                             <Button
@@ -250,7 +257,7 @@ function AvatarSection({ profile }: { profile: Profile }) {
                                     })
                                 }
                             >
-                                {t('app.profile.avatar_remove')}
+                                {t('Remove')}
                             </Button>
                         )}
                     </div>
@@ -335,12 +342,15 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
             )}
             <Form action={updateProfile()} options={{ preserveScroll: true }}>
                 {({ errors, processing }) => (
-                    <FormSection title={t('app.profile.details')} description={t('app.profile.details_hint')}>
+                    <FormSection
+                        title={t('Personal details')}
+                        description={t('Your name and the email address you sign in with.')}
+                    >
                         <div className="grid gap-7 xl:grid-cols-2">
                             <TextField
                                 id="name"
                                 name="name"
-                                label={t('app.profile.name')}
+                                label={t('Name')}
                                 required
                                 autoComplete="name"
                                 defaultValue={profile.name}
@@ -350,7 +360,7 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
                                 id="email"
                                 name="email"
                                 type="email"
-                                label={t('auth.login.email')}
+                                label={t('Email address')}
                                 required
                                 autoComplete="email"
                                 value={email}
@@ -359,7 +369,7 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
                             />
                         </div>
                         {changesEmail && !confirmation.confirmed && (
-                            <FieldDescription>{t('app.email_change.confirm_first')}</FieldDescription>
+                            <FieldDescription>{t('A new address needs your confirmed password.')}</FieldDescription>
                         )}
                         {profile.pending_email && <PendingEmail email={profile.pending_email} />}
                         <SaveButton processing={processing} />
@@ -376,8 +386,10 @@ function PendingEmail({ email }: { email: string }) {
 
     return (
         <Field>
-            <p className="text-sm font-medium">{t('app.email_change.pending_label', { email })}</p>
-            <FieldDescription>{t('app.email_change.pending_hint')}</FieldDescription>
+            <p className="text-sm font-medium">{t('Awaiting confirmation: :email', { email })}</p>
+            <FieldDescription>
+                {t('Until you open the link in the email to that address, you keep signing in with the current one.')}
+            </FieldDescription>
             <div className="flex flex-wrap gap-2">
                 <Button
                     type="button"
@@ -385,7 +397,7 @@ function PendingEmail({ email }: { email: string }) {
                     size="sm"
                     onClick={() => router.post(storePendingEmail(), {}, { preserveScroll: true })}
                 >
-                    {t('app.email_change.resend')}
+                    {t('Send the link again')}
                 </Button>
                 <Button
                     type="button"
@@ -393,7 +405,7 @@ function PendingEmail({ email }: { email: string }) {
                     size="sm"
                     onClick={() => router.delete(destroyPendingEmail(), { preserveScroll: true })}
                 >
-                    {t('app.email_change.discard')}
+                    {t('Discard change')}
                 </Button>
             </div>
             <FieldError>{errors.pending_email}</FieldError>
@@ -407,10 +419,10 @@ function SaveButton({ processing }: { processing: boolean }) {
     return (
         <FormActions>
             <Button type="submit" disabled={processing}>
-                {t('app.profile.save')}
+                {t('Save')}
             </Button>
         </FormActions>
     );
 }
 
-Edit.layout = breadcrumb('app.profile.title');
+Edit.layout = breadcrumb('Profile');

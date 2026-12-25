@@ -81,7 +81,10 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.notes_list")
+        lang::get!(
+            "Notes a page at a time (25 per page), the latest change first, with ID, title, text and author. Filter: \
+             search in title and text."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -122,7 +125,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.notes_get")
+        lang::get!("One note by its ID, with title, text, author and when it was written and last changed.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -150,7 +153,7 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.notes_create")
+        lang::get!("Writes a note with a title and an optional text.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -166,7 +169,7 @@ impl Tool<Actor> for Create {
             let note = notes::create(author, arguments::<WrittenNote>(input).await?).await?;
             let note = chosen(&json!({ "note": note.id })).await?;
 
-            Ok(json!({ "message": lang::get!("app.notes.created"), "note": described(&note) }))
+            Ok(json!({ "message": lang::get!("Note created."), "note": described(&note) }))
         })
     }
 }
@@ -187,7 +190,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.notes_update")
+        lang::get!("Changes a note's title and text; a text left out or empty is removed.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -199,7 +202,7 @@ impl Tool<Actor> for Update {
             let mut note = chosen(&input).await?;
             notes::update(&mut note, arguments::<WrittenNote>(input).await?).await?;
 
-            Ok(json!({ "message": lang::get!("app.notes.saved"), "note": described(&note) }))
+            Ok(json!({ "message": lang::get!("Note saved."), "note": described(&note) }))
         })
     }
 }
@@ -220,7 +223,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.notes_delete")
+        lang::get!("Deletes a note for everyone.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -231,7 +234,7 @@ impl Tool<Actor> for Delete {
         Box::pin(async move {
             notes::delete(chosen(&input).await?).await?;
 
-            Ok(json!({ "message": lang::get!("app.notes.deleted") }))
+            Ok(json!({ "message": lang::get!("Note deleted.") }))
         })
     }
 }

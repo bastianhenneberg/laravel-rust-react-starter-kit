@@ -9,7 +9,7 @@ describe.each(locales)('Error (%s)', (locale) => {
         setPage(locale);
         render(<ErrorPage error={{ status: 404, message: 'Not Found' }} />);
 
-        expect(screen.getByText(text(locale, 'app.errors.404'))).toBeTruthy();
-        expect(screen.getByRole('link', { name: text(locale, 'app.errors.home') }).getAttribute('href')).toBe('/');
+        expect(screen.getByText(text(locale, "This page doesn't exist."))).toBeTruthy();
+        expect(screen.getByRole('link', { name: text(locale, 'Go to the start page') }).getAttribute('href')).toBe('/');
     });
 });

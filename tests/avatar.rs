@@ -185,7 +185,7 @@ async fn an_uploaded_picture_is_kept_as_a_small_square_webp(app: Application) ->
         .component("profile/Edit")
         .flash(
             "toast",
-            json!({ "type": "success", "message": "app.profile.avatar_saved" }),
+            json!({ "type": "success", "message": "Profile picture saved." }),
         );
 
     let name = avatar_of(&user).await?.expect("the picture is saved on the user");
@@ -563,7 +563,7 @@ async fn removing_the_picture_deletes_its_file(app: Application) -> laravel::Res
         .assert_inertia()
         .flash(
             "toast",
-            json!({ "type": "success", "message": "app.profile.avatar_removed" }),
+            json!({ "type": "success", "message": "Profile picture removed." }),
         );
 
     assert_eq!(avatar_of(&user).await?, None);
@@ -632,7 +632,7 @@ async fn administrators_may_remove_a_picture_but_never_upload_one(app: Applicati
         .equals("user.avatar", json!(null))
         .flash(
             "toast",
-            json!({ "type": "success", "message": "app.users.avatar_removed" }),
+            json!({ "type": "success", "message": "Profile picture removed." }),
         );
 
     assert_eq!(avatar_of(&bob).await?, None);
@@ -768,7 +768,7 @@ async fn an_account_uploads_at_most_five_pictures_a_minute(app: Application) -> 
         .component("profile/Edit")
         .flash(
             "toast",
-            json!({ "type": "error", "message": "app.profile.avatar_throttled", "replace": { "seconds": 12 } }),
+            json!({ "type": "error", "message": "Too many pictures in a short time. Please try again in :seconds s.", "replace": { "seconds": 12 } }),
         );
     assert_eq!(avatar_of(&user).await?, Some(fifth.clone()));
     disk.assert_exists(&format!("avatars/{fifth}")).await;

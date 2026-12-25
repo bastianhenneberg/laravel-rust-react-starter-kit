@@ -255,7 +255,7 @@ async fn a_note_is_written_changed_and_deleted(app: Application) -> laravel::Res
         .await
         .assert_inertia()
         .component("notes/Index")
-        .flash("toast", json!({ "type": "success", "message": "app.notes.created" }));
+        .flash("toast", json!({ "type": "success", "message": "Note created." }));
     let note = Note::query().first().await?.ok_or_else(|| laravel::abort(404))?;
     app.assert_database_has(
         "notes",
@@ -278,7 +278,7 @@ async fn a_note_is_written_changed_and_deleted(app: Application) -> laravel::Res
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("toast", json!({ "type": "success", "message": "app.notes.saved" }));
+        .flash("toast", json!({ "type": "success", "message": "Note saved." }));
     app.assert_database_has(
         "notes",
         json!({ "id": note.id, "title": "Wocheneinkauf", "body": null, "created_by": olga.id }),
@@ -290,7 +290,7 @@ async fn a_note_is_written_changed_and_deleted(app: Application) -> laravel::Res
         .follow_redirects()
         .await
         .assert_inertia()
-        .flash("toast", json!({ "type": "success", "message": "app.notes.deleted" }));
+        .flash("toast", json!({ "type": "success", "message": "Note deleted." }));
     app.assert_database_count("notes", 0).await;
 
     let root = User::factory().super_admin().create().await?;

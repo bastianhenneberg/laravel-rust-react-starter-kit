@@ -27,7 +27,7 @@ pub async fn store(
     // Counted once the body is read, not in a middleware before: a browser still sending the file when the answer
     // comes reports a broken connection instead of the message.
     if let Some(seconds) = throttle::attempt(&format!("avatar-uploads:{}", user.id), UPLOADS_PER_ACCOUNT).await? {
-        Toast::error("app.profile.avatar_throttled")
+        Toast::error("Too many pictures in a short time. Please try again in :seconds s.")
             .replacing("seconds", seconds)
             .flash()?;
 
@@ -35,12 +35,12 @@ pub async fn store(
     }
 
     let Some(picture) = avatar::render(input.avatar.bytes().await?).await? else {
-        invalid!(avatar => lang::get!("validation.avatar_unreadable"));
+        invalid!(avatar => lang::get!("The picture can't be read. Please choose another one."));
     };
 
     avatar::replace(&mut user, picture).await?;
 
-    Toast::success("app.profile.avatar_saved").flash()?;
+    Toast::success("Profile picture saved.").flash()?;
 
     Ok(Redirect::back())
 }
@@ -48,7 +48,7 @@ pub async fn store(
 pub async fn destroy(Authenticated(mut user): Authenticated<User>) -> laravel::Result<Redirect> {
     avatar::remove(&mut user).await?;
 
-    Toast::success("app.profile.avatar_removed").flash()?;
+    Toast::success("Profile picture removed.").flash()?;
 
     Ok(Redirect::back())
 }

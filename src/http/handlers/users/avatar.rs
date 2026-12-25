@@ -9,7 +9,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, mut user: User) -> 
 
     avatar::remove(&mut user).await?;
 
-    Toast::success("app.users.avatar_removed").flash()?;
+    Toast::success("Profile picture removed.").flash()?;
 
     Ok(Redirect::back())
 }

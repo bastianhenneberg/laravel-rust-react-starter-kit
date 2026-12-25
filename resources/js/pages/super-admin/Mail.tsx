@@ -9,8 +9,8 @@ import { CircleAlert, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 
 const STATE_TEXTS: Record<'untested' | 'working', TranslationKey> = {
-    untested: 'app.mail_setup.untested',
-    working: 'app.mail_setup.working',
+    untested: 'Not tested yet: :mailer, sender :from',
+    working: 'Working: :mailer, sender :from',
 };
 
 export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>) {
@@ -22,17 +22,26 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
 
     return (
         <>
-            <PageHeader title={t('app.mail_setup.title')} description={t('app.mail_setup.description')} />
+            <PageHeader
+                title={t('Email')}
+                description={t(
+                    'Whether this installation sends email. Links to reset a password, to register and to choose a first password need it.',
+                )}
+            />
 
             <FormSection
                 title={t('app.mail_setup.section')}
-                description={t(state.status === 'working' ? 'app.mail_setup.hint' : 'app.mail_setup.hint_untested')}
+                description={t(
+                    state.status === 'working'
+                        ? 'A test email to you shows whether sending works.'
+                        : 'A test email to you shows whether sending works. Until then, resetting a password and registering stay off, and no account can be switched on.',
+                )}
             >
                 <Field data-invalid={error ? true : undefined}>
                     {state.status === 'missing' ? (
                         <p className="flex items-center gap-2 text-sm">
                             <CircleAlert className="size-4 text-destructive" aria-hidden />
-                            {t('app.mail_setup.missing')}
+                            {t('No email delivery set up (MAIL_MAILER=log).')}
                         </p>
                     ) : (
                         <div className="grid gap-1 text-sm">
@@ -46,7 +55,7 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
                             </p>
                             {state.status === 'working' && (
                                 <FieldDescription>
-                                    {t('app.mail_setup.tested_at', {
+                                    {t('Last tested on :date', {
                                         date: new Date(state.tested_at).toLocaleString(locale, {
                                             dateStyle: 'medium',
                                             timeStyle: 'short',
@@ -56,7 +65,7 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
                             )}
                             {flash.mail_error && (
                                 <FieldDescription className="break-words">
-                                    {t('app.mail_setup.error')} {flash.mail_error}
+                                    {t('Last attempt:')} {flash.mail_error}
                                 </FieldDescription>
                             )}
                         </div>
@@ -76,7 +85,7 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
                                     })
                                 }
                             >
-                                {t('app.mail_setup.send_test')}
+                                {t('Send me a test email')}
                             </Button>
                         </div>
                     )}
@@ -86,4 +95,4 @@ export default function Mail({ mail, test_mail }: PageProps<'super-admin/Mail'>)
     );
 }
 
-Mail.layout = breadcrumb('app.mail_setup.title');
+Mail.layout = breadcrumb('Email');

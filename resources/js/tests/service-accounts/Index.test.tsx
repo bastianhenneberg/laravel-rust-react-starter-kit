@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vite-plus/test';
@@ -35,27 +36,27 @@ const props: PageProps<'service-accounts/Index'> = {
 };
 
 describe.each(locales)('service-accounts/Index (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.service_accounts.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     it('lists the accounts, each opening its page, with what tells them apart', () => {
         setPage(locale);
         render(<Index {...props} />);
 
-        const table = screen.getByRole('table', { name: t('title') });
+        const table = screen.getByRole('table', { name: t('Service accounts') });
         expect(within(table).getByRole('link', { name: 'Import' }).getAttribute('href')).toBe(importer.href);
         expect(within(table).getByText('Liest die Warenwirtschaft')).toBeTruthy();
-        expect(within(table).getByText(t('inactive'))).toBeTruthy();
-        expect(within(table).getByText(t('super_admin_badge'))).toBeTruthy();
-        expect(within(table).getAllByText(t('never_used')).length).toBe(2);
-        expect(screen.getByRole('link', { name: t('new') }).getAttribute('href')).toBe(props.create);
-        expect(screen.getByLabelText(t('search'))).toBeTruthy();
-        expect(screen.getByRole('combobox', { name: t('status') })).toBeTruthy();
+        expect(within(table).getByText(t('Deactivated'))).toBeTruthy();
+        expect(within(table).getByText(t('Super admin'))).toBeTruthy();
+        expect(within(table).getAllByText(t('Never')).length).toBe(2);
+        expect(screen.getByRole('link', { name: t('New service account') }).getAttribute('href')).toBe(props.create);
+        expect(screen.getByLabelText(t('Search name or description'))).toBeTruthy();
+        expect(screen.getByRole('combobox', { name: t('Status') })).toBeTruthy();
     });
 
     it('says when no account matches', () => {
         setPage(locale);
         render(<Index {...props} accounts={[]} />);
 
-        expect(screen.getByText(t('empty'))).toBeTruthy();
+        expect(screen.getByText(t('No service accounts found.'))).toBeTruthy();
     });
 });

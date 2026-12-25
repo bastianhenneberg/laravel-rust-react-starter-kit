@@ -56,21 +56,23 @@ pub(crate) fn tenant_program() -> Option<Vec<OsString>> {
     TENANT_PROGRAM.get().cloned()
 }
 
-/// The texts a page brings, by their whole key: `props.translations` holds them flat, so a path with dots finds none.
+/// The texts a page shows, by their English, which is their key: `props.translations` holds them flat, and an English
+/// page only those English says otherwise than the key.
 pub trait PageTexts {
-    /// Asserts that the page has `text` under `key`.
+    /// Asserts that the page shows `text` for `key`.
     fn says(&self, key: &str, text: &str) -> &Self;
 
-    /// Asserts that the page has a text under `key`.
+    /// Asserts that the page brings a translation of `key`.
     fn has_text(&self, key: &str) -> &Self;
 
-    /// Asserts that the page has no text under `key`, nor under a key below it.
+    /// Asserts that the page brings no translation of `key`.
     fn lacks_text(&self, key: &str) -> &Self;
 }
 
 impl PageTexts for AssertablePage {
     fn says(&self, key: &str, text: &str) -> &Self {
-        assert_eq!(texts(self).get(key), Some(&Value::from(text)), "the page's text {key}");
+        let shown = texts(self).get(key).cloned().unwrap_or_else(|| Value::from(key));
+        assert_eq!(shown, Value::from(text), "the page's text {key}");
         self
     }
 
@@ -80,13 +82,7 @@ impl PageTexts for AssertablePage {
     }
 
     fn lacks_text(&self, key: &str) -> &Self {
-        let below = format!("{key}.");
-        let texts = texts(self);
-        let found: Vec<_> = texts
-            .keys()
-            .filter(|other| *other == key || other.starts_with(&below))
-            .collect();
-        assert!(found.is_empty(), "the page has the texts {found:?}");
+        assert!(!texts(self).contains_key(key), "the page has the text {key}");
         self
     }
 }
@@ -106,7 +102,7 @@ fn texts(page: &AssertablePage) -> Map<String, Value> {
     texts.unwrap_or_default()
 }
 
-/// The text `app` has under `key` in `language`, or the key itself when it has none.
+/// What `app` says for `key` in `language`: the key itself, which is English, when it has no text for it.
 pub async fn text(app: &Application, language: &str, key: &str) -> String {
     app.scope(async || {
         lang::set_locale(language);

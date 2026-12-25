@@ -87,7 +87,7 @@ impl inertia::Middleware for HandleInertiaRequests {
         };
         let in_administration = administration.iter().any(|item| path.starts_with(&item.href));
         let entry = administration.first().map(|first| AdministrationEntry {
-            link: NavItem::new("app.nav.administration", first.href.clone(), NavIcon::Settings),
+            link: NavItem::new("Administration", first.href.clone(), NavIcon::Settings),
             active: in_administration,
         });
         let navigation = match (&user, module) {
@@ -161,21 +161,17 @@ impl inertia::Middleware for HandleInertiaRequests {
 
 fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
     Ok(vec![
+        NavItem::new("Modules", route!(super_admin::modules::index)?, NavIcon::ToggleRight),
+        NavItem::new("Theme", route!(super_admin::theme::edit)?, NavIcon::Palette),
         NavItem::new(
-            "app.nav.modules",
-            route!(super_admin::modules::index)?,
-            NavIcon::ToggleRight,
-        ),
-        NavItem::new("app.nav.theme", route!(super_admin::theme::edit)?, NavIcon::Palette),
-        NavItem::new(
-            "app.nav.authentication",
+            "Sign-in",
             laravel::url::route(laravel_rust_authentication::settings::edit::<User>, ())?,
             NavIcon::KeyRound,
         ),
-        NavItem::new("app.nav.mail", route!(super_admin::mail::show)?, NavIcon::Mail),
+        NavItem::new("Email", route!(super_admin::mail::show)?, NavIcon::Mail),
         #[cfg(feature = "mcp")]
         NavItem::new(
-            "app.nav.mcp",
+            "MCP",
             route!(laravel_rust_mcp_access::administration::show)?,
             NavIcon::Plug,
         ),
@@ -187,7 +183,7 @@ fn super_admin_menu() -> laravel::Result<Vec<NavItem>> {
 async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
     if crate::installation::is_central().await? && laravel_rust_monitor::is_active().await? {
         menu.push(NavItem::new(
-            "app.nav.monitor",
+            "Monitor",
             route!(laravel_rust_monitor::http::overview::<User>)?,
             NavIcon::Activity,
         ));
@@ -201,7 +197,7 @@ async fn with_monitor(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
 fn with_tenants(mut menu: Vec<NavItem>) -> laravel::Result<Vec<NavItem>> {
     if laravel_rust_multi_tenant::current().is_none() {
         menu.push(NavItem::new(
-            "app.nav.tenants",
+            "Tenants",
             route!(laravel_rust_multi_tenant::http::index::<User>)?,
             NavIcon::Building,
         ));

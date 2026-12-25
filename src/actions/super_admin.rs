@@ -20,16 +20,17 @@ pub async fn revoke(through: Through<'_>, user: User) -> laravel::Result<User> {
 
 async fn change(through: Through<'_>, mut user: User, granted: bool) -> laravel::Result<User> {
     if through.is_token() {
-        invalid!(super_admin => lang::get!("validation.super_admin_switch_browser_only"));
+        invalid!(super_admin => lang::get!("Only a person in the browser switches a super admin on or off."));
     }
     if through.person().is_some_and(|person| person.id == user.id) {
-        invalid!(super_admin => lang::get!("validation.super_admin_self"));
+        invalid!(super_admin => lang::get!("You cannot change your own super admin right."));
     }
     through.confirm_access_change()?;
 
     db::transaction(async |_| {
         if !granted && is_last_active(&user).await? {
-            invalid!(super_admin => lang::get!("validation.last_super_admin"));
+            invalid!(super_admin => lang::get!("This is the last active super admin. Make someone else super admin \
+                first."));
         }
 
         update!(user {

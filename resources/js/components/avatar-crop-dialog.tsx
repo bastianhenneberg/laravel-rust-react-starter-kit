@@ -74,7 +74,7 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
             picture = await cropped(source, area);
         } catch {
             setProcessing(false);
-            setFailure(t('app.profile.avatar_unreadable'));
+            setFailure(t("The picture can't be read. Please choose another one."));
             return;
         }
 
@@ -97,7 +97,7 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
                 onFinish: () => {
                     setProcessing(false);
                     if (!answered) {
-                        setFailure(t('app.profile.avatar_failed'));
+                        setFailure(t("The picture couldn't be uploaded. Please try again."));
                     }
                 },
             },
@@ -108,8 +108,10 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
         <Dialog open onOpenChange={(open) => !open && !processing && onClose()}>
             <DialogContent ref={setContent}>
                 <DialogHeader>
-                    <DialogTitle>{t('app.profile.avatar_crop')}</DialogTitle>
-                    <DialogDescription>{t('app.profile.avatar_crop_hint')}</DialogDescription>
+                    <DialogTitle>{t('Choose the crop')}</DialogTitle>
+                    <DialogDescription>
+                        {t('Drag and zoom the picture until the part you want fits the circle.')}
+                    </DialogDescription>
                 </DialogHeader>
                 <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
                     {source && ready && (
@@ -131,7 +133,7 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
                 <div className="flex items-center gap-3 text-muted-foreground">
                     <ZoomOut className="size-4 shrink-0" aria-hidden="true" />
                     <Slider
-                        aria-label={t('app.profile.avatar_zoom')}
+                        aria-label={t('Zoom')}
                         min={1}
                         max={4}
                         step={0.01}
@@ -147,10 +149,10 @@ export default function AvatarCropDialog({ file, onClose }: { file: File; onClos
                 )}
                 <DialogFooter>
                     <Button variant="outline" onClick={onClose} disabled={processing}>
-                        {t('app.profile.avatar_cancel')}
+                        {t('Cancel')}
                     </Button>
                     <Button onClick={apply} disabled={processing || !area}>
-                        {t('app.profile.avatar_apply')}
+                        {t('Apply')}
                     </Button>
                 </DialogFooter>
             </DialogContent>

@@ -2,10 +2,10 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ __("mail.setting_opened.heading") }}</h1>
-    <p>{{ __("mail.setting_opened.body", app=app_name, name=by) }}</p>
+    <h1>{{ __("A sign-in setting was loosened") }}</h1>
+    <p>{{ __(":name opened a sign-in setting at :app:", app=app_name, name=by) }}</p>
     <p><strong>{{ __(what) }}</strong></p>
-    <p>{{ __("mail.setting_opened.not_wanted") }}</p>
+    <p>{{ __("You get this email as a super admin. If this wasn't agreed, check the settings and the log.") }}</p>
 
-    {{ mail.button(__("mail.setting_opened.button"), settings) }}
+    {{ mail.button(__("Open sign-in settings"), settings) }}
 {% endblock %}

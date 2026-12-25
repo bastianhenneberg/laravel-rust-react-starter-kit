@@ -41,7 +41,11 @@ impl Tool<Actor> for TokensList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.mcp_tokens_list")
+        lang::get!(
+            "The tokens of every account you may see, 25 a page: holder, areas, last use, client and whether \
+             connected (used within the last 10 minutes). Filter by account (holder) and status. Revoking works only \
+             in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -132,7 +136,10 @@ impl Tool<Actor> for ActionsList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.mcp_actions_list")
+        lang::get!(
+            "The log of every account you may see, 50 a page, newest first: what tokens changed, refused attempts \
+             included. Filter by account (holder), token, tool, outcome and period (from/to, dates in UTC)."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {

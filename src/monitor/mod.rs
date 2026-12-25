@@ -26,7 +26,7 @@ pub async fn switch_recording(recording: bool) -> laravel::Result<()> {
             audit::setting_changed(
                 audit::MONITORING_SWITCHED,
                 "monitor",
-                "app.super_admin.monitoring.section",
+                "Monitor",
                 "active",
                 was,
                 recording,

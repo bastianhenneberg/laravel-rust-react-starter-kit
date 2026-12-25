@@ -70,7 +70,7 @@ async fn the_super_admin_switches_mcp_and_its_areas(app: Application) -> laravel
         .has_count("areas", AREAS.len())
         .equals(
             "areas.0",
-            json!({ "name": "profile", "label": "app.mcp.areas.profile", "state": "on" }),
+            json!({ "name": "profile", "label": "Profile", "state": "on" }),
         )
         .equals("states", json!(["on", "read_only", "off"]))
         .equals("action", route!(update)?);
@@ -208,7 +208,7 @@ async fn the_mcp_page_speaks_german_and_english(app: Application) -> laravel::Re
             .await
             .assert_inertia()
             .equals("locale", language)
-            .says("app.mcp.areas.profile", area);
+            .says("Profile", area);
     }
 
     Ok(())

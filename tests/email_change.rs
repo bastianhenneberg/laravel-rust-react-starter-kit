@@ -105,7 +105,10 @@ async fn the_address_waits_for_its_link_and_the_old_one_hears_of_it(app: Applica
     asked.assert_redirect_to(route!(profile::edit)?);
     assert_eq!(
         flashed(&asked, "toast"),
-        Some(json!({ "type": "success", "message": "app.email_change.pending" }))
+        Some(
+            json!({ "type": "success", "message": "Saved. Please confirm the new address through the link we sent \
+                there." })
+        )
     );
     app.assert_database_has(
         "users",
@@ -243,7 +246,7 @@ async fn the_link_moves_the_account_once(app: Application) -> laravel::Result<()
     confirmed.assert_redirect_to(route!(profile::edit)?);
     assert_eq!(
         flashed(&confirmed, "toast"),
-        Some(json!({ "type": "success", "message": "app.email_change.confirmed" }))
+        Some(json!({ "type": "success", "message": "New address confirmed. From now on you sign in with it." }))
     );
     let moved = fresh(&anna).await?;
     assert_eq!(moved.email, "new@example.com");
@@ -424,7 +427,7 @@ async fn the_link_goes_again_and_the_change_can_be_discarded(app: Application) -
     sent.assert_redirect_to(route!(profile::edit)?);
     assert_eq!(
         flashed(&sent, "toast"),
-        Some(json!({ "type": "success", "message": "app.email_change.link_sent" }))
+        Some(json!({ "type": "success", "message": "A new link went to the new address." }))
     );
     mail.assert_queued_times::<ConfirmNewEmail>(2);
     mail.assert_queued_times::<EmailChangeRequested>(1);
@@ -437,7 +440,7 @@ async fn the_link_goes_again_and_the_change_can_be_discarded(app: Application) -
         .await;
     assert_eq!(
         flashed(&discarded, "toast"),
-        Some(json!({ "type": "success", "message": "app.email_change.discarded" }))
+        Some(json!({ "type": "success", "message": "Change discarded. The current address stays." }))
     );
     let anna = fresh(&anna).await?;
     assert_eq!(anna.pending_email, None);

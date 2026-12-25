@@ -15,13 +15,16 @@ export default function UserMcpTokens({ mcp_tokens }: PageProps<'users/Form'>) {
     }
 
     return (
-        <FormSection title={t('app.users.mcp_tokens')} description={t('app.users.mcp_tokens_hint')}>
+        <FormSection
+            title={t('MCP access')}
+            description={t('This account’s personal tokens for MCP clients. Revoking one ends its access right away.')}
+        >
             <PackageUi>
                 <McpTokenList tokens={mcp_tokens.tokens} />
             </PackageUi>
             {mcp_tokens.log && (
                 <TextLink href={mcp_tokens.log} className="w-fit text-sm">
-                    {t('app.users.mcp_log')}
+                    {t('What this account’s tokens changed')}
                 </TextLink>
             )}
         </FormSection>

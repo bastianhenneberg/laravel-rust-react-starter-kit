@@ -108,7 +108,7 @@ async fn a_token_keeps_only_a_hash_of_its_secret_and_is_shown_once(app: Applicat
     assert!((89..=90).contains(&days), "expires in {days} days");
     assert_eq!(
         flashed(&response, "toast"),
-        Some(json!({ "type": "success", "message": "app.mcp_tokens.created" }))
+        Some(json!({ "type": "success", "message": "Token created." }))
     );
 
     issue(
@@ -407,8 +407,8 @@ async fn the_profile_offers_the_areas_its_owner_may_use_with_the_super_admin_unt
         .equals(
             "mcp.areas",
             json!([
-                { "name": "profile", "label": "app.mcp.areas.profile", "preselected": true, "closed": false },
-                { "name": "users", "label": "app.mcp.areas.users", "preselected": true, "closed": false },
+                { "name": "profile", "label": "Profile", "preselected": true, "closed": false },
+                { "name": "users", "label": "Users", "preselected": true, "closed": false },
             ]),
         )
         .equals("mcp.enabled", true)
@@ -426,8 +426,9 @@ async fn the_profile_offers_the_areas_its_owner_may_use_with_the_super_admin_unt
         .await
         .assert_inertia()
         .satisfies("mcp.areas", |areas: Vec<serde_json::Value>| {
-            areas
-                .contains(&json!({ "name": "super_admin", "label": "app.mcp.areas.super_admin", "preselected": false, "closed": false }))
+            areas.contains(
+                &json!({ "name": "super_admin", "label": "Super admin", "preselected": false, "closed": false }),
+            )
         });
 
     Ok(())
@@ -458,7 +459,7 @@ async fn owners_revoke_their_own_tokens_and_nobody_elses(app: Application) -> la
     response.assert_redirect_to(route!(profile::edit)?);
     assert_eq!(
         flashed(&response, "toast"),
-        Some(json!({ "type": "success", "message": "app.mcp_tokens.revoked" }))
+        Some(json!({ "type": "success", "message": "Token revoked." }))
     );
 
     app.assert_database_missing("api_tokens", json!({ "id": annas.id }))
@@ -524,7 +525,7 @@ async fn administrators_see_and_revoke_an_accounts_tokens(app: Application) -> l
     response.assert_redirect_to(route!(users::edit, &anna)?);
     assert_eq!(
         flashed(&response, "toast"),
-        Some(json!({ "type": "success", "message": "app.mcp_tokens.revoked" }))
+        Some(json!({ "type": "success", "message": "Token revoked." }))
     );
     app.assert_database_missing("api_tokens", json!({ "id": annas.id }))
         .await;

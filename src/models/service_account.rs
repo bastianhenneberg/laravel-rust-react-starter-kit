@@ -104,7 +104,9 @@ impl ServiceAccountPolicy {
         Ok(if may_change(me, account).await? {
             Access::allow()
         } else {
-            Access::deny(lang::get!("validation.account_holds_beyond_yours"))
+            Access::deny(lang::get!(
+                "This account holds permissions you don't. Only someone holding at least the same may change it."
+            ))
         })
     }
 }

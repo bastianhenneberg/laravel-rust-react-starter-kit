@@ -2,8 +2,11 @@
 //! route and, in a build with tenants, the 404 of a host no tenant answers at and the 503 of a suspended tenant. A JSON
 //! client keeps the framework's answer, and a page that something rendered passes as it is.
 
+use app::testing::PageTexts;
+use laravel::testing::TestRequest;
+#[cfg(feature = "tenancy")]
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use laravel::testing::{TestRequest, TestResponse};
 
 const NOT_FOUND: [(&str, &str); 2] = [("de", "Diese Seite gibt es nicht."), ("en", "This page doesn't exist.")];
 
@@ -18,6 +21,7 @@ fn in_language(request: impl Fn() -> TestRequest, language: &str) -> [TestReques
 }
 
 /// The page's text, its apostrophes as the template escapes them read as such.
+#[cfg(feature = "tenancy")]
 fn said(page: &TestResponse) -> String {
     page.text().replace("&#039;", "'")
 }
@@ -27,8 +31,12 @@ async fn an_address_without_a_route_is_refused_in_the_visitors_language(app: App
     for (language, says) in NOT_FOUND {
         for request in in_language(|| app.get("/nothing-here"), language) {
             let refused = request.await;
-            refused.assert_not_found();
-            assert!(said(&refused).contains(says), "{language}: {}", refused.text());
+            refused
+                .assert_not_found()
+                .assert_inertia()
+                .component("Error")
+                .equals("locale", language)
+                .says("This page doesn't exist.", says);
         }
     }
     app.get("/nothing-here")

@@ -10,8 +10,12 @@ export function LockedNotice({ lacking, tip }: { lacking: string[]; tip?: string
         <Alert>
             <Lock aria-hidden />
             <AlertDescription>
-                <p>{t('app.users.locked')}</p>
-                <p>{t('app.users.locked_lacking', { permissions: new Intl.ListFormat(locale).format(lacking) })}</p>
+                <p>
+                    {t(
+                        "This account holds permissions you don't. You can look at it; only someone holding at least the same may change it.",
+                    )}
+                </p>
+                <p>{t('You lack: :permissions.', { permissions: new Intl.ListFormat(locale).format(lacking) })}</p>
                 {tip && <p className="text-muted-foreground">{tip}</p>}
             </AlertDescription>
         </Alert>

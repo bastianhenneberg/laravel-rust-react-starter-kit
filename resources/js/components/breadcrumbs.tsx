@@ -20,7 +20,7 @@ export function Breadcrumbs({ breadcrumbs }: { breadcrumbs: BreadcrumbItemType[]
     }
 
     return (
-        <Breadcrumb aria-label={t('app.nav.breadcrumbs')} className="min-w-0">
+        <Breadcrumb aria-label={t('Breadcrumbs')} className="min-w-0">
             <BreadcrumbList className="flex-nowrap">
                 {breadcrumbs.map((item, index) => {
                     const isCurrent = index === breadcrumbs.length - 1;

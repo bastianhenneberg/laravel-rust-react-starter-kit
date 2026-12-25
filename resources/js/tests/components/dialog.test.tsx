@@ -18,5 +18,5 @@ it.each(locales)('names the close button of the footer in %s', (locale) => {
         </Dialog>,
     );
 
-    expect(screen.getByRole('button', { name: text(locale, 'app.close') })).toBeDefined();
+    expect(screen.getByRole('button', { name: text(locale, 'Close') })).toBeDefined();
 });

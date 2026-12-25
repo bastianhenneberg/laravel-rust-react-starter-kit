@@ -29,7 +29,7 @@ export default function FeedbackLayout({ children }: { children: ReactNode }) {
         <>
             {children}
             {/* On a phone a module bar may sit at the bottom, so toasts come from the top... */}
-            <Toaster position={isMobile ? 'top-center' : 'bottom-right'} containerAriaLabel={t('app.notifications')} />
+            <Toaster position={isMobile ? 'top-center' : 'bottom-right'} containerAriaLabel={t('Notifications')} />
         </>
     );
 }

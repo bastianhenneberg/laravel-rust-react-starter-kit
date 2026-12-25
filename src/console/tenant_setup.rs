@@ -46,7 +46,8 @@ async fn tenant_setup(
     match made {
         Ok(()) => {
             console.success(lang::get!(
-                "app.console.tenant_admin_mailed",
+                ":email is the tenant's super admin. The link to their first password is on its way by mail and works \
+                 once, within :minutes minutes.",
                 email = email.as_str(),
                 minutes = CONSOLE_LINK_MINUTES
             ));

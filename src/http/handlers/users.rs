@@ -33,6 +33,15 @@ use crate::models::{AccountState, User, UserPolicy};
 #[cfg(feature = "mcp")]
 use crate::permissions::MANAGE_MCP;
 
+/// What goes with an account, which depends on the build.
+pub const DELETE_HINT: &str = if cfg!(feature = "oauth") {
+    "The account, its tokens, connected agents and sign-ins are gone at once. The logs keep its name."
+} else if cfg!(feature = "mcp") {
+    "The account, its tokens and sign-ins are gone at once. The logs keep its name."
+} else {
+    "The account and its sign-ins are gone at once. The logs keep its name."
+};
+
 /// The users the administrator may see, one page of them.
 #[derive(Page)]
 #[page("users/Index")]
@@ -226,7 +235,7 @@ pub async fn store(
     let user = users::create(&*session, through, input).await?;
     users::send_password_link(through, &passwords, &user, &request).await?;
 
-    Toast::success("app.users.created").flash()?;
+    Toast::success("User created. A link to choose a password went to the address.").flash()?;
 
     Ok(redirect!(index))
 }
@@ -272,9 +281,9 @@ pub async fn update(
     }
 
     Toast::success(if handed_over {
-        "app.users.activated_link_sent"
+        "Activated. A link to choose a password went to the address."
     } else {
-        "app.users.saved"
+        "User saved."
     })
     .flash()?;
 
@@ -286,7 +295,7 @@ pub async fn destroy(session: Browser, user: User) -> laravel::Result<Redirect> 
 
     users::delete(&*session, Through::browser(&session), user).await?;
 
-    Toast::success("app.users.deleted").flash()?;
+    Toast::success("Account deleted.").flash()?;
 
     Ok(redirect!(index))
 }
@@ -347,7 +356,7 @@ impl EditedUser {
             destroy: (changeable && someone_else)
                 .then(|| route!(destroy, &user))
                 .transpose()?,
-            delete_hint: lang::get!("app.users.delete_hint"),
+            delete_hint: lang::get!(DELETE_HINT),
             locked: !changeable,
             lacking,
             avatar,

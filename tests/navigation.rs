@@ -183,7 +183,7 @@ async fn super_admins_find_their_menu_in_the_top_bar_and_nowhere_else(app: Appli
         .assert_inertia()
         .equals("super_admin_menu.0.title", "Modules")
         .equals("super_admin_menu.1.title", "Theme")
-        .says("app.nav.super_admin", "Super admin");
+        .says("Super admin", "Super admin");
 
     Ok(())
 }

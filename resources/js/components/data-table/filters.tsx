@@ -50,7 +50,7 @@ export function DataTableSelect({
                     <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                    <SelectItem value={ALL}>{t('app.data_table.all')}</SelectItem>
+                    <SelectItem value={ALL}>{t('All')}</SelectItem>
                     {options.map((option) => (
                         <SelectItem key={option.value} value={String(option.value)}>
                             {option.label}
@@ -83,9 +83,7 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
                     <Button id={id} variant="outline" className="justify-between font-normal">
-                        {day
-                            ? new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(day)
-                            : t('app.data_table.any_day')}
+                        {day ? new Intl.DateTimeFormat(language, { dateStyle: 'medium' }).format(day) : t('Any day')}
                         <CalendarIcon className="text-muted-foreground" />
                     </Button>
                 </PopoverTrigger>
@@ -96,7 +94,7 @@ export function DataTableDate({ name, label }: { name: string; label: string }) 
                     {day && (
                         <div className="border-t p-2">
                             <Button variant="ghost" size="sm" className="w-full" onClick={() => choose(undefined)}>
-                                {t('app.data_table.clear_day')}
+                                {t('Clear')}
                             </Button>
                         </div>
                     )}
@@ -137,7 +135,7 @@ export function DataTableSearch({ label }: { label?: string }) {
 
     return (
         <Field className="col-span-2 min-w-0 sm:w-64">
-            <FieldLabel htmlFor={id}>{label ?? t('app.data_table.search')}</FieldLabel>
+            <FieldLabel htmlFor={id}>{label ?? t('Search')}</FieldLabel>
             <Input
                 id={id}
                 type="search"

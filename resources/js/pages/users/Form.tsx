@@ -30,16 +30,23 @@ export default function Form(props: PageProps<'users/Form'>) {
     return (
         <>
             <PageHeader
-                title={user ? user.name : t('app.users.new')}
+                title={user ? user.name : t('New user')}
                 actions={
                     <>
-                        {user && !user.verified && <Badge variant="outline">{t('app.users.unverified')}</Badge>}
-                        {super_admin?.granted && <Badge variant="secondary">{t('app.users.super_admin')}</Badge>}
+                        {user && !user.verified && <Badge variant="outline">{t('Not verified')}</Badge>}
+                        {super_admin?.granted && <Badge variant="secondary">{t('Super admin')}</Badge>}
                     </>
                 }
             />
 
-            {user?.locked && <LockedNotice lacking={user.lacking} tip={t('app.users.locked_tip')} />}
+            {user?.locked && (
+                <LockedNotice
+                    lacking={user.lacking}
+                    tip={t(
+                        'Tip: give full administrators the Administrator role. It gains every new permission by itself, so they all stay equally strong.',
+                    )}
+                />
+            )}
 
             {!user?.locked && <AccessConfirmation confirmation={confirmation} />}
 
@@ -58,12 +65,15 @@ export default function Form(props: PageProps<'users/Form'>) {
                 {({ errors, processing }) => (
                     // A locked account is for looking only, also at the buttons that change it on their own.
                     <fieldset disabled={user?.locked} className="contents">
-                        <FormSection title={t('app.users.account')} description={t('app.users.account_hint')}>
+                        <FormSection
+                            title={t('Account')}
+                            description={t('Sign-in details and whether access is active.')}
+                        >
                             <div className="grid gap-7 xl:grid-cols-2">
                                 <TextField
                                     id="name"
                                     name="name"
-                                    label={t('app.users.name')}
+                                    label={t('Name')}
                                     required
                                     autoFocus={!user}
                                     defaultValue={user?.name}
@@ -73,7 +83,7 @@ export default function Form(props: PageProps<'users/Form'>) {
                                     id="email"
                                     name="email"
                                     type="email"
-                                    label={t('auth.login.email')}
+                                    label={t('Email address')}
                                     required
                                     defaultValue={user?.email}
                                     error={errors.email}
@@ -88,14 +98,14 @@ export default function Form(props: PageProps<'users/Form'>) {
                                             value="1"
                                             defaultChecked={user.is_active}
                                         />
-                                        <FieldLabel htmlFor="is_active">{t('app.users.active')}</FieldLabel>
+                                        <FieldLabel htmlFor="is_active">{t('Active')}</FieldLabel>
                                     </Field>
                                     {!user.verified && (
                                         <FieldDescription>
                                             {t(
                                                 user.is_active
-                                                    ? 'app.users.awaiting_password'
-                                                    : 'app.users.unverified_hint',
+                                                    ? 'Activated. Waiting for a password to be chosen through the link in the email.'
+                                                    : 'Switched off before a password was chosen. Switching the account on sends the address a new link to choose one. Only then does it count as verified.',
                                             )}
                                         </FieldDescription>
                                     )}
@@ -107,7 +117,7 @@ export default function Form(props: PageProps<'users/Form'>) {
                                                 size="sm"
                                                 onClick={() => router.post(passwordLink, {}, { preserveScroll: true })}
                                             >
-                                                {t('app.users.password_link_send')}
+                                                {t('Send the link again')}
                                             </Button>
                                             <FieldError>{errors.password_link}</FieldError>
                                         </div>
@@ -118,7 +128,12 @@ export default function Form(props: PageProps<'users/Form'>) {
                         </FormSection>
 
                         {user?.avatar && (
-                            <FormSection title={t('app.users.avatar')} description={t('app.users.avatar_hint')}>
+                            <FormSection
+                                title={t('Profile picture')}
+                                description={t(
+                                    "Only the user can upload one. You can remove a picture that doesn't fit.",
+                                )}
+                            >
                                 <div className="flex flex-wrap items-center gap-6">
                                     <UserAvatar name={user.name} src={user.avatar.url} large />
                                     <Button
@@ -134,7 +149,7 @@ export default function Form(props: PageProps<'users/Form'>) {
                                             })
                                         }
                                     >
-                                        {t('app.users.avatar_remove')}
+                                        {t('Remove profile picture')}
                                     </Button>
                                 </div>
                             </FormSection>
@@ -150,11 +165,11 @@ export default function Form(props: PageProps<'users/Form'>) {
 
                         <FormFooter>
                             <Button variant="outline" asChild>
-                                <Link href={back}>{t('app.users.cancel')}</Link>
+                                <Link href={back}>{t('Cancel')}</Link>
                             </Button>
                             {!user?.locked && (
                                 <Button type="submit" disabled={processing}>
-                                    {t('app.users.save')}
+                                    {t('Save')}
                                 </Button>
                             )}
                         </FormFooter>
@@ -164,11 +179,11 @@ export default function Form(props: PageProps<'users/Form'>) {
 
             {user?.destroy && (
                 <DeleteSection
-                    title={t('app.users.delete')}
+                    title={t('Delete account')}
                     description={user.delete_hint}
-                    question={t('app.users.delete_title', { name: user.name })}
-                    cancel={t('app.users.cancel')}
-                    confirm={t('app.users.delete_confirm')}
+                    question={t('Delete “:name”?', { name: user.name })}
+                    cancel={t('Cancel')}
+                    confirm={t('Delete')}
                     destroy={user.destroy}
                     error={pageErrors.user}
                 />
@@ -185,18 +200,23 @@ function TwoFactorReset({ name, twoFactor: { since, reset } }: { name: string; t
     const change = useConfirmedChange();
 
     return (
-        <FormSection title={t('app.users.two_factor.section')} description={t('app.users.two_factor.hint')}>
+        <FormSection
+            title={t('Two-factor sign-in')}
+            description={t('If someone lost their phone, reset it here. They set it up again afterwards.')}
+        >
             <Field data-invalid={errors.two_factor ? true : undefined}>
                 <p className="text-sm">
-                    {since
-                        ? t('app.users.two_factor.on', { date: new Date(since).toLocaleDateString(locale) })
-                        : t('app.users.two_factor.off')}
+                    {since ? t('On since :date', { date: new Date(since).toLocaleDateString(locale) }) : t('Off')}
                 </p>
-                {since && !reset && <FieldDescription>{t('app.users.two_factor.own')}</FieldDescription>}
+                {since && !reset && (
+                    <FieldDescription>
+                        {t("You can't reset your own account here, only in your profile.")}
+                    </FieldDescription>
+                )}
                 {reset && (
                     <div>
                         <Button type="button" variant="outline" onClick={() => change.ask(true)}>
-                            {t('app.users.two_factor.reset_button')}
+                            {t('Reset')}
                         </Button>
                     </div>
                 )}
@@ -205,10 +225,13 @@ function TwoFactorReset({ name, twoFactor: { since, reset } }: { name: string; t
 
             <ConfirmDialog
                 open={change.asking}
-                title={t('app.users.two_factor.reset_title', { name })}
-                description={t('app.users.two_factor.reset_body', { name })}
-                cancel={t('app.users.two_factor.cancel')}
-                confirm={t('app.users.two_factor.confirm')}
+                title={t('Reset two-factor sign-in of :name?', { name })}
+                description={t(
+                    ":name will be signed out on every device and sign in with the password alone until it's set up again. :name gets an email about it.",
+                    { name },
+                )}
+                cancel={t('Cancel')}
+                confirm={t('Reset')}
                 destructive
                 processing={change.processing}
                 onCancel={change.cancel}
@@ -225,7 +248,12 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
     const change = useConfirmedChange();
 
     return (
-        <FormSection title={t('app.users.super_admin')} description={t('app.users.super_admin_hint')}>
+        <FormSection
+            title={t('Super admin')}
+            description={t(
+                'Super admins manage the modules, design and sign-in of this installation and see every user.',
+            )}
+        >
             <Field data-invalid={errors.super_admin ? true : undefined}>
                 <Field orientation="horizontal">
                     <Switch
@@ -235,20 +263,29 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
                         onCheckedChange={() => change.ask(true)}
                         aria-describedby={own ? 'super_admin_own' : undefined}
                     />
-                    <FieldLabel htmlFor="super_admin">{t('app.users.super_admin')}</FieldLabel>
+                    <FieldLabel htmlFor="super_admin">{t('Super admin')}</FieldLabel>
                 </Field>
-                {own && <FieldDescription id="super_admin_own">{t('app.users.super_admin_own')}</FieldDescription>}
+                {own && (
+                    <FieldDescription id="super_admin_own">
+                        {t('You cannot change your own account here.')}
+                    </FieldDescription>
+                )}
                 <FieldError>{errors.super_admin}</FieldError>
             </Field>
 
             <ConfirmDialog
                 open={change.asking}
-                title={t(granted ? 'app.users.super_admin_revoke' : 'app.users.super_admin_grant', { name })}
-                description={t(granted ? 'app.users.super_admin_revoke_hint' : 'app.users.super_admin_grant_hint', {
-                    name,
-                })}
-                cancel={t('app.users.cancel')}
-                confirm={t('app.users.super_admin_confirm')}
+                title={t(granted ? 'Take super admin from :name?' : 'Make :name a super admin?', { name })}
+                description={t(
+                    granted
+                        ? ':name will then lose these settings and no longer see other super admins.'
+                        : ':name will then be able to change the modules, design and sign-in of this installation and see every user.',
+                    {
+                        name,
+                    },
+                )}
+                cancel={t('Cancel')}
+                confirm={t('Confirm')}
                 processing={change.processing}
                 onCancel={change.cancel}
                 onConfirm={() => change.send(granted ? 'delete' : 'post', action)}
@@ -257,4 +294,4 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
     );
 }
 
-Form.layout = breadcrumb('app.users.title');
+Form.layout = breadcrumb('Users');

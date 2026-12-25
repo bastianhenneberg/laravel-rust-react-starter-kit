@@ -92,9 +92,9 @@ impl Theme {
     /// The key of its name in words, as the theme page and the audit log show it.
     pub const fn label(self) -> &'static str {
         match self {
-            Theme::Standard => "app.super_admin.theme.standard",
-            Theme::Blue => "app.super_admin.theme.blue",
-            Theme::Warm => "app.super_admin.theme.warm",
+            Theme::Standard => "Standard",
+            Theme::Blue => "Blue",
+            Theme::Warm => "Warm",
         }
     }
 
@@ -111,7 +111,7 @@ impl Theme {
                 audit::setting_changed(
                     audit::THEME_CHOSEN,
                     <chosen as Feature>::NAME,
-                    "app.super_admin.theme.title",
+                    "Theme",
                     "theme",
                     was,
                     self,
@@ -165,7 +165,7 @@ impl Devtools {
                 audit::setting_changed(
                     audit::DEVTOOLS_SWITCHED,
                     "devtools",
-                    "app.super_admin.devtools.section",
+                    "Developer tools",
                     "active",
                     was,
                     shown,

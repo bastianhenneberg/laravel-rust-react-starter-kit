@@ -29,7 +29,7 @@ pub async fn store(
             &me,
             input.current_password.as_ref(),
             &request,
-            "app.mcp_tokens.password_required",
+            "Confirm with your password.",
         )
         .await?;
         let token = input.token()?;
@@ -65,7 +65,7 @@ pub async fn destroy(
     }))
     .await?;
 
-    Toast::success("app.mcp_tokens.revoked").flash()?;
+    Toast::success("Token revoked.").flash()?;
 
     Ok(Redirect::back())
 }

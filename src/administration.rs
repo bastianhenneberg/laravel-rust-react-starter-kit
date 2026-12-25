@@ -19,12 +19,12 @@ pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
     let mut items = Vec::new();
 
     if user.has_permission(&MANAGE_USERS).await? {
-        items.push(NavItem::new("app.nav.users", route!(users::index)?, NavIcon::Users));
+        items.push(NavItem::new("Users", route!(users::index)?, NavIcon::Users));
     }
 
     if user.has_permission(&MANAGE_ROLES).await? && feature::active(laravel_rust_permissions::administration).await? {
         items.push(NavItem::new(
-            "app.nav.roles",
+            "Roles",
             route!(laravel_rust_permissions::roles::index)?,
             NavIcon::Shield,
         ));
@@ -35,7 +35,7 @@ pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.may_read_audit().await? && laravel_rust_audit::is_active().await? {
         items.push(NavItem::new(
-            "app.nav.audit",
+            "Audit log",
             route!(laravel_rust_audit::http::index::<User>)?,
             NavIcon::History,
         ));
@@ -51,7 +51,7 @@ async fn mcp_pages(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.has_permission(&MANAGE_SERVICE_ACCOUNTS).await? {
         items.push(NavItem::new(
-            "app.nav.service_accounts",
+            "Service accounts",
             route!(service_accounts::index)?,
             NavIcon::Bot,
         ));
@@ -59,12 +59,12 @@ async fn mcp_pages(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.has_permission(&MANAGE_MCP).await? && feature::active(laravel_rust_mcp_access::endpoint).await? {
         items.push(NavItem::new(
-            "app.nav.mcp_tokens",
+            "MCP access",
             route!(oversight::tokens::index)?,
             NavIcon::Plug,
         ));
         items.push(NavItem::new(
-            "app.nav.mcp_actions",
+            "MCP log",
             route!(oversight::actions::index)?,
             NavIcon::ScrollText,
         ));

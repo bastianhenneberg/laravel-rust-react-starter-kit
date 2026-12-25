@@ -25,11 +25,16 @@ async fn users_create(
     }
     let email = match email {
         Some(email) => email,
-        None => console.ask(lang::get!("app.console.ask_email")).required(true).await?,
+        None => {
+            console
+                .ask(lang::get!("What is the super admin's email address?"))
+                .required(true)
+                .await?
+        }
     };
     let name = match name {
         Some(name) => name,
-        None => console.ask(lang::get!("app.console.ask_name")).required(true).await?,
+        None => console.ask(lang::get!("What is their name?")).required(true).await?,
     };
 
     // One transaction, so a link that can't be made leaves no account behind that nobody could sign in to.
@@ -49,7 +54,8 @@ async fn users_create(
 
     console.line(link.expose());
     console.success(lang::get!(
-        "app.console.super_admin_created",
+        ":email is super admin. With the link above they choose their password, once, within :minutes minutes; then \
+         they set up two-factor sign-in. Expired? `authentication:first-password-link :email` makes a new one.",
         email = user.email.as_str(),
         minutes = CONSOLE_LINK_MINUTES
     ));

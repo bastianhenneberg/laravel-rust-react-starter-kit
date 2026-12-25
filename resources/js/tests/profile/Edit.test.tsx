@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { messages } from '@/vendor/mcp-access/i18n';
@@ -16,7 +17,7 @@ const remove = vi.spyOn(router, 'delete');
 const put = vi.spyOn(router, 'put');
 
 describe.each(locales)('profile/Edit address (%s)', (locale) => {
-    const t = (key: string, replace?: Record<string, string>) => text(locale, `app.email_change.${key}`, replace);
+    const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
 
     const page = (pending_email: string | null, confirmation = unconfirmed) => (
         <Edit
@@ -49,47 +50,47 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
         renderEdit();
         const confirming = () => document.getElementById('confirm_password');
 
-        expect(screen.queryByText(t('confirm_first'))).toBeNull();
+        expect(screen.queryByText(t('A new address needs your confirmed password.'))).toBeNull();
         expect(confirming()).toBeNull();
 
-        const email = screen.getByLabelText(text(locale, 'auth.login.email'));
+        const email = screen.getByLabelText(text(locale, 'Email address'));
         await userEvent.clear(email);
         await userEvent.type(email, 'neu@example.com');
 
-        expect(screen.getByText(t('confirm_first'))).toBeTruthy();
+        expect(screen.getByText(t('A new address needs your confirmed password.'))).toBeTruthy();
         expect(confirming()).toBeTruthy();
 
         await userEvent.clear(email);
         await userEvent.type(email, 'Anna@Example.com');
 
-        expect(screen.queryByText(t('confirm_first'))).toBeNull();
+        expect(screen.queryByText(t('A new address needs your confirmed password.'))).toBeNull();
         expect(confirming()).toBeNull();
     });
 
     it('asks nothing more once the password is confirmed', async () => {
         renderEdit(null, { ...unconfirmed, confirmed: true });
 
-        const email = screen.getByLabelText(text(locale, 'auth.login.email'));
+        const email = screen.getByLabelText(text(locale, 'Email address'));
         await userEvent.clear(email);
         await userEvent.type(email, 'neu@example.com');
 
-        expect(screen.queryByText(t('confirm_first'))).toBeNull();
+        expect(screen.queryByText(t('A new address needs your confirmed password.'))).toBeNull();
         expect(document.getElementById('confirm_password')).toBeNull();
     });
 
     it('shows the address waiting for its link, which goes again or gets discarded', async () => {
         renderEdit('neu@example.com');
 
-        expect(screen.getByText(t('pending_label', { email: 'neu@example.com' }))).toBeTruthy();
+        expect(screen.getByText(t('Awaiting confirmation: :email', { email: 'neu@example.com' }))).toBeTruthy();
 
-        await userEvent.click(screen.getByRole('button', { name: t('resend') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Send the link again') }));
         expect(post).toHaveBeenCalledWith(
             { url: '/profile/email', method: 'post' },
             {},
             expect.objectContaining({ preserveScroll: true }),
         );
 
-        await userEvent.click(screen.getByRole('button', { name: t('discard') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Discard change') }));
         expect(remove).toHaveBeenCalledWith(
             { url: '/profile/email', method: 'delete' },
             expect.objectContaining({ preserveScroll: true }),
@@ -98,20 +99,20 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
 
     it('shows the address in use again once the new one waits', async () => {
         renderEdit();
-        const email = screen.getByLabelText(text(locale, 'auth.login.email'));
+        const email = screen.getByLabelText(text(locale, 'Email address'));
         await userEvent.clear(email);
         await userEvent.type(email, 'neu@example.com');
 
         rerenderAfterSaving('neu@example.com');
 
-        expect((screen.getByLabelText(text(locale, 'auth.login.email')) as HTMLInputElement).value).toBe(
+        expect((screen.getByLabelText(text(locale, 'Email address')) as HTMLInputElement).value).toBe(
             'anna@example.com',
         );
-        expect(screen.queryByText(t('password_hint'))).toBeNull();
+        expect(screen.queryByText(t('A new address needs your confirmed password.'))).toBeNull();
     });
 
     it('says under the buttons when the link went just now', () => {
-        const wait = t('mail_throttled', { seconds: '42' });
+        const wait = t('Just sent. Please try again in :seconds s.', { seconds: '42' });
         setPage(locale, {
             locales: ['de', 'en'],
             auth: { user: { name: 'Anna', avatar: null } },
@@ -125,14 +126,14 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
     it('shows nothing waiting without a new address', () => {
         renderEdit();
 
-        expect(screen.queryByRole('button', { name: t('resend') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Send the link again') })).toBeNull();
     });
 });
 
 const agents = '/oauth/connections';
 
 describe.each(locales)('profile/Edit security (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.profile.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     // A build without MCP, or someone who may not use it, gets neither prop; a build without OAuth no `agents`.
     function renderEdit(mcp?: OwnTokens, withAgents = true) {
@@ -158,10 +159,18 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
 
     it('leads to the security page, saying that a new password ends MCP tokens only to those who may use MCP', async () => {
         renderEdit();
-        expect(screen.getByRole('link', { name: t('security_open') }).getAttribute('href')).toBe(security);
-        expect(screen.getByText(t('security_hint'))).toBeTruthy();
-        expect(screen.queryByText(t('security_hint_mcp'))).toBeNull();
-        expect(screen.queryByRole('link', { name: t('agents_open') })).toBeNull();
+        expect(screen.getByRole('link', { name: t('Open security') }).getAttribute('href')).toBe(security);
+        expect(
+            screen.getByText(t("Password, two-factor sign-in, signed-in devices and your account's log.")),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(
+                t(
+                    "Password, two-factor sign-in, signed-in devices and your account's log. A new password ends your MCP access.",
+                ),
+            ),
+        ).toBeNull();
+        expect(screen.queryByRole('link', { name: t('Open connected agents') })).toBeNull();
         cleanup();
 
         renderEdit({
@@ -172,10 +181,26 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
             enabled: true,
             action: '/profile/mcp-tokens',
         });
-        expect(screen.getByText(t('security_hint_mcp'))).toBeTruthy();
-        expect(screen.queryByText(t('security_hint'))).toBeNull();
-        expect((await screen.findByRole('link', { name: t('agents_open') })).getAttribute('href')).toBe(agents);
-        expect(screen.getByText(t('agents_hint'))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    "Password, two-factor sign-in, signed-in devices and your account's log. A new password ends your MCP access.",
+                ),
+            ),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(t("Password, two-factor sign-in, signed-in devices and your account's log.")),
+        ).toBeNull();
+        expect((await screen.findByRole('link', { name: t('Open connected agents') })).getAttribute('href')).toBe(
+            agents,
+        );
+        expect(
+            screen.getByText(
+                t(
+                    'Agents such as Claude Code that you connected in the browser. See what each may do, and disconnect it.',
+                ),
+            ),
+        ).toBeTruthy();
     });
 
     it('offers no agents in a build without OAuth, and the tokens all the same', async () => {
@@ -183,21 +208,27 @@ describe.each(locales)('profile/Edit security (%s)', (locale) => {
             {
                 tokens: [],
                 actions: [],
-                areas: [{ name: 'profile', label: 'app.mcp.areas.profile', preselected: true, closed: false }],
+                areas: [{ name: 'profile', label: 'Profile', preselected: true, closed: false }],
                 lifetimes: [90],
                 enabled: true,
                 action: '/profile/mcp-tokens',
             },
             false,
         );
-        expect(screen.getByText(t('security_hint_mcp'))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    "Password, two-factor sign-in, signed-in devices and your account's log. A new password ends your MCP access.",
+                ),
+            ),
+        ).toBeTruthy();
         expect(await screen.findByRole('button', { name: messages[locale]['mcp-access.tokens.new'] })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: t('agents_open') })).toBeNull();
+        expect(screen.queryByRole('link', { name: t('Open connected agents') })).toBeNull();
     });
 });
 
 describe.each(locales)('profile/Edit language (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.profile.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
 
     function renderEdit(offered: string[], localeSwitcher: boolean) {
         setPage(locale, { locales: offered, localeSwitcher });
@@ -220,7 +251,7 @@ describe.each(locales)('profile/Edit language (%s)', (locale) => {
 
     it('offers the languages when there is a choice', () => {
         renderEdit(['de', 'en'], true);
-        expect(screen.getByRole('radio', { name: t('browser') })).toBeTruthy();
+        expect(screen.getByRole('radio', { name: t('Same as the browser') })).toBeTruthy();
         expect(screen.getByRole('radio', { name: 'Deutsch' })).toBeTruthy();
         expect(screen.getByRole('radio', { name: 'English' })).toBeTruthy();
     });
@@ -254,13 +285,13 @@ describe.each(locales)('profile/Edit language (%s)', (locale) => {
 
     it('hides the choice when there is only one language', () => {
         renderEdit(['en'], false);
-        expect(screen.queryAllByText(t('language'))).toHaveLength(0);
-        expect(screen.queryByRole('radio', { name: t('browser') })).toBeNull();
+        expect(screen.queryAllByText(t('Language'))).toHaveLength(0);
+        expect(screen.queryByRole('radio', { name: t('Same as the browser') })).toBeNull();
     });
 });
 
 describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
-    const t = (key: string, replace?: Record<string, string>) => text(locale, `app.profile.${key}`, replace);
+    const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
     const confirmed = { ...unconfirmed, confirmed: true };
 
     function renderEdit(confirmation = unconfirmed) {
@@ -288,7 +319,7 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
         const events = renderEdit();
 
         expect(document.getElementById('confirm_password')).toBeNull();
-        await events.click(screen.getByRole('button', { name: t('delete') }));
+        await events.click(screen.getByRole('button', { name: t('Delete account') }));
 
         expect(document.getElementById('confirm_password')).toBeTruthy();
         expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -297,14 +328,14 @@ describe.each(locales)('profile/Edit deleting the account (%s)', (locale) => {
     it('deletes only once the address of the account is typed', async () => {
         const events = renderEdit(confirmed);
 
-        await events.click(screen.getByRole('button', { name: t('delete') }));
-        const dialog = screen.getByRole('alertdialog', { name: t('delete_title') });
+        await events.click(screen.getByRole('button', { name: t('Delete account') }));
+        const dialog = screen.getByRole('alertdialog', { name: t('Delete your account?') });
         expect(within(dialog).getByText(deleteHint)).toBeTruthy();
-        const confirm = within(dialog).getByRole('button', { name: t('delete_confirm') });
+        const confirm = within(dialog).getByRole('button', { name: t('Delete my account') });
         expect(confirm.hasAttribute('disabled')).toBe(true);
 
         await events.type(
-            within(dialog).getByLabelText(t('delete_type', { email: 'anna@example.com' })),
+            within(dialog).getByLabelText(t('Type :email to confirm.', { email: 'anna@example.com' })),
             'Anna@Example.com',
         );
         expect(confirm.hasAttribute('disabled')).toBe(false);

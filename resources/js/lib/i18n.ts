@@ -9,19 +9,19 @@ import { usePage } from '@inertiajs/react';
 
 import { choose, type Message, written } from './choose';
 
-import type texts from '../../../lang/en.json';
+import type texts from '../../../lang/de.json';
 
-/** The texts of the app by their whole key, `app.users.title`; a plural message is one key with its forms. */
+/** The texts of the page's language by their English, which is the key; a plural message by its English plural. */
 export type Translations = Record<string, Message>;
 
-// What `lang/en.json` holds under whole keys, not the names of fields in validation messages, which go by their English
-// text. A misspelled key fails the type check.
-type Key = Extract<keyof typeof texts, `${'app' | 'auth' | 'permissions'}.${string}`>;
+// English needs no file, so `lang/de.json` says which texts there are: a misspelled or untranslated one fails the type
+// check.
+type Key = keyof typeof texts;
 
-/** A plural message's key, read with `choice`. */
+/** The English plural of a message that depends on a number, read with `choice`. */
 export type PluralKey = { [K in Key]: (typeof texts)[K] extends string ? never : K }[Key];
 
-/** The key of a text the pages show: the app's, or a package's own wording. */
+/** A text the pages show, by its English, or the key of a toast in a package's own wording. */
 export type TranslationKey =
     | Exclude<Key, PluralKey>
     | PermissionsToast
@@ -81,9 +81,9 @@ export function useTranslation() {
     return {
         locale,
         t: (key: TranslationKey, replace?: Replace) => translate(translations, locale, key, replace),
-        /** The text of a plural message for `count`, which it fills in as `:count`, written in the page's language. */
-        choice: (key: PluralKey, count: number, replace: Replace = {}) => {
-            const message = lookUp(translations, key) ?? key;
+        /** The text for `count` of what English says in `one` and `other`; `:count` is written in the page's language. */
+        choice: (count: number, one: string, other: PluralKey, replace: Replace = {}) => {
+            const message = lookUp(translations, other) ?? { '@locale': 'en', one, other };
 
             return fill(choose(message, count, locale), { count: written(count, message, locale), ...replace });
         },

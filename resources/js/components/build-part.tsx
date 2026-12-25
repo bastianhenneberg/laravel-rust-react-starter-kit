@@ -30,10 +30,10 @@ function NotLoaded() {
 
     return (
         <Alert variant="destructive">
-            <AlertDescription>{t('app.errors.part_not_loaded')}</AlertDescription>
+            <AlertDescription>{t("This section couldn't be loaded.")}</AlertDescription>
             <AlertAction>
                 <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-                    {t('app.errors.part_retry')}
+                    {t('Try again')}
                 </Button>
             </AlertAction>
         </Alert>

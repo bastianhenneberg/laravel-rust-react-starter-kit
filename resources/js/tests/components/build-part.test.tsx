@@ -36,10 +36,12 @@ describe('a part of the page that comes with a feature', () => {
             </main>,
         );
 
-        expect((await screen.findByRole('alert')).textContent).toContain(text(locale, 'app.errors.part_not_loaded'));
+        expect((await screen.findByRole('alert')).textContent).toContain(
+            text(locale, "This section couldn't be loaded."),
+        );
         screen.getByRole('heading', { name: 'Profile' });
 
-        await user.click(screen.getByRole('button', { name: text(locale, 'app.errors.part_retry') }));
+        await user.click(screen.getByRole('button', { name: text(locale, 'Try again') }));
 
         expect(reload).toHaveBeenCalledOnce();
         reload.mockRestore();

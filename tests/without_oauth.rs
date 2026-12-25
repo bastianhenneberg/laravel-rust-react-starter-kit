@@ -190,12 +190,13 @@ async fn mcp_works_with_personal_tokens(app: Application) -> laravel::Result<()>
 #[laravel::test]
 async fn the_server_texts_of_oauth_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        let key = "mcp.tools.agents_list";
+        let key = "The agents you connected in the browser, such as Claude Code: what each may do, when it last got a \
+            token and when you have to agree again.";
         assert_eq!(text(&app, language, key).await, key, "{language}");
-        // MCP's own texts stay.
-        let key = "mcp.tools.profile_get";
-        assert_ne!(text(&app, language, key).await, key, "{language}");
     }
+    // MCP's own texts stay.
+    let key = "Your profile: name, email address, language, appearance and your permissions.";
+    assert_ne!(text(&app, "de", key).await, key);
 
     Ok(())
 }
@@ -203,7 +204,7 @@ async fn the_server_texts_of_oauth_are_not_loaded(app: Application) -> laravel::
 #[laravel::test]
 async fn deleting_an_account_speaks_of_tokens_but_no_agents(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in ["app.users.delete_hint", "app.profile.delete_hint"] {
+        for key in [users::DELETE_HINT, profile::DELETE_HINT] {
             let text = text(&app, language, key).await.to_lowercase();
             assert!(
                 text.contains("token") && !text.contains("agent"),

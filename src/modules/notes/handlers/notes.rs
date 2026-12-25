@@ -90,7 +90,7 @@ pub async fn store(
 ) -> laravel::Result<Redirect> {
     notes::create(Some(me.id), written).await?;
 
-    Toast::success("app.notes.created").flash()?;
+    Toast::success("Note created.").flash()?;
 
     Ok(redirect!(index))
 }
@@ -113,7 +113,7 @@ pub async fn edit(note: Note) -> laravel::Result<inertia::Page> {
 pub async fn update(mut note: Note, Valid(written): Valid<WrittenNote>) -> laravel::Result<Redirect> {
     notes::update(&mut note, written).await?;
 
-    Toast::success("app.notes.saved").flash()?;
+    Toast::success("Note saved.").flash()?;
 
     Ok(redirect!(index))
 }
@@ -121,7 +121,7 @@ pub async fn update(mut note: Note, Valid(written): Valid<WrittenNote>) -> larav
 pub async fn destroy(note: Note) -> laravel::Result<Redirect> {
     notes::delete(note).await?;
 
-    Toast::success("app.notes.deleted").flash()?;
+    Toast::success("Note deleted.").flash()?;
 
     Ok(redirect!(index))
 }

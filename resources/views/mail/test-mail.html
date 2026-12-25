@@ -1,6 +1,6 @@
 {% extends "laravel::mail.message" %}
 
 {% block content %}
-    <h1>{{ __("mail.test.heading") }}</h1>
-    <p>{{ __("mail.test.body", app=app_name) }}</p>
+    <h1>{{ __("Email delivery works") }}</h1>
+    <p>{{ __("This email comes from :app. You requested it on the “Sign-in” page to check email delivery.", app=app_name) }}</p>
 {% endblock %}

@@ -227,7 +227,7 @@ async fn an_administrator_deletes_an_account_and_nothing_of_it_stays(app: Applic
     deleted.assert_redirect_to(route!(users::index)?);
     assert_eq!(
         app::testing::flashed(&deleted, "toast"),
-        Some(json!({ "type": "success", "message": "app.users.deleted" }))
+        Some(json!({ "type": "success", "message": "Account deleted." }))
     );
     assert_nothing_left_of(&app, &bob).await;
     jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == "bob.webp");
@@ -379,7 +379,7 @@ async fn the_owner_deletes_their_account_and_is_signed_out(app: Application) -> 
     deleted.assert_redirect_to("/login");
     assert_eq!(
         app::testing::flashed(&deleted, "toast"),
-        Some(json!({ "type": "success", "message": "app.profile.deleted" }))
+        Some(json!({ "type": "success", "message": "Your account is deleted." }))
     );
     assert_nothing_left_of(&app, &bob).await;
     jobs.assert_pushed_where::<DeleteAvatar>(|job| job.name == "bob.webp");

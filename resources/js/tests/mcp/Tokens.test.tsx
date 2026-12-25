@@ -11,7 +11,7 @@ import { messages } from '@/vendor/mcp-access/i18n';
 const token = {
     id: 7,
     name: 'Laptop',
-    areas: [{ name: 'profile', label: 'app.mcp.areas.profile' }],
+    areas: [{ name: 'profile', label: 'Profile' }],
     every_area: false,
     access: 'read_write' as const,
     created_at: '2026-11-14T10:00:00Z',

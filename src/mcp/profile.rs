@@ -31,7 +31,7 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_get")
+        lang::get!("Your profile: name, email address, language, appearance and your permissions.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -75,7 +75,7 @@ impl Tool<Actor> for Rename {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_update")
+        lang::get!("Changes your name. The email address changes only in the browser.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -93,7 +93,7 @@ impl Tool<Actor> for Rename {
             let renamed: Renamed = arguments(input).await?;
             let user = profile::rename(user.clone(), &renamed.name).await?;
 
-            Ok(json!({ "message": lang::get!("app.profile.saved"), "name": user.name }))
+            Ok(json!({ "message": lang::get!("Profile saved."), "name": user.name }))
         })
     }
 }
@@ -114,7 +114,7 @@ impl Tool<Actor> for ChooseLocale {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_locale_update")
+        lang::get!("Changes your language: de, en, or empty for the browser's language.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -130,7 +130,7 @@ impl Tool<Actor> for ChooseLocale {
             let chosen: ChosenLocale = arguments(input).await?;
             let user = profile::change_locale(user.clone(), chosen.locale.as_deref()).await?;
 
-            Ok(json!({ "message": lang::get!("app.profile.locale_saved"), "locale": user.locale }))
+            Ok(json!({ "message": lang::get!("Language saved."), "locale": user.locale }))
         })
     }
 }
@@ -161,7 +161,7 @@ impl Tool<Actor> for ChooseAppearance {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_appearance_update")
+        lang::get!("Changes your appearance: light, dark or system.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -178,7 +178,7 @@ impl Tool<Actor> for ChooseAppearance {
             let chosen: ChosenAppearance = arguments(input).await?;
             let user = profile::change_appearance(user.clone(), chosen.appearance).await?;
 
-            Ok(json!({ "message": lang::get!("app.profile.appearance_saved"), "appearance": user.appearance }))
+            Ok(json!({ "message": lang::get!("Appearance saved."), "appearance": user.appearance }))
         })
     }
 }
@@ -199,7 +199,7 @@ impl Tool<Actor> for RemoveAvatar {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_avatar_remove")
+        lang::get!("Removes your profile picture. A new one is uploaded only in the browser.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -210,7 +210,7 @@ impl Tool<Actor> for RemoveAvatar {
         Box::pin(async move {
             avatar::remove(&mut actor.user()?.clone()).await?;
 
-            Ok(json!({ "message": lang::get!("app.profile.avatar_removed") }))
+            Ok(json!({ "message": lang::get!("Profile picture removed.") }))
         })
     }
 }
@@ -231,7 +231,7 @@ impl Tool<Actor> for ResendEmailLink {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_email_resend")
+        lang::get!("Sends the link for your new email address again, when it expired or got lost.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -242,7 +242,7 @@ impl Tool<Actor> for ResendEmailLink {
         Box::pin(async move {
             email_change::resend(actor.user()?).await?;
 
-            Ok(json!({ "message": lang::get!("app.email_change.link_sent") }))
+            Ok(json!({ "message": lang::get!("A new link went to the new address.") }))
         })
     }
 }
@@ -263,7 +263,7 @@ impl Tool<Actor> for DiscardEmailChange {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.profile_email_discard")
+        lang::get!("Discards the new email address waiting for confirmation; the current one stays.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -274,7 +274,7 @@ impl Tool<Actor> for DiscardEmailChange {
         Box::pin(async move {
             email_change::discard(&mut actor.user()?.clone()).await?;
 
-            Ok(json!({ "message": lang::get!("app.email_change.discarded") }))
+            Ok(json!({ "message": lang::get!("Change discarded. The current address stays.") }))
         })
     }
 }
@@ -308,9 +308,16 @@ impl Tool<Actor> for SecurityStatus {
         Effect::Reads
     }
 
-    // The set `passkeys` of `lang-server/` words it with the passkeys a build with them counts.
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.security_status")
+        lang::get!(if cfg!(feature = "passkeys") {
+            "Where your sign-in stands: two-factor sign-in (on, waiting, off), recovery codes left, how many passkeys \
+             you have and how many browsers are signed in or stay signed in. Read only: setting up, switching off and \
+             new codes happen in the browser."
+        } else {
+            "Where your sign-in stands: two-factor sign-in (on, waiting, off), recovery codes left and how many \
+             browsers are signed in or stay signed in. Read only: setting up, switching off and new codes happen in \
+             the browser."
+        })
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -352,7 +359,10 @@ impl Tool<Actor> for DevicesList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.devices_list")
+        lang::get!(
+            "The browsers you're signed in to or stay signed in to, with browser, IP and when they were last used. \
+             Signing them out happens only in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -381,7 +391,10 @@ impl Tool<Actor> for SecurityLogList {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.security_log_list")
+        lang::get!(
+            "Your sign-in log, newest first, 25 a page: sign-ins, failed attempts, locks, and changes to how you sign \
+             in."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {

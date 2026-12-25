@@ -18,7 +18,10 @@ async fn user(email: &str, console: &mut Console) -> laravel::Result<Option<User
         .await?;
 
     if user.is_none() {
-        console.error(lang::get!("app.console.no_user", email = email));
+        console.error(lang::get!(
+            "There is no user with the email address :email.",
+            email = email
+        ));
     }
 
     Ok(user)

@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { cleanup, render, screen } from '@testing-library/react';
@@ -60,36 +61,44 @@ function renderForm(locale: string, props: Partial<Parameters<typeof Form>[0]> =
 }
 
 describe.each(locales)('service-accounts/Form (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.service_accounts.${key}`, { name: account.name });
+    const t = (key: TranslationKey) => text(locale, key, { name: account.name });
 
     it('starts a new account switched on, without the super admin box for others', () => {
         renderForm(locale, { account: null });
 
-        expect(screen.getByRole('heading', { name: t('new') })).toBeTruthy();
-        expect(screen.getByRole('checkbox', { name: t('active') }).getAttribute('aria-checked')).toBe('true');
-        expect(screen.queryByRole('checkbox', { name: t('super_admin') })).toBeNull();
-        expect(screen.queryByText(t('tokens_title'))).toBeNull();
+        expect(screen.getByRole('heading', { name: t('New service account') })).toBeTruthy();
+        expect(screen.getByRole('checkbox', { name: t('Active') }).getAttribute('aria-checked')).toBe('true');
+        expect(screen.queryByRole('checkbox', { name: t('May act as super admin') })).toBeNull();
+        expect(screen.queryByText(t('MCP tokens'))).toBeNull();
     });
 
     it('offers the super admin box to a super admin only', () => {
         renderForm(locale, { super_admin: true });
 
-        expect(screen.getByRole('checkbox', { name: t('super_admin') })).toBeTruthy();
-        expect(screen.getByText(t('super_admin_hint'))).toBeTruthy();
+        expect(screen.getByRole('checkbox', { name: t('May act as super admin') })).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    'Only a super admin sets this. Even then a token acts as one only when its Super admin area was ticked.',
+                ),
+            ),
+        ).toBeTruthy();
     });
 
     it('shows the account’s tokens, its log, and deletes it only on confirmation', async () => {
         renderForm(locale);
 
-        expect(await screen.findByText(t('tokens_title'))).toBeTruthy();
-        expect(screen.getByRole('link', { name: t('log') }).getAttribute('href')).toBe(account.mcp_log);
-        expect(screen.getByRole('heading', { name: t('log_title') })).toBeTruthy();
+        expect(await screen.findByText(t('MCP tokens'))).toBeTruthy();
+        expect(screen.getByRole('link', { name: t('This service account’s log') }).getAttribute('href')).toBe(
+            account.mcp_log,
+        );
+        expect(screen.getByRole('heading', { name: t('Log') })).toBeTruthy();
 
-        await userEvent.click(screen.getByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
+        await userEvent.click(screen.getByRole('button', { name: t('Delete service account') }));
+        expect(screen.getByRole('alertdialog', { name: t('Delete “:name”?') })).toBeTruthy();
         expect(remove).not.toHaveBeenCalled();
 
-        await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Delete') }));
         expect(remove).toHaveBeenCalledWith(account.destroy, expect.anything());
     });
 
@@ -98,13 +107,26 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
             account: { ...account, locked: true, lacking: ['MCP'], mcp: { ...account.mcp, may_issue: false } },
         });
 
-        expect(screen.getByText(text(locale, 'app.users.locked'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('save') })).toBeNull();
-        expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
-        expect(screen.getByRole('textbox', { name: t('name') }).closest('fieldset')?.disabled).toBe(true);
+        expect(
+            screen.getByText(
+                text(
+                    locale,
+                    "This account holds permissions you don't. You can look at it; only someone holding at least the same may change it.",
+                ),
+            ),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('Save') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Delete service account') })).toBeNull();
+        expect(screen.getByRole('textbox', { name: t('Name') }).closest('fieldset')?.disabled).toBe(true);
         // ...nor is offered a token they can't make.
-        expect(await screen.findByText(t('tokens_hint_locked'))).toBeTruthy();
-        expect(screen.queryByText(t('tokens_hint'))).toBeNull();
+        expect(await screen.findByText(t('This service account’s tokens.'))).toBeTruthy();
+        expect(
+            screen.queryByText(
+                t(
+                    'This service account’s tokens. You confirm a new token with your own password, and it is shown only once.',
+                ),
+            ),
+        ).toBeNull();
     });
 
     it('offers a new token only to whoever may use MCP, saying why not', async () => {
@@ -115,23 +137,39 @@ describe.each(locales)('service-accounts/Form (%s)', (locale) => {
 
         renderForm(locale, { account: { ...account, mcp: { ...account.mcp, may_issue: false } } });
 
-        expect(await screen.findByText(t('tokens_hint_without_mcp'))).toBeTruthy();
+        expect(
+            await screen.findByText(
+                t('This service account’s tokens. Only someone who may use MCP themselves creates a new one.'),
+            ),
+        ).toBeTruthy();
         expect(screen.queryByRole('button', newToken)).toBeNull();
-        expect(screen.getByRole('button', { name: t('save') })).toBeTruthy();
+        expect(screen.getByRole('button', { name: t('Save') })).toBeTruthy();
     });
 
     it('offers no new token to an account whose rights open no area, saying why', async () => {
         const newToken = { name: messages[locale]['mcp-access.tokens.new'] };
         renderForm(locale, { account: { ...account, mcp: { ...account.mcp, areas: [] } } });
 
-        expect(await screen.findByText(t('tokens_hint_without_areas'))).toBeTruthy();
-        expect(screen.queryByText(t('tokens_hint'))).toBeNull();
+        expect(
+            await screen.findByText(
+                t(
+                    'This service account’s tokens. Its roles and permissions open no MCP area, so a token would reach nothing: give it a role or a permission in an area first.',
+                ),
+            ),
+        ).toBeTruthy();
+        expect(
+            screen.queryByText(
+                t(
+                    'This service account’s tokens. You confirm a new token with your own password, and it is shown only once.',
+                ),
+            ),
+        ).toBeNull();
         expect(screen.queryByRole('button', newToken)).toBeNull();
     });
 });
 
 describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
-    const t = (key: string) => text(locale, `app.service_accounts.${key}`);
+    const t = (key: TranslationKey) => text(locale, key);
     const put = vi.spyOn(router, 'put');
 
     it.each([
@@ -141,9 +179,9 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
         renderForm(locale);
 
         if (!active) {
-            await userEvent.click(screen.getByRole('checkbox', { name: t('active') }));
+            await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
         }
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/service-accounts/1',
@@ -171,7 +209,7 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
         expect(password.closest('form')?.querySelector('#name')).toBeNull();
         expect(screen.getByText(refused)).toBeTruthy();
 
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/service-accounts/1',
@@ -183,7 +221,7 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
     it('sends empty lists and leaves out the super admin box it does not show', async () => {
         renderForm(locale);
 
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         const [, data] = put.mock.lastCall ?? [];
         expect(data).toEqual(expect.objectContaining({ roles: [], permissions: [] }));
@@ -196,8 +234,8 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
     ])('sends the super admin box as %s when %s', async (acting) => {
         renderForm(locale, { super_admin: true, account: { ...account, may_act_as_super_admin: !acting } });
 
-        await userEvent.click(screen.getByRole('checkbox', { name: t('super_admin') }));
-        await userEvent.click(screen.getByRole('button', { name: t('save') }));
+        await userEvent.click(screen.getByRole('checkbox', { name: t('May act as super admin') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/service-accounts/1',
@@ -208,21 +246,27 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
 });
 
 describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
-    const t = (key: string, name = 'Nightly') => text(locale, `app.oauth_clients.${key}`, { name });
+    const t = (key: TranslationKey, name = 'Nightly') => text(locale, key, { name });
     const rotate = vi.spyOn(router, 'put');
     const post = vi.spyOn(router, 'post');
 
     it('lists the clients and makes a new one with its name', async () => {
         renderForm(locale);
 
-        expect(await screen.findByText(t('title'))).toBeTruthy();
-        expect(screen.getByText(t('hint'))).toBeTruthy();
+        expect(await screen.findByText(t('Clients'))).toBeTruthy();
+        expect(
+            screen.getByText(
+                t(
+                    'Programs that get tokens with a secret, without a browser, through OAuth’s client credentials. You confirm your access first, and a secret is shown only once.',
+                ),
+            ),
+        ).toBeTruthy();
         expect(screen.getAllByText('oauth_abc').length).toBeGreaterThan(0);
 
-        await userEvent.click(screen.getByRole('button', { name: t('new') }));
-        const create = screen.getByRole('button', { name: t('create') });
+        await userEvent.click(screen.getByRole('button', { name: t('New client') }));
+        const create = screen.getByRole('button', { name: t('Create') });
         expect(create.hasAttribute('disabled')).toBe(true);
-        await userEvent.type(screen.getByRole('textbox', { name: t('name') }), 'Backup');
+        await userEvent.type(screen.getByRole('textbox', { name: t('Name') }), 'Backup');
         await userEvent.click(create);
 
         expect(post).toHaveBeenLastCalledWith(
@@ -235,10 +279,10 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
     it('gives a new secret only on confirmation', async () => {
         renderForm(locale);
 
-        await userEvent.click(await screen.findByRole('button', { name: t('rotate') }));
-        expect(screen.getByRole('alertdialog', { name: t('rotate_title') })).toBeTruthy();
+        await userEvent.click(await screen.findByRole('button', { name: t('New secret') }));
+        expect(screen.getByRole('alertdialog', { name: t('New secret for “:name”?') })).toBeTruthy();
         expect(rotate).not.toHaveBeenCalled();
-        await userEvent.click(screen.getByRole('button', { name: t('rotate_confirm') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Create new secret') }));
         expect(rotate).toHaveBeenLastCalledWith(
             clients.clients[0]?.rotate,
             expect.anything(),
@@ -249,10 +293,10 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
     it('deletes only on confirmation', async () => {
         renderForm(locale);
 
-        await userEvent.click(await screen.findByRole('button', { name: t('delete') }));
-        expect(screen.getByRole('alertdialog', { name: t('delete_title') })).toBeTruthy();
+        await userEvent.click(await screen.findByRole('button', { name: t('Delete') }));
+        expect(screen.getByRole('alertdialog', { name: t('Delete “:name”?') })).toBeTruthy();
         expect(remove).not.toHaveBeenCalledWith(clients.clients[0]?.destroy, expect.anything());
-        await userEvent.click(screen.getByRole('button', { name: t('delete_confirm') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Delete') }));
         expect(remove).toHaveBeenLastCalledWith(
             clients.clients[0]?.destroy,
             expect.objectContaining({ preserveScroll: true }),
@@ -279,11 +323,11 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
             />,
         );
 
-        expect(await screen.findByText(t('shown_title'))).toBeTruthy();
+        expect(await screen.findByText(t('The secret of “:name”'))).toBeTruthy();
         expect(screen.getByText('oauth_cs_geheim')).toBeTruthy();
         expect(screen.getByText('http://x/oauth/token')).toBeTruthy();
 
-        await userEvent.click(screen.getByRole('button', { name: t('done') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Done') }));
 
         expect(screen.queryByText('oauth_cs_geheim')).toBeNull();
     });
@@ -292,10 +336,16 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
         renderForm(locale, {
             clients: { create: null, clients: clients.clients.map((client) => ({ ...client, rotate: null })) },
         });
-        expect(await screen.findByText(t('hint_without_mcp'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('new') })).toBeNull();
-        expect(screen.queryByRole('button', { name: t('rotate') })).toBeNull();
-        expect(screen.getByRole('button', { name: t('delete') })).toBeTruthy();
+        expect(
+            await screen.findByText(
+                t(
+                    'Programs that get tokens with a secret, without a browser. Only someone who may use MCP themselves creates one or gives it a new secret.',
+                ),
+            ),
+        ).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('New client') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('New secret') })).toBeNull();
+        expect(screen.getByRole('button', { name: t('Delete') })).toBeTruthy();
         cleanup();
 
         renderForm(locale, {
@@ -305,9 +355,9 @@ describe.each(locales)('service-accounts/Form clients (%s)', (locale) => {
                 clients: clients.clients.map((client) => ({ ...client, rotate: null, destroy: null })),
             },
         });
-        expect(await screen.findByText(t('hint_locked'))).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('rotate') })).toBeNull();
-        expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
+        expect(await screen.findByText(t('Programs that get tokens with a secret, without a browser.'))).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('New secret') })).toBeNull();
+        expect(screen.queryByRole('button', { name: t('Delete') })).toBeNull();
     });
 });
 
@@ -315,7 +365,7 @@ describe.each(locales)('service-accounts/Form without OAuth (%s)', (locale) => {
     it('has no client section in a build without OAuth', async () => {
         renderForm(locale, { clients: undefined });
 
-        expect(await screen.findByText(text(locale, 'app.service_accounts.tokens_title'))).toBeTruthy();
-        expect(screen.queryByText(text(locale, 'app.oauth_clients.title'))).toBeNull();
+        expect(await screen.findByText(text(locale, 'MCP tokens'))).toBeTruthy();
+        expect(screen.queryByText(text(locale, 'Clients'))).toBeNull();
     });
 });

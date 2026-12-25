@@ -3,10 +3,10 @@ import { fill, lookUp, translate } from '@/lib/i18n';
 import { describe, expect, it } from 'vite-plus/test';
 
 const translations = {
-    'app.codes': { one: ':count code for :name', other: ':count codes for :name' },
-    'app.fallback': { '@locale': 'en', one: ':count file', other: ':count files' },
-    'app.none': { '=0': 'No codes', one: ':count code', other: ':count codes' },
-    'app.nested.text': 'A text',
+    ':count codes for :name': { one: ':count Code für :name', other: ':count Codes für :name' },
+    ':count files': { '@locale': 'en', one: ':count file', other: ':count files' },
+    ':count codes': { '=0': 'No codes', one: ':count code', other: ':count codes' },
+    Save: 'Speichern',
 };
 
 /** As the data table reads its plural messages: the form for `count`, its placeholders filled. */
@@ -18,25 +18,25 @@ function plural(key: string, locale: string, count: number, replace: Record<stri
 
 describe('plural messages', () => {
     it('chooses the form by the number and fills :count and the rest', () => {
-        expect(plural('app.codes', 'en', 1, { name: 'Ada' })).toBe('1 code for Ada');
-        expect(plural('app.codes', 'de', 2, { name: 'Ada' })).toBe('2 codes for Ada');
+        expect(plural(':count codes for :name', 'en', 1, { name: 'Ada' })).toBe('1 Code für Ada');
+        expect(plural(':count codes for :name', 'de', 2, { name: 'Ada' })).toBe('2 Codes für Ada');
     });
 
     it('takes an exact number before the form', () => {
-        expect(plural('app.none', 'en', 0)).toBe('No codes');
-        expect(plural('app.none', 'en', 1)).toBe('1 code');
+        expect(plural(':count codes', 'en', 0)).toBe('No codes');
+        expect(plural(':count codes', 'en', 1)).toBe('1 code');
     });
 
     it('chooses a message from a fallback by the rules of its own language', () => {
         // French counts 0 as one, English as other: an English text on a French page is still counted the English way.
-        expect(plural('app.fallback', 'fr', 0)).toBe('0 files');
-        expect(plural('app.codes', 'fr', 0, { name: 'Ada' })).toBe('0 code for Ada');
+        expect(plural(':count files', 'fr', 0)).toBe('0 files');
+        expect(plural(':count codes for :name', 'fr', 0, { name: 'Ada' })).toBe('0 Code für Ada');
     });
 
     it('finds a text by its whole key only', () => {
-        expect(lookUp(translations, 'app.nested.text')).toBe('A text');
-        expect(lookUp(translations, 'app.nested')).toBeUndefined();
-        expect(plural('app.missing', 'en', 3)).toBe('app.missing');
+        expect(lookUp(translations, 'Save')).toBe('Speichern');
+        expect(lookUp(translations, 'Sav')).toBeUndefined();
+        expect(plural(':count more', 'en', 3)).toBe(':count more');
     });
 });
 

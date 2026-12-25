@@ -10,7 +10,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     profile::change_appearance(user, input.appearance).await?;
 
-    Toast::success("app.profile.appearance_saved").flash()?;
+    Toast::success("Appearance saved.").flash()?;
 
     Ok(Redirect::back())
 }

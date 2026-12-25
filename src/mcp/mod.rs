@@ -29,7 +29,7 @@ use laravel::time::Timestamp;
 use laravel_rust_api_tokens::{Ability, ApiToken, HasApiTokens, USER};
 use laravel_rust_audit::AuditViewer;
 use laravel_rust_devtools::DevtoolsServiceProvider;
-use laravel_rust_localization::in_locale_of;
+use laravel_rust_localization::{in_locale_of, number};
 use laravel_rust_mcp_access::{
     Access, Called, Effect, McpAccessServiceProvider, McpArea, McpHolder, McpRequest, Notice, Reach, SwitchedOn, Tool,
     access_of,
@@ -41,7 +41,6 @@ pub use self::actor::{Acting, Actor};
 use crate::actions::mcp::Oversight;
 use crate::models::{SERVICE_ACCOUNT, ServiceAccount, User, hidden_from};
 use crate::permissions::{MANAGE_MCP, MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP};
-use crate::support::texts;
 use laravel_rust_authentication::security_log::Reader;
 use laravel_rust_authentication::two_factor;
 
@@ -85,18 +84,17 @@ impl McpArea for Area {
     ];
 
     fn ability(self) -> Ability {
-        const PROFILE: Ability = Ability::new("profile", "app.mcp.areas.profile").preselected();
-        const USERS: Ability = Ability::new("users", "app.mcp.areas.users").preselected();
-        const ROLES: Ability = Ability::new("roles", "app.mcp.areas.roles").preselected();
-        const SERVICE_ACCOUNTS: Ability =
-            Ability::new("service_accounts", "app.mcp.areas.service_accounts").preselected();
-        const MCP: Ability = Ability::new("mcp", "app.mcp.areas.mcp");
-        const SUPER_ADMIN: Ability = Ability::new("super_admin", "app.mcp.areas.super_admin");
-        const AUDIT: Ability = Ability::new("audit", "app.mcp.areas.audit");
+        const PROFILE: Ability = Ability::new("profile", "Profile").preselected();
+        const USERS: Ability = Ability::new("users", "Users").preselected();
+        const ROLES: Ability = Ability::new("roles", "Roles").preselected();
+        const SERVICE_ACCOUNTS: Ability = Ability::new("service_accounts", "Service accounts").preselected();
+        const MCP: Ability = Ability::new("mcp", "MCP overview");
+        const SUPER_ADMIN: Ability = Ability::new("super_admin", "Super admin");
+        const AUDIT: Ability = Ability::new("audit", "Audit log");
         #[cfg(feature = "notes")]
-        const NOTES: Ability = Ability::new("notes", "app.mcp.areas.notes").preselected();
+        const NOTES: Ability = Ability::new("notes", "Notes").preselected();
         #[cfg(feature = "tenancy")]
-        const TENANTS: Ability = Ability::new("tenants", "app.mcp.areas.tenants");
+        const TENANTS: Ability = Ability::new("tenants", "Tenants");
 
         match self {
             Area::Profile => PROFILE,
@@ -501,17 +499,15 @@ fn is_read_only(token: &ApiToken) -> bool {
     access_of(token) == Access::Read
 }
 
-/// `label` translated, when it is a key the app has a text for; otherwise as it is, such as a permission's label written
-/// out in English.
-fn translated(label: &str) -> String {
-    texts::find(label).unwrap_or_else(|| label.to_owned())
-}
-
 fn translate(notice: Notice) -> String {
-    let key = notice.key();
     match notice.count() {
-        Some(count) => lang::choice!(count, key, key),
-        None => texts::find(key).unwrap_or_else(|| notice.english()),
+        Some(count) => lang::choice!(
+            count,
+            "Too many attempts. Try again in :count second.",
+            "Too many attempts. Try again in :count seconds.",
+            count = number(count)
+        ),
+        None => lang::get!(&notice.english()),
     }
 }
 

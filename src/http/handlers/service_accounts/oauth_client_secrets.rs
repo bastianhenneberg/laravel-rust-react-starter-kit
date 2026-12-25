@@ -31,7 +31,7 @@ pub async fn update(session: Browser, account: ServiceAccount, client: Client) -
     .await?;
     Flash::ClientSecret(ShownSecret::of(&client, &secret)).flash()?;
 
-    Toast::success("app.oauth_clients.rotated").flash()?;
+    Toast::success("New secret created. Copy it now.").flash()?;
 
     Ok(Redirect::back())
 }

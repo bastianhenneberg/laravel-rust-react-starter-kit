@@ -9,8 +9,8 @@ import { messages } from '@/vendor/mcp-access/i18n';
 
 const put = vi.spyOn(router, 'put');
 const areas = [
-    { name: 'profile', label: 'app.mcp.areas.profile', state: 'on' },
-    { name: 'users', label: 'app.mcp.areas.users', state: 'read_only' },
+    { name: 'profile', label: 'Profile', state: 'on' },
+    { name: 'users', label: 'Users', state: 'read_only' },
 ] as const;
 
 describe.each(locales)('vendor/mcp-access/Settings (%s)', (locale) => {
@@ -46,7 +46,7 @@ describe.each(locales)('vendor/mcp-access/Settings (%s)', (locale) => {
 
     it('shows each area in its state and switches one at a time', async () => {
         const user = renderPage(false);
-        const users = screen.getByRole('radiogroup', { name: text(locale, 'app.mcp.areas.users') });
+        const users = screen.getByRole('radiogroup', { name: text(locale, 'Users') });
 
         expect(
             (within(users).getByRole('radio', { name: t('states.read_only') }) as HTMLInputElement).getAttribute(

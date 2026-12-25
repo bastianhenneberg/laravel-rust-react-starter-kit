@@ -13,7 +13,7 @@ pub struct TestMail;
 impl Mailable for TestMail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.test.subject"))
+            .subject(lang::get!("Test email: email delivery works"))
             .view(view("mail.test-mail", data! {})))
     }
 }
@@ -38,12 +38,10 @@ impl std::fmt::Debug for SetPassword {
 
 impl Mailable for SetPassword {
     fn build(&self) -> laravel::Result<Message> {
-        Ok(Message::new()
-            .subject(lang::get!("mail.set_password.subject"))
-            .view(view(
-                "mail.set-password",
-                data! { url => self.url, minutes => self.minutes, forgot_password => self.forgot_password },
-            )))
+        Ok(Message::new().subject(lang::get!("Your account is active")).view(view(
+            "mail.set-password",
+            data! { url => self.url, minutes => self.minutes, forgot_password => self.forgot_password },
+        )))
     }
 }
 
@@ -65,7 +63,7 @@ impl std::fmt::Debug for ConfirmNewEmail {
 impl Mailable for ConfirmNewEmail {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.email_change.confirm.subject"))
+            .subject(lang::get!("Confirm your new address"))
             .view(view(
                 "mail.confirm-new-email",
                 data! { url => self.url, minutes => self.minutes },
@@ -84,7 +82,7 @@ pub struct EmailChangeRequested {
 impl Mailable for EmailChangeRequested {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.email_change.notice.subject"))
+            .subject(lang::get!("Your address is about to change"))
             .view(view(
                 "mail.email-change-requested",
                 data! { masked => self.masked, profile => self.profile, reset => self.reset },
@@ -104,7 +102,7 @@ pub struct AddressMoved {
 impl Mailable for AddressMoved {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.address_moved.subject"))
+            .subject(lang::get!("Your account now signs in with another address"))
             .view(view(
                 "mail.address-moved",
                 data! { masked => self.masked, by => self.by, at => self.at },
@@ -121,13 +119,15 @@ pub struct EmailTaken {
 impl Mailable for EmailTaken {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.email_change.taken.subject"))
+            .subject(lang::get!("This address already has an account"))
             .view(view("mail.email-taken", data! { login => self.login })))
     }
 }
 
 /// Tells a super admin that `by` opened a sign-in setting, such as managers no longer needing a second factor, so a
-/// change nobody wanted doesn't go unseen. `what` is the translation key of what was opened.
+/// change nobody wanted doesn't go unseen.
+///
+/// `what` is the English of what was opened, which the mail translates.
 #[derive(Debug)]
 pub struct SignInSettingOpened {
     pub what: &'static str,
@@ -138,7 +138,7 @@ pub struct SignInSettingOpened {
 impl Mailable for SignInSettingOpened {
     fn build(&self) -> laravel::Result<Message> {
         Ok(Message::new()
-            .subject(lang::get!("mail.setting_opened.subject"))
+            .subject(lang::get!("A sign-in setting was loosened"))
             .view(view(
                 "mail.setting-opened",
                 data! { what => self.what, by => self.by, settings => self.settings },

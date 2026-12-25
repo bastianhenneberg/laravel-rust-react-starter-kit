@@ -115,7 +115,8 @@ async fn no_mcp_tool_or_area_names_the_notes(app: Application) -> laravel::Resul
 #[laravel::test]
 async fn the_server_texts_of_the_notes_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        let key = "mcp.tools.notes_list";
+        let key = "Notes a page at a time (25 per page), the latest change first, with ID, title, text and author. \
+            Filter: search in title and text.";
         assert_eq!(text(&app, language, key).await, key, "{language}");
     }
 

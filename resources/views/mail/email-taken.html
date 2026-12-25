@@ -2,10 +2,10 @@
 {% import "laravel::mail.components" as mail %}
 
 {% block content %}
-    <h1>{{ __("mail.email_change.taken.heading") }}</h1>
-    <p>{{ __("mail.email_change.taken.body", app=app_name) }}</p>
+    <h1>{{ __("This address already has an account") }}</h1>
+    <p>{{ __("Someone wanted to move the sign-in of a :app account to this address. An account with it already exists, so nothing changes.", app=app_name) }}</p>
 
-    {{ mail.button(__("mail.email_change.taken.button"), login) }}
+    {{ mail.button(__("Sign in"), login) }}
 
-    <p>{{ __("mail.email_change.taken.not_you") }}</p>
+    <p>{{ __("If this wasn't you, you can ignore this email.") }}</p>
 {% endblock %}

@@ -24,7 +24,10 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.agents_list")
+        lang::get!(
+            "The agents you connected in the browser, such as Claude Code: what each may do, when it last got a token \
+             and when you have to agree again."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -80,7 +83,10 @@ impl Tool<Actor> for Disconnect {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.agents_disconnect")
+        lang::get!(
+            "Disconnects a connected agent (`agent`, the `id` from `agents_list`). Its tokens stop working at once; \
+             it connects again only in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -99,7 +105,7 @@ impl Tool<Actor> for Disconnect {
                 return Err(laravel::abort(404));
             }
 
-            Ok(json!({ "message": lang::get!("app.profile.agent_disconnected") }))
+            Ok(json!({ "message": lang::get!("Agent disconnected.") }))
         })
     }
 }

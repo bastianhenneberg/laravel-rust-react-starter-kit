@@ -53,7 +53,8 @@ fn no_input() -> Value {
     json!({ "type": "object", "properties": {} })
 }
 
-super_admin_tool!(McpSettingsGet, "mcp_settings_get", "mcp.tools.mcp_settings_get", effect: Reads);
+super_admin_tool!(McpSettingsGet, "mcp_settings_get", "How MCP is switched for this installation: on or off, and per \
+    area on, read only or off. Change it only in the browser.", effect: Reads);
 
 impl McpSettingsGet {
     fn schema() -> Value {
@@ -71,7 +72,8 @@ impl McpSettingsGet {
     }
 }
 
-super_admin_tool!(ModulesList, "modules_list", "mcp.tools.modules_list", effect: Reads);
+super_admin_tool!(ModulesList, "modules_list", "The modules of this installation with name, title and whether they \
+    are switched on.", effect: Reads);
 
 impl ModulesList {
     fn schema() -> Value {
@@ -98,7 +100,8 @@ struct Switch {
     enabled: bool,
 }
 
-super_admin_tool!(ModulesSwitch, "modules_switch", "mcp.tools.modules_switch", effect: Updates);
+super_admin_tool!(ModulesSwitch, "modules_switch", "Switches a module (name from modules_list) on or off for \
+    everyone.", effect: Updates);
 
 impl ModulesSwitch {
     fn schema() -> Value {
@@ -125,9 +128,9 @@ impl ModulesSwitch {
 
         Ok(json!({
             "message": lang::get!(if enabled {
-                "app.super_admin.modules.enabled"
+                "Module switched on."
             } else {
-                "app.super_admin.modules.disabled"
+                "Module switched off."
             }),
             "module": module,
             "enabled": enabled,
@@ -135,7 +138,7 @@ impl ModulesSwitch {
     }
 }
 
-super_admin_tool!(DevtoolsGet, "devtools_get", "mcp.tools.devtools_get", effect: Reads);
+super_admin_tool!(DevtoolsGet, "devtools_get", "Whether the developer tools are switched on.", effect: Reads);
 
 impl DevtoolsGet {
     fn schema() -> Value {
@@ -153,7 +156,8 @@ struct Shown {
     shown: Option<bool>,
 }
 
-super_admin_tool!(DevtoolsSwitch, "devtools_switch", "mcp.tools.devtools_switch", effect: Updates);
+super_admin_tool!(DevtoolsSwitch, "devtools_switch", "Switches the developer tools on or off. Off, they are gone for \
+    everyone; on, super admins see their toolbar everywhere.", effect: Updates);
 
 impl DevtoolsSwitch {
     fn schema() -> Value {
@@ -171,9 +175,9 @@ impl DevtoolsSwitch {
 
         Ok(json!({
             "message": lang::get!(if shown {
-                "app.super_admin.devtools.shown"
+                "Developer tools switched on."
             } else {
-                "app.super_admin.devtools.hidden"
+                "Developer tools switched off."
             }),
             "shown": shown,
         }))
@@ -181,7 +185,8 @@ impl DevtoolsSwitch {
 }
 
 #[cfg(feature = "monitor")]
-super_admin_tool!(MonitoringGet, "monitoring_get", "mcp.tools.monitoring_get", effect: Reads);
+super_admin_tool!(MonitoringGet, "monitoring_get", "Whether the monitor records errors, slow pages, slow queries and \
+    jobs.", effect: Reads);
 
 #[cfg(feature = "monitor")]
 impl MonitoringGet {
@@ -202,7 +207,8 @@ struct Recording {
 }
 
 #[cfg(feature = "monitor")]
-super_admin_tool!(MonitoringSwitch, "monitoring_switch", "mcp.tools.monitoring_switch", effect: Updates);
+super_admin_tool!(MonitoringSwitch, "monitoring_switch", "Switches the monitor's recording on or off for every \
+    server.", effect: Updates);
 
 #[cfg(feature = "monitor")]
 impl MonitoringSwitch {
@@ -221,16 +227,16 @@ impl MonitoringSwitch {
 
         Ok(json!({
             "message": lang::get!(if recording {
-                "app.super_admin.monitoring.on"
+                "Monitor switched on."
             } else {
-                "app.super_admin.monitoring.off"
+                "Monitor switched off."
             }),
             "recording": recording,
         }))
     }
 }
 
-super_admin_tool!(ThemeGet, "theme_get", "mcp.tools.theme_get", effect: Reads);
+super_admin_tool!(ThemeGet, "theme_get", "The theme of the whole installation and the choices.", effect: Reads);
 
 impl ThemeGet {
     fn schema() -> Value {
@@ -247,7 +253,7 @@ struct ChosenTheme {
     theme: Theme,
 }
 
-super_admin_tool!(ThemeSet, "theme_set", "mcp.tools.theme_set", effect: Updates);
+super_admin_tool!(ThemeSet, "theme_set", "Chooses the theme of the whole installation: standard, blue or warm.", effect: Updates);
 
 impl ThemeSet {
     fn schema() -> Value {
@@ -262,14 +268,15 @@ impl ThemeSet {
         let chosen: ChosenTheme = arguments(input).await?;
         chosen.theme.choose().await?;
 
-        Ok(json!({ "message": lang::get!("app.super_admin.theme.saved"), "theme": chosen.theme }))
+        Ok(json!({ "message": lang::get!("Theme saved."), "theme": chosen.theme }))
     }
 }
 
 super_admin_tool!(
     AuthenticationGet,
     "authentication_get",
-    "mcp.tools.authentication_get",
+    "How people sign in: the stored settings, which of them apply now (without sending email, resetting and \
+     registering are off) and the state of sending email.",
     effect: Reads
 );
 
@@ -311,7 +318,9 @@ struct ChangedMethods {
 super_admin_tool!(
     AuthenticationUpdate,
     "authentication_update",
-    "mcp.tools.authentication_update",
+    "Changes the sign-in settings; those left out stay as they are. What opens something (registration, less required \
+     two-factor, sign-in links for everyone or longer than 10 minutes, no mail on a new device) works only in the \
+     browser, after confirming the password.",
     effect: Updates
 );
 
@@ -345,7 +354,7 @@ impl AuthenticationUpdate {
         // Onto the settings as stored once held: another save meanwhile keeps what it changed.
         let settings = Methods::update_without_sudo(|held| changed.applied_to(held)).await?;
 
-        Ok(json!({ "message": lang::get!("auth.settings.saved"), "settings": settings }))
+        Ok(json!({ "message": lang::get!("Sign-in saved."), "settings": settings }))
     }
 }
 
@@ -385,7 +394,8 @@ impl ChangedMethods {
     }
 }
 
-super_admin_tool!(TestMailSend, "test_mail_send", "mcp.tools.test_mail_send", effect: Creates);
+super_admin_tool!(TestMailSend, "test_mail_send", "Sends you a test email and keeps whether sending email works. At \
+    most three a minute.", effect: Creates);
 
 impl TestMailSend {
     fn schema() -> Value {
@@ -398,14 +408,18 @@ impl TestMailSend {
         // It goes within the call, not in `db::after_commit`: whether it arrived is the answer. Should the database
         // end the call for a conflict, the server runs it again and a second test email goes, which harms no one.
         let Actor::User(me) = me else {
-            invalid!(mail => lang::get!("mcp.test_mail.no_inbox"));
+            invalid!(mail => lang::get!("A service account has no inbox. A user sends the test email."));
         };
         Ok(match test_mail::send(me).await? {
-            Sent::Delivered => json!({ "sent": true, "message": lang::get!("auth.test_mail.sent"), "to": me.email }),
-            Sent::Failed(error) => {
-                json!({ "sent": false, "message": lang::get!("auth.test_mail.failed"), "error": error })
+            Sent::Delivered => {
+                json!({ "sent": true, "message": lang::get!("Test email sent. Check your inbox."), "to": me.email })
             }
-            Sent::Wait(seconds) => invalid!(mail => lang::get!("auth.test_mail.throttled", seconds = seconds)),
+            Sent::Failed(error) => {
+                json!({ "sent": false, "message": lang::get!("The test email didn't go out."), "error": error })
+            }
+            Sent::Wait(seconds) => {
+                invalid!(mail => lang::get!("Too many test emails. Please try again in :seconds s.", seconds = seconds))
+            }
         })
     }
 }

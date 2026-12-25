@@ -10,15 +10,18 @@ export default function EmailLinkInvalid({ minutes }: PageProps<'profile/EmailLi
 
     return (
         <PageHeader
-            title={t('app.email_change.invalid_title')}
-            description={t('app.email_change.invalid_description', { minutes })}
+            title={t('Invalid link')}
+            description={t(
+                'This link has expired, was changed, belongs to another account, or the change is already done or discarded. A link works for :minutes minutes; you can send a new one from your profile.',
+                { minutes },
+            )}
             actions={
                 <Button asChild>
-                    <Link href={edit.url()}>{t('app.email_change.back')}</Link>
+                    <Link href={edit.url()}>{t('Back to profile')}</Link>
                 </Button>
             }
         />
     );
 }
 
-EmailLinkInvalid.layout = breadcrumb('app.profile.title');
+EmailLinkInvalid.layout = breadcrumb('Profile');

@@ -18,9 +18,9 @@ pub async fn update(Valid(input): Valid<Shown>) -> laravel::Result<HttpResponse>
     Devtools::show(input.shown).await?;
 
     Toast::success(if input.shown {
-        "app.super_admin.devtools.shown"
+        "Developer tools switched on."
     } else {
-        "app.super_admin.devtools.hidden"
+        "Developer tools switched off."
     })
     .flash()?;
 

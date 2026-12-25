@@ -221,7 +221,7 @@ export function DataTable<T extends object>({
                 {(filters || actions || choosable) && (
                     <div
                         role="group"
-                        aria-label={t('app.data_table.filters')}
+                        aria-label={t('Filters')}
                         className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap"
                     >
                         {filters}
@@ -239,7 +239,7 @@ export function DataTable<T extends object>({
                                     )
                                 }
                             >
-                                {t('app.data_table.reset')}
+                                {t('Reset filters')}
                             </Button>
                         )}
                         {actions}
@@ -249,14 +249,14 @@ export function DataTable<T extends object>({
                                     <Button
                                         variant="outline"
                                         className={cn('col-span-2 sm:ml-auto', onlyWider && 'max-sm:hidden')}
-                                        aria-label={t('app.data_table.columns_label')}
+                                        aria-label={t('Show or hide columns')}
                                     >
                                         <Columns3 />
-                                        {t('app.data_table.columns')}
+                                        {t('Columns')}
                                     </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                    <DropdownMenuLabel>{t('app.data_table.columns_label')}</DropdownMenuLabel>
+                                    <DropdownMenuLabel>{t('Show or hide columns')}</DropdownMenuLabel>
                                     <DropdownMenuSeparator />
                                     {hideable.map((column) => (
                                         <DropdownMenuCheckboxItem
@@ -349,7 +349,7 @@ export function DataTable<T extends object>({
                     </Table>
                     {loading && (
                         <span role="status" className="sr-only">
-                            {t('app.data_table.loading')}
+                            {t('Loading…')}
                         </span>
                     )}
                 </div>
@@ -364,16 +364,16 @@ function DataTablePagination({ pages }: { pages: Pages }) {
     const { t, choice } = useTranslation();
 
     return (
-        <nav aria-label={t('app.data_table.pages')} className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label={t('Pages')} className="flex flex-wrap items-center justify-between gap-3">
             <span className="text-sm text-muted-foreground">
-                {choice('app.data_table.total', pages.total)}
-                {pages.last > 1 && ' · ' + t('app.data_table.page', { current: pages.current, last: pages.last })}
+                {choice(pages.total, ':count entry', ':count entries')}
+                {pages.last > 1 && ' · ' + t('Page :current of :last', { current: pages.current, last: pages.last })}
             </span>
             {pages.last > 1 && (
                 <div className="flex gap-2">
                     {[
-                        { href: pages.previous, name: t('app.data_table.previous') },
-                        { href: pages.next, name: t('app.data_table.next') },
+                        { href: pages.previous, name: t('Previous') },
+                        { href: pages.next, name: t('Next') },
                     ].map(({ href, name }) => (
                         <Button key={name} variant="outline" size="sm" asChild={href !== null} disabled={href === null}>
                             {href ? (

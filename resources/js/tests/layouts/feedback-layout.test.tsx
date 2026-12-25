@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 import { locales, setPage, text } from '../page';
 
-const saved = { toast: { type: 'success', message: 'profile.saved' } };
+const saved = { toast: { type: 'success', message: 'Profile saved.' } };
 const guest = { auth: { user: null } };
 
 function flashed(flash: Record<string, unknown>) {
@@ -26,7 +26,7 @@ describe.each(locales)('the toasts (%s)', (locale) => {
         flashed(saved);
 
         expect(toast.success).toHaveBeenCalledTimes(1);
-        expect(toast.success).toHaveBeenCalledWith(text(locale, 'profile.saved'));
+        expect(toast.success).toHaveBeenCalledWith(text(locale, 'Profile saved.'));
     });
 
     // The project page loads its team in a second request, which brings the same flash as a new object.
@@ -51,6 +51,6 @@ describe.each(locales)('the toasts (%s)', (locale) => {
         flashed({ ...saved });
 
         expect(toast.success).toHaveBeenCalledTimes(2);
-        expect(toast.success).toHaveBeenLastCalledWith(text(other, 'profile.saved'));
+        expect(toast.success).toHaveBeenLastCalledWith(text(other, 'Profile saved.'));
     });
 });

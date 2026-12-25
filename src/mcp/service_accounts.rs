@@ -139,7 +139,10 @@ impl Tool<Actor> for List {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_accounts_list")
+        lang::get!(
+            "Service accounts a page at a time (25 per page) by name, with ID, status and roles. Filters: search in \
+             name and description, status."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -193,7 +196,10 @@ impl Tool<Actor> for Get {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_accounts_get")
+        lang::get!(
+            "A service account with its roles, direct permissions, every permission they grant, its tokens and its \
+             clients (without secrets)."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -221,7 +227,10 @@ impl Tool<Actor> for Create {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_accounts_create")
+        lang::get!(
+            "Creates a service account: name, description, active, roles, direct permissions. You can only grant what \
+             you hold yourself. Its tokens are created in the browser."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -266,7 +275,10 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_accounts_update")
+        lang::get!(
+            "Changes a service account. Fields left out stay as they are; null empties roles or permissions. Only a \
+             super admin changes whether it may act as one."
+        )
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -287,7 +299,7 @@ impl Tool<Actor> for Update {
             .await?;
 
             Ok(
-                json!({ "message": lang::get!("app.service_accounts.saved"), "service_account": described(&account).await? }),
+                json!({ "message": lang::get!("Service account saved."), "service_account": described(&account).await? }),
             )
         })
     }
@@ -309,7 +321,7 @@ impl Tool<Actor> for Delete {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("mcp.tools.service_accounts_delete")
+        lang::get!("Deletes a service account. Its tokens stop working at once; the log keeps its name.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -322,14 +334,14 @@ impl Tool<Actor> for Delete {
             let account = found(me, &input).await?;
             // A token can't end the account it acts as: that would leave nobody to see why it stopped.
             if matches!(me.holder(), Actor::Service(acting) if acting.id == account.id) {
-                invalid!(service_account => lang::get!("validation.service_account_delete_self"));
+                invalid!(service_account => lang::get!("A service account can’t delete itself."));
             }
             Box::pin(db::transaction(async |_| {
                 service_accounts::delete(service_accounts::hold(me, &account).await?).await
             }))
             .await?;
 
-            Ok(json!({ "message": lang::get!("app.service_accounts.deleted") }))
+            Ok(json!({ "message": lang::get!("Service account deleted.") }))
         })
     }
 }

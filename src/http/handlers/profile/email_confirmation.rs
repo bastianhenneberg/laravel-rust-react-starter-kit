@@ -65,7 +65,7 @@ pub async fn update(
 
     email_change::confirm(&me, &email, &request).await?;
 
-    Toast::success("app.email_change.confirmed").flash()?;
+    Toast::success("New address confirmed. From now on you sign in with it.").flash()?;
 
     Ok(redirect!(profile::edit))
 }

@@ -1,3 +1,4 @@
+import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { render, screen, within } from '@testing-library/react';
@@ -25,36 +26,36 @@ const list: PageProps<'notes/Index'> = {
 const destroy = vi.spyOn(router, 'delete');
 
 describe.each(locales)('notes (%s)', (locale) => {
-    const t = (key: string, replace?: Record<string, string>) => text(locale, `app.notes.${key}`, replace);
+    const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
 
     it('lists the notes with their authors, a gone one named as such', () => {
         setPage(locale);
         render(<Index {...list} />);
 
-        const table = screen.getByRole('table', { name: t('title') });
+        const table = screen.getByRole('table', { name: t('Notes') });
         expect(within(table).getByRole('link', { name: 'Einkauf' }).getAttribute('href')).toBe(shopping.href);
         expect(within(table).getAllByText('Olga').length).toBeGreaterThan(0);
-        expect(within(table).getAllByText(t('unknown_author')).length).toBeGreaterThan(0);
-        expect(screen.getByRole('link', { name: t('new') }).getAttribute('href')).toBe(list.create);
-        expect(screen.getByLabelText(t('search'))).toBeTruthy();
+        expect(within(table).getAllByText(t('Unknown')).length).toBeGreaterThan(0);
+        expect(screen.getByRole('link', { name: t('New note') }).getAttribute('href')).toBe(list.create);
+        expect(screen.getByLabelText(t('Search title or text'))).toBeTruthy();
     });
 
     it('says when no note matches', () => {
         setPage(locale);
         render(<Index {...list} notes={[]} />);
 
-        expect(screen.getByText(t('empty'))).toBeTruthy();
+        expect(screen.getByText(t('No notes found.'))).toBeTruthy();
     });
 
     it('writes a new note without a way to delete it', () => {
         setPage(locale);
         render(<Form note={null} action="/notes" back="/notes" />);
 
-        expect(screen.getByRole('heading', { name: t('new') })).toBeTruthy();
-        expect(screen.getByLabelText(t('title_field'))).toBeTruthy();
-        expect(screen.getByLabelText(t('body'))).toBeTruthy();
-        expect(screen.getByRole('button', { name: t('save') })).toBeTruthy();
-        expect(screen.queryByRole('button', { name: t('delete') })).toBeNull();
+        expect(screen.getByRole('heading', { name: t('New note') })).toBeTruthy();
+        expect(screen.getByLabelText(t('Title'))).toBeTruthy();
+        expect(screen.getByLabelText(t('Text'))).toBeTruthy();
+        expect(screen.getByRole('button', { name: t('Save') })).toBeTruthy();
+        expect(screen.queryByRole('button', { name: t('Delete note') })).toBeNull();
     });
 
     it('deletes a note only after asking', async () => {
@@ -64,12 +65,12 @@ describe.each(locales)('notes (%s)', (locale) => {
             <Form note={{ title: 'Einkauf', body: 'Milch', destroy: '/notes/1' }} action="/notes/1" back="/notes" />,
         );
 
-        expect((screen.getByLabelText(t('body')) as HTMLTextAreaElement).value).toBe('Milch');
-        await user.click(screen.getByRole('button', { name: t('delete') }));
-        const dialog = screen.getByRole('alertdialog', { name: t('delete_title', { title: 'Einkauf' }) });
+        expect((screen.getByLabelText(t('Text')) as HTMLTextAreaElement).value).toBe('Milch');
+        await user.click(screen.getByRole('button', { name: t('Delete note') }));
+        const dialog = screen.getByRole('alertdialog', { name: t('Delete “:title”?', { title: 'Einkauf' }) });
         expect(destroy).not.toHaveBeenCalled();
 
-        await user.click(within(dialog).getByRole('button', { name: t('delete_confirm') }));
+        await user.click(within(dialog).getByRole('button', { name: t('Delete') }));
 
         expect(destroy).toHaveBeenCalledWith('/notes/1', expect.anything());
     });

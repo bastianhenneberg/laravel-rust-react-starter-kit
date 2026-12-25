@@ -114,7 +114,7 @@ async fn no_mcp_tool_names_the_monitor(app: Application) -> laravel::Result<()> 
 #[laravel::test]
 async fn the_server_texts_of_the_monitor_are_not_loaded(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in ["monitor.mail.new_issue", "mcp.tools.monitoring_get"] {
+        for key in ["Whether the monitor records errors, slow pages, slow queries and jobs."] {
             assert_eq!(text(&app, language, key).await, key, "{language}");
         }
     }

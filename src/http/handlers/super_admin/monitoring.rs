@@ -16,9 +16,9 @@ pub async fn update(Valid(input): Valid<Recording>) -> laravel::Result<Redirect>
     monitor::switch_recording(input.recording).await?;
 
     Toast::success(if input.recording {
-        "app.super_admin.monitoring.on"
+        "Monitor switched on."
     } else {
-        "app.super_admin.monitoring.off"
+        "Monitor switched off."
     })
     .flash()?;
 

@@ -14,16 +14,21 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
 
     return (
         <>
-            <PageHeader title={note ? note.title : t('app.notes.new')} />
+            <PageHeader title={note ? note.title : t('New note')} />
 
             <InertiaForm action={action} method={note ? 'put' : 'post'} className="flex flex-col gap-6">
                 {({ errors, processing }) => (
                     <>
-                        <FormSection title={t('app.notes.note')} description={t('app.notes.note_hint')}>
+                        <FormSection
+                            title={t('Note')}
+                            description={t(
+                                'A note the whole team reads. Whoever may keep notes changes and deletes every note.',
+                            )}
+                        >
                             <TextField
                                 id="title"
                                 name="title"
-                                label={t('app.notes.title_field')}
+                                label={t('Title')}
                                 error={errors.title}
                                 required
                                 maxLength={200}
@@ -31,7 +36,7 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
                                 defaultValue={note?.title}
                             />
                             <Field data-invalid={errors.body ? true : undefined}>
-                                <FieldLabel htmlFor="body">{t('app.notes.body')}</FieldLabel>
+                                <FieldLabel htmlFor="body">{t('Text')}</FieldLabel>
                                 <Textarea
                                     id="body"
                                     name="body"
@@ -45,10 +50,10 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
                         </FormSection>
                         <FormFooter>
                             <Button variant="outline" asChild>
-                                <Link href={back}>{t('app.notes.cancel')}</Link>
+                                <Link href={back}>{t('Cancel')}</Link>
                             </Button>
                             <Button type="submit" disabled={processing}>
-                                {t('app.notes.save')}
+                                {t('Save')}
                             </Button>
                         </FormFooter>
                     </>
@@ -57,11 +62,11 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
 
             {note && (
                 <DeleteSection
-                    title={t('app.notes.delete')}
-                    description={t('app.notes.delete_hint')}
-                    question={t('app.notes.delete_title', { title: note.title })}
-                    cancel={t('app.notes.cancel')}
-                    confirm={t('app.notes.delete_confirm')}
+                    title={t('Delete note')}
+                    description={t('The note is gone for everyone. The audit log keeps what it said.')}
+                    question={t('Delete “:title”?', { title: note.title })}
+                    cancel={t('Cancel')}
+                    confirm={t('Delete')}
                     destroy={note.destroy}
                 />
             )}
@@ -69,4 +74,4 @@ export default function Form({ note, action, back }: PageProps<'notes/Form'>) {
     );
 }
 
-Form.layout = breadcrumb('app.notes.title');
+Form.layout = breadcrumb('Notes');
