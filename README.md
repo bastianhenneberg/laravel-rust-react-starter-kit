@@ -72,7 +72,7 @@ The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; i
 
 ## How it is checked
 
-- **Tests**: 599 Rust tests with the default features, 353 with none, 621 in the build with tenants, and 304 frontend
+- **Tests**: 599 Rust tests with the default features, 353 with none, 621 in the build with tenants, and 321 frontend
   tests, all passing in a run of every CI job on 25 December 2026. `tests/query_budgets.rs` holds pages to their
   number of database queries.
 - **CI** on every push to `main` and on pull requests: the tests with every feature and with none, the build with
