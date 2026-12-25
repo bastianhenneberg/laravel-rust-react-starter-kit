@@ -13,23 +13,27 @@
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
-# checks what a push sends. Rust (stable), as on GitHub, only warns. A crate that a Cargo.toml finds by path outside
-# the working tree, such as a [patch] on ../some-crate, is mounted read-only where that path points, together with
-# the repository it belongs to.
+# checks what a push sends. A crate that a Cargo.toml finds by path outside the working tree, such as a [patch] on
+# ../some-crate, is mounted read-only where that path points, together with the repository it belongs to.
+#
+# Another Rust than the pinned one, for --rust or Rust (stable), comes from rustup, as on GitHub: Docker Hub may get
+# the image of a release only days after it. What Rust (stable) finds is only a warning, as on GitHub.
 #
 # Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed, and
 # the run ends with the signal's exit code (130 for Ctrl-C, 143 for TERM).
 #
 # Downloads, builds and the last log of each job are kept in ~/.cache/<folder of the checkout>-ci, owned by you;
 # delete the folder to free the space. The copies of a run are removed at its end. The last lines name each job's
-# exit code, time and tests; the run exits with the code of the first job that failed, 101 for a failed cargo test.
+# exit code, time and tests, or `not run` and the reason for a job that ended before its first check. The run exits
+# with the code of the first job that failed, broke off or didn't run, 101 for a failed cargo test.
 set -euo pipefail
 # A failure inside $(...) ends it, as everywhere else, instead of handing on what it printed so far.
 shopt -s inherit_errexit
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ci=$root/.github/workflows/ci.yml
-rust_version=$(cat "$root/.github/rust-version")
+pinned_rust=$(cat "$root/.github/rust-version")
+rust_version=$pinned_rust
 if [[ ${1-} == --rust ]]; then
     rust_version=${2:?--rust needs a version, such as 1.101.0}
     shift 2
@@ -150,10 +154,12 @@ start_postgres() {
 steps='step() { echo "== $*"; "$@"; }'
 
 job_cleanliness() {
+    local image
     fresh_copy "$work/cleanliness"
+    image=$(rust_image "$rust_version")
     container -v "$work/cleanliness:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" -v "$cache/tools:/cache/tools" \
         -e CARGO_HOME=/cache/cargo -e PATH="/cache/tools/cargo-shear-$shear/bin:/usr/local/cargo/bin:/usr/bin:/bin" \
-        -e SHEAR="$shear" "rust:$rust_version" bash -euo pipefail -c "$steps"'
+        -e SHEAR="$shear" "$image" bash -euo pipefail -c "$steps"'
             [[ -x /cache/tools/cargo-shear-$SHEAR/bin/cargo-shear ]] ||
                 cargo install --quiet --locked --root "/cache/tools/cargo-shear-$SHEAR" "cargo-shear@$SHEAR"
             step cargo shear --deny-warnings --locked
@@ -182,11 +188,12 @@ cargo_deny() {
 }
 
 job_dependencies() {
-    local deny
+    local deny image
     fresh_copy "$work/dependencies"
+    image=$(rust_image "$rust_version")
     deny=$(cargo_deny)
     container -v "$work/dependencies:/work" -w /work -v "$cache/$rust_version/cargo:/cache/cargo" \
-        -v "$deny:/cache/deny:ro" -e CARGO_HOME=/cache/cargo "rust:$rust_version" \
+        -v "$deny:/cache/deny:ro" -e CARGO_HOME=/cache/cargo "$image" \
         bash -euo pipefail -c "$steps"'
             step /cache/deny/cargo-deny --version
             step /cache/deny/cargo-deny --log-level warn --manifest-path ./Cargo.toml --all-features check
@@ -218,10 +225,28 @@ node_layers=(
     'RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx'
 )
 
+# Builds the image of the Rust $1 with rustfmt and clippy, for $2 `node` with Node as well, and prints its name.
+rust_image() {
+    local version=$1 image="$name:$1${2:+-$2$node}"
+    {
+        if [[ ${2-} == node ]]; then
+            printf '%s\n' "FROM node:$node AS node" "FROM rust:$pinned_rust" "${node_layers[@]}"
+        else
+            echo "FROM rust:$pinned_rust"
+        fi
+        if [[ $version == "$pinned_rust" ]]; then
+            echo 'RUN rustup component add rustfmt clippy'
+        else
+            echo "RUN rustup toolchain install $version --profile minimal -c rustfmt,clippy && rustup default $version"
+        fi
+    } | docker build -q -t "$image" - >/dev/null
+    echo "$image"
+}
+
 # The steps of ci.yml's Rust job with the Rust $1, against the Postgres the job has as its service; $2 instead of the
 # Rust job's steps, for another job with the same tools, and $3 `node` for one that sets up Node as well.
 rust_job() {
-    local version=$1 image="$name:$1${3:+-$3$node}"
+    local version=$1 image
     local checks=${2:-'
             step cargo fmt --all --check
             step cargo clippy --all-targets -- -D warnings
@@ -229,11 +254,7 @@ rust_job() {
             step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
         '}
     fresh_copy "$work/rust-$version"
-    if [[ ${3-} == node ]]; then
-        printf '%s\n' "FROM node:$node AS node" "FROM rust:$version" "${node_layers[@]}"
-    else
-        echo "FROM rust:$version"
-    fi | { cat; echo 'RUN rustup component add rustfmt clippy'; } | docker build -q -t "$image" - >/dev/null
+    image=$(rust_image "$version" ${3:+"$3"})
     start_postgres "rust-$version" -e POSTGRES_PASSWORD=password -e POSTGRES_DB=laravel
     mkdir -p "$cache/$version/cargo" "$cache/$version/target"
     container --network "container:$run-postgres-rust-$version" -v "$work/rust-$version:/work" -w /work \
@@ -302,19 +323,11 @@ job_rust_features() {
         '
 }
 
-# Rust and Node in one image, as the Setup job's runner has both.
-rust_node_image() {
-    local image="$name-setup:$rust_version-node$node"
-    printf '%s\n' "FROM node:$node AS node" "FROM rust:$rust_version" "${node_layers[@]}" |
-        docker build -q -t "$image" - >/dev/null
-    echo "$image"
-}
-
 # The steps of ci.yml's Setup job, against a Postgres on 127.0.0.1 that trusts postgres, as .env.example expects.
 job_setup() {
     local image
     fresh_copy "$work/setup"
-    image=$(rust_node_image)
+    image=$(rust_image "$rust_version" node)
     start_postgres setup -e POSTGRES_HOST_AUTH_METHOD=trust
     # In the Postgres container's network, where 127.0.0.1 is the database, the app and the asset server.
     container --network "container:$run-postgres-setup" -v "$work/setup:/work" -w /work \
@@ -352,7 +365,8 @@ job_setup() {
         '
 }
 
-# The newest stable, which .github/rust-version will be raised to.
+# CI's Rust (stable) job: the newest stable, which .github/rust-version will be raised to. As there, the tests run
+# whether or not the lint passed.
 job_rust_stable() {
     local stable
     stable=$(curl -fsSL https://static.rust-lang.org/dist/channel-rust-stable.toml |
@@ -362,7 +376,13 @@ job_rust_stable() {
         echo "== skipped: the newest stable is $rust_version, the Rust the Rust job checks with"
         return 0
     fi
-    rust_job "$stable"
+    rust_job "$stable" '
+            lint=passed tests=passed
+            step cargo clippy --all-targets -- -D warnings || lint=failed
+            step cargo test || tests=failed
+            echo "== $(rustc --version): lint $lint, tests $tests"
+            [[ $lint == passed && $tests == passed ]]
+        '
 }
 
 title() {
@@ -396,13 +416,38 @@ tests() {
     '
 }
 
-# What a job's line in the summary adds to its exit code: skipped, only a warning, or tests counted only in part.
+# Whether a job got as far as its first check, which `== ` announces in its log.
+ran() {
+    grep -q '^== ' "$1" && ! grep -q '^== skipped:' "$1"
+}
+
+# Whether Rust (stable) finished its checks and one of them failed, the only failure that is just a warning: a job
+# broken off halfway, its container killed for example, names no outcome.
+only_warned() {
+    [[ $1 == rust-stable ]] && grep -q '^== rustc .*: lint .*failed' "$2"
+}
+
+# How a job ended, for its line in the summary: its exit code, unless it checked nothing.
+outcome() {
+    local status=$1 log=$2
+    if grep -q '^== skipped:' "$log"; then
+        echo 'skipped'
+    elif ran "$log"; then
+        echo "exit $status"
+    else
+        echo 'not run'
+    fi
+}
+
+# What a job's line in the summary adds to that: why it checked nothing, only a warning, or tests counted only in part.
 note() {
     local id=$1 status=$2 log=$3
     if grep -q '^== skipped:' "$log"; then
-        echo 'skipped, stable is the pinned Rust'
-    elif ((status != 0)) && [[ $id == rust-stable ]]; then
-        echo 'a warning, as on GitHub'
+        sed -n 's/^== skipped: //p' "$log"
+    elif ! ran "$log"; then
+        sed 's/\x1b\[[0-9;]*m//g' "$log" | awk 'NF { line = $0 } END { print line ? line : "its log is empty" }'
+    elif only_warned "$id" "$log"; then
+        echo "only a warning, as on GitHub: $(sed -n 's/^== \(rustc .*: lint .*, tests .*\)/\1/p' "$log")"
     elif ((status != 0)) && [[ $id == rust && -n $(tests "$log") ]]; then
         echo 'so far: cargo test stops at the first test file with a failure'
     fi
@@ -434,9 +479,10 @@ for id in "${jobs[@]}"; do
     wait "$job" || status=$?
     job=
     remove_containers
-    if ((status != 0 && failed == 0)) && [[ $id != rust-stable ]]; then failed=$status; fi
-    summary+=("$(printf '%-26s exit %-3s %5ss  %s' "$(title "$id")" "$status" "$((SECONDS - start))" "$(tests "$cache/logs/$id.log")")")
-    note=$(note "$id" "$status" "$cache/logs/$id.log")
+    log=$cache/logs/$id.log
+    if ((status != 0 && failed == 0)) && ! only_warned "$id" "$log"; then failed=$status; fi
+    summary+=("$(printf '%-26s %-8s %5ss  %s' "$(title "$id")" "$(outcome "$status" "$log")" "$((SECONDS - start))" "$(tests "$log")")")
+    note=$(note "$id" "$status" "$log")
     [[ -z $note ]] || summary[-1]+=" ($note)"
 done
 
