@@ -4,6 +4,7 @@ use laravel::prelude::*;
 use super::modules;
 use crate::features::Devtools;
 use crate::http::toast::Toast;
+use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -18,9 +19,9 @@ pub async fn update(Valid(input): Valid<Shown>) -> laravel::Result<HttpResponse>
     Devtools::show(input.shown).await?;
 
     Toast::success(if input.shown {
-        "Developer tools switched on."
+        text!("Developer tools switched on.")
     } else {
-        "Developer tools switched off."
+        text!("Developer tools switched off.")
     })
     .flash()?;
 

@@ -1,3 +1,4 @@
+use crate::text::Text;
 use laravel::inertia;
 use laravel::prelude::*;
 use serde::Serialize;
@@ -19,7 +20,7 @@ pub const INERTIA_FLASH: &str = "inertia.flash_data";
 pub struct Toast {
     #[serde(rename = "type")]
     kind: Kind,
-    message: &'static str,
+    message: Text,
     #[serde(skip_serializing_if = "Map::is_empty")]
     replace: Map<String, Value>,
 }
@@ -33,19 +34,19 @@ enum Kind {
 }
 
 impl Toast {
-    pub fn success(message: &'static str) -> Self {
+    pub fn success(message: Text) -> Self {
         Self::new(Kind::Success, message)
     }
 
-    pub fn info(message: &'static str) -> Self {
+    pub fn info(message: Text) -> Self {
         Self::new(Kind::Info, message)
     }
 
-    pub fn error(message: &'static str) -> Self {
+    pub fn error(message: Text) -> Self {
         Self::new(Kind::Error, message)
     }
 
-    fn new(kind: Kind, message: &'static str) -> Self {
+    fn new(kind: Kind, message: Text) -> Self {
         Self {
             kind,
             message,

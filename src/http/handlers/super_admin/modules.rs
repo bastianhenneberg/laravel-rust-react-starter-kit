@@ -1,5 +1,4 @@
 use laravel::inertia;
-use laravel::lang;
 use laravel::prelude::*;
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
@@ -14,6 +13,7 @@ use crate::installation::is_central;
 #[cfg(feature = "monitor")]
 use crate::models::User;
 use crate::modules::{self, Module, NavIcon};
+use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -65,7 +65,7 @@ pub async fn index() -> laravel::Result<inertia::Page> {
     for module in modules::ALL {
         listed.push(ListedModule {
             name: module.name,
-            title: lang::get!(module.title),
+            title: module.title.translated(),
             icon: module.icon,
             enabled: module.is_enabled().await?,
             href: route!(update, module)?,
@@ -118,9 +118,9 @@ pub async fn update(Params(module): Params<&'static Module>, Valid(input): Valid
     module.switch(input.enabled).await?;
 
     Toast::success(if input.enabled {
-        "Module switched on."
+        text!("Module switched on.")
     } else {
-        "Module switched off."
+        text!("Module switched off.")
     })
     .flash()?;
 

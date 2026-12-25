@@ -66,29 +66,44 @@ function spelledInPages(source: string) {
     return [...source.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)].map((match) => match[2]);
 }
 
-/** The strings within the parentheses of every call that `call` finds, up to and with the opening one. */
-function spelledWithin(source: string, call: RegExp) {
-    return [...source.matchAll(call)].flatMap((match) => {
+/** What stands within the parentheses of every call that `call` finds, up to and with the opening one. */
+function argumentsOf(source: string, call: RegExp) {
+    return [...source.matchAll(call)].map((match) => {
         const start = match.index + match[0].length;
-        const strings = [...source.slice(start).matchAll(/"(?:[^"\\]|\\[^])*"|[()]/g)];
         let open = 1;
-        const end = strings.findIndex(([found]) => {
+        const end = [...source.slice(start).matchAll(/"(?:[^"\\]|\\[^])*"|[()]/g)].find(([found]) => {
             open += found === '(' ? 1 : found === ')' ? -1 : 0;
 
             return open === 0;
         });
 
-        return strings.slice(0, end).flatMap(([found]) => spelledInRust(found));
+        return source.slice(start, start + (end?.index ?? 0));
     });
 }
 
-// The calls that say a text, or hand it to a page that does.
+/** The strings within the parentheses of every call that `call` finds. */
+function spelledWithin(source: string, call: RegExp) {
+    return argumentsOf(source, call).flatMap(spelledInRust);
+}
+
+// The calls that say a text, and the macro that spells one to be said elsewhere: menu titles, toasts and whatever else
+// is a `Text` (`src/text.rs`) come from nowhere else. `tests/languages.rs` checks the labels the packages take as plain
+// strings, those of permissions, MCP areas and a tenant's settings.
 const says = /(?:lang::get!|\b__)\(/g;
 const saysByNumber = /lang::choice!\(/g;
-const handsToAPage = /(?:Toast::\w+|NavItem::new|Permission(?:Group)?::new|Ability::new|TenantSetting::\w+)\(/g;
+const spells = /\btext!\(/g;
 
-// Names among what is handed to a page, such as `users`, `mcp.use` or `service_accounts`, are no texts.
-const isName = (text: string) => /^[a-z0-9_.-]*$/.test(text);
+// What `lang::get!` says without spelling it, next to a `Text` by its `english()`: texts and labels of the packages, and
+// what `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
+const saidFromElsewhere = [
+    'AREA_CLOSED',
+    'ARGUMENTS_UNREADABLE',
+    'group.label()',
+    'key',
+    'label',
+    'permission.label()',
+    'text',
+];
 
 describe('translations', () => {
     it.each(folders)('has every text of %s in German', (folder) => {
@@ -145,11 +160,21 @@ describe('translations', () => {
             ...[...rust, ...templates].flatMap((source) => spelledWithin(source, says)),
             // The English singular is no key, the plural is.
             ...rust.flatMap((source) => spelledWithin(source, saysByNumber).filter((_, at) => at % 2 === 1)),
-            ...rust.flatMap((source) => spelledWithin(source, handsToAPage)).filter((text) => !isName(text)),
+            ...rust.flatMap((source) => spelledWithin(source, spells)),
         ];
 
         expect(named.length).toBeGreaterThan(0);
         expect(named.filter((text) => !known.has(text))).toEqual([]);
+    });
+
+    // A text handed on as a plain string would slip past the test above.
+    it('says no text it does not see spelled', () => {
+        const said = rust
+            .flatMap((source) => argumentsOf(source, /lang::get!\(/g))
+            .filter((text) => !text.includes('"') && !/^&?[\w.]+\.english\(\)/.test(text));
+
+        expect([...new Set(said)].toSorted()).toEqual(saidFromElsewhere);
+        expect(rust.filter((source) => source.includes('Text::spelled('))).toHaveLength(1);
     });
 
     it('uses every text it has', () => {

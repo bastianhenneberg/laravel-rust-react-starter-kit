@@ -28,6 +28,7 @@ use crate::models::ServiceAccount;
 use crate::models::{User, sees_super_admins};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
+use crate::text::{Text, text};
 
 mod packages;
 
@@ -376,7 +377,7 @@ fn area_state_label(state: AreaState) -> Option<&'static str> {
 /// the log's readers may not see it either.
 pub async fn hidden_address_tried() -> laravel::Result<()> {
     audit(HIDDEN_ADDRESS_TRIED)
-        .on(Subject::named("address", "hidden").labeled(in_installation_language("hidden account").await))
+        .on(Subject::named("address", "hidden").labeled(in_installation_language(text!("hidden account")).await))
         .await
 }
 
@@ -394,7 +395,7 @@ pub async fn module_switched(module: &Module, enabled: bool) -> laravel::Result<
 pub async fn setting_changed(
     action: Action,
     feature: &str,
-    title: &str,
+    title: Text,
     field: &str,
     was: impl Serialize,
     now: impl Serialize,
@@ -407,8 +408,8 @@ pub async fn setting_changed(
 
 /// `text` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
 /// language the one who changed it spoke.
-async fn in_installation_language(text: &str) -> String {
-    in_locale_of(&Installation, async { lang::get!(text) }).await
+async fn in_installation_language(text: Text) -> String {
+    in_locale_of(&Installation, async { text.translated() }).await
 }
 
 /// Prefers no language, so what is written on its behalf comes in the installation's own.

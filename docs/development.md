@@ -120,6 +120,11 @@ for a number `lang::choice!(n, ":count entry", ":count entries", ...)` and `choi
 says what English words otherwise than the key. The texts of every feature are in the one file: a build without the
 feature keeps them unused. The type check reads the texts from `lang/de.json`, so a page can't show one without German.
 
+A text that one place names and another says, such as a menu entry's title, a toast or what a constant holds, is a
+`Text` (`src/text.rs`), spelled `text!("Profile")`. A function takes a `Text` instead of a `&str`, so whatever way the
+text goes, it was spelled where the translations test finds it, and a key such as `text!("app.profile.title")` doesn't
+compile.
+
 The same English has one German everywhere, so the app and the packages say the same thing in the same words.
 
 What only the server says belongs in `lang-server/<set>/de.json` instead, because every page gets all of `lang/`, a

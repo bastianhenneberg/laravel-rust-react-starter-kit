@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use crate::actions::profile::{self, ChosenAppearance};
 use crate::http::toast::Toast;
 use crate::models::User;
+use crate::text::text;
 
 pub async fn update(
     Authenticated(user): Authenticated<User>,
@@ -10,7 +11,7 @@ pub async fn update(
 ) -> laravel::Result<Redirect> {
     profile::change_appearance(user, input.appearance).await?;
 
-    Toast::success("Appearance saved.").flash()?;
+    Toast::success(text!("Appearance saved.")).flash()?;
 
     Ok(Redirect::back())
 }

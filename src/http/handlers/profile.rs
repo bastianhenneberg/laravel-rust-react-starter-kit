@@ -10,7 +10,6 @@ use laravel::auth::Auth;
 #[cfg(feature = "oauth")]
 use laravel::feature;
 use laravel::inertia;
-use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use laravel_rust_authentication::security::{self, Confirmation};
@@ -25,14 +24,15 @@ use crate::actions::through::{Browser, Through};
 use crate::actions::users::{self, DeletedAccount};
 use crate::http::toast::Toast;
 use crate::models::{Appearance, User};
+use crate::text::{Text, text};
 
 /// What goes with one's own account, which depends on the build.
-pub const DELETE_HINT: &str = if cfg!(feature = "oauth") {
-    "Your account, your tokens, connected agents and sign-ins are gone for good. The logs keep your name."
+pub const DELETE_HINT: Text = if cfg!(feature = "oauth") {
+    text!("Your account, your tokens, connected agents and sign-ins are gone for good. The logs keep your name.")
 } else if cfg!(feature = "mcp") {
-    "Your account, your tokens and sign-ins are gone for good. The logs keep your name."
+    text!("Your account, your tokens and sign-ins are gone for good. The logs keep your name.")
 } else {
-    "Your account and your sign-ins are gone for good. The logs keep your name."
+    text!("Your account and your sign-ins are gone for good. The logs keep your name.")
 };
 
 /// The signed-in user's own settings.
@@ -87,7 +87,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         },
         security: laravel::url::route(security::show::<User>, ())?,
         confirmation,
-        delete_hint: lang::get!(DELETE_HINT),
+        delete_hint: DELETE_HINT.translated(),
         #[cfg(feature = "mcp")]
         mcp,
         #[cfg(feature = "oauth")]
@@ -116,7 +116,7 @@ pub async fn destroy(
     auth.logout().await?;
     laravel::inertia::clear_history()?;
 
-    Toast::success("Your account is deleted.").flash()?;
+    Toast::success(text!("Your account is deleted.")).flash()?;
 
     Ok(Redirect::to(laravel::url::route(sessions::create, ())?))
 }
@@ -132,8 +132,8 @@ pub async fn update(
     let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref(), &request).await?;
 
     Toast::success(match requested {
-        Requested::Pending => "Saved. Please confirm the new address through the link we sent there.",
-        Requested::Unchanged | Requested::Changed => "Profile saved.",
+        Requested::Pending => text!("Saved. Please confirm the new address through the link we sent there."),
+        Requested::Unchanged | Requested::Changed => text!("Profile saved."),
     })
     .flash()?;
 

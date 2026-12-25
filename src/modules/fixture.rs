@@ -11,12 +11,13 @@ use laravel_rust_permissions::{Permission, PermissionGroup};
 
 use super::{Module, NavIcon, NavItem};
 use crate::http::middleware::{OnlyWith, ensure_enabled, remember};
+use crate::text::text;
 
 pub const USE_FIXTURE: Permission = Permission::new("fixture.use", "Use the test module");
 
 pub const MODULE: Module = Module {
     name: "fixture",
-    title: "Test module",
+    title: text!("Test module"),
     icon: NavIcon::ToggleRight,
     navigation,
     permission: Some(USE_FIXTURE),
@@ -51,7 +52,11 @@ impl ServiceProvider for Provider {
 }
 
 fn navigation() -> laravel::Result<Vec<NavItem>> {
-    Ok(vec![NavItem::new("Test module", route!(index)?, NavIcon::ToggleRight)])
+    Ok(vec![NavItem::new(
+        text!("Test module"),
+        route!(index)?,
+        NavIcon::ToggleRight,
+    )])
 }
 
 // A page by name rather than a `Page` struct, which wayfinder would write into the frontend of every build: the

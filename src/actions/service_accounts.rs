@@ -20,6 +20,7 @@ use crate::http::listing::Direction;
 use crate::mcp::Area;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::{Printable, PrintableLines};
+use crate::text::{Text, text};
 
 /// Service accounts on one page of the list.
 pub const PER_PAGE: u64 = 25;
@@ -183,17 +184,14 @@ pub async fn create(
 }
 
 /// What `me` reads once `account` is set up: to make a token next only where the account's page offers one.
-pub async fn created_notice(
-    me: &impl McpHolder<Area = Area>,
-    account: &ServiceAccount,
-) -> laravel::Result<&'static str> {
+pub async fn created_notice(me: &impl McpHolder<Area = Area>, account: &ServiceAccount) -> laravel::Result<Text> {
     let token_offered =
         McpSettings::current().await?.is_enabled() && me.may_use_mcp().await? && !offered_to(account).await?.is_empty();
 
     Ok(if token_offered {
-        "Service account created. Now create a token."
+        text!("Service account created. Now create a token.")
     } else {
-        "Service account created."
+        text!("Service account created.")
     })
 }
 

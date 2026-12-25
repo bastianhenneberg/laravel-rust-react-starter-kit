@@ -8,6 +8,7 @@ use crate::avatar;
 use crate::http::toast::Toast;
 use crate::models::User;
 use crate::support::throttle;
+use crate::text::text;
 
 /// People pick a new picture now and then, and drawing one takes a moment and some memory.
 const UPLOADS_PER_ACCOUNT: Limit = Limit::per_minute(5);
@@ -27,9 +28,11 @@ pub async fn store(
     // Counted once the body is read, not in a middleware before: a browser still sending the file when the answer
     // comes reports a broken connection instead of the message.
     if let Some(seconds) = throttle::attempt(&format!("avatar-uploads:{}", user.id), UPLOADS_PER_ACCOUNT).await? {
-        Toast::error("Too many pictures in a short time. Please try again in :seconds s.")
-            .replacing("seconds", seconds)
-            .flash()?;
+        Toast::error(text!(
+            "Too many pictures in a short time. Please try again in :seconds s."
+        ))
+        .replacing("seconds", seconds)
+        .flash()?;
 
         return Ok(Redirect::back());
     }
@@ -40,7 +43,7 @@ pub async fn store(
 
     avatar::replace(&mut user, picture).await?;
 
-    Toast::success("Profile picture saved.").flash()?;
+    Toast::success(text!("Profile picture saved.")).flash()?;
 
     Ok(Redirect::back())
 }
@@ -48,7 +51,7 @@ pub async fn store(
 pub async fn destroy(Authenticated(mut user): Authenticated<User>) -> laravel::Result<Redirect> {
     avatar::remove(&mut user).await?;
 
-    Toast::success("Profile picture removed.").flash()?;
+    Toast::success(text!("Profile picture removed.")).flash()?;
 
     Ok(Redirect::back())
 }

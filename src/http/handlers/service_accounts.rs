@@ -32,6 +32,7 @@ use crate::http::toast::Toast;
 use crate::mcp::Area;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, ServiceAccountPolicy, User};
 use crate::permissions;
+use crate::text::text;
 
 /// The service accounts, one page of them.
 #[derive(Page)]
@@ -271,7 +272,7 @@ pub async fn update(session: Browser, account: ServiceAccount, request: Request)
     }))
     .await?;
 
-    Toast::success("Service account saved.").flash()?;
+    Toast::success(text!("Service account saved.")).flash()?;
 
     Ok(redirect!(index))
 }
@@ -299,7 +300,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAcc
     }))
     .await?;
 
-    Toast::success("Service account deleted.").flash()?;
+    Toast::success(text!("Service account deleted.")).flash()?;
 
     Ok(redirect!(index))
 }

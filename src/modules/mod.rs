@@ -4,7 +4,6 @@ use std::fmt;
 use laravel::db;
 use laravel::feature::{self, AnyFlag};
 use laravel::foundation::Providers;
-use laravel::lang;
 use laravel::url::RouteParam;
 use laravel_rust_permissions::{HasPermissions, Permission, PermissionGroup};
 use serde::de::{self, Deserializer};
@@ -12,6 +11,7 @@ use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
 use crate::models::User;
+use crate::text::Text;
 
 #[cfg(feature = "testing")]
 pub mod fixture;
@@ -90,7 +90,7 @@ pub struct Module {
     /// The module's name: in its URL, in the stored last visit and in its switch, the flag `module.<name>`. The last
     /// visit stays plain text in the database, so removing or renaming a module only forgets where its users were.
     pub name: &'static str,
-    pub title: &'static str,
+    pub title: Text,
     pub icon: NavIcon,
     pub navigation: fn() -> laravel::Result<Vec<NavItem>>,
     /// The right a user needs for the module, which also guards its routes; `None` opens it to everyone signed in.
@@ -132,7 +132,7 @@ pub struct NavItem {
 impl NavItem {
     // Inertia reports the current page as a path, so menu links are paths too and the active item is a plain
     // comparison.
-    pub fn new(title: &str, url: String, icon: NavIcon) -> Self {
+    pub fn new(title: Text, url: String, icon: NavIcon) -> Self {
         let href = match url.split_once("://") {
             Some((_, rest)) => rest
                 .find('/')
@@ -141,7 +141,7 @@ impl NavItem {
         };
 
         Self {
-            title: lang::get!(title),
+            title: title.translated(),
             href,
             icon,
         }
@@ -205,7 +205,7 @@ impl Module {
 
     pub fn link(&self, current: Option<&Module>) -> ModuleLink {
         ModuleLink {
-            title: lang::get!(self.title),
+            title: self.title.translated(),
             href: self.home(),
             icon: self.icon,
             active: current.is_some_and(|current| current == self),

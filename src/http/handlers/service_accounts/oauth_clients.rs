@@ -11,6 +11,7 @@ use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::Printable;
+use crate::text::text;
 
 /// A client for a service account, which gets tokens with its secret and without a browser. The handler checks the
 /// right to the account before it reads the input.
@@ -76,7 +77,7 @@ pub async fn store(session: Browser, account: ServiceAccount, request: Request) 
         Flash::ClientSecret(ShownSecret::of(&new.client, secret)).flash()?;
     }
 
-    Toast::success("Client created. Copy its secret now.").flash()?;
+    Toast::success(text!("Client created. Copy its secret now.")).flash()?;
 
     Ok(Redirect::back())
 }
@@ -101,7 +102,7 @@ pub async fn destroy(
     })
     .await?;
 
-    Toast::success("Client deleted.").flash()?;
+    Toast::success(text!("Client deleted.")).flash()?;
 
     Ok(Redirect::back())
 }

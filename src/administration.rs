@@ -13,18 +13,19 @@ use crate::modules::{NavIcon, NavItem};
 #[cfg(feature = "mcp")]
 use crate::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS};
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use crate::text::text;
 
 // The pages of the administration this user may open, in menu order; a package switched off has none.
 pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
     let mut items = Vec::new();
 
     if user.has_permission(&MANAGE_USERS).await? {
-        items.push(NavItem::new("Users", route!(users::index)?, NavIcon::Users));
+        items.push(NavItem::new(text!("Users"), route!(users::index)?, NavIcon::Users));
     }
 
     if user.has_permission(&MANAGE_ROLES).await? && feature::active(laravel_rust_permissions::administration).await? {
         items.push(NavItem::new(
-            "Roles",
+            text!("Roles"),
             route!(laravel_rust_permissions::roles::index)?,
             NavIcon::Shield,
         ));
@@ -35,7 +36,7 @@ pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.may_read_audit().await? && laravel_rust_audit::is_active().await? {
         items.push(NavItem::new(
-            "Audit log",
+            text!("Audit log"),
             route!(laravel_rust_audit::http::index::<User>)?,
             NavIcon::History,
         ));
@@ -51,7 +52,7 @@ async fn mcp_pages(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.has_permission(&MANAGE_SERVICE_ACCOUNTS).await? {
         items.push(NavItem::new(
-            "Service accounts",
+            text!("Service accounts"),
             route!(service_accounts::index)?,
             NavIcon::Bot,
         ));
@@ -59,12 +60,12 @@ async fn mcp_pages(user: &User) -> laravel::Result<Vec<NavItem>> {
 
     if user.has_permission(&MANAGE_MCP).await? && feature::active(laravel_rust_mcp_access::endpoint).await? {
         items.push(NavItem::new(
-            "MCP access",
+            text!("MCP access"),
             route!(oversight::tokens::index)?,
             NavIcon::Plug,
         ));
         items.push(NavItem::new(
-            "MCP log",
+            text!("MCP log"),
             route!(oversight::actions::index)?,
             NavIcon::ScrollText,
         ));

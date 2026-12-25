@@ -15,10 +15,11 @@ use crate::features::{Devtools, MailStatus, Theme};
 use crate::modules::{self, Module};
 #[cfg(feature = "monitor")]
 use crate::monitor;
+use crate::text::text;
 
 /// A tool of the super admin's area, which a token reaches only when ticked and only while its holder is one.
 macro_rules! super_admin_tool {
-    ($tool:ident, $name:literal, $description:literal, effect: $effect:ident) => {
+    ($tool:ident, $name:literal, $description:expr, effect: $effect:ident) => {
         pub struct $tool;
 
         impl Tool<Actor> for $tool {
@@ -35,7 +36,7 @@ macro_rules! super_admin_tool {
             }
 
             fn description(&self, _: &Actor) -> String {
-                lang::get!($description)
+                $description.translated()
             }
 
             fn input_schema(&self) -> Map<String, Value> {
@@ -53,8 +54,8 @@ fn no_input() -> Value {
     json!({ "type": "object", "properties": {} })
 }
 
-super_admin_tool!(McpSettingsGet, "mcp_settings_get", "How MCP is switched for this installation: on or off, and per \
-    area on, read only or off. Change it only in the browser.", effect: Reads);
+super_admin_tool!(McpSettingsGet, "mcp_settings_get", text!("How MCP is switched for this installation: on or off, and per \
+    area on, read only or off. Change it only in the browser."), effect: Reads);
 
 impl McpSettingsGet {
     fn schema() -> Value {
@@ -72,8 +73,8 @@ impl McpSettingsGet {
     }
 }
 
-super_admin_tool!(ModulesList, "modules_list", "The modules of this installation with name, title and whether they \
-    are switched on.", effect: Reads);
+super_admin_tool!(ModulesList, "modules_list", text!("The modules of this installation with name, title and whether they \
+    are switched on."), effect: Reads);
 
 impl ModulesList {
     fn schema() -> Value {
@@ -85,7 +86,7 @@ impl ModulesList {
         for module in modules::ALL {
             listed.push(json!({
                 "name": module.name,
-                "title": lang::get!(module.title),
+                "title": module.title.translated(),
                 "enabled": module.is_enabled().await?,
             }));
         }
@@ -100,8 +101,8 @@ struct Switch {
     enabled: bool,
 }
 
-super_admin_tool!(ModulesSwitch, "modules_switch", "Switches a module (name from modules_list) on or off for \
-    everyone.", effect: Updates);
+super_admin_tool!(ModulesSwitch, "modules_switch", text!("Switches a module (name from modules_list) on or off for \
+    everyone."), effect: Updates);
 
 impl ModulesSwitch {
     fn schema() -> Value {
@@ -138,7 +139,7 @@ impl ModulesSwitch {
     }
 }
 
-super_admin_tool!(DevtoolsGet, "devtools_get", "Whether the developer tools are switched on.", effect: Reads);
+super_admin_tool!(DevtoolsGet, "devtools_get", text!("Whether the developer tools are switched on."), effect: Reads);
 
 impl DevtoolsGet {
     fn schema() -> Value {
@@ -156,8 +157,8 @@ struct Shown {
     shown: Option<bool>,
 }
 
-super_admin_tool!(DevtoolsSwitch, "devtools_switch", "Switches the developer tools on or off. Off, they are gone for \
-    everyone; on, super admins see their toolbar everywhere.", effect: Updates);
+super_admin_tool!(DevtoolsSwitch, "devtools_switch", text!("Switches the developer tools on or off. Off, they are gone for \
+    everyone; on, super admins see their toolbar everywhere."), effect: Updates);
 
 impl DevtoolsSwitch {
     fn schema() -> Value {
@@ -185,8 +186,8 @@ impl DevtoolsSwitch {
 }
 
 #[cfg(feature = "monitor")]
-super_admin_tool!(MonitoringGet, "monitoring_get", "Whether the monitor records errors, slow pages, slow queries and \
-    jobs.", effect: Reads);
+super_admin_tool!(MonitoringGet, "monitoring_get", text!("Whether the monitor records errors, slow pages, slow queries and \
+    jobs."), effect: Reads);
 
 #[cfg(feature = "monitor")]
 impl MonitoringGet {
@@ -207,8 +208,8 @@ struct Recording {
 }
 
 #[cfg(feature = "monitor")]
-super_admin_tool!(MonitoringSwitch, "monitoring_switch", "Switches the monitor's recording on or off for every \
-    server.", effect: Updates);
+super_admin_tool!(MonitoringSwitch, "monitoring_switch", text!("Switches the monitor's recording on or off for every \
+    server."), effect: Updates);
 
 #[cfg(feature = "monitor")]
 impl MonitoringSwitch {
@@ -236,7 +237,7 @@ impl MonitoringSwitch {
     }
 }
 
-super_admin_tool!(ThemeGet, "theme_get", "The theme of the whole installation and the choices.", effect: Reads);
+super_admin_tool!(ThemeGet, "theme_get", text!("The theme of the whole installation and the choices."), effect: Reads);
 
 impl ThemeGet {
     fn schema() -> Value {
@@ -253,7 +254,7 @@ struct ChosenTheme {
     theme: Theme,
 }
 
-super_admin_tool!(ThemeSet, "theme_set", "Chooses the theme of the whole installation: standard, blue or warm.", effect: Updates);
+super_admin_tool!(ThemeSet, "theme_set", text!("Chooses the theme of the whole installation: standard, blue or warm."), effect: Updates);
 
 impl ThemeSet {
     fn schema() -> Value {
@@ -275,8 +276,8 @@ impl ThemeSet {
 super_admin_tool!(
     AuthenticationGet,
     "authentication_get",
-    "How people sign in: the stored settings, which of them apply now (without sending email, resetting and \
-     registering are off) and the state of sending email.",
+    text!("How people sign in: the stored settings, which of them apply now (without sending email, resetting and \
+     registering are off) and the state of sending email."),
     effect: Reads
 );
 
@@ -318,9 +319,9 @@ struct ChangedMethods {
 super_admin_tool!(
     AuthenticationUpdate,
     "authentication_update",
-    "Changes the sign-in settings; those left out stay as they are. What opens something (registration, less required \
+    text!("Changes the sign-in settings; those left out stay as they are. What opens something (registration, less required \
      two-factor, sign-in links for everyone or longer than 10 minutes, no mail on a new device) works only in the \
-     browser, after confirming the password.",
+     browser, after confirming the password."),
     effect: Updates
 );
 
@@ -394,8 +395,8 @@ impl ChangedMethods {
     }
 }
 
-super_admin_tool!(TestMailSend, "test_mail_send", "Sends you a test email and keeps whether sending email works. At \
-    most three a minute.", effect: Creates);
+super_admin_tool!(TestMailSend, "test_mail_send", text!("Sends you a test email and keeps whether sending email works. At \
+    most three a minute."), effect: Creates);
 
 impl TestMailSend {
     fn schema() -> Value {

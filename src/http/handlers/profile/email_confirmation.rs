@@ -7,6 +7,7 @@ use crate::http::handlers::profile;
 use crate::http::toast::Toast;
 use crate::mail;
 use crate::models::User;
+use crate::text::text;
 
 #[laravel::query]
 #[derive(Debug)]
@@ -65,7 +66,7 @@ pub async fn update(
 
     email_change::confirm(&me, &email, &request).await?;
 
-    Toast::success("New address confirmed. From now on you sign in with it.").flash()?;
+    Toast::success(text!("New address confirmed. From now on you sign in with it.")).flash()?;
 
     Ok(redirect!(profile::edit))
 }

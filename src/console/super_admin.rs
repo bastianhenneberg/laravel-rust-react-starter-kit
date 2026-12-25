@@ -4,6 +4,7 @@ use laravel_rust_audit::{Actor, act_as};
 
 use crate::actions;
 use crate::actions::through::Through;
+use crate::text::text;
 
 /// Make a user super admin, who switches the modules of this installation on and off.
 #[command("super-admin")]
@@ -31,11 +32,11 @@ async fn super_admin(
     };
 
     let message = if revoke {
-        ":email is no longer super admin."
+        text!(":email is no longer super admin.")
     } else {
-        ":email is super admin."
+        text!(":email is super admin.")
     };
-    console.success(lang::get!(message, email = user.email.as_str()));
+    console.success(lang::get!(message.english(), email = user.email.as_str()));
 
     Ok(0)
 }

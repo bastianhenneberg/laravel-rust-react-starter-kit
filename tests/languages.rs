@@ -6,19 +6,23 @@ use std::path::{Path, PathBuf};
 
 use app::SERVER_TEXTS;
 use app::http::handlers::{home, profile, users};
+#[cfg(feature = "mcp")]
+use app::mcp::Area;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::PageTexts;
 use app::testing::with_second_factor;
-#[cfg(feature = "mcp")]
+#[cfg(any(feature = "mcp", feature = "tenancy"))]
 use laravel::lang;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::{McpHolder, Notice};
-use laravel_rust_permissions::HasPermissions;
+use laravel_rust_mcp_access::{McpArea, McpHolder, Notice};
+#[cfg(feature = "tenancy")]
+use laravel_rust_multi_tenant::TenantOperator;
+use laravel_rust_permissions::{HasPermissions, Permission};
 use serde_json::Value;
 
 /// An installation that names no language, as a fresh one from `.env.example` without the line.
@@ -521,12 +525,73 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
     Ok(())
 }
 
+/// The labels the packages take as plain strings, those of permissions, their groups and the MCP areas: everything else
+/// the app names is a `Text`, which `resources/js/tests/translations.test.ts` finds where it is spelled.
+fn labels() -> Vec<&'static str> {
+    let declared = app::permissions::declared();
+    let mut labels = Vec::new();
+    for group in declared.groups() {
+        labels.push(group.label());
+        labels.extend(group.permissions().iter().map(Permission::label));
+    }
+    #[cfg(feature = "mcp")]
+    labels.extend(Area::ALL.iter().map(|area| area.ability().label()));
+
+    labels
+}
+
+#[test]
+fn every_label_of_a_permission_and_an_area_has_its_german() {
+    let german = german_labels();
+    let missing: Vec<_> = labels()
+        .into_iter()
+        .filter(|label| !german.contains_key(*label))
+        .collect();
+
+    assert!(missing.is_empty(), "lang/de.json lacks {missing:?}");
+}
+
+// A tenant's settings go to their page translated, so in English they come as the keys.
+#[cfg(feature = "tenancy")]
+#[laravel::test]
+async fn every_label_of_a_tenants_setting_has_its_german(app: Application) -> laravel::Result<()> {
+    let root = User::factory().super_admin().create().await?;
+    let settings = app
+        .scope(async || {
+            lang::set_locale("en");
+            root.tenant_settings().await
+        })
+        .await?;
+    assert_eq!(settings.len(), app::modules::ALL.len());
+
+    let german = german_labels();
+    let missing: Vec<_> = settings
+        .iter()
+        .map(|setting| &setting.label)
+        .filter(|label| !german.contains_key(*label))
+        .collect();
+    assert!(missing.is_empty(), "lang/de.json lacks {missing:?}");
+
+    Ok(())
+}
+
+/// What `lang/de.json` holds, and the texts of the tests' module, whose labels no build that ships shows.
+fn german_labels() -> BTreeMap<String, Value> {
+    let mut german = texts_in("lang/de.json");
+    german.append(&mut server_texts("de", "testing"));
+
+    german
+}
+
 /// What `lang-server/<set>/<language>.json` holds, by the English text; nothing without the file, as where English says
 /// no text otherwise than its key.
 fn server_texts(language: &str, set: &str) -> BTreeMap<String, Value> {
-    let path = lang_server().join(set).join(format!("{language}.json"));
+    texts_in(&format!("lang-server/{set}/{language}.json"))
+}
 
-    fs::read_to_string(path).map_or_else(|_| BTreeMap::new(), |texts| serde_json::from_str(&texts).unwrap())
+fn texts_in(path: &str) -> BTreeMap<String, Value> {
+    fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join(path))
+        .map_or_else(|_| BTreeMap::new(), |texts| serde_json::from_str(&texts).unwrap())
 }
 
 fn lang_server() -> PathBuf {

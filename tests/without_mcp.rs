@@ -197,7 +197,7 @@ async fn the_server_texts_of_mcp_are_not_loaded(app: Application) -> laravel::Re
 #[laravel::test]
 async fn deleting_an_account_speaks_of_no_tokens(app: Application) -> laravel::Result<()> {
     for language in ["de", "en"] {
-        for key in [users::DELETE_HINT, profile::DELETE_HINT] {
+        for key in [users::DELETE_HINT.english(), profile::DELETE_HINT.english()] {
             let text = text(&app, language, key).await;
             assert_eq!(text == key, language == "en", "{language}: {text}");
             let lower = text.to_lowercase();

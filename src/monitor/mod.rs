@@ -14,6 +14,7 @@ use crate::audit;
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;
 use crate::models::User;
+use crate::text::text;
 
 /// Switches the monitor's recording on or off for every server of the installation, and writes the change to the audit
 /// log in the same transaction.
@@ -26,7 +27,7 @@ pub async fn switch_recording(recording: bool) -> laravel::Result<()> {
             audit::setting_changed(
                 audit::MONITORING_SWITCHED,
                 "monitor",
-                "Monitor",
+                text!("Monitor"),
                 "active",
                 was,
                 recording,

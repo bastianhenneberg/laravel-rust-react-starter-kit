@@ -3,11 +3,12 @@ use laravel::prelude::*;
 use crate::actions::email_change;
 use crate::http::toast::Toast;
 use crate::models::User;
+use crate::text::text;
 
 pub async fn store(Authenticated(user): Authenticated<User>) -> laravel::Result<Redirect> {
     email_change::resend(&user).await?;
 
-    Toast::success("A new link went to the new address.").flash()?;
+    Toast::success(text!("A new link went to the new address.")).flash()?;
 
     Ok(Redirect::back())
 }
@@ -15,7 +16,7 @@ pub async fn store(Authenticated(user): Authenticated<User>) -> laravel::Result<
 pub async fn destroy(Authenticated(mut user): Authenticated<User>) -> laravel::Result<Redirect> {
     email_change::discard(&mut user).await?;
 
-    Toast::success("Change discarded. The current address stays.").flash()?;
+    Toast::success(text!("Change discarded. The current address stays.")).flash()?;
 
     Ok(Redirect::back())
 }

@@ -40,6 +40,7 @@ use crate::models::User;
 use crate::permissions::KEPT_FOR_SELF;
 use crate::routes;
 use crate::support::smtp::{self, SmtpTransport};
+use crate::text::text;
 use crate::{modules, permissions};
 
 laravel::db::migrations!(fn migrations = "database/migrations");
@@ -192,7 +193,7 @@ fn answer_errors(errors: &mut Errors) {
     errors.render(|_: &TokenMismatch, request, status| {
         if request.header("X-Inertia").is_some() {
             return Some(
-                Toast::info("The page had expired. Please try again.")
+                Toast::info(text!("The page had expired. Please try again."))
                     .with(Redirect::back().status(303))
                     .into_response(),
             );
@@ -204,7 +205,7 @@ fn answer_errors(errors: &mut Errors) {
     errors.respond(|response, _error, request| {
         // Too many tries in a row, such as of taken addresses: the form stays, and a toast says to wait.
         if response.status() == 429 && request.header("X-Inertia").is_some() {
-            return Toast::error("Too many requests. Please wait a moment.")
+            return Toast::error(text!("Too many requests. Please wait a moment."))
                 .with(Redirect::back().status(303))
                 .into_response();
         }
@@ -214,7 +215,7 @@ fn answer_errors(errors: &mut Errors) {
             && (request.route_is(roles::edit) || request.route_is(roles::update) || request.route_is(roles::destroy))
             && let Ok(list) = route!(roles::index)
         {
-            return Toast::error("This role no longer exists.")
+            return Toast::error(text!("This role no longer exists."))
                 .with(Redirect::to(list).status(303))
                 .into_response();
         }

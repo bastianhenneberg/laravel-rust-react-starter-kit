@@ -8,6 +8,7 @@ use crate::actions::through::{Browser, Through};
 use crate::actions::users;
 use crate::http::toast::Toast;
 use crate::models::{User, UserPolicy};
+use crate::text::text;
 
 pub async fn store(
     session: Browser,
@@ -18,10 +19,12 @@ pub async fn store(
     session.authorize(UserPolicy::update, &user).await?;
 
     match users::send_password_link(Through::browser(&session), &passwords, &user, &request).await? {
-        FirstPasswordLink::Wait { seconds } => Toast::error("Just sent. Please try again in :seconds s.")
+        FirstPasswordLink::Wait { seconds } => Toast::error(text!("Just sent. Please try again in :seconds s."))
             .replacing("seconds", seconds)
             .flash()?,
-        FirstPasswordLink::Sent => Toast::success("A new link to choose a password went to the address.").flash()?,
+        FirstPasswordLink::Sent => {
+            Toast::success(text!("A new link to choose a password went to the address.")).flash()?;
+        }
         _ => invalid!(password_link => lang::get!("This account isn't waiting for a password.")),
     }
 

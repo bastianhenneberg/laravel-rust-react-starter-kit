@@ -13,12 +13,13 @@ use laravel::routing::{Action, resource};
 use super::{Module, NavIcon, NavItem};
 use crate::http::middleware::{OnlyWith, ensure_enabled, remember};
 use crate::permissions::{MANAGE_NOTES, NOTES};
+use crate::text::text;
 
 pub mod handlers;
 
 pub const MODULE: Module = Module {
     name: "notes",
-    title: "Notes",
+    title: text!("Notes"),
     icon: NavIcon::NotebookPen,
     navigation,
     permission: Some(MANAGE_NOTES),
@@ -58,7 +59,7 @@ impl ServiceProvider for Provider {
 
 fn navigation() -> laravel::Result<Vec<NavItem>> {
     Ok(vec![NavItem::new(
-        "Notes",
+        text!("Notes"),
         route!(handlers::notes::index)?,
         NavIcon::NotebookPen,
     )])

@@ -9,6 +9,7 @@ use crate::actions::service_accounts::{self, Change};
 use crate::http::handlers::profile::mcp_tokens::{NewMcpToken, show_once};
 use crate::http::toast::Toast;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
+use crate::text::text;
 
 // The account has no password, so the administrator confirms with theirs, as for a token of their own. Only one who
 // may use MCP themselves makes one: nobody gives more than they have. The areas stay within
@@ -29,7 +30,7 @@ pub async fn store(
             &me,
             input.current_password.as_ref(),
             &request,
-            "Confirm with your password.",
+            text!("Confirm with your password."),
         )
         .await?;
         let token = input.token()?;
@@ -65,7 +66,7 @@ pub async fn destroy(
     }))
     .await?;
 
-    Toast::success("Token revoked.").flash()?;
+    Toast::success(text!("Token revoked.")).flash()?;
 
     Ok(Redirect::back())
 }

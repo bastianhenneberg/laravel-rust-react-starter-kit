@@ -10,6 +10,7 @@ use laravel_rust_localization::in_locale_of;
 
 use crate::actions::super_admin;
 use crate::mail::SignInSettingOpened;
+use crate::text::{Text, text};
 
 use crate::models::User;
 
@@ -90,16 +91,22 @@ pub async fn tell_the_super_admins_a_sign_in_setting_opened(event: Event<Setting
     Ok(())
 }
 
-fn opened(what: Loosening) -> &'static str {
+fn opened(what: Loosening) -> Text {
     match what {
-        Loosening::SecondFactorNoLongerRequired => "A second factor is no longer required of everyone.",
-        Loosening::SecondFactorOff => "Two-factor sign-in is switched off: nobody can set up a second factor any more.",
-        Loosening::ManagersNoLongerNeedSecondFactor => "Super admins and user managers no longer need a second factor.",
-        Loosening::MagicLinkForEveryone => "Sign-in links now sign in accounts without a second factor, too.",
-        Loosening::MagicLinkLongerThanRecommended => "Sign-in links now work longer than the recommended 10 minutes.",
-        Loosening::RegistrationOpened => "Anyone may now register themselves.",
-        Loosening::NewDeviceMailOff => "The email about a sign-in on a new device is off.",
-        Loosening::PasswordResetOn => "A forgotten password can be reset by mail again.",
-        _ => "A setting protects less now.",
+        Loosening::SecondFactorNoLongerRequired => text!("A second factor is no longer required of everyone."),
+        Loosening::SecondFactorOff => {
+            text!("Two-factor sign-in is switched off: nobody can set up a second factor any more.")
+        }
+        Loosening::ManagersNoLongerNeedSecondFactor => {
+            text!("Super admins and user managers no longer need a second factor.")
+        }
+        Loosening::MagicLinkForEveryone => text!("Sign-in links now sign in accounts without a second factor, too."),
+        Loosening::MagicLinkLongerThanRecommended => {
+            text!("Sign-in links now work longer than the recommended 10 minutes.")
+        }
+        Loosening::RegistrationOpened => text!("Anyone may now register themselves."),
+        Loosening::NewDeviceMailOff => text!("The email about a sign-in on a new device is off."),
+        Loosening::PasswordResetOn => text!("A forgotten password can be reset by mail again."),
+        _ => text!("A setting protects less now."),
     }
 }

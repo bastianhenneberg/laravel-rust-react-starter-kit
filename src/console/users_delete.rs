@@ -3,12 +3,13 @@ use laravel::lang;
 use laravel_rust_audit::{Actor, act_as};
 
 use crate::actions::users;
+use crate::text::{Text, text};
 
 /// What is asked first: a build with MCP has tokens to delete, too.
-const ASKED: &str = if cfg!(feature = "mcp") {
-    "Delete the account :email with its tokens and sign-ins?"
+const ASKED: Text = if cfg!(feature = "mcp") {
+    text!("Delete the account :email with its tokens and sign-ins?")
 } else {
-    "Delete the account :email with its sign-ins?"
+    text!("Delete the account :email with its sign-ins?")
 };
 
 /// Delete an account with everything kept for it: tokens, OAuth clients, sessions, roles and its picture. The logs
@@ -27,7 +28,7 @@ async fn users_delete(
         return Ok(1);
     };
     let address = user.email.clone();
-    let asked = lang::get!(ASKED, email = address.as_str());
+    let asked = lang::get!(ASKED.english(), email = address.as_str());
     if !force && !console.confirm(asked).default(false).await? {
         console.line(lang::get!("Nothing deleted; :email stays.", email = address.as_str()));
         return Ok(1);

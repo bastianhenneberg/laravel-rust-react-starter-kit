@@ -47,6 +47,7 @@ use crate::mcp::Area;
 use crate::models::User;
 #[cfg(feature = "mcp")]
 use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount};
+use crate::text::text;
 
 #[listener(at_dispatch)]
 pub async fn role_created(event: Event<RoleCreated>) -> laravel::Result<()> {
@@ -119,7 +120,7 @@ pub async fn access_changed(event: Event<AccessChanged>) -> laravel::Result<()> 
 pub async fn mcp_settings_changed(event: Event<McpSettingsChanged>) -> laravel::Result<()> {
     let (before, after) = (&event.before, &event.after);
     let mut entry =
-        audit(MCP_SWITCHED).on(Subject::named("feature", "mcp").labeled(in_installation_language("MCP").await));
+        audit(MCP_SWITCHED).on(Subject::named("feature", "mcp").labeled(in_installation_language(text!("MCP")).await));
     if before.is_enabled() != after.is_enabled() {
         entry = entry.changed("active", before.is_enabled(), after.is_enabled());
     }
@@ -358,7 +359,7 @@ pub async fn first_password_link_shown(event: Event<FirstPasswordLinkShown>) -> 
 
 /// The sign-in of the whole installation, named in its language.
 async fn sign_in() -> laravel::Result<Subject> {
-    Ok(Subject::named("feature", "authentication").labeled(in_installation_language("Sign-in").await))
+    Ok(Subject::named("feature", "authentication").labeled(in_installation_language(text!("Sign-in")).await))
 }
 
 async fn account(id: i64) -> laravel::Result<Subject> {

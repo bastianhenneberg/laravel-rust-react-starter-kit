@@ -253,7 +253,7 @@ impl Tool<Actor> for Create {
             .await?;
 
             Ok(
-                json!({ "message": lang::get!(service_accounts::created_notice(me.holder(), &account).await?), "service_account": described(&account).await? }),
+                json!({ "message": service_accounts::created_notice(me.holder(), &account).await?.translated(), "service_account": described(&account).await? }),
             )
         })
     }

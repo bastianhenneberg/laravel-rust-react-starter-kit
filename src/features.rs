@@ -13,6 +13,7 @@ use ts_rs::TS;
 use crate::audit;
 use crate::installation::is_central;
 use crate::models::User;
+use crate::text::text;
 
 /// Whether this installation can send email: a real mailer, and a test email that went through it
 /// with the sender it uses now. Changing either in `.env` asks for a new test.
@@ -111,7 +112,7 @@ impl Theme {
                 audit::setting_changed(
                     audit::THEME_CHOSEN,
                     <chosen as Feature>::NAME,
-                    "Theme",
+                    text!("Theme"),
                     "theme",
                     was,
                     self,
@@ -165,7 +166,7 @@ impl Devtools {
                 audit::setting_changed(
                     audit::DEVTOOLS_SWITCHED,
                     "devtools",
-                    "Developer tools",
+                    text!("Developer tools"),
                     "active",
                     was,
                     shown,

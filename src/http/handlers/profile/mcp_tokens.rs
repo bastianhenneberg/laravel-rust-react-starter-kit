@@ -18,6 +18,7 @@ use crate::mcp::Area;
 use crate::models::User;
 use crate::permissions::USE_MCP;
 use crate::support::printable::Printable;
+use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -123,7 +124,7 @@ pub async fn store(
         &me,
         input.current_password.as_ref(),
         &request,
-        "Confirm with your password.",
+        text!("Confirm with your password."),
     )
     .await?;
     let token = input.token()?;
@@ -150,7 +151,7 @@ pub fn show_once(issued: NewAccessToken) -> laravel::Result<()> {
         plain,
     })
     .flash()?;
-    Toast::success("Token created.").flash()
+    Toast::success(text!("Token created.")).flash()
 }
 
 // Someone else's token is none of your business, nor whether it exists.
@@ -159,7 +160,7 @@ pub async fn destroy(Authenticated(me): Authenticated<User>, token: ApiToken) ->
 
     token.revoke().await?;
 
-    Toast::success("Token revoked.").flash()?;
+    Toast::success(text!("Token revoked.")).flash()?;
 
     Ok(Redirect::back())
 }

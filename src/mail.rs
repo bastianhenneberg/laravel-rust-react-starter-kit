@@ -1,3 +1,4 @@
+use crate::text::Text;
 use laravel::lang;
 use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
@@ -130,7 +131,7 @@ impl Mailable for EmailTaken {
 /// `what` is the English of what was opened, which the mail translates.
 #[derive(Debug)]
 pub struct SignInSettingOpened {
-    pub what: &'static str,
+    pub what: Text,
     pub by: String,
     pub settings: String,
 }

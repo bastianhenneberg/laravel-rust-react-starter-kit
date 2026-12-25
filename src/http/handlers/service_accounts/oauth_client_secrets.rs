@@ -10,6 +10,7 @@ use crate::actions::through::{Browser, Through};
 use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
+use crate::text::text;
 
 // A new secret is a new way in, asked for as a new client is; the old one and the token it held stop at once.
 pub async fn update(session: Browser, account: ServiceAccount, client: Client) -> laravel::Result<Redirect> {
@@ -31,7 +32,7 @@ pub async fn update(session: Browser, account: ServiceAccount, client: Client) -
     .await?;
     Flash::ClientSecret(ShownSecret::of(&client, &secret)).flash()?;
 
-    Toast::success("New secret created. Copy it now.").flash()?;
+    Toast::success(text!("New secret created. Copy it now.")).flash()?;
 
     Ok(Redirect::back())
 }

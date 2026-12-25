@@ -27,6 +27,7 @@ use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
 use crate::support::printable::Printable;
+use crate::text::{Text, text};
 use crate::{audit, avatar};
 
 /// A new account an administrator sets up. Its owner chooses the password through a link: no administrator knows it.
@@ -174,7 +175,7 @@ pub async fn create(me: &impl HasPermissions, through: Through<'_>, input: NewUs
     through.confirm_access_change()?;
     ensure_mail_works(
         "email",
-        "Without working email the account can't be created: the link to choose a password wouldn't arrive.",
+        text!("Without working email the account can't be created: the link to choose a password wouldn't arrive."),
     )
     .await?;
 
@@ -310,7 +311,9 @@ pub async fn update(
     if handing_over {
         ensure_mail_works(
             "is_active",
-            "Without working email the account can't be activated: the link to choose a password wouldn't arrive.",
+            text!(
+                "Without working email the account can't be activated: the link to choose a password wouldn't arrive."
+            ),
         )
         .await?;
         through.confirm_access_change()?;
@@ -426,7 +429,7 @@ pub async fn send_password_link(
     }
     ensure_mail_works(
         "password_link",
-        "Without working email the account can't be activated: the link to choose a password wouldn't arrive.",
+        text!("Without working email the account can't be activated: the link to choose a password wouldn't arrive."),
     )
     .await?;
     let proof = through.manage_proof(user).await?;
@@ -706,12 +709,12 @@ fn ensure_left_out_for_tokens<const N: usize>(fields: [(&str, bool); N]) -> lara
 }
 
 // The owner chooses the password through the mailbox, so the link has to get there.
-async fn ensure_mail_works(field: &str, message: &str) -> laravel::Result<()> {
+async fn ensure_mail_works(field: &str, message: Text) -> laravel::Result<()> {
     if MailStatus::current().await?.is_working() {
         return Ok(());
     }
 
-    Err(InvalidInput::new().with(field, lang::get!(message)).into())
+    Err(InvalidInput::new().with(field, message.translated()).into())
 }
 
 #[cfg(test)]

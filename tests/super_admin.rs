@@ -459,7 +459,7 @@ async fn managers_lose_their_second_factor_only_through_sudo_and_every_super_adm
         ]
     );
     assert_eq!(
-        told[0].mailable().what,
+        told[0].mailable().what.english(),
         "Super admins and user managers no longer need a second factor."
     );
     assert_eq!(told[0].mailable().by, "Wurzel");
@@ -522,7 +522,7 @@ async fn the_second_factor_goes_off_only_through_sudo_and_never_while_managers_n
         .queued::<SignInSettingOpened>()
         .iter()
         .filter(|queued| queued.to()[0].email() == sam.email)
-        .map(|queued| queued.mailable().what)
+        .map(|queued| queued.mailable().what.english())
         .collect();
     assert!(
         told.contains(&"Two-factor sign-in is switched off: nobody can set up a second factor any more."),

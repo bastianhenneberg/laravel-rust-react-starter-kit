@@ -4,6 +4,7 @@ use laravel_rust_wayfinder::Page;
 
 use crate::features::Theme;
 use crate::http::toast::Toast;
+use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -31,7 +32,7 @@ pub async fn edit() -> laravel::Result<inertia::Page> {
 pub async fn update(Valid(input): Valid<ChosenTheme>) -> laravel::Result<Redirect> {
     input.theme.choose().await?;
 
-    Toast::success("Theme saved.").flash()?;
+    Toast::success(text!("Theme saved.")).flash()?;
 
     Ok(redirect!(edit))
 }

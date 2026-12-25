@@ -8,7 +8,6 @@
 
 use laravel::event::{Event, listener};
 use laravel::feature;
-use laravel::lang;
 use laravel::queue::{Queueable, job};
 use laravel::storage;
 use laravel_rust_audit::{Action, Subject, audit};
@@ -60,7 +59,7 @@ impl TenantOperator for User {
         for module in modules::ALL {
             settings.push(TenantSetting::switch(
                 module.name,
-                lang::get!(module.title),
+                module.title.translated(),
                 module.is_enabled().await?,
             ));
         }

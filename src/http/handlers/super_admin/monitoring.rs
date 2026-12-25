@@ -3,6 +3,7 @@ use laravel::prelude::*;
 use super::modules;
 use crate::http::toast::Toast;
 use crate::monitor;
+use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -16,9 +17,9 @@ pub async fn update(Valid(input): Valid<Recording>) -> laravel::Result<Redirect>
     monitor::switch_recording(input.recording).await?;
 
     Toast::success(if input.recording {
-        "Monitor switched on."
+        text!("Monitor switched on.")
     } else {
-        "Monitor switched off."
+        text!("Monitor switched off.")
     })
     .flash()?;
 
