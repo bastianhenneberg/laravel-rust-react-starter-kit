@@ -121,7 +121,7 @@ async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {
 
 /// `actor` as the token may act. Without the opt-in area `super_admin`, a super admin works as an administrator
 /// would: other super admins stay out of sight and reach, and nothing is theirs to grant beyond what they hold. An
-/// everyday token so carries no super powers, nor does a service account's.
+/// everyday token so carries no super powers, nor does a service account's, nor an agent, which comes without a token.
 fn acting<'a>(actor: &'a Actor, request: &McpRequest) -> Acting<'a> {
     Acting {
         actor,
@@ -173,6 +173,9 @@ impl McpProvider {
         // Each tenant's hosts as well: the tenancy package turned every other host away before this.
         #[cfg(feature = "tenancy")]
         let package = package.trust_hosts(["*"]);
+        // The kit itself lets no agent in; the tests need one to see what it would reach.
+        #[cfg(feature = "testing")]
+        let package = package.entrance::<crate::testing::Agents>();
 
         package
     }
@@ -190,7 +193,7 @@ impl ServiceProvider for McpProvider {
 }
 
 /// The application's tools, and, where they run, the developer tools' switch.
-fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
+pub(crate) fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
     let mut tools: Vec<Arc<dyn Tool<Actor>>> = vec![
         Arc::new(profile::Get),
         Arc::new(profile::Rename),

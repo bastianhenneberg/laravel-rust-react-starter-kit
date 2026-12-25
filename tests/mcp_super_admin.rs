@@ -2,18 +2,18 @@
 
 use app::features::{Devtools, MailStatus, Theme};
 use app::mail::TestMail;
-use app::mcp::Area;
+use app::mcp::{Actor, Area};
 use app::models::{StoredLocale, User};
 use app::modules::{self, fixture};
 use app::permissions::{MANAGE_USERS, USE_MCP};
 use laravel_rust_authentication::{LinkLifetime, Methods};
 use std::sync::atomic::Ordering;
 
-use app::testing::{count_queries, fresh, mcp, mcp_call, mcp_token, mcp_tools};
+use app::testing::{Agents, count_queries, fresh, mcp, mcp_by_agent, mcp_call, mcp_token, mcp_tools};
 use laravel::mail;
 use laravel::model::{create, update};
 use laravel::testing::prelude::*;
-use laravel_rust_mcp_access::{McpAction, Outcome};
+use laravel_rust_mcp_access::{Agent, McpAction, McpHolder, Outcome, Reach, entrance_routes};
 use laravel_rust_permissions::HasPermissions;
 
 const TOOLS: [&str; 10] = [
@@ -102,6 +102,58 @@ async fn only_a_super_admins_ticked_token_sees_the_tools(app: Application) -> la
         let seen = mcp_tools(&app, token).await;
         assert!(TOOLS.iter().all(|tool| !seen.iter().any(|it| it == tool)), "{seen:?}");
     }
+
+    Ok(())
+}
+
+fn with_agents() -> Application {
+    app::testing::with_web_routes(|route| entrance_routes::<Agents>(route, Agents::PATH))
+}
+
+// An agent brings no token anyone ticked an area for, whoever it acts as.
+#[laravel::test(app = with_agents)]
+async fn an_agent_of_a_super_admin_reaches_only_everyday_areas(app: Application) -> laravel::Result<()> {
+    let sam = super_admin("en").await?;
+    let actor = Actor::User(Box::new(sam.clone()));
+    let agent = Agent::new("person");
+    for area in [Area::Profile, Area::Users, Area::Roles, Area::ServiceAccounts] {
+        assert!(actor.may_reach(area, Reach::Agent(&agent)).await?, "{area:?}");
+    }
+    for area in [
+        Area::SuperAdmin,
+        Area::Mcp,
+        Area::Audit,
+        #[cfg(feature = "tenancy")]
+        Area::Tenants,
+    ] {
+        assert!(actor.may_reach(area, Reach::Granting).await?, "{area:?}");
+        assert!(!actor.may_reach(area, Reach::Agent(&agent)).await?, "{area:?}");
+    }
+
+    let before = Theme::current().await?;
+    let set = json!({ "name": "theme_set", "arguments": { "theme": "blue" } });
+    let refused = mcp_by_agent(&app, &sam, "tools/call", set).await.json();
+    assert_eq!(refused["error"]["message"], "Unknown tool: theme_set", "{refused}");
+    assert_eq!(Theme::current().await?, before);
+
+    Ok(())
+}
+
+// Within the areas it reaches, the agent of a super admin works as an administrator's would.
+#[laravel::test(app = with_agents)]
+async fn an_agent_never_acts_as_a_super_admin(app: Application) -> laravel::Result<()> {
+    let sam = super_admin("en").await?;
+    let root = create!(User::factory().super_admin() { name: "Root" }).await?;
+
+    let get = json!({ "name": "users_get", "arguments": { "user": root.id } });
+    let hidden = mcp_by_agent(&app, &sam, "tools/call", get.clone()).await.json();
+    assert_eq!(hidden["result"]["isError"], json!(true), "{hidden}");
+    assert_eq!(hidden["result"]["content"][0]["text"], "Not found.");
+
+    // The same super admin's token with the area does see them.
+    let token = mcp_token(&sam, &[Area::Users, Area::SuperAdmin], false).await?;
+    let seen = mcp(&app, &token, "tools/call", get).await.json();
+    assert_eq!(seen["result"]["structuredContent"]["name"], "Root", "{seen}");
 
     Ok(())
 }

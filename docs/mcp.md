@@ -27,6 +27,12 @@ console.
 4. What a token changes is listed under Administration → MCP log; entries older than 365 days are deleted daily.
    Under Administration → MCP access an administrator also revokes other people's tokens.
 
+An app can also let in the agents of a server it trusts, which bring no token, through an entrance of its own
+(`McpEntrance` in `laravel-rust-mcp-access`); the kit opens none. Nobody ticked an area for such an agent, so it reaches
+only those a new token has from the start, and never acts as a super admin. To open another area to agents, let it
+through in `Actor::may_reach` (`src/mcp/actor.rs`), and for the audit log also say yes in
+`AuditHolder::agent_may_read_audit`.
+
 Programs that only work over MCP get a **service account** (Administration → Service accounts) instead of a user:
 no password and no sign-in, with roles, tokens and OAuth clients of their own.
 

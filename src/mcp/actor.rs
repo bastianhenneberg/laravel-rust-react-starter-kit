@@ -2,7 +2,7 @@ use laravel::auth::Access;
 use laravel::feature;
 use laravel::time::Timestamp;
 use laravel_rust_api_tokens::{Ability, HasApiTokens};
-use laravel_rust_mcp_access::{McpHolder, Notice, Reach};
+use laravel_rust_mcp_access::{McpArea, McpHolder, Notice, Reach};
 use laravel_rust_permissions::{HasPermissions, HolderTables};
 
 use super::Area;
@@ -161,7 +161,12 @@ impl McpHolder for Actor {
         }
     }
 
+    // Nobody ticked an area for an agent, so it reaches only those a token has from the start.
     async fn may_reach(&self, area: Area, reach: Reach<'_>) -> laravel::Result<bool> {
+        if matches!(reach, Reach::Agent(_)) && !area.ability().is_preselected() {
+            return Ok(false);
+        }
+
         match self {
             Actor::User(user) => user.may_reach(area, reach).await,
             Actor::Service(account) => account.may_reach(area, reach).await,

@@ -1,11 +1,53 @@
-//! Calls to the MCP endpoint as a client makes them, with a token of its own.
+//! Calls to the MCP endpoint as a client makes them, with a token of its own, or as an agent without one.
 
-use laravel::Application;
+use std::sync::Arc;
+
+use laravel::prelude::*;
 use laravel::testing::{MakesHttpRequests, TestResponse};
-use laravel_rust_mcp_access::{Access, McpHolder, NewToken, issue};
+use laravel_rust_mcp_access::{Access, Agent, Caller, McpEntrance, McpHolder, NewToken, Tool, issue};
 use serde_json::{Value, json};
 
-use crate::mcp::Area;
+use crate::mcp::{self, Actor, Area};
+use crate::models::User;
+
+/// An entrance for agents with every tool of the application, as an app of the kit may open one.
+///
+/// It believes whatever account a request names, so it is there only with `testing`, and only where a test mounts it
+/// with `entrance_routes::<Agents>(route, Agents::PATH)`.
+#[derive(Debug)]
+pub struct Agents;
+
+impl Agents {
+    pub const PATH: &str = "/agents/mcp";
+    /// The header that names the account the agent acts as, by its id.
+    const ACTING_AS: &str = "x-acting-as";
+}
+
+impl McpEntrance for Agents {
+    type Holder = Actor;
+
+    const NAME: &'static str = "agents";
+
+    fn tools() -> Vec<Arc<dyn Tool<Actor>>> {
+        mcp::tools(false)
+    }
+
+    async fn caller(request: &Request) -> laravel::Result<Option<Caller<Actor>>> {
+        let Some(id) = request.header(Self::ACTING_AS).and_then(|id| id.parse::<i64>().ok()) else {
+            return Ok(None);
+        };
+        let user = User::query().find(id).await?;
+
+        Ok(user.map(|user| Caller::new(Actor::User(Box::new(user)), Agent::new("person"), Access::ReadWrite)))
+    }
+}
+
+/// Who sends a request: a client with its token, or an agent that acts as an account, through [`Agents`].
+#[derive(Clone, Copy)]
+enum Sender<'a> {
+    Token(&'a str),
+    AgentOf(&'a User),
+}
 
 /// A new MCP token of `holder` for these areas, in plain text.
 pub async fn mcp_token(
@@ -26,7 +68,12 @@ pub async fn mcp_token(
 /// A JSON-RPC request to `/mcp` with the token, as a client of MCP 2026-07-28 sends it: its version and capabilities
 /// in `_meta`, the version, method and tool mirrored in headers.
 pub async fn mcp(app: &Application, token: &str, method: &str, params: Value) -> TestResponse {
-    request(app, token, Headers::default(), method, params).await
+    request(app, Sender::Token(token), Headers::default(), method, params).await
+}
+
+/// [`mcp`] from an agent that acts as `user`, to the entrance [`Agents`].
+pub async fn mcp_by_agent(app: &Application, user: &User, method: &str, params: Value) -> TestResponse {
+    request(app, Sender::AgentOf(user), Headers::default(), method, params).await
 }
 
 /// [`mcp`] with `host` as the name the client reached the server under.
@@ -35,7 +82,7 @@ pub async fn mcp_at(app: &Application, host: &str, token: &str, method: &str, pa
         host: Some(host),
         ..Headers::default()
     };
-    request(app, token, headers, method, params).await
+    request(app, Sender::Token(token), headers, method, params).await
 }
 
 /// What the tool answers with these arguments: its `result`, such as `structuredContent` and `isError`.
@@ -71,7 +118,7 @@ struct Headers<'a> {
 async fn call(app: &Application, token: &str, headers: Headers<'_>, tool: &str, arguments: Value) -> Value {
     let response = request(
         app,
-        token,
+        Sender::Token(token),
         headers,
         "tools/call",
         json!({ "name": tool, "arguments": arguments }),
@@ -86,7 +133,7 @@ async fn call(app: &Application, token: &str, headers: Headers<'_>, tool: &str, 
 
 async fn request(
     app: &Application,
-    token: &str,
+    sender: Sender<'_>,
     headers: Headers<'_>,
     method: &str,
     mut params: Value,
@@ -95,9 +142,11 @@ async fn request(
         "io.modelcontextprotocol/protocolVersion": "2026-07-28",
         "io.modelcontextprotocol/clientCapabilities": {},
     });
-    let mut request = app
-        .post("/mcp")
-        .header("authorization", format!("Bearer {token}"))
+    let request = match sender {
+        Sender::Token(token) => app.post("/mcp").header("authorization", format!("Bearer {token}")),
+        Sender::AgentOf(user) => app.post(Agents::PATH).header(Agents::ACTING_AS, user.id.to_string()),
+    };
+    let mut request = request
         .header("mcp-protocol-version", "2026-07-28")
         .header("mcp-method", method);
     if let Some(tool) = params["name"].as_str() {
