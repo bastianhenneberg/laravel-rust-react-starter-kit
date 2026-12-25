@@ -13,21 +13,21 @@ function fire(name: string, detail: object) {
 }
 
 function navigate(type: 'initial' | 'visit' | 'history', props: SharedData) {
-    fire('navigate', { page: { props }, type });
+    fire('navigate', { page: { component: 'Contacts', props }, type });
 }
 
 let visits = 0;
 
-/** A request the server answers, for all of the page or `only` for a part of it, with `props` on screen after it. */
-function answer(props: SharedData, only: string[] = []) {
-    const visit = { id: `visit-${++visits}`, method: 'get', completed: true, only, except: [], reset: [] };
+/** A request the server answers, for all of the page or a `part` of it, with `props` on screen after it. */
+function answer(props: SharedData, part: object = {}, component = 'Contacts') {
+    const visit = { id: `visit-${++visits}`, method: 'get', completed: true, only: [], except: [], reset: [], ...part };
     fire('start', { visit });
-    fire('success', { page: { props }, visitId: visit.id });
+    fire('success', { page: { component, props }, visitId: visit.id });
     fire('finish', { visit });
 }
 
-function finish(method: string, completed: boolean) {
-    fire('finish', { visit: { method, completed } });
+function finish(method: string) {
+    fire('finish', { visit: { method } });
 }
 
 const isDark = () => document.documentElement.classList.contains('dark');
@@ -61,13 +61,24 @@ it('keeps the newest appearance on a page from the history', () => {
 });
 
 // Both carry on the props on screen, which on a page from the history are those of before.
-it('keeps the newest appearance when a page from the history reloads a part', () => {
-    const before = propsWith('light');
-    answer(propsWith('dark'));
-    navigate('history', before);
-    answer({ ...before }, ['contacts']);
+it.each(['only', 'except', 'reset'])(
+    'keeps the newest appearance when a page from the history reloads a part (%s)',
+    (part) => {
+        const before = propsWith('light');
+        answer(propsWith('dark'));
+        navigate('history', before);
+        answer({ ...before }, { [part]: ['contacts'] });
 
-    expect(isDark()).toBe(true);
+        expect(isDark()).toBe(true);
+    },
+);
+
+// The session has ended: the server answers with the sign-in page, whole and with nobody signed in.
+it('follows another page that answers the reload of a part', () => {
+    answer(propsWith('dark'));
+    answer({ ...propsWith('dark'), auth: { user: null } } as unknown as SharedData, { only: ['contacts'] }, 'Login');
+
+    expect(isDark()).toBe(false);
 });
 
 it('keeps the newest appearance when a page from the history changes its address', () => {
@@ -93,12 +104,11 @@ it('follows an appearance saved again on a page from the history that still has 
 it('forgets the prefetched pages after a change', () => {
     const flushAll = vi.spyOn(router, 'flushAll');
 
-    finish('get', true);
-    finish('put', false);
+    finish('get');
 
     expect(flushAll).not.toHaveBeenCalled();
 
-    finish('put', true);
+    finish('put');
 
     expect(flushAll).toHaveBeenCalledOnce();
 });
