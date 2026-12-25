@@ -2,7 +2,7 @@ import { DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from '@/co
 import { UserInfo } from '@/components/user-info';
 import { useTranslation } from '@/lib/i18n';
 import { type SignedIn } from '@/wayfinder/pages';
-import { Link, router, usePage } from '@inertiajs/react';
+import { Link, usePage } from '@inertiajs/react';
 import { LogOut, UserRound } from 'lucide-react';
 
 export function UserMenuContent({ user }: { user: SignedIn }) {
@@ -25,14 +25,7 @@ export function UserMenuContent({ user }: { user: SignedIn }) {
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
-                {/* Prefetched pages belong to the signed-out user, so they must not survive the logout... */}
-                <Link
-                    className="block w-full"
-                    method="post"
-                    href={links.logout}
-                    as="button"
-                    onClick={() => router.flushAll()}
-                >
+                <Link className="block w-full" method="post" href={links.logout} as="button">
                     <LogOut className="mr-2 size-4" />
                     {t('Log out')}
                 </Link>

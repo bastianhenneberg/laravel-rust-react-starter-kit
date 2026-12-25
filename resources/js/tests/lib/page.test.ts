@@ -100,15 +100,20 @@ it('follows an appearance saved again on a page from the history that still has 
     expect(isDark()).toBe(false);
 });
 
-// A prefetched page carries the shared props of before: after a change none of them may be shown.
-it('forgets the prefetched pages after a change', () => {
+// A prefetched page carries the shared props of before, or belongs to the user who has signed out: after a change none
+// of them may be shown.
+it('keeps the prefetched pages when nothing changed', () => {
     const flushAll = vi.spyOn(router, 'flushAll');
 
     finish('get');
 
     expect(flushAll).not.toHaveBeenCalled();
+});
 
-    finish('put');
+it.each(['post', 'put', 'patch', 'delete'])('forgets the prefetched pages after a change (%s)', (method) => {
+    const flushAll = vi.spyOn(router, 'flushAll');
+
+    finish(method);
 
     expect(flushAll).toHaveBeenCalledOnce();
 });
