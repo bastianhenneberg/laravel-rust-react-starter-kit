@@ -560,7 +560,12 @@ async fn an_agent_changing_the_roles_leaves_direct_permissions(app: Application)
     let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
     import.give_permission(&MANAGE_USERS).await?;
 
-    for roles in [json!([sales.id]), json!([]), json!([sales.id]), json!(null)] {
+    for (roles, held) in [
+        (json!([sales.id]), 1),
+        (json!([]), 0),
+        (json!([sales.id]), 1),
+        (json!(null), 0),
+    ] {
         let changed = mcp_call(
             &app,
             &token,
@@ -569,9 +574,9 @@ async fn an_agent_changing_the_roles_leaves_direct_permissions(app: Application)
         )
         .await;
         assert_ne!(changed["isError"], json!(true), "{changed}");
+        assert_eq!(import.roles().await?.len(), held);
         assert_eq!(names(&import.direct_permissions().await?), [MANAGE_USERS.name()]);
     }
-    assert!(import.roles().await?.is_empty());
 
     Ok(())
 }
