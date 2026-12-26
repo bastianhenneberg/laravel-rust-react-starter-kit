@@ -3406,9 +3406,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-mcp-access"
-version = "0.15.1"
+version = "0.15.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0653a74374d5f5108879aa4d887ea6eb82c577d6bf727d96f4aed9b849388d24"
+checksum = "9311cf3d55d065a69b750718a8058b3e43bbb04fb689776f79a49abb353fd83d"
 dependencies = [
  "base64 0.23.1",
  "laravel-rust",
@@ -3418,8 +3418,10 @@ dependencies = [
  "rmcp",
  "schemars 1.2.3",
  "serde",
+ "serde_ignored",
  "serde_json",
  "serde_path_to_error",
+ "tokio",
  "tracing",
  "ts-rs",
  "unicode-general-category",
@@ -3710,9 +3712,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-support"
-version = "0.2.1"
+version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "325087964b213cb7b6d554244b949b5702812b97bd84ebee062f66aafa754290"
+checksum = "4b35db01fb85f9766be331aef694875260777b7c5b95e21a5fd99580abbb58b9"
 dependencies = [
  "getrandom 0.4.4",
  "hex",
@@ -5118,6 +5120,16 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.10",
+]
+
+[[package]]
+name = "serde_ignored"
+version = "0.1.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "115dffd5f3853e06e746965a20dcbae6ee747ae30b543d91b0e089668bb07798"
+dependencies = [
+ "serde",
+ "serde_core",
 ]
 
 [[package]]
