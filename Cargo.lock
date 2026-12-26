@@ -3010,9 +3010,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.15.0"
+version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "586b5503e328e4cb43659397fae3c6d0931e32b3469262fdc66bdc9d3bd256e5"
+checksum = "fff1951ad9f379d0a815102409d0c304044081f6a71ca6fda7421fa5282032c3"
 dependencies = [
  "laravel-rust",
  "laravel-rust-mcp-access",
@@ -3442,9 +3442,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.15.0"
+version = "0.15.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c49ee5580a2b2a1c87fabd63070d4a061cc6fee3432f375f2cf787a740313043"
+checksum = "f40604fe699c8383d4564b589e55d44e7c516924f4edd60ddb375d76e00fe5bd"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3461,9 +3461,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-multi-tenant"
-version = "0.8.0"
+version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "93f77ae7de10a4ce72e2586da87e240cdc1e7c73cde2d22d1fafac0745c04cb4"
+checksum = "ce202a8e609a43e1c4f4ea2e904b50f5002b9a24ef3680d77ff7a01f5db35374"
 dependencies = [
  "hickory-resolver",
  "icu_properties",
