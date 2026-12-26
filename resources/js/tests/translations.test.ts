@@ -94,8 +94,8 @@ const says = /(?:lang::get!|\b__)\(/g;
 const saysByNumber = /lang::choice!\(/g;
 const spells = /\btext!\(/g;
 
-// What `lang::get!` says without spelling it, next to a `Text` by its `english()`: texts of the packages, and what
-// `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
+// What `lang::get!` says without spelling it, each in one place, next to a `Text` by its `english()`: texts of the
+// packages, and what `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
 const saidFromElsewhere = ['AREA_CLOSED', 'ARGUMENTS_UNREADABLE', 'key', 'text'];
 
 describe('translations', () => {
@@ -166,7 +166,7 @@ describe('translations', () => {
             .flatMap((source) => argumentsOf(source, /lang::get!\(/g))
             .filter((text) => !text.includes('"') && !/^&?[$\w.()]+\.english\(\)/.test(text));
 
-        expect([...new Set(said)].toSorted()).toEqual(saidFromElsewhere);
+        expect(said.toSorted()).toEqual(saidFromElsewhere);
         expect(rust.filter((source) => source.includes('Text::spelled('))).toEqual([]);
     });
 
