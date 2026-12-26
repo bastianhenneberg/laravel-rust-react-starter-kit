@@ -243,7 +243,11 @@ async fn no_token_makes_a_super_admin(app: Application) -> laravel::Result<()> {
     )
     .await;
 
-    assert_eq!(saved["isError"], json!(false), "{saved}");
+    assert_eq!(
+        saved["structuredContent"]["errors"],
+        json!({ "is_super_admin": ["The tool has no such field."] }),
+        "{saved}"
+    );
     assert!(!is_super_admin(&ada).await?);
     assert!(
         mcp_tools(&app, &token)

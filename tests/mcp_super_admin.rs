@@ -479,7 +479,11 @@ async fn no_tool_makes_anyone_a_super_admin(app: Application) -> laravel::Result
     )
     .await;
 
-    assert_eq!(saved["isError"], json!(false), "{saved}");
+    assert_eq!(
+        saved["structuredContent"]["errors"],
+        json!({ "is_super_admin": ["Dieses Feld kennt das Werkzeug nicht."] }),
+        "{saved}"
+    );
     assert!(!fresh(&bob).await?.is_super_admin);
     assert!(
         !mcp_tools(&app, &token)

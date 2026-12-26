@@ -164,18 +164,28 @@ async fn a_read_only_token_reads_and_changes_nothing(app: Application) -> larave
 }
 
 #[laravel::test]
-async fn the_name_changes_and_the_address_stays(app: Application) -> laravel::Result<()> {
+async fn the_name_changes_and_an_address_sent_along_is_refused(app: Application) -> laravel::Result<()> {
     let anna = anna("de").await?;
     let token = mcp_token(&anna, &[Area::Profile], false).await?;
 
-    let renamed = mcp_call(
+    let refused = mcp_call(
         &app,
         &token,
         "profile_update",
         json!({ "name": "Anna Berg", "email": "eve@example.com", "current_password": "secret" }),
     )
     .await;
+    assert_eq!(
+        refused["structuredContent"]["errors"],
+        json!({
+            "email": ["Dieses Feld kennt das Werkzeug nicht."],
+            "current_password": ["Dieses Feld kennt das Werkzeug nicht."],
+        }),
+        "the address changes only in the browser, and a client learns that it didn't: {refused}"
+    );
+    assert_eq!(fresh(&anna).await?.name, "Anna");
 
+    let renamed = mcp_call(&app, &token, "profile_update", json!({ "name": "Anna Berg" })).await;
     assert_eq!(
         renamed["structuredContent"],
         json!({ "message": "Profil gespeichert.", "name": "Anna Berg" })
@@ -186,13 +196,14 @@ async fn the_name_changes_and_the_address_stays(app: Application) -> laravel::Re
         ("Anna Berg", "anna@example.com")
     );
     assert_eq!(anna.pending_email, None);
-    let log = McpAction::query().get().await?;
-    assert_eq!(log.len(), 1);
+    let log = McpAction::query().order_by(McpAction::id.asc()).get().await?;
     assert_eq!(
-        (log[0].tool.as_str(), log[0].outcome),
-        ("profile_update", Outcome::Done)
+        log.iter()
+            .map(|action| (action.tool.as_str(), action.outcome))
+            .collect::<Vec<_>>(),
+        [("profile_update", Outcome::Invalid), ("profile_update", Outcome::Done)]
     );
-    // Only what the tool takes: the address and the password it ignores would read as if they had been used.
+    // Only what the tool takes: the address and the password it refused would read as if they had been used.
     assert_eq!(log[0].arguments.0, json!({ "name": "Anna Berg" }));
 
     Ok(())

@@ -148,11 +148,15 @@ async fn http_request(request: &McpRequest) -> laravel::Result<Request> {
     )))
 }
 
-/// A tool's arguments as clients see them. Written out rather than derived from the input type: the input also reads
-/// fields a token may send but only the browser sets, such as roles, which the action refuses.
+/// A tool's arguments as clients see them, and that it takes no others. Written out rather than derived from the input
+/// type: the input also reads fields a token may send but only the browser sets, such as roles, which the action
+/// refuses.
 fn object(schema: Value) -> Map<String, Value> {
     match schema {
-        Value::Object(map) => map,
+        Value::Object(mut map) => {
+            map.insert("additionalProperties".to_owned(), Value::Bool(false));
+            map
+        }
         _ => Map::new(),
     }
 }

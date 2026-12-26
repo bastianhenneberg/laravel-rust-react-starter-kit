@@ -3,7 +3,7 @@
 use laravel::lang;
 use laravel::validation::invalid;
 use laravel_rust_mcp_access::{
-    ARGUMENTS_UNREADABLE, Called, Effect, McpArea, McpRequest, McpSettings, Tool, arguments,
+    ARGUMENTS_UNREADABLE, Called, Effect, McpArea, McpRequest, McpSettings, Tool, arguments, refuse_unknown_arguments,
 };
 use laravel_rust_support::text;
 use serde_json::{Map, Value, json};
@@ -411,6 +411,8 @@ impl TestMailSend {
         let Actor::User(me) = me else {
             invalid!(mail => lang::get!("A service account has no inbox. A user sends the test email."));
         };
+        // Sent, the email stays sent, whatever the call's transaction does after.
+        refuse_unknown_arguments()?;
         Ok(match test_mail::send(me).await? {
             Sent::Delivered => {
                 json!({ "sent": true, "message": lang::get!("Test email sent. Check your inbox."), "to": me.email })
