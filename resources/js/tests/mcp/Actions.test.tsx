@@ -66,7 +66,7 @@ describe.each(locales)('MCP log (%s)', (locale) => {
 
         expect(screen.getByRole('heading', { name: t('actions_title') })).toBeTruthy();
         expect(screen.getByText('users_update')).toBeTruthy();
-        expect(screen.getByText(/Ada Lovelace/)).toBeTruthy();
+        expect(screen.getAllByText(/Ada Lovelace/)).toHaveLength(2);
         for (const filter of ['holder', 'tool', 'outcome']) {
             expect(screen.getByRole('combobox', { name: t(filter) })).toBeTruthy();
         }
