@@ -35,7 +35,7 @@ welcome page with Inertia and React. It adds:
 
 ## Requirements
 
-- [Rust](https://rustup.rs), stable: CI builds with 1.100.1 (`.github/rust-version`) and tries the newest stable;
+- [Rust](https://rustup.rs), stable: CI builds with 1.101.0 (`.github/rust-version`) and tries the newest stable;
   `Cargo.toml` names 1.99 as `rust-version`, which no CI job tests
 - [Node.js](https://nodejs.org) 22.18+, 24.11+ or 26+, with npm
 - [PostgreSQL](https://www.postgresql.org) 18; `.env` connects as `postgres` to `127.0.0.1` without a password, see
