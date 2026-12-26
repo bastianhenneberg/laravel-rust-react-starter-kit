@@ -276,8 +276,10 @@ impl Tool<Actor> for Update {
 
     fn description(&self, _: &Actor) -> String {
         lang::get!(
-            "Changes a service account. Fields left out stay as they are; null empties roles or permissions. Only a \
-             super admin changes whether it may act as one."
+            "Changes a service account. Fields left out stay as they are; null empties roles or permissions. \
+             permissions replaces only the direct ones: pass the values you read under direct_permissions as \
+             permissions, not the permissions you read, which include those of its roles. Only a super admin changes \
+             whether it may act as one."
         )
     }
 

@@ -549,3 +549,29 @@ async fn a_change_grants_nothing_beyond_ones_own(app: Application) -> laravel::R
 
     Ok(())
 }
+
+// A role that grants the same permission comes and goes; the one given directly stays.
+#[laravel::test]
+async fn an_agent_changing_the_roles_leaves_direct_permissions(app: Application) -> laravel::Result<()> {
+    let ada = manager().await?;
+    let token = mcp_token(&ada, &[Area::ServiceAccounts], false).await?;
+    let sales = create!(Role { name: "Sales" }).await?;
+    sales.sync_permissions(&[MANAGE_USERS]).await?;
+    let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
+    import.give_permission(&MANAGE_USERS).await?;
+
+    for roles in [json!([sales.id]), json!([]), json!([sales.id]), json!(null)] {
+        let changed = mcp_call(
+            &app,
+            &token,
+            "service_accounts_update",
+            json!({ "service_account": import.id, "name": "Import", "roles": roles }),
+        )
+        .await;
+        assert_ne!(changed["isError"], json!(true), "{changed}");
+        assert_eq!(names(&import.direct_permissions().await?), [MANAGE_USERS.name()]);
+    }
+    assert!(import.roles().await?.is_empty());
+
+    Ok(())
+}
