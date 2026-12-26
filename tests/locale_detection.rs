@@ -344,6 +344,16 @@ async fn a_list_without_the_default_language_stops_the_start() {
     );
 }
 
+#[laravel::test]
+async fn a_fallback_other_than_english_stops_the_start() {
+    let error = start_error([("APP_FALLBACK_LOCALE", "de")]).await;
+
+    assert!(
+        error.contains("with APP_FALLBACK_LOCALE=de, English visitors would read that language"),
+        "{error}"
+    );
+}
+
 // A JSON client that has to wait reads why in its language, as a browser does on the form.
 #[laravel::test]
 async fn a_client_that_has_to_wait_reads_why_in_its_language(app: Application) -> laravel::Result<()> {

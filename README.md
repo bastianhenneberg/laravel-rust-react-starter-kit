@@ -111,7 +111,7 @@ The kit is built from these community packages, all by the same author, each usa
 | [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.15 | Audit log of the watched models' changes and of recorded actions |
 | [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.15 | Monitoring in production: errors, slow pages and queries, failed jobs |
 | [`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant) | 0.8 | Tenants, in the optional build with tenants |
-| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.9 | Languages, from the profile, a link or the browser |
+| [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.10 | Languages, from the profile, a link or the browser |
 | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.5 | Typed routes and page props for TypeScript |
 | [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.5 | CSP with nonces, HSTS and the other security headers |
 | [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.9 | Developer toolbar with a request debugger |

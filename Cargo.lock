@@ -3367,9 +3367,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-localization"
-version = "0.9.0"
+version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70496b5862ec5ecbbdfd8ca2ad6e5b93d62dfc0001dad15c2376c124eda6b578"
+checksum = "9fd8ffe7d6ecd3d6198ed752894c2ac3acf2fc4cc8286be0d18392103ed313ee"
 dependencies = [
  "fixed_decimal",
  "icu_decimal",
