@@ -1,5 +1,6 @@
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::Page;
 
 use crate::actions::email_change;
@@ -7,7 +8,6 @@ use crate::http::handlers::profile;
 use crate::http::toast::Toast;
 use crate::mail;
 use crate::models::User;
-use crate::text::text;
 
 #[laravel::query]
 #[derive(Debug)]

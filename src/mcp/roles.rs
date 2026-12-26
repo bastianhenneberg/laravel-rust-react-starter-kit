@@ -108,12 +108,12 @@ impl Tool<Actor> for ListPermissions {
                         .map(|permission| {
                             json!({
                                 "name": permission.name(),
-                                "label": lang::get!(permission.label()),
+                                "label": lang::get!(permission.label().english()),
                             })
                         })
                         .collect();
 
-                    json!({ "label": lang::get!(group.label()), "permissions": permissions })
+                    json!({ "label": lang::get!(group.label().english()), "permissions": permissions })
                 })
                 .collect();
 

@@ -5,6 +5,7 @@ use laravel::validation::invalid;
 use laravel_rust_mcp_access::{
     ARGUMENTS_UNREADABLE, Called, Effect, McpArea, McpRequest, McpSettings, Tool, arguments,
 };
+use laravel_rust_support::text;
 use serde_json::{Map, Value, json};
 
 use super::{Actor, Area, object};
@@ -15,7 +16,6 @@ use crate::features::{Devtools, MailStatus, Theme};
 use crate::modules::{self, Module};
 #[cfg(feature = "monitor")]
 use crate::monitor;
-use crate::text::text;
 
 /// A tool of the super admin's area, which a token reaches only when ticked and only while its holder is one.
 macro_rules! super_admin_tool {
@@ -36,7 +36,7 @@ macro_rules! super_admin_tool {
             }
 
             fn description(&self, _: &Actor) -> String {
-                $description.translated()
+                lang::get!($description.english())
             }
 
             fn input_schema(&self) -> Map<String, Value> {
@@ -86,7 +86,7 @@ impl ModulesList {
         for module in modules::ALL {
             listed.push(json!({
                 "name": module.name,
-                "title": module.title.translated(),
+                "title": lang::get!(module.title.english()),
                 "enabled": module.is_enabled().await?,
             }));
         }

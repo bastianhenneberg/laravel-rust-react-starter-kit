@@ -29,6 +29,7 @@ use laravel_rust_permissions::events::{
     AccessChanged, DirectPermissionsChanged, RoleCreated, RoleDeleted, RoleUpdated, RolesChanged,
 };
 use laravel_rust_permissions::{HolderTables, Permission};
+use laravel_rust_support::text;
 
 use serde_json::json;
 
@@ -47,7 +48,6 @@ use crate::mcp::Area;
 use crate::models::User;
 #[cfg(feature = "mcp")]
 use crate::models::{SERVICE_ACCOUNT, SERVICE_ACCOUNT_TABLES, ServiceAccount};
-use crate::text::text;
 
 #[listener(at_dispatch)]
 pub async fn role_created(event: Event<RoleCreated>) -> laravel::Result<()> {

@@ -1,6 +1,7 @@
 use laravel::inertia;
 use laravel::prelude::*;
 use laravel::time::Timestamp;
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -9,7 +10,6 @@ use crate::actions::notes::{self, NoteFilter, WrittenNote};
 use crate::http::listing::Pages;
 use crate::http::toast::Toast;
 use crate::models::{Note, User};
-use crate::text::text;
 
 /// The notes, one page of them.
 #[derive(Page)]

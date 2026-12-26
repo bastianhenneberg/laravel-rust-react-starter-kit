@@ -15,6 +15,7 @@ use laravel_rust_mcp_access::{ListedAction, ListedToken, McpHolder, McpSettings,
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{Access, Catalog, HasPermissions, Role, held_beyond, may_change};
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use serde_json::json;
@@ -32,7 +33,6 @@ use crate::http::toast::Toast;
 use crate::mcp::Area;
 use crate::models::{SERVICE_ACCOUNT_TABLES, ServiceAccount, ServiceAccountPolicy, User};
 use crate::permissions;
-use crate::text::text;
 
 /// The service accounts, one page of them.
 #[derive(Page)]
@@ -235,7 +235,7 @@ pub async fn edit(
         lacking: held_beyond(&me, &account)
             .await?
             .into_iter()
-            .map(|permission| lang::get!(permission.label()))
+            .map(|permission| lang::get!(permission.label().english()))
             .collect(),
         mcp: token_section(&account, locked, may_make).await?,
         mcp_log: users::mcp_log(&me, &account).await?,

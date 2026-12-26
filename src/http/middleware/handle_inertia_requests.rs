@@ -1,5 +1,6 @@
 use laravel::inertia::{self, Props};
 use laravel::prelude::*;
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::SharedProps;
 use serde::Serialize;
 use ts_rs::TS;
@@ -8,7 +9,6 @@ use crate::features::Theme;
 use crate::http::handlers::{home, profile, super_admin};
 use crate::models::{Appearance, User};
 use crate::modules::{self, Module, ModuleLink, NavIcon, NavItem};
-use crate::text::text;
 use crate::{administration, avatar};
 
 #[derive(Debug)]

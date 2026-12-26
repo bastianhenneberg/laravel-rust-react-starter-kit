@@ -8,9 +8,9 @@ use laravel::lang;
 use laravel::validation::invalid;
 use laravel_rust_authentication::passwords::{self, PasswordCheck};
 use laravel_rust_permissions::PasswordConfirmation;
+use laravel_rust_support::Text;
 
 use crate::models::User;
-use crate::text::Text;
 
 /// Proves that whoever holds `user`'s session also knows the password, before a change that a stranger at an open
 /// screen must not make.
@@ -24,7 +24,7 @@ pub async fn confirm(
     required: Text,
 ) -> laravel::Result<()> {
     let Some(password) = password else {
-        invalid!(current_password => required.translated());
+        invalid!(current_password => lang::get!(required.english()));
     };
 
     check(user, password, request).await

@@ -1,5 +1,7 @@
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -13,7 +15,6 @@ use crate::installation::is_central;
 #[cfg(feature = "monitor")]
 use crate::models::User;
 use crate::modules::{self, Module, NavIcon};
-use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]
@@ -65,7 +66,7 @@ pub async fn index() -> laravel::Result<inertia::Page> {
     for module in modules::ALL {
         listed.push(ListedModule {
             name: module.name,
-            title: module.title.translated(),
+            title: lang::get!(module.title.english()),
             icon: module.icon,
             enabled: module.is_enabled().await?,
             href: route!(update, module)?,

@@ -1,9 +1,9 @@
 use laravel::console::{Console, command};
 use laravel::lang;
 use laravel_rust_audit::{Actor, act_as};
+use laravel_rust_support::{Text, text};
 
 use crate::actions::users;
-use crate::text::{Text, text};
 
 /// What is asked first: a build with MCP has tokens to delete, too.
 const ASKED: Text = if cfg!(feature = "mcp") {

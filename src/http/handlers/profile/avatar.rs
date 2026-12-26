@@ -3,12 +3,12 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 use laravel::validation::invalid;
+use laravel_rust_support::text;
 
 use crate::avatar;
 use crate::http::toast::Toast;
 use crate::models::User;
 use crate::support::throttle;
-use crate::text::text;
 
 /// People pick a new picture now and then, and drawing one takes a moment and some memory.
 const UPLOADS_PER_ACCOUNT: Limit = Limit::per_minute(5);

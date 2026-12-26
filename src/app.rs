@@ -16,6 +16,7 @@ use laravel_rust_monitor::MonitorServiceProvider;
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::OAuthServiceProvider;
 use laravel_rust_permissions::{PermissionsServiceProvider, roles};
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::WayfinderServiceProvider;
 
 use laravel_rust_authentication::AuthenticationServiceProvider;
@@ -40,7 +41,6 @@ use crate::models::User;
 use crate::permissions::KEPT_FOR_SELF;
 use crate::routes;
 use crate::support::smtp::{self, SmtpTransport};
-use crate::text::text;
 use crate::{modules, permissions};
 
 laravel::db::migrations!(fn migrations = "database/migrations");

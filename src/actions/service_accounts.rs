@@ -11,6 +11,7 @@ use laravel_rust_mcp_access::{McpHolder, McpSettings, offered_to, record_from_br
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, ensure_may_grant, is_same_holder};
+use laravel_rust_support::{Text, text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -20,7 +21,6 @@ use crate::http::listing::Direction;
 use crate::mcp::Area;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::{Printable, PrintableLines};
-use crate::text::{Text, text};
 
 /// Service accounts on one page of the list.
 pub const PER_PAGE: u64 = 25;

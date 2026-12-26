@@ -2,6 +2,7 @@ use laravel::db;
 use laravel::prelude::*;
 use laravel_rust_mcp_access::McpHolder;
 use laravel_rust_oauth::{Client, PlainSecret};
+use laravel_rust_support::text;
 use serde::Serialize;
 use serde_json::json;
 
@@ -11,7 +12,6 @@ use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
 use crate::support::printable::Printable;
-use crate::text::text;
 
 /// A client for a service account, which gets tokens with its secret and without a browser. The handler checks the
 /// right to the account before it reads the input.

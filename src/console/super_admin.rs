@@ -1,10 +1,10 @@
 use laravel::console::{Console, command};
 use laravel::lang;
 use laravel_rust_audit::{Actor, act_as};
+use laravel_rust_support::text;
 
 use crate::actions;
 use crate::actions::through::Through;
-use crate::text::text;
 
 /// Make a user super admin, who switches the modules of this installation on and off.
 #[command("super-admin")]

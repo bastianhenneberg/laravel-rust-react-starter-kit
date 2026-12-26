@@ -3,12 +3,12 @@ use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::invalid;
 use laravel_rust_authentication::passwords::FirstPasswordLink;
+use laravel_rust_support::text;
 
 use crate::actions::through::{Browser, Through};
 use crate::actions::users;
 use crate::http::toast::Toast;
 use crate::models::{User, UserPolicy};
-use crate::text::text;
 
 pub async fn store(
     session: Browser,

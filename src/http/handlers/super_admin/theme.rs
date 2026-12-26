@@ -1,10 +1,10 @@
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel_rust_support::text;
 use laravel_rust_wayfinder::Page;
 
 use crate::features::Theme;
 use crate::http::toast::Toast;
-use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]

@@ -35,6 +35,7 @@ use laravel_rust_mcp_access::{
     access_of,
 };
 use laravel_rust_permissions::HasPermissions;
+use laravel_rust_support::text;
 use serde_json::{Map, Value};
 
 pub use self::actor::{Acting, Actor};
@@ -84,17 +85,17 @@ impl McpArea for Area {
     ];
 
     fn ability(self) -> Ability {
-        const PROFILE: Ability = Ability::new("profile", "Profile").preselected();
-        const USERS: Ability = Ability::new("users", "Users").preselected();
-        const ROLES: Ability = Ability::new("roles", "Roles").preselected();
-        const SERVICE_ACCOUNTS: Ability = Ability::new("service_accounts", "Service accounts").preselected();
-        const MCP: Ability = Ability::new("mcp", "MCP overview");
-        const SUPER_ADMIN: Ability = Ability::new("super_admin", "Super admin");
-        const AUDIT: Ability = Ability::new("audit", "Audit log");
+        const PROFILE: Ability = Ability::new("profile", text!("Profile")).preselected();
+        const USERS: Ability = Ability::new("users", text!("Users")).preselected();
+        const ROLES: Ability = Ability::new("roles", text!("Roles")).preselected();
+        const SERVICE_ACCOUNTS: Ability = Ability::new("service_accounts", text!("Service accounts")).preselected();
+        const MCP: Ability = Ability::new("mcp", text!("MCP overview"));
+        const SUPER_ADMIN: Ability = Ability::new("super_admin", text!("Super admin"));
+        const AUDIT: Ability = Ability::new("audit", text!("Audit log"));
         #[cfg(feature = "notes")]
-        const NOTES: Ability = Ability::new("notes", "Notes").preselected();
+        const NOTES: Ability = Ability::new("notes", text!("Notes")).preselected();
         #[cfg(feature = "tenancy")]
-        const TENANTS: Ability = Ability::new("tenants", "Tenants");
+        const TENANTS: Ability = Ability::new("tenants", text!("Tenants"));
 
         match self {
             Area::Profile => PROFILE,

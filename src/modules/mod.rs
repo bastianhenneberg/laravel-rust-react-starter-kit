@@ -4,14 +4,15 @@ use std::fmt;
 use laravel::db;
 use laravel::feature::{self, AnyFlag};
 use laravel::foundation::Providers;
+use laravel::lang;
 use laravel::url::RouteParam;
 use laravel_rust_permissions::{HasPermissions, Permission, PermissionGroup};
+use laravel_rust_support::Text;
 use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
 use crate::models::User;
-use crate::text::Text;
 
 #[cfg(feature = "testing")]
 pub mod fixture;
@@ -141,7 +142,7 @@ impl NavItem {
         };
 
         Self {
-            title: title.translated(),
+            title: lang::get!(title.english()),
             href,
             icon,
         }
@@ -205,7 +206,7 @@ impl Module {
 
     pub fn link(&self, current: Option<&Module>) -> ModuleLink {
         ModuleLink {
-            title: self.title.translated(),
+            title: lang::get!(self.title.english()),
             href: self.home(),
             icon: self.icon,
             active: current.is_some_and(|current| current == self),

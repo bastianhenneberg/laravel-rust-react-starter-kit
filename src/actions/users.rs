@@ -18,6 +18,7 @@ use laravel_rust_permissions::{
     Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
     is_same_holder,
 };
+use laravel_rust_support::{Text, text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -27,7 +28,6 @@ use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
 use crate::support::printable::Printable;
-use crate::text::{Text, text};
 use crate::{audit, avatar};
 
 /// A new account an administrator sets up. Its owner chooses the password through a link: no administrator knows it.
@@ -714,7 +714,7 @@ async fn ensure_mail_works(field: &str, message: Text) -> laravel::Result<()> {
         return Ok(());
     }
 
-    Err(InvalidInput::new().with(field, message.translated()).into())
+    Err(InvalidInput::new().with(field, lang::get!(message.english())).into())
 }
 
 #[cfg(test)]

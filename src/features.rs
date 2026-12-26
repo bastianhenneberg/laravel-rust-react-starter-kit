@@ -7,13 +7,13 @@ use laravel::http::Request;
 use laravel::prelude::Enum;
 use laravel::time::Timestamp;
 use laravel_rust_devtools::{DevtoolsGate, DevtoolsServiceProvider};
+use laravel_rust_support::text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::audit;
 use crate::installation::is_central;
 use crate::models::User;
-use crate::text::text;
 
 /// Whether this installation can send email: a real mailer, and a test email that went through it
 /// with the sender it uses now. Changing either in `.env` asks for a new test.

@@ -48,7 +48,10 @@ impl Tool<Actor> for List {
                         "allowed": connection
                             .scopes
                             .iter()
-                            .map(|scope| scope.label.map_or_else(|| scope.name.clone(), |label| lang::get!(label)))
+                            .map(|scope| match scope.label {
+                                Some(label) => lang::get!(label.english()),
+                                None => scope.name.clone(),
+                            })
                             .collect::<Vec<_>>(),
                         "connected_at": connection.created_at,
                         "used_at": connection.used_at,

@@ -15,7 +15,8 @@ use laravel_rust_audit::{
 use laravel_rust_localization::{Locale, PrefersLocale, in_locale_of};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{AreaState, McpArea, Tool};
-use laravel_rust_permissions::{HasPermissions, Permission, PermissionGroup};
+use laravel_rust_permissions::{HasPermissions, PermissionGroup};
+use laravel_rust_support::{Text, text};
 use serde::Serialize;
 
 use crate::features::Theme;
@@ -28,7 +29,6 @@ use crate::models::ServiceAccount;
 use crate::models::{User, sees_super_admins};
 use crate::modules::Module;
 use crate::permissions::{self, VIEW_AUDIT};
-use crate::text::{Text, text};
 
 mod packages;
 
@@ -315,12 +315,12 @@ fn value_text(kind: &str, field: &str, value: &str) -> Option<&'static str> {
             .iter()
             .flat_map(PermissionGroup::permissions)
             .find(|permission| permission.name() == value)
-            .map(Permission::label),
+            .map(|permission| permission.label().english()),
         #[cfg(feature = "mcp")]
         "mcp_access_areas" | "mcp_agent_areas" => Area::ALL
             .iter()
             .find(|area| area.name() == value)
-            .map(|area| area.ability().label()),
+            .map(|area| area.ability().label().english()),
         #[cfg(feature = "mcp")]
         area if area.starts_with("area_") => serde_json::from_value::<AreaState>(serde_json::Value::from(value))
             .ok()
@@ -409,7 +409,7 @@ pub async fn setting_changed(
 /// `text` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
 /// language the one who changed it spoke.
 async fn in_installation_language(text: Text) -> String {
-    in_locale_of(&Installation, async { text.translated() }).await
+    in_locale_of(&Installation, async { lang::get!(text.english()) }).await
 }
 
 /// Prefers no language, so what is written on its behalf comes in the installation's own.

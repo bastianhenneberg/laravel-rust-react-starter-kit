@@ -25,6 +25,5 @@ pub mod support;
 pub mod tenancy;
 #[cfg(feature = "testing")]
 pub mod testing;
-pub mod text;
 
 pub use app::{SERVER_TEXTS, TOKEN_PREFIX, configure, create};

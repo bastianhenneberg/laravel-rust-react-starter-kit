@@ -8,12 +8,12 @@ use laravel::foundation::ServiceProvider;
 use laravel::inertia::{self, Page};
 use laravel::prelude::*;
 use laravel_rust_permissions::{Permission, PermissionGroup};
+use laravel_rust_support::text;
 
 use super::{Module, NavIcon, NavItem};
 use crate::http::middleware::{OnlyWith, ensure_enabled, remember};
-use crate::text::text;
 
-pub const USE_FIXTURE: Permission = Permission::new("fixture.use", "Use the test module");
+pub const USE_FIXTURE: Permission = Permission::new("fixture.use", text!("Use the test module"));
 
 pub const MODULE: Module = Module {
     name: "fixture",
@@ -21,7 +21,7 @@ pub const MODULE: Module = Module {
     icon: NavIcon::ToggleRight,
     navigation,
     permission: Some(USE_FIXTURE),
-    permission_group: Some(PermissionGroup::new("Test module", &[USE_FIXTURE])),
+    permission_group: Some(PermissionGroup::new(text!("Test module"), &[USE_FIXTURE])),
     provider: |providers| {
         providers.add(Provider);
     },

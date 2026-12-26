@@ -1,10 +1,10 @@
 use laravel::inertia::{self, HttpResponse};
 use laravel::prelude::*;
+use laravel_rust_support::text;
 
 use super::modules;
 use crate::features::Devtools;
 use crate::http::toast::Toast;
-use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]

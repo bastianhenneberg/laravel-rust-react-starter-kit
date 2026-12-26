@@ -86,24 +86,16 @@ function spelledWithin(source: string, call: RegExp) {
     return argumentsOf(source, call).flatMap(spelledInRust);
 }
 
-// The calls that say a text, and the macro that spells one to be said elsewhere: menu titles, toasts and whatever else
-// is a `Text` (`src/text.rs`) come from nowhere else. `tests/languages.rs` checks the labels the packages take as plain
-// strings, those of permissions, MCP areas and a tenant's settings.
+// The calls that say a text, and the macro that spells one to be said elsewhere: menu titles, toasts, the labels of
+// permissions, MCP areas and a tenant's settings, and whatever else is a `Text` come from nowhere else. That the labels
+// have their German in lang/, `tests/languages.rs` checks.
 const says = /(?:lang::get!|\b__)\(/g;
 const saysByNumber = /lang::choice!\(/g;
 const spells = /\btext!\(/g;
 
-// What `lang::get!` says without spelling it, next to a `Text` by its `english()`: texts and labels of the packages, and
-// what `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
-const saidFromElsewhere = [
-    'AREA_CLOSED',
-    'ARGUMENTS_UNREADABLE',
-    'group.label()',
-    'key',
-    'label',
-    'permission.label()',
-    'text',
-];
+// What `lang::get!` says without spelling it, next to a `Text` by its `english()`: texts of the packages, and what
+// `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
+const saidFromElsewhere = ['AREA_CLOSED', 'ARGUMENTS_UNREADABLE', 'key', 'text'];
 
 describe('translations', () => {
     it.each(folders)('has every text of %s in German', (folder) => {
@@ -171,10 +163,10 @@ describe('translations', () => {
     it('says no text it does not see spelled', () => {
         const said = rust
             .flatMap((source) => argumentsOf(source, /lang::get!\(/g))
-            .filter((text) => !text.includes('"') && !/^&?[\w.]+\.english\(\)/.test(text));
+            .filter((text) => !text.includes('"') && !/^&?[$\w.()]+\.english\(\)/.test(text));
 
         expect([...new Set(said)].toSorted()).toEqual(saidFromElsewhere);
-        expect(rust.filter((source) => source.includes('Text::spelled('))).toHaveLength(1);
+        expect(rust.filter((source) => source.includes('Text::spelled('))).toEqual([]);
     });
 
     it('uses every text it has', () => {

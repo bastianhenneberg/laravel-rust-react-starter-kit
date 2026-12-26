@@ -7,10 +7,10 @@ use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::events::{PasswordChanged, Sessions, SessionsEnded, SettingLoosened, TwoFactorReset};
 use laravel_rust_authentication::{Loosening, settings};
 use laravel_rust_localization::in_locale_of;
+use laravel_rust_support::{Text, text};
 
 use crate::actions::super_admin;
 use crate::mail::SignInSettingOpened;
-use crate::text::{Text, text};
 
 use crate::models::User;
 

@@ -1,6 +1,6 @@
-use crate::text::Text;
 use laravel::inertia;
 use laravel::prelude::*;
+use laravel_rust_support::Text;
 use serde::Serialize;
 use serde_json::{Map, Value, json};
 

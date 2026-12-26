@@ -2,6 +2,8 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::fs;
+#[cfg(feature = "tenancy")]
+use std::iter;
 use std::path::{Path, PathBuf};
 
 use app::SERVER_TEXTS;
@@ -23,6 +25,7 @@ use laravel_rust_mcp_access::{McpArea, McpHolder, Notice};
 #[cfg(feature = "tenancy")]
 use laravel_rust_multi_tenant::TenantOperator;
 use laravel_rust_permissions::{HasPermissions, Permission};
+use laravel_rust_support::Text;
 use serde_json::Value;
 
 /// An installation that names no language, as a fresh one from `.env.example` without the line.
@@ -525,9 +528,9 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
     Ok(())
 }
 
-/// The labels the packages take as plain strings, those of permissions, their groups and the MCP areas: everything else
-/// the app names is a `Text`, which `resources/js/tests/translations.test.ts` finds where it is spelled.
-fn labels() -> Vec<&'static str> {
+/// The labels as the app declares them, whichever way each got there: those of the permissions, their groups and the
+/// MCP areas.
+fn labels() -> Vec<Text> {
     let declared = app::permissions::declared();
     let mut labels = Vec::new();
     for group in declared.groups() {
@@ -540,11 +543,14 @@ fn labels() -> Vec<&'static str> {
     labels
 }
 
+// The compiler holds a label to English, this test to its German, which has to be in `lang/`: the pages translate the
+// labels themselves, and don't get what only the server says.
 #[test]
-fn every_label_of_a_permission_and_an_area_has_its_german() {
+fn every_label_has_its_german_where_the_pages_find_it() {
     let german = german_labels();
     let missing: Vec<_> = labels()
         .into_iter()
+        .map(Text::english)
         .filter(|label| !german.contains_key(*label))
         .collect();
 
@@ -567,7 +573,7 @@ async fn every_label_of_a_tenants_setting_has_its_german(app: Application) -> la
     let german = german_labels();
     let missing: Vec<_> = settings
         .iter()
-        .map(|setting| &setting.label)
+        .flat_map(|setting| iter::once(&setting.label).chain(setting.choices.iter().map(|choice| &choice.label)))
         .filter(|label| !german.contains_key(*label))
         .collect();
     assert!(missing.is_empty(), "lang/de.json lacks {missing:?}");

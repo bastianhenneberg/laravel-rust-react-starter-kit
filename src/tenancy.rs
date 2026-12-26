@@ -59,7 +59,7 @@ impl TenantOperator for User {
         for module in modules::ALL {
             settings.push(TenantSetting::switch(
                 module.name,
-                module.title.translated(),
+                module.title,
                 module.is_enabled().await?,
             ));
         }

@@ -187,7 +187,7 @@ async fn a_super_admin_switches_a_module_for_one_tenant_alone(app: Application) 
     let page = format!("/super-admin/tenants/{}", tenant.id);
 
     let operators_before = notes.is_enabled().await?;
-    let shown = app.get(&page).acting_as(&sam).await;
+    let shown = app.get(&page).acting_as(&sam).header("accept-language", "de").await;
     let switched = app
         .put(format!("{page}/settings/notes"))
         .acting_as(&sam)
@@ -208,6 +208,8 @@ async fn a_super_admin_switches_a_module_for_one_tenant_alone(app: Application) 
         .assert_inertia()
         .component("vendor/multi-tenant/Show")
         .equals("shown.settings.0.name", "notes")
+        .equals("shown.settings.0.label", "Notizen")
+        .equals("shown.settings.0.choices.0.label", "An")
         .equals("shown.settings.0.value", "on");
     switched.assert_inertia().component("vendor/multi-tenant/Show").flash(
         "toast",

@@ -19,6 +19,7 @@ use laravel_rust_mcp_access::{Holder, ListedToken};
 #[cfg(feature = "mcp")]
 use laravel_rust_permissions::HasPermissions;
 use laravel_rust_permissions::{Access, Catalog, HolderTables, Role, held_beyond, may_change};
+use laravel_rust_support::{Text, text};
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -32,7 +33,6 @@ use crate::mcp::Area;
 use crate::models::{AccountState, User, UserPolicy};
 #[cfg(feature = "mcp")]
 use crate::permissions::MANAGE_MCP;
-use crate::text::{Text, text};
 
 /// What goes with an account, which depends on the build.
 pub const DELETE_HINT: Text = if cfg!(feature = "oauth") {
@@ -341,7 +341,7 @@ impl EditedUser {
         let lacking = held_beyond(me, &user)
             .await?
             .into_iter()
-            .map(|permission| lang::get!(permission.label()))
+            .map(|permission| lang::get!(permission.label().english()))
             .collect();
         let avatar = match &user.avatar {
             Some(name) => Some(Avatar {
@@ -357,7 +357,7 @@ impl EditedUser {
             destroy: (changeable && someone_else)
                 .then(|| route!(destroy, &user))
                 .transpose()?,
-            delete_hint: DELETE_HINT.translated(),
+            delete_hint: lang::get!(DELETE_HINT.english()),
             locked: !changeable,
             lacking,
             avatar,

@@ -10,10 +10,12 @@ use laravel::auth::Auth;
 #[cfg(feature = "oauth")]
 use laravel::feature;
 use laravel::inertia;
+use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::ValidRequest;
 use laravel_rust_authentication::security::{self, Confirmation};
 use laravel_rust_authentication::{Sudo, sessions};
+use laravel_rust_support::{Text, text};
 use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
@@ -24,7 +26,6 @@ use crate::actions::through::{Browser, Through};
 use crate::actions::users::{self, DeletedAccount};
 use crate::http::toast::Toast;
 use crate::models::{Appearance, User};
-use crate::text::{Text, text};
 
 /// What goes with one's own account, which depends on the build.
 pub const DELETE_HINT: Text = if cfg!(feature = "oauth") {
@@ -87,7 +88,7 @@ pub async fn edit(Authenticated(user): Authenticated<User>, session: Session) ->
         },
         security: laravel::url::route(security::show::<User>, ())?,
         confirmation,
-        delete_hint: DELETE_HINT.translated(),
+        delete_hint: lang::get!(DELETE_HINT.english()),
         #[cfg(feature = "mcp")]
         mcp,
         #[cfg(feature = "oauth")]

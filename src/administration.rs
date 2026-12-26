@@ -4,6 +4,7 @@ use laravel_rust_audit::AuditViewer;
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::oversight;
 use laravel_rust_permissions::HasPermissions;
+use laravel_rust_support::text;
 
 #[cfg(feature = "mcp")]
 use crate::http::handlers::service_accounts;
@@ -13,7 +14,6 @@ use crate::modules::{NavIcon, NavItem};
 #[cfg(feature = "mcp")]
 use crate::permissions::{MANAGE_MCP, MANAGE_SERVICE_ACCOUNTS};
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
-use crate::text::text;
 
 // The pages of the administration this user may open, in menu order; a package switched off has none.
 pub async fn navigation(user: &User) -> laravel::Result<Vec<NavItem>> {

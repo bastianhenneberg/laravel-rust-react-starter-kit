@@ -1,9 +1,9 @@
 use laravel::prelude::*;
+use laravel_rust_support::text;
 
 use crate::avatar;
 use crate::http::toast::Toast;
 use crate::models::{User, UserPolicy};
-use crate::text::text;
 
 pub async fn destroy(Authenticated(me): Authenticated<User>, mut user: User) -> laravel::Result<Redirect> {
     me.authorize(UserPolicy::update, &user).await?;

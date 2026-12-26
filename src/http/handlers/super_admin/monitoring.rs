@@ -1,9 +1,9 @@
 use laravel::prelude::*;
+use laravel_rust_support::text;
 
 use super::modules;
 use crate::http::toast::Toast;
 use crate::monitor;
-use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]

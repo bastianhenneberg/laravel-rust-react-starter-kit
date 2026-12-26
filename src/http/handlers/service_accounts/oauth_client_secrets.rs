@@ -2,6 +2,7 @@ use laravel::db;
 use laravel::prelude::*;
 use laravel_rust_mcp_access::McpHolder;
 use laravel_rust_oauth::Client;
+use laravel_rust_support::text;
 use serde_json::json;
 
 use super::oauth_clients::ShownSecret;
@@ -10,7 +11,6 @@ use crate::actions::through::{Browser, Through};
 use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
-use crate::text::text;
 
 // A new secret is a new way in, asked for as a new client is; the old one and the token it held stop at once.
 pub async fn update(session: Browser, account: ServiceAccount, client: Client) -> laravel::Result<Redirect> {

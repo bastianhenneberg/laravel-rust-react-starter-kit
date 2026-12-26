@@ -1,7 +1,7 @@
-use crate::text::Text;
 use laravel::lang;
 use laravel::mail::{Mailable, Message};
 use laravel::view::{data, view};
+use laravel_rust_support::Text;
 
 /// How long the link in a mail works. Password reset tokens last 60 minutes in the framework, and the other
 /// links match them, so every mail says the same.

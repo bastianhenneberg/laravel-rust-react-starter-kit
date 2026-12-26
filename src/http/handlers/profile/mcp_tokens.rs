@@ -8,6 +8,7 @@ use laravel_rust_mcp_access::{
     AREA_CLOSED, Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
 };
 use laravel_rust_permissions::HasPermissions;
+use laravel_rust_support::text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -18,7 +19,6 @@ use crate::mcp::Area;
 use crate::models::User;
 use crate::permissions::USE_MCP;
 use crate::support::printable::Printable;
-use crate::text::text;
 
 #[laravel::input]
 #[validate(authenticated)]

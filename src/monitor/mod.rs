@@ -8,13 +8,13 @@ use laravel_rust_localization::PrefersLocale;
 use laravel_rust_monitor::MonitorViewer;
 #[cfg(feature = "mcp")]
 use laravel_rust_monitor::mcp::MonitorHolder;
+use laravel_rust_support::text;
 
 use crate::actions::super_admin;
 use crate::audit;
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;
 use crate::models::User;
-use crate::text::text;
 
 /// Switches the monitor's recording on or off for every server of the installation, and writes the change to the audit
 /// log in the same transaction.

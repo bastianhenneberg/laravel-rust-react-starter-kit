@@ -9,11 +9,11 @@ use laravel::feature::flag;
 use laravel::foundation::ServiceProvider;
 use laravel::prelude::*;
 use laravel::routing::{Action, resource};
+use laravel_rust_support::text;
 
 use super::{Module, NavIcon, NavItem};
 use crate::http::middleware::{OnlyWith, ensure_enabled, remember};
 use crate::permissions::{MANAGE_NOTES, NOTES};
-use crate::text::text;
 
 pub mod handlers;
 

@@ -1,9 +1,9 @@
 use laravel::prelude::*;
+use laravel_rust_support::text;
 
 use crate::actions::profile::{self, ChosenLocale};
 use crate::http::toast::Toast;
 use crate::models::User;
-use crate::text::text;
 
 pub async fn update(
     Authenticated(user): Authenticated<User>,
