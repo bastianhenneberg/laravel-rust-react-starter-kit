@@ -8,8 +8,6 @@ use std::path::{Path, PathBuf};
 
 use app::SERVER_TEXTS;
 use app::http::handlers::{home, profile, users};
-#[cfg(feature = "mcp")]
-use app::mcp::Area;
 use app::models::{StoredLocale, User};
 use app::permissions::MANAGE_USERS;
 use app::testing::PageTexts;
@@ -21,7 +19,7 @@ use laravel::testing::prelude::*;
 use laravel::url;
 use laravel_rust_authentication::sessions;
 #[cfg(feature = "mcp")]
-use laravel_rust_mcp_access::{McpArea, McpHolder, Notice};
+use laravel_rust_mcp_access::{McpHolder, Notice};
 #[cfg(feature = "tenancy")]
 use laravel_rust_multi_tenant::TenantOperator;
 use laravel_rust_permissions::{HasPermissions, Permission};
@@ -528,8 +526,8 @@ async fn too_many_new_recovery_codes_are_refused_in_the_users_language(app: Appl
     Ok(())
 }
 
-/// The labels as the app declares them, whichever way each got there: those of the permissions, their groups and the
-/// MCP areas.
+/// The labels as the app and its packages declare them, whichever way each got there: those of the permissions and
+/// their groups, and of what a token or an agent may be given.
 fn labels() -> Vec<Text> {
     let declared = app::permissions::declared();
     let mut labels = Vec::new();
@@ -538,7 +536,7 @@ fn labels() -> Vec<Text> {
         labels.extend(group.permissions().iter().map(Permission::label));
     }
     #[cfg(feature = "mcp")]
-    labels.extend(Area::ALL.iter().map(|area| area.ability().label()));
+    labels.extend(app::mcp::abilities().map(|ability| ability.label()));
 
     labels
 }

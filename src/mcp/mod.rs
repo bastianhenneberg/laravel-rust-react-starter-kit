@@ -113,6 +113,11 @@ impl McpArea for Area {
     }
 }
 
+/// What a token or an agent may be given: the areas, and to change things in them.
+pub fn abilities() -> impl Iterator<Item = Ability> {
+    laravel_rust_mcp_access::abilities::<Area>()
+}
+
 /// The notes are there for who holds their right, while their module is switched on, as in the browser.
 #[cfg(feature = "notes")]
 async fn may_keep_notes(holder: &impl HasPermissions) -> laravel::Result<bool> {

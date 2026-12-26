@@ -28,7 +28,8 @@ const templates = read(['resources/views/**/*.html']);
 const pages = read(['resources/js/**/*.{ts,tsx}']);
 
 // What laravel-rust-mcp-access says through the application's translations: the answers of the endpoint, which
-// `tests/languages.rs` checks against `Notice::ALL`, and the label of its `WRITE` ability on the consent page.
+// `tests/languages.rs` checks against `Notice::ALL`, and the label of its `WRITE` ability on the consent page, whose
+// German that test asks for as well: this list only keeps the texts from counting as unused.
 const saidByPackages = [
     'Not found.',
     'You may not do that.',
@@ -88,7 +89,7 @@ function spelledWithin(source: string, call: RegExp) {
 
 // The calls that say a text, and the macro that spells one to be said elsewhere: menu titles, toasts, the labels of
 // permissions, MCP areas and a tenant's settings, and whatever else is a `Text` come from nowhere else. That the labels
-// have their German in lang/, `tests/languages.rs` checks.
+// have their German in lang/, `tests/languages.rs` checks, those the packages bring among them.
 const says = /(?:lang::get!|\b__)\(/g;
 const saysByNumber = /lang::choice!\(/g;
 const spells = /\btext!\(/g;

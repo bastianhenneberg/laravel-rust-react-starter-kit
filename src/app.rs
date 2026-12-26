@@ -171,11 +171,11 @@ fn add_mcp(providers: &mut laravel::foundation::Providers) {
     providers.add(
         ApiTokensServiceProvider::new::<User>()
             .prefix(TOKEN_PREFIX)
-            .abilities(Abilities::new(laravel_rust_mcp_access::abilities::<mcp::Area>())),
+            .abilities(Abilities::new(mcp::abilities())),
     );
     #[cfg(feature = "oauth")]
     let oauth = OAuthServiceProvider::new::<User>(laravel_rust_mcp_access::resource)
-        .scopes(laravel_rust_mcp_access::abilities::<mcp::Area>())
+        .scopes(mcp::abilities())
         .service_accounts::<ServiceAccount>();
     // Each tenant's hosts are issuers of their own, with the clients, people and tokens of the tenant's database. Every
     // host, because the tenancy package turned every host that isn't one of them away before this.
