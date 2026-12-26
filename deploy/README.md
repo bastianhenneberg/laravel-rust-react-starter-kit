@@ -252,8 +252,9 @@ It takes Linux with Docker, git, `objdump` (binutils), zstd and sha256sum.
 deploy/build-release.sh myapp
 ```
 
-The script builds the current commit in Docker: the program in Rust's Debian 12 image, the assets with Node 24. The
-result is `dist/myapp-<commit>.tar.zst` with its checksum; the package Cargo.toml names is called `myapp` in it.
+The script builds the current commit in Docker: the program on Debian 12 with the Rust of `.github/rust-version`, the
+assets with Node 24. The result is `dist/myapp-<commit>.tar.zst` with its checksum; the package Cargo.toml names is
+called `myapp` in it.
 
 It builds on Debian 12 because its glibc (2.36) is older than Ubuntu 26.04's (2.43). A program built against a newer
 glibc than the server's doesn't start there at all: it stops before writing a single log line. So the script checks

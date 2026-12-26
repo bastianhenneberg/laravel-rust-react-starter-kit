@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Builds a release of the checked-out commit: the binary in Rust's Debian 12 image, the assets with Node 24, packed
+# Builds a release of the checked-out commit: the binary on Debian 12 with the Rust of .github/rust-version, which
+# rustup installs, as Docker Hub may get the image of a release only days after it; the assets with Node 24, packed
 # with everything the binary reads at run time into dist/<name>-<commit>.tar.zst plus its .sha256:
 #
 #   deploy/build-release.sh myapp
@@ -57,13 +58,16 @@ done < <(grep -oP '^[^#]*\bpath\s*=\s*"\K[^"]+' Cargo.toml || true)
 features=()
 [[ -z ${RELEASE_FEATURES:-} ]] || features=(--features "$RELEASE_FEATURES")
 
-echo "== binary (rust:$rust-bookworm)"
+echo "== binary (Rust $rust on Debian 12)"
+image=$binary-release:rust-$rust
+printf '%s\n' 'FROM rust:1-bookworm' "RUN rustup toolchain install $rust --profile minimal && rustup default $rust" |
+    docker build -q -t "$image" - >/dev/null
 docker run --rm --user "$(id -u):$(id -g)" \
     -v "$stage:/work" -w /work "${dependencies[@]}" \
     -v "$cache/cargo:/cache/cargo" -v "$cache/target:/cache/target" \
     -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
     -e HOME=/tmp -e CARGO_TERM_COLOR=always \
-    "rust:$rust-bookworm" cargo build --release --locked --bin "$crate" "${features[@]}"
+    "$image" cargo build --release --locked --bin "$crate" "${features[@]}"
 cp "$cache/target/release/$crate" "$stage/$binary"
 
 echo "== assets (node:24-bookworm)"

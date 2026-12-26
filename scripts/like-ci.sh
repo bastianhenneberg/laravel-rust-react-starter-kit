@@ -9,15 +9,16 @@
 #   scripts/like-ci.sh rust-features         CI's Rust (each feature), which runs only when named: for each feature
 #                                            a build may leave out, the app with just that one linted, as in CI,
 #                                            and tested, which CI leaves out (about a quarter of an hour)
-#   scripts/like-ci.sh --rust 1.101.0 rust   the Rust job with another Rust, as before raising .github/rust-version
+#   scripts/like-ci.sh --rust 1.102.0 rust   the Rust job with another Rust, as before raising .github/rust-version
 #
 # Each job starts from a fresh copy of the working tree, as a clone would be: what git tracks or would track,
 # uncommitted changes included, nothing it ignores (no .env, node_modules or target). Commit first, and the run
 # checks what a push sends. A crate that a Cargo.toml finds by path outside the working tree, such as a [patch] on
 # ../some-crate, is mounted read-only where that path points, together with the repository it belongs to.
 #
-# Another Rust than the pinned one, for --rust or Rust (stable), comes from rustup, as on GitHub: Docker Hub may get
-# the image of a release only days after it. What Rust (stable) finds is only a warning, as on GitHub.
+# Every Rust, the pinned one too, comes from rustup on the image rust:1, as on GitHub: Docker Hub may get the image of
+# a release only days after it. The image with a Rust installed is kept, as <folder of the checkout>-ci:<version>, and
+# the next run installs nothing. What Rust (stable) finds is only a warning, as on GitHub.
 #
 # Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed, and
 # the run ends with the signal's exit code (130 for Ctrl-C, 143 for TERM).
@@ -32,10 +33,9 @@ shopt -s inherit_errexit
 
 root=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 ci=$root/.github/workflows/ci.yml
-pinned_rust=$(cat "$root/.github/rust-version")
-rust_version=$pinned_rust
+rust_version=$(cat "$root/.github/rust-version")
 if [[ ${1-} == --rust ]]; then
-    rust_version=${2:?--rust needs a version, such as 1.101.0}
+    rust_version=${2:?--rust needs a version, such as 1.102.0}
     shift 2
 fi
 # Docker takes lower case letters, digits and . _ - in a name.
@@ -225,20 +225,15 @@ node_layers=(
     'RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx'
 )
 
-# Builds the image of the Rust $1 with rustfmt and clippy, for $2 `node` with Node as well, and prints its name.
+# Builds the image of the Rust $1 with rustfmt and clippy, for $2 `node` with Node as well, and prints its name. Both
+# share the layer with the Rust, which is installed once.
 rust_image() {
     local version=$1 image="$name:$1${2:+-$2$node}"
     {
-        if [[ ${2-} == node ]]; then
-            printf '%s\n' "FROM node:$node AS node" "FROM rust:$pinned_rust" "${node_layers[@]}"
-        else
-            echo "FROM rust:$pinned_rust"
-        fi
-        if [[ $version == "$pinned_rust" ]]; then
-            echo 'RUN rustup component add rustfmt clippy'
-        else
-            echo "RUN rustup toolchain install $version --profile minimal -c rustfmt,clippy && rustup default $version"
-        fi
+        if [[ ${2-} == node ]]; then echo "FROM node:$node AS node"; fi
+        echo 'FROM rust:1'
+        echo "RUN rustup toolchain install $version --profile minimal -c rustfmt,clippy && rustup default $version"
+        if [[ ${2-} == node ]]; then printf '%s\n' "${node_layers[@]}"; fi
     } | docker build -q -t "$image" - >/dev/null
     echo "$image"
 }
