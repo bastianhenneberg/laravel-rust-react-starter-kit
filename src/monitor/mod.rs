@@ -2,7 +2,6 @@
 //!
 //! Through MCP, the person behind a token; a service account finds nothing, as resolving a group names a person.
 
-use laravel::db;
 use laravel::mail::Address;
 use laravel_rust_localization::PrefersLocale;
 use laravel_rust_monitor::MonitorViewer;
@@ -12,6 +11,7 @@ use laravel_rust_support::text;
 
 use crate::actions::super_admin;
 use crate::audit;
+use crate::features;
 #[cfg(feature = "mcp")]
 use crate::mcp::Actor;
 use crate::models::User;
@@ -19,27 +19,31 @@ use crate::models::User;
 /// Switches the monitor's recording on or off for every server of the installation, and writes the change to the audit
 /// log in the same transaction.
 pub async fn switch_recording(recording: bool) -> laravel::Result<()> {
-    db::transaction(async |_| {
-        let was = laravel_rust_monitor::is_active().await?;
-        // The entry first: switching also switches this process's recorder, which no rollback takes back. The
-        // monitor package stores its switch as `monitor`.
-        if was != recording {
+    // The name the package stores its switch under.
+    let name = "monitor";
+    features::switch(
+        name,
+        laravel_rust_monitor::is_active().await?,
+        recording,
+        async |was| {
             audit::setting_changed(
                 audit::MONITORING_SWITCHED,
-                "monitor",
+                name,
                 text!("Monitor"),
                 "active",
                 was,
                 recording,
             )
-            .await?;
-        }
-        if recording {
-            laravel_rust_monitor::activate().await
-        } else {
-            laravel_rust_monitor::deactivate().await
-        }
-    })
+            .await
+        },
+        async || {
+            if recording {
+                laravel_rust_monitor::activate().await
+            } else {
+                laravel_rust_monitor::deactivate().await
+            }
+        },
+    )
     .await
 }
 

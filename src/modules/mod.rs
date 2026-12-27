@@ -1,7 +1,6 @@
 use std::borrow::Cow;
 use std::fmt;
 
-use laravel::db;
 use laravel::feature::{self, AnyFlag};
 use laravel::foundation::Providers;
 use laravel::lang;
@@ -12,6 +11,7 @@ use serde::de::{self, Deserializer};
 use serde::{Deserialize, Serialize, Serializer};
 use ts_rs::TS;
 
+use crate::features;
 use crate::models::User;
 
 #[cfg(feature = "testing")]
@@ -174,18 +174,20 @@ impl Module {
     /// Switches the module for the whole installation, and writes the change to the audit log in the same
     /// transaction.
     pub async fn switch(&'static self, enabled: bool) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            let was = self.is_enabled().await?;
-            if enabled {
-                feature::activate(self.switch_flag()?).await?;
-            } else {
-                feature::deactivate(self.switch_flag()?).await?;
-            }
-            if was != enabled {
-                crate::audit::module_switched(self, enabled).await?;
-            }
-            Ok(())
-        })
+        let flag = self.switch_flag()?;
+        features::switch(
+            flag.name(),
+            self.is_enabled().await?,
+            enabled,
+            async |_| crate::audit::module_switched(self, enabled).await,
+            async || {
+                if enabled {
+                    feature::activate(self.switch_flag()?).await
+                } else {
+                    feature::deactivate(self.switch_flag()?).await
+                }
+            },
+        )
         .await
     }
 

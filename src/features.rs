@@ -1,13 +1,15 @@
 //! What the super admin switches for the whole installation, kept in the feature store.
 
+use laravel::config::features::Store;
 use laravel::config::mail::MailerConfig;
-use laravel::db;
-use laravel::feature::{self, Feature, flag};
+use laravel::db::{self, col};
+use laravel::feature::{self, Feature, Global, HasFeatures, flag};
 use laravel::http::Request;
 use laravel::prelude::Enum;
 use laravel::time::Timestamp;
 use laravel_rust_devtools::{DevtoolsGate, DevtoolsServiceProvider};
 use laravel_rust_support::text;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
@@ -77,6 +79,49 @@ fn tested() -> Option<Test> {
     None
 }
 
+/// Sets the switch stored as `feature` to `now` with `store`, one change after another: `record` writes what it was
+/// before to the audit log, in the same transaction, unless it was `now` already.
+///
+/// `before`, what the request read, also stored the switch, so there is a row to hold. What it was is read once that
+/// row is held: another change may have come in between.
+///
+/// The entry comes before the change: the monitor's switch also switches this process's recorder, which no rollback
+/// takes back.
+pub(crate) async fn switch<T: DeserializeOwned + PartialEq>(
+    feature: &str,
+    before: T,
+    now: T,
+    record: impl AsyncFnOnce(T) -> laravel::Result<()>,
+    store: impl AsyncFnOnce() -> laravel::Result<()>,
+) -> laravel::Result<()> {
+    db::transaction(async |_| {
+        let was = held(feature).await?.unwrap_or(before);
+        if was != now {
+            record(was).await?;
+        }
+
+        store().await
+    })
+    .await
+}
+
+/// The value stored for `feature`, held until the transaction ends. `None` with another store than the database's, which
+/// has no row to hold, and for a value that no longer reads as one.
+async fn held<T: DeserializeOwned>(feature: &str) -> laravel::Result<Option<T>> {
+    let config = &laravel::config().features;
+    if config.store != Store::Database {
+        return Ok(None);
+    }
+    let stored: Option<String> = db::table(config.table.as_str())
+        .when_some(config.connection.clone(), db::Builder::connection)
+        .filter(col("name").eq(feature) & col("scope").eq(Global.feature_key().as_str()))
+        .lock_for_update()
+        .value("value")
+        .await?;
+
+    Ok(stored.and_then(|json| serde_json::from_str(&json).ok()))
+}
+
 /// The color scheme of the whole installation, each a shadcn preset in `resources/css/themes/`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, Enum, TS)]
 #[serde(rename_all = "snake_case")]
@@ -105,22 +150,14 @@ impl Theme {
 
     /// Makes this the installation's color scheme, and writes the change to the audit log in the same transaction.
     pub async fn choose(self) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            let was = Self::current().await?;
-            feature::activate_with(chosen, self).await?;
-            if was != self {
-                audit::setting_changed(
-                    audit::THEME_CHOSEN,
-                    <chosen as Feature>::NAME,
-                    text!("Theme"),
-                    "theme",
-                    was,
-                    self,
-                )
-                .await?;
-            }
-            Ok(())
-        })
+        let name = <chosen as Feature>::NAME;
+        switch(
+            name,
+            Self::current().await?,
+            self,
+            async |was| audit::setting_changed(audit::THEME_CHOSEN, name, text!("Theme"), "theme", was, self).await,
+            async || feature::activate_with(chosen, self).await,
+        )
         .await
     }
 }
@@ -155,26 +192,24 @@ impl Devtools {
 
     /// Switches the developer tools on or off, and writes the change to the audit log in the same transaction.
     pub async fn show(shown: bool) -> laravel::Result<()> {
-        db::transaction(async |_| {
-            let was = Self::shown().await?;
-            if shown {
-                laravel_rust_devtools::activate().await?;
-            } else {
-                laravel_rust_devtools::deactivate().await?;
-            }
-            if was != shown {
-                audit::setting_changed(
-                    audit::DEVTOOLS_SWITCHED,
-                    "devtools",
-                    text!("Developer tools"),
-                    "active",
-                    was,
-                    shown,
-                )
-                .await?;
-            }
-            Ok(())
-        })
+        // The name the package stores its switch under.
+        let name = "devtools";
+        switch(
+            name,
+            Self::shown().await?,
+            shown,
+            async |was| {
+                let title = text!("Developer tools");
+                audit::setting_changed(audit::DEVTOOLS_SWITCHED, name, title, "active", was, shown).await
+            },
+            async || {
+                if shown {
+                    laravel_rust_devtools::activate().await
+                } else {
+                    laravel_rust_devtools::deactivate().await
+                }
+            },
+        )
         .await
     }
 }
