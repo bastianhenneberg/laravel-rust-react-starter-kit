@@ -16,7 +16,7 @@ use laravel_rust_authentication::security_log;
 use laravel_rust_localization::locale;
 use laravel_rust_permissions::{
     Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
-    is_same_holder,
+    forget_permissions_of, is_same_holder,
 };
 use laravel_rust_support::{Text, text};
 use serde::{Deserialize, Serialize};
@@ -541,10 +541,11 @@ async fn erase(held: User, is_last_active: bool) -> laravel::Result<()> {
     Ok(())
 }
 
-/// [Holds](hold) `user` and decides on the row as it stands whether `me` may [change](UserPolicy::changing) them: the
-/// decision before the transaction doesn't know who was made super admin since.
+/// [Holds](hold) `user` and decides on the account as it stands whether `me` may [change](UserPolicy::changing) them:
+/// the decision before the transaction doesn't know who was made super admin or given a permission since.
 async fn hold_to_change(me: &impl HasPermissions, user: &User) -> laravel::Result<User> {
     let held = hold(user).await?;
+    forget_permissions_of(&held).await;
     UserPolicy::changing(me, &held).await?.authorize()?;
 
     Ok(held)
