@@ -474,6 +474,9 @@ drop_planted_app_schema() {
     in_database "$tenants" "SET client_min_messages = warning; DROP SCHEMA IF EXISTS postgres CASCADE" > /dev/null
 }
 
+# The folders in which a restore of $1 unpacks a snapshot.
+restore_folders() { vps find /var/tmp -mindepth 1 -maxdepth 1 -name "$1-restore.*"; }
+
 # A role of the restoring role's name that the restore didn't make stops it before anything changes. A restore killed
 # while it loads acme leaves its role behind, expiring within the hour; the next restore drops it (checked after it).
 check_killed_restore_leaves_role_inert() {
@@ -498,6 +501,7 @@ check_killed_restore_leaves_role_inert() {
     left=$(in_database postgres "SELECT rolvaliduntil > now() AND rolvaliduntil <= now() + interval '1 hour'
         AND NOT rolsuper AND NOT rolcreaterole AND NOT rolcreatedb FROM pg_roles WHERE rolname = '$restorer'")
     [[ $left == t ]] || fail "after a restore killed while it loads acme, its role: '${left:-none}'"
+    [[ -n $(restore_folders "$tenants") ]] || fail "the killed restore left no folder for the next one to remove"
     vps systemctl start "$tenants-web.service" "$tenants-queue.service" "$tenants-schedule.timer" \
         "$tenants-tenants-work.service" "$tenants-tenants-schedule.service" "$tenants-tenants-provision.service"
     drop_planted_app_schema
@@ -704,6 +708,8 @@ check_tenants_backed_up_and_restored() {
     check_killed_restore_leaves_role_inert
     vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
         fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
+    [[ -z $(restore_folders "$tenants") ]] || fail "a decrypted snapshot stayed: $(restore_folders "$tenants")"
+    echo "   the folder with the decrypted snapshot that a killed restore left: gone after the next one"
     grep '^   ' "$SIM_WORK/restore-tenants.txt" | head -3
     restored=$(tenants_state)
     [[ $restored == "$before" ]] || fail "after the restore: $restored, before: $before"
@@ -837,6 +843,45 @@ check_lock_is_own() {
     vps rm -f /run/lock/myapp-deploy.lock
     [[ $out == *"No previous release"* || $out == *"== back from"* ]] || fail "deploy-$second keeps myapp from rolling back: $out"
     echo "   deploy-$second holds the deploy lock of myapp: it can't, myapp-rollback says: $out"
+}
+
+# While the dump $1 of myapp is restored, nothing else changes its database or starts it: a rollback, a deploy of $2 and
+# a second restore are refused. A session that reads a table holds the restore where it replaces the database.
+check_restore_keeps_others_out() {
+    local dump=$1 release=$2 before out
+    local refused="Another deploy, rollback or restore is running."
+    before=$(current)
+    vps runuser -u postgres -- psql -q "dbname=myapp application_name=holds-restore" -c "BEGIN" \
+        -c "LOCK TABLE users IN ACCESS SHARE MODE" -c "SELECT pg_sleep(600)" > /dev/null 2>&1 &
+    for _ in {1..50}; do
+        [[ -n $(in_database myapp "SELECT 1 FROM pg_stat_activity
+            WHERE application_name = 'holds-restore' AND query LIKE 'SELECT pg_sleep%'") ]] && break
+        sleep 0.2
+    done
+    vps myapp-restore "$dump" > "$SIM_WORK/restore-held.txt" 2>&1 &
+    local restoring=$! waits=
+    for _ in {1..300}; do
+        waits=$(in_database postgres "SELECT 1 FROM pg_stat_activity
+            WHERE datname = 'myapp' AND wait_event_type = 'Lock' AND query LIKE '%DROP SCHEMA public%'")
+        [[ -n $waits ]] && break
+        sleep 0.2
+    done
+    [[ -n $waits ]] || fail "the restore never came to the database: $(cat "$SIM_WORK/restore-held.txt")"
+
+    out=$(as_deployer myapp rollback 2>&1) && fail "a rollback went through during a restore: $out"
+    [[ $out == *"$refused"* ]] || fail "a rollback during a restore: $out"
+    out=$(deploy "$release" 2>&1) && fail "a deploy went through during a restore: $out"
+    [[ $out == *"$refused"* ]] || fail "a deploy during a restore: $out"
+    out=$(vps myapp-restore "$dump" 2>&1) && fail "a second restore went through during a restore: $out"
+    [[ $out == *"$refused"* ]] || fail "a second restore during a restore: $out"
+    [[ $(current) == "$before" ]] || fail "$(current) is live after the refused rollback and deploy, not $before"
+    if vps systemctl is-active --quiet myapp-web; then fail "the app runs while its database is replaced"; fi
+
+    in_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE application_name = 'holds-restore'" > /dev/null
+    wait "$restoring" || fail "the restore after it was held: $(tail -5 "$SIM_WORK/restore-held.txt")"
+    cat "$SIM_WORK/restore-held.txt"
+    echo "   while it replaced the database, a rollback, a deploy and a second restore: refused, $before live as before"
 }
 
 # A link in the login's own incoming, deployed as $1 (a release name) pointing to $2: root must not follow it.
@@ -1308,7 +1353,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "/login: 200 on $(current) with the newer database"
 
     echo "v2 dropped something, say: the database goes back to before v2 too, then v2 comes again"
-    show vps myapp-restore "/var/backups/myapp/before-$(revision v2).dump"
+    check_restore_keeps_others_out "/var/backups/myapp/before-$(revision v2).dump" v2
     if grep -q . <<< "$(vps runuser -u postgres -- psql -tA myapp -c '\d deploy_probes')"; then
         fail "deploy_probes outlived the restore"
     fi

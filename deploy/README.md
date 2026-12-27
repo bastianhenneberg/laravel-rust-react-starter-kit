@@ -227,12 +227,12 @@ dump doesn't carry either. What the code sets for its database while it loads st
 that tenant alone, until the next restore sets it back.
 
 Killed with `kill -9` while it loads, the script leaves the app stopped, its working folder
-`/var/tmp/tmp.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with the
-`APP_KEY`; root's alone), and its role, still a member of that tenant. Start the app again with `systemctl start
-tenants-web tenants-queue tenants-schedule.timer tenants-tenants-work tenants-tenants-schedule tenants-tenants-provision`
-and remove the folder; the next restore drops the role. Until then the role signs in for no longer than the hour it
-was made for and with no more than the tenant's rights: with the script's password, which went with it, or with one
-the tenant's code set for it while it loaded.
+`/var/tmp/tenants-restore.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with
+the `APP_KEY`; root's alone), and its role, still a member of that tenant. The next restore removes the folder and
+drops the role. Without one, start the app again with `systemctl start tenants-web tenants-queue
+tenants-schedule.timer tenants-tenants-work tenants-tenants-schedule tenants-tenants-provision` and remove the folder
+by hand. The role signs in for no longer than the hour it was made for and with no more than the tenant's rights: with
+the script's password, which went with it, or with one the tenant's code set for it while it loaded.
 
 ## What Ubuntu 26.04 does differently
 
@@ -287,8 +287,8 @@ ssh deploy-myapp@SERVER deploy $NAME
 9. wait for `/up`,
 10. delete old versions but the last five.
 
-If one of steps 1 to 6 fails, `current` stays as it was and the running version keeps working. Two deploys, or a
-deploy and a rollback, never run at once. The command refuses to deploy the running version again.
+If one of steps 1 to 6 fails, `current` stays as it was and the running version keeps working. A deploy, a rollback and
+a restore never run at once: the second one is refused. The command refuses to deploy the running version again.
 
 While the app restarts, Caddy holds requests for up to 20 seconds (`lb_try_duration`) instead of answering 502, and
 the app still finishes running requests after `SIGTERM`. In the simulation and on a real server no request went
@@ -390,7 +390,8 @@ sudo myapp-restore 4f2a9c1e   # a given one, from: sudo sh -c 'set -a; . /etc/my
 sudo myapp-restore /var/backups/myapp/before-<commit>.dump   # the database only, from before a deploy
 ```
 
-The command stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
+While a deploy, a rollback or another restore of the app runs, the command refuses, as they do while it runs. It
+stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
 `shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: the nightly
 backup doesn't take them along. Then it empties the database and restores it in a single transaction, then the files.
 If a step fails, the app starts again with the old state. At the end it starts the app and shows when the newest user

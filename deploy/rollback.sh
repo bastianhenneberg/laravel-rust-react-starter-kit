@@ -21,7 +21,7 @@ lock=$root/.deploy.lock
 (umask 077 && : >> "$lock")
 chmod 600 "$lock"
 exec 9> "$lock"
-flock -n 9 || { echo "Another deploy or rollback is running." >&2; exit 1; }
+flock -n 9 || { echo "Another deploy, rollback or restore is running." >&2; exit 1; }
 target=$(readlink "$root/previous" 2>/dev/null) || {
     echo "No previous release is recorded; nothing to go back to." >&2
     exit 1

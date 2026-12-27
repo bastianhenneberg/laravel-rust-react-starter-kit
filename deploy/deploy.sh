@@ -33,7 +33,7 @@ lock=$root/.deploy.lock
 (umask 077 && : >> "$lock")
 chmod 600 "$lock"
 exec 9> "$lock"
-flock -n 9 || { echo "Another deploy or rollback is running." >&2; exit 1; }
+flock -n 9 || { echo "Another deploy, rollback or restore is running." >&2; exit 1; }
 
 if [[ $(readlink "$root/current" 2>/dev/null || true) == "releases/$revision" ]]; then
     echo "$revision is live already." >&2
