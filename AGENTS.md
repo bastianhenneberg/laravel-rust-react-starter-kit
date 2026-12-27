@@ -53,7 +53,7 @@ Load the relevant skill under `.agents/skills/` when working on these areas:
 - `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
 - `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
 - `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
-- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
+- `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks. Its two-factor authentication, password confirmation and personal access tokens are the framework's own; this app has them from `laravel-rust-authentication` and `laravel-rust-api-tokens` and doesn't switch the framework's on.
 - `queues-and-workflows` — Queued jobs, durable workflows, events, listeners, and scheduled tasks.
 - `testing-laravel-rust-apps` — Writing feature tests, database/factory/seeder setup, faking subsystems, and testing jobs and scheduled code directly.
 - `inertia-frontend` — Building Inertia v3 + React + TypeScript pages, forms, shared props, and Vite Plus assets.
