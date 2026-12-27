@@ -500,7 +500,8 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
         (
             "tools/call",
             json!({ "name": "users_update", "arguments": { "user": bob.id, "name": "Bob" } }),
-            17,
+            // One of them holds the account and decides again on what it is by then.
+            18,
         ),
         (
             "tools/call",
@@ -524,7 +525,8 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
 }
 
 // An account's roles and direct permissions saved together hold the roles, then the account, once, and tell one
-// change, where the two set one after the other cost five queries more.
+// change, where the two set one after the other cost five queries more. The account's row is held once, to decide on the
+// account as it is by then.
 #[laravel::test(app = app::testing::working)]
 async fn access_changes(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
@@ -550,7 +552,7 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
 
     // The toast it redirects with is written into the session.
     let session = SESSION_READ + SESSION_WRITE;
-    assert_eq!(used, [37 + session, 23 + session]);
+    assert_eq!(used, [38 + session, 24 + session]);
 
     Ok(())
 }

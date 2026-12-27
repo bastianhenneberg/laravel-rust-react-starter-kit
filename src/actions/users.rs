@@ -271,6 +271,9 @@ pub struct Saved {
 
 /// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them.
 ///
+/// Whether `me` may is decided once more on the account's row, [held](hold_to_change) until the save is through: someone
+/// made super admin meanwhile keeps their address.
+///
 /// Switching on an account that was switched off before its first password hands it to whoever reads its mailbox,
 /// through a new link to choose that password: nobody sets someone else's password. A token changes
 /// neither address nor access, switches nobody back on, as that gives their access back, and doesn't switch a super
@@ -330,13 +333,18 @@ pub async fn update(
     Box::pin(db::transaction(async |_| {
         ensure_may_grant_sent(me, user, roles.as_deref(), permissions.as_deref()).await?;
 
-        let held = if is_same_holder(me, user) {
+        let kept_before = if is_same_holder(me, user) {
             kept.held_by(me).await?
         } else {
             Vec::new()
         };
 
-        if !is_active && super_admin::is_last_active(user).await? {
+        let is_last_active = !is_active && super_admin::is_last_active(user).await?;
+        let held = hold_to_change(me, user).await?;
+        if through.is_token() && is_active != user.is_active {
+            ensure_token_may_switch(&held, is_active)?;
+        }
+        if is_last_active {
             invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
                 first."));
         }
@@ -360,7 +368,7 @@ pub async fn update(
             security_log::address_changed(&*user, sudo, request).await?;
         }
 
-        kept.ensure_still_held_by(me, &held).await
+        kept.ensure_still_held_by(me, &kept_before).await
     }))
     .await
     .or_else(email_taken_meanwhile)?;
@@ -379,6 +387,12 @@ fn ensure_token_leaves_alone(user: &User, email: &str, changes: &ChangedUser, is
         ("roles", !changes.roles.is_missing()),
         ("permissions", !changes.permissions.is_missing()),
     ])?;
+
+    ensure_token_may_switch(user, is_active)
+}
+
+/// Refuses a token that switches a super admin on or off, or a switched off account on.
+fn ensure_token_may_switch(user: &User, is_active: bool) -> laravel::Result<()> {
     if user.is_super_admin && is_active != user.is_active {
         invalid!(is_active => lang::get!("Only a person in the browser switches a super admin on or off."));
     }
@@ -449,12 +463,25 @@ pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) 
         }
         invalid!(user => lang::get!("You delete your own account in your profile."));
     }
+    ensure_may_delete(through, &user)?;
+    through.confirm_access_change()?;
+
+    Box::pin(db::transaction(async |_| {
+        let is_last_active = super_admin::is_last_active(&user).await?;
+        let held = hold_to_change(me, &user).await?;
+        ensure_may_delete(through, &held)?;
+
+        erase(held, is_last_active).await
+    }))
+    .await
+}
+
+fn ensure_may_delete(through: Through<'_>, user: &User) -> laravel::Result<()> {
     if through.is_token() && user.is_super_admin {
         invalid!(user => lang::get!("Only a person in the browser deletes a super admin."));
     }
-    through.confirm_access_change()?;
 
-    erase(user).await
+    Ok(())
 }
 
 /// The address of their own account, which its owner types to delete it, so a slip of the hand deletes nothing.
@@ -478,51 +505,64 @@ pub async fn delete_own(through: Through<'_>, confirmed: DeletedAccount) -> lara
         invalid!(email => lang::get!("Type the email address of your account."));
     }
 
-    erase(me.clone()).await
+    erase_unasked(me).await
 }
 
 /// Deletes the account at the console, which whoever holds the server runs: no rights to check, only the last active
 /// super admin stays.
 pub async fn delete_at_console(_console: &mut Console, user: User) -> laravel::Result<()> {
-    erase(user).await
+    erase_unasked(&user).await
 }
 
-/// One transaction: nothing kept for the account outlives it (its tokens and OAuth clients go in the model's
-/// `deleting` hook), and the picture's file goes once it is committed.
-async fn erase(user: User) -> laravel::Result<()> {
-    let picture = user.avatar.clone();
-
+/// Deletes `user` where no right to change them is asked for: at the console, or their own account.
+async fn erase_unasked(user: &User) -> laravel::Result<()> {
     Box::pin(db::transaction(async |_| {
-        if super_admin::is_last_active(&user).await? {
-            invalid!(user => lang::get!("This is the last active super admin. Make someone else super admin first."));
-        }
-        hold(&user).await?;
-        laravel_rust_authentication::revoke_everything(&user).await?;
-        if let Some(name) = picture {
-            avatar::DeleteAvatar { name }.dispatch().await?;
-        }
-        user.delete().await?;
+        let is_last_active = super_admin::is_last_active(user).await?;
+        let held = hold(user).await?;
 
-        Ok(())
+        erase(held, is_last_active).await
     }))
     .await
 }
 
-/// Holds `user`'s row until the transaction ends: an account deleted meanwhile answers `404`.
+/// Deletes the account `held` in the transaction that [holds](hold) it: nothing kept for it outlives it (its tokens and
+/// OAuth clients go in the model's `deleting` hook), and the picture's file goes once it is committed. The last active
+/// super admin stays.
+async fn erase(held: User, is_last_active: bool) -> laravel::Result<()> {
+    if is_last_active {
+        invalid!(user => lang::get!("This is the last active super admin. Make someone else super admin first."));
+    }
+    laravel_rust_authentication::revoke_everything(&held).await?;
+    if let Some(name) = held.avatar.clone() {
+        avatar::DeleteAvatar { name }.dispatch().await?;
+    }
+    held.delete().await?;
+
+    Ok(())
+}
+
+/// [Holds](hold) `user` and decides on the row as it stands whether `me` may [change](UserPolicy::changing) them: the
+/// decision before the transaction doesn't know who was made super admin since.
+async fn hold_to_change(me: &impl HasPermissions, user: &User) -> laravel::Result<User> {
+    let held = hold(user).await?;
+    UserPolicy::changing(me, &held).await?.authorize()?;
+
+    Ok(held)
+}
+
+/// Holds `user`'s row until the transaction ends and reads it anew: an account deleted meanwhile answers `404`.
 ///
 /// Their deletion holds it before it takes their tokens, and a token they make for themselves holds it before it is
-/// made: tokens have no foreign key to their holder, so one made while the account goes would outlive it. The deletion
-/// holds it only after the active super admins, which it locks in order of their keys, so two deletions of super admins
-/// never wait for each other in opposite orders.
-pub async fn hold(user: &User) -> laravel::Result<()> {
+/// made: tokens have no foreign key to their holder, so one made while the account goes would outlive it. A deletion and
+/// a save hold it only after the active super admins, which they lock in order of their keys, so two of them never wait
+/// for each other in opposite orders.
+pub async fn hold(user: &User) -> laravel::Result<User> {
     User::query()
         .filter(User::id.eq(user.id))
         .lock_for_update()
         .first()
         .await?
-        .ok_or_else(|| laravel::abort(404))?;
-
-    Ok(())
+        .ok_or_else(|| laravel::abort(404))
 }
 
 /// Two saves at once both find the address free; the unique index refuses the later one, which so gets the same

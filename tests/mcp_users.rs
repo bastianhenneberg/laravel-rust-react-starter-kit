@@ -318,9 +318,9 @@ async fn users_are_created_without_access_and_choose_their_password_through_a_li
     .await;
     let updating = queries.load(Ordering::SeqCst);
     assert_eq!(saved["structuredContent"]["message"], json!("Benutzer gespeichert."));
-    // Token, user and permissions, the account and what it holds, the checks, and the save in a transaction with the
-    // log.
-    assert!(updating <= 20, "users_update: {updating} queries");
+    // Token, user and permissions, the account and what it holds, the checks, and the save in a transaction that holds
+    // the account, with the log.
+    assert!(updating <= 21, "users_update: {updating} queries");
     let robert = User::find_or_fail(bob.id).await?;
     assert_eq!(
         (robert.name.as_str(), robert.email.as_str(), robert.is_active),
