@@ -48,6 +48,8 @@ resource policies.
 - `CSP_REPORT_ONLY=true` reports without blocking, to try a changed policy before enforcing it.
 - `HSTS_MAX_AGE` (two years by default), `HSTS_INCLUDE_SUBDOMAINS` and `HSTS_PRELOAD` shape HSTS; preloading needs at
   least a year and the subdomains, or the app doesn't start.
+- With `ASSET_URL`, set for `npm run build` and for the app, the pages load the built files from that address, such as a
+  CDN's, and the policy allows its images and fonts. Leave it out otherwise: pages without their files stay blank.
 - Sonner's stylesheet is allowed by its hash. If a Sonner update changes it, `sonner-csp.test.ts` fails.
 
 ## OAuth for agents
