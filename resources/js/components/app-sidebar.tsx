@@ -17,21 +17,31 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
 
 /**
- * Closes the menu on a phone, where it lies over the page, as soon as a page is opened. What loads in the background,
- * such as a prefetched link or a reload, leaves it open. So does signing out, which leaves the page and its menu anyway.
+ * Closes the menu on a phone, where it lies over the page, as soon as a page is opened, from a link or with the
+ * browser's back and forward. What loads in the background, such as a prefetched link or a reload, leaves it open. So
+ * does signing out, which leaves the page and its menu anyway.
  */
 function useCloseOnVisit() {
     const { setOpenMobile } = useSidebar();
 
-    useEffect(
-        () =>
-            router.on('before', ({ detail: { visit } }) => {
-                if (visit.method === 'get' && !visit.async) {
-                    setOpenMobile(false);
-                }
-            }),
-        [setOpenMobile],
-    );
+    useEffect(() => {
+        const stopWatchingVisits = router.on('before', ({ detail: { visit } }) => {
+            if (visit.method === 'get' && !visit.async) {
+                setOpenMobile(false);
+            }
+        });
+        // Back and forward show a page Inertia kept, without a visit.
+        const stopWatchingHistory = router.on('navigate', ({ detail: { type } }) => {
+            if (type === 'history') {
+                setOpenMobile(false);
+            }
+        });
+
+        return () => {
+            stopWatchingVisits();
+            stopWatchingHistory();
+        };
+    }, [setOpenMobile]);
 }
 
 export function AppSidebar() {

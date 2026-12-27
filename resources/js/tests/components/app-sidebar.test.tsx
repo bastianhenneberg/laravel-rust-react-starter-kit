@@ -1,6 +1,6 @@
 import AppLayout from '@/layouts/app-layout';
 import { locales, setPage, text } from '@/tests/page';
-import { router } from '@inertiajs/react';
+import { router, usePage } from '@inertiajs/react';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
@@ -60,5 +60,26 @@ it.each([
     await act(async () => begin());
 
     expect(begun).toHaveBeenCalledOnce();
+    expect(screen.getByRole('dialog').getAttribute('data-state')).toBe('open');
+});
+
+/** Tells of a page shown the way Inertia's router does: by going back or forward, or by a visit that ended. */
+function showPage(type: 'history' | 'visit') {
+    document.dispatchEvent(new CustomEvent('inertia:navigate', { detail: { page: usePage(), type } }));
+}
+
+it('closes the menu on a phone when the browser goes back or forward', async () => {
+    await openMenu('en');
+
+    act(() => showPage('history'));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+});
+
+it('leaves the menu open on a phone when a visit in the background shows its page', async () => {
+    await openMenu('en');
+
+    act(() => showPage('visit'));
+
     expect(screen.getByRole('dialog').getAttribute('data-state')).toBe('open');
 });
