@@ -18,7 +18,8 @@
 #
 # Every Rust, the pinned one too, comes from rustup on the image rust:1, as on GitHub: Docker Hub may get the image of
 # a release only days after it. The image with a Rust installed is kept, as <folder of the checkout>-ci:<version>, and
-# the next run installs nothing. What Rust (stable) finds is only a warning, as on GitHub.
+# the next run installs nothing until the image rust:1 itself changes. What Rust (stable) finds is only a warning, as on
+# GitHub.
 #
 # Ctrl-C or a TERM stops the run at once: the running job's processes and every container of the run are removed, and
 # the run ends with the signal's exit code (130 for Ctrl-C, 143 for TERM).
