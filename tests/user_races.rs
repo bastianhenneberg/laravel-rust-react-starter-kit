@@ -5,8 +5,12 @@ mod common;
 mod races;
 
 use app::http::handlers::users;
+#[cfg(feature = "mcp")]
+use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+#[cfg(feature = "mcp")]
+use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
@@ -94,6 +98,42 @@ async fn an_account_given_more_than_its_manager_holds_is_neither_moved_nor_delet
 
         for answer in answers {
             answer.assert_forbidden();
+        }
+
+        Ok(())
+    })
+    .await
+}
+
+// Sam sees super admins, so what stops Sam's token isn't the policy: only a person in the browser switches a super
+// admin off or deletes one.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = database_server)]
+async fn a_token_neither_switches_off_nor_deletes_a_new_super_admin(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_token", async |own| {
+        let sam = User::factory().super_admin().with_second_factor().create().await?;
+        let token = mcp_token(&sam, &[Area::Users, Area::SuperAdmin], false).await?;
+
+        for (tool, change) in [("users_update", json!({ "name": "Ada", "is_active": false })), ("users_delete", json!({}))] {
+            let ada = create!(User::factory() { name: "Ada" }).await?;
+            let mut arguments = change;
+            arguments["user"] = json!(ada.id);
+            let race = Race::with_second_side(0);
+            let promotion = format!(
+                "SELECT id FROM users WHERE id = {id} FOR UPDATE; UPDATE users SET is_super_admin = true WHERE id = {id}",
+                id = ada.id
+            );
+            let held = hold_until(&promotion, &race);
+            let calling = async {
+                race.holding.wait().await?;
+                Ok::<_, laravel::Error>(mcp_call(own, &token, tool, arguments).await)
+            };
+            let (held, answer) = laravel::task::join!(held, calling);
+            held?;
+
+            let answer = answer?;
+            assert_eq!(answer["isError"], json!(true), "{tool}: {answer}");
+            own.assert_database_has("users", json!({ "id": ada.id, "is_active": true })).await;
         }
 
         Ok(())
