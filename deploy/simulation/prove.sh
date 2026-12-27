@@ -1400,7 +1400,11 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     check_link_to_foreign_file
     # A reset link keeps its token in the fragment; one whose fragment a mail client turned into a query sends it.
     status "/reset-password?token=a-secret-token&email=someone@example.com" >/dev/null
-    logged=$(vps journalctl -u caddy -o cat --no-pager | grep -o '"uri":"/reset-password?[^"]*"' | tail -1)
+    # The journal has it a moment later.
+    for _ in {1..50}; do
+        logged=$(vps journalctl -u caddy -o cat --no-pager | grep -o '"uri":"/reset-password?[^"]*"' | tail -1) && break
+        sleep 0.2
+    done
     echo "a reset link in Caddy's log: $logged"
     [[ $logged == '"uri":"/reset-password?token=REDACTED&email=REDACTED"' ]] || fail "the access log keeps reset tokens"
     show vps ufw status
