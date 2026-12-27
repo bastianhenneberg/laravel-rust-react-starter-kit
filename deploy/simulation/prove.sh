@@ -896,14 +896,14 @@ caddy_runs() {
 }
 no_admin_api="Caddy's admin API didn't answer"
 
-# A red step that restarts Caddy, explained in the proof: what setup-server.sh said, what Caddy logged since the step
-# began, and whether its admin socket was there.
+# A red step that restarts Caddy, explained in the proof: what the script that ran said, in $SIM_WORK/$2, what Caddy
+# logged since the step began at $1, and whether its admin socket was there.
 fail_with_caddy_state() {
-    local since=$1
-    shift
+    local since=$1 log=$SIM_WORK/$2
+    shift 2
     {
-        echo "== $SIM_WORK/stopped-setup.log"
-        cat "$SIM_WORK/stopped-setup.log" 2>/dev/null
+        echo "== $log"
+        cat "$log"
         echo "== journalctl -u caddy --since '$since'"
         caddy_log_since "$since"
         echo "== ls -l /run/caddy"
@@ -920,31 +920,37 @@ check_stopped_run_is_taken() {
     vps systemctl stop postgresql
     if add_app "$second" moved.test 8001 "$folder" > "$SIM_WORK/stopped-add-app.log" 2>&1; then
         vps systemctl start postgresql
-        fail_with_caddy_state "$since" "add-app.sh went through without its database"
+        fail_with_caddy_state "$since" stopped-add-app.log "add-app.sh went through without its database"
     fi
     vps systemctl start postgresql
     add_app "$second" moved.test 8001 "$folder" >> "$SIM_WORK/stopped-add-app.log" 2>&1 ||
-        fail_with_caddy_state "$since" "add-app.sh after a stopped run, see $SIM_WORK/stopped-add-app.log"
-    running=$(caddy_runs) || fail_with_caddy_state "$since" "add-app.sh after a stopped run: $no_admin_api"
+        fail_with_caddy_state "$since" stopped-add-app.log "add-app.sh after a stopped run"
+    running=$(caddy_runs) ||
+        fail_with_caddy_state "$since" stopped-add-app.log "add-app.sh after a stopped run: $no_admin_api"
     grep -q '"moved.test"' <<< "$running" ||
-        fail_with_caddy_state "$since" "add-app.sh after a stopped run: the running Caddy doesn't serve moved.test"
+        fail_with_caddy_state "$since" stopped-add-app.log \
+            "add-app.sh after a stopped run: the running Caddy doesn't serve moved.test"
     echo "   add-app.sh stops at the database with a new domain, then goes through: Caddy serves moved.test"
     vps sh -c "cp -a $folder /root/deploy-stops && sed -i 's/^systemctl enable caddy$/exit 1/' /root/deploy-stops/setup-server.sh"
     if setup_server /root/deploy-stops ops@moved.test > "$SIM_WORK/stopped-setup.log" 2>&1; then
-        fail_with_caddy_state "$since" "the setup-server.sh that stops went through"
+        fail_with_caddy_state "$since" stopped-setup.log "the setup-server.sh that stops went through"
     fi
     vps rm -rf /root/deploy-stops
     setup_server "$folder" ops@moved.test >> "$SIM_WORK/stopped-setup.log" 2>&1 ||
-        fail_with_caddy_state "$since" "setup-server.sh after a stopped run, see $SIM_WORK/stopped-setup.log"
-    running=$(caddy_runs) || fail_with_caddy_state "$since" "setup-server.sh after a stopped run: $no_admin_api"
+        fail_with_caddy_state "$since" stopped-setup.log "setup-server.sh after a stopped run"
+    running=$(caddy_runs) ||
+        fail_with_caddy_state "$since" stopped-setup.log "setup-server.sh after a stopped run: $no_admin_api"
     grep -q '"ops@moved.test"' <<< "$running" ||
-        fail_with_caddy_state "$since" "setup-server.sh after a stopped run: the running Caddy doesn't have the new ACME address"
+        fail_with_caddy_state "$since" stopped-setup.log \
+            "setup-server.sh after a stopped run: the running Caddy doesn't have the new ACME address"
     echo "   setup-server.sh stops after writing a new ACME address, then goes through: Caddy has it"
     { setup_server "$folder" && add_app "$second" "$second_domain" 8001 "$folder"; } >> "$SIM_WORK/stopped-setup.log" 2>&1 ||
-        fail_with_caddy_state "$since" "setting $second and the ACME address back, see $SIM_WORK/stopped-setup.log"
-    running=$(caddy_runs) || fail_with_caddy_state "$since" "setting $second and the ACME address back: $no_admin_api"
+        fail_with_caddy_state "$since" stopped-setup.log "setting $second and the ACME address back"
+    running=$(caddy_runs) ||
+        fail_with_caddy_state "$since" stopped-setup.log "setting $second and the ACME address back: $no_admin_api"
     if ! grep -q "\"$second_domain\"" <<< "$running" || grep -q moved.test <<< "$running"; then
-        fail_with_caddy_state "$since" "the running Caddy didn't take $second_domain and ops@$domain back"
+        fail_with_caddy_state "$since" stopped-setup.log \
+            "the running Caddy didn't take $second_domain and ops@$domain back"
     fi
 }
 
