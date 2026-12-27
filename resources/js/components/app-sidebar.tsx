@@ -10,11 +10,32 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    useSidebar,
 } from '@/components/ui/sidebar';
 import { useTranslation } from '@/lib/i18n';
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
+import { useEffect } from 'react';
+
+/**
+ * Closes the menu on a phone, where it lies over the page, as soon as a page is opened. What loads in the background,
+ * such as a prefetched link or a reload, leaves it open. So does signing out, which leaves the page and its menu anyway.
+ */
+function useCloseOnVisit() {
+    const { setOpenMobile } = useSidebar();
+
+    useEffect(
+        () =>
+            router.on('before', ({ detail: { visit } }) => {
+                if (visit.method === 'get' && !visit.async) {
+                    setOpenMobile(false);
+                }
+            }),
+        [setOpenMobile],
+    );
+}
 
 export function AppSidebar() {
+    useCloseOnVisit();
     const { navigation, module_links, administration, links } = usePage().props;
     const { t } = useTranslation();
     const current = module_links.find((module) => module.active);
