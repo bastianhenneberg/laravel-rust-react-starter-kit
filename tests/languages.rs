@@ -211,7 +211,8 @@ async fn a_form_sent_to_an_unknown_address_finds_no_page_in_the_language_one_cho
     Ok(())
 }
 
-// Only opening a page leaves the language in the cookie: what is sent, such as signing out, neither writes nor forgets it.
+// Only opening a page leaves the language in the cookie: what is sent, such as signing out, neither writes nor forgets
+// it.
 #[laravel::test]
 async fn only_opening_a_page_touches_the_language_cookie(app: Application) -> laravel::Result<()> {
     for chosen in [Some(StoredLocale::stored("de")), None] {

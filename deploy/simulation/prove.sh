@@ -564,9 +564,9 @@ reopen_tenant_database() {
 
 # A tenant owns its database. As its dump loads, its code can take its own CONNECT away or set
 # default_transaction_read_only, role or local_preload_libraries for it, each of which would stop postgres from handing
-# on what the code made as the restore's role: then the role stays, and the app with it, stopped. It can also limit its database to no
-# connections, which the next restore's role then can't sign in to. The restore brings every tenant back all the same,
-# starts the app again and drops its role.
+# on what the code made as the restore's role: then the role stays, and the app with it, stopped. It can also limit its
+# database to no connections, which the next restore's role then can't sign in to. The restore brings every tenant back
+# all the same, starts the app again and drops its role.
 check_tenant_cannot_stop_restores() {
     local slug databases
     plant_restore_stopper acme "ALTER DATABASE ${tenants}_acme WITH CONNECTION LIMIT 0 IS_TEMPLATE true;

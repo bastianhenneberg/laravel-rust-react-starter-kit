@@ -5,7 +5,8 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vite-plus/test';
 
-// Inertia's own router begins the visits here and tells of each one; the test calls them off before they reach a server.
+// Inertia's own router begins the visits here and tells of each one; the tests call them off before they reach a
+// server.
 vi.spyOn(router, 'visit').mockRestore();
 
 const width = window.innerWidth;

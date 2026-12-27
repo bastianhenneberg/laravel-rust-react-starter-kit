@@ -28,7 +28,8 @@ export function syncDocumentWithPage() {
     };
 
     // Back and forward bring a page back with the props it had then, an appearance changed since among them, and a
-    // change of the address alone carries on what is on screen. Only an answer says something new, and `success` has it.
+    // change of the address alone carries on what is on screen. Only an answer says something new, and `success` has
+    // it.
     router.on('navigate', ({ detail }) => show(detail.page));
     // A partial reload brings only what it asked for, and Inertia fills in the rest from the page on screen. Answered
     // with another page, such as the sign-in page once the session has ended, it brings all of that one.

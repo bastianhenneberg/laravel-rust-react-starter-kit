@@ -406,8 +406,8 @@ pub async fn setting_changed(
         .await
 }
 
-/// `text` in the installation's language: an entry keeps the name a record had then, the same for every reader, whatever
-/// language the one who changed it spoke.
+/// `text` in the installation's language: an entry keeps the name a record had then, the same for every reader,
+/// whatever language the one who changed it spoke.
 async fn in_installation_language(text: Text) -> String {
     in_locale_of(&Installation, async { lang::get!(text.english()) }).await
 }

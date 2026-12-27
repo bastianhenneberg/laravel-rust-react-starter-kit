@@ -191,7 +191,8 @@ async fn a_super_admins_everyday_token_reads_of_no_other_super_admin(app: Applic
     Ok(())
 }
 
-// An agent has no abilities, so should the app ever let agents read the log, they'd see what a token without any area does.
+// An agent has no abilities, so should the app ever let agents read the log, they'd see what a token without any area
+// does.
 #[cfg(feature = "mcp")]
 #[laravel::test]
 async fn an_agent_reads_of_no_area_and_no_other_super_admin(_app: Application) -> laravel::Result<()> {

@@ -188,8 +188,8 @@ async fn assert_no_mcp_left_of(app: &Application, bob: &User) {
         .await;
 }
 
-/// Two more of everything Bob gathered several of: roles, MCP tokens, OAuth clients, agents he connected, and browsers he
-/// stays signed in with. What an N+1 would multiply.
+/// Two more of everything Bob gathered several of: roles, MCP tokens, OAuth clients, agents he connected, and browsers
+/// he stays signed in with. What an N+1 would multiply.
 async fn more_of_everything(bob: &User) -> laravel::Result<()> {
     for more in 1..=2 {
         let role = format!("Vertrieb {} {more}", bob.id);

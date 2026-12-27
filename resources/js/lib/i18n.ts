@@ -81,7 +81,7 @@ export function useTranslation() {
     return {
         locale,
         t: (key: TranslationKey, replace?: Replace) => translate(translations, locale, key, replace),
-        /** The text for `count` of what English says in `one` and `other`; `:count` is written in the page's language. */
+        /** The text for `count` of what English says in `one` and `other`, `:count` written in the page's language. */
         choice: (count: number, one: string, other: PluralKey, replace: Replace = {}) => {
             const message = lookUp(translations, other) ?? { '@locale': 'en', one, other };
 
