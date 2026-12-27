@@ -271,8 +271,8 @@ pub struct Saved {
 
 /// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them.
 ///
-/// Whether `me` may is decided once more on the account's row, [held](hold_to_change) until the save is through: someone
-/// made super admin meanwhile keeps their address.
+/// Whether `me` may is decided once more on the account's row, [held](hold_to_change) until the save is through:
+/// someone made super admin meanwhile keeps their address.
 ///
 /// Switching on an account that was switched off before its first password hands it to whoever reads its mailbox,
 /// through a new link to choose that password: nobody sets someone else's password. A token changes
@@ -554,9 +554,9 @@ async fn hold_to_change(me: &impl HasPermissions, user: &User) -> laravel::Resul
 /// Holds `user`'s row until the transaction ends and reads it anew: an account deleted meanwhile answers `404`.
 ///
 /// Their deletion holds it before it takes their tokens, and a token they make for themselves holds it before it is
-/// made: tokens have no foreign key to their holder, so one made while the account goes would outlive it. A deletion and
-/// a save hold it only after the active super admins, which they lock in order of their keys, so two of them never wait
-/// for each other in opposite orders.
+/// made: tokens have no foreign key to their holder, so one made while the account goes would outlive it. A deletion
+/// and a save hold it only after the active super admins, which they lock in order of their keys, so two of them never
+/// wait for each other in opposite orders.
 pub async fn hold(user: &User) -> laravel::Result<User> {
     User::query()
         .filter(User::id.eq(user.id))

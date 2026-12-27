@@ -575,8 +575,8 @@ async fn each_tool_reads_and_writes_little(app: Application) -> laravel::Result<
 
     // MCP's switch, token and holder, the other switches at once, whether the holder's second factor is on, then the
     // tool's own reads and writes; switching a module, the theme, the developer tools, the monitor or the sign-in
-    // settings also reads it first, reads it once more with its row held and writes the audit log's entry with it in one
-    // transaction, so that two changes at once can't both decide on what the other is about to change.
+    // settings also reads it first, reads it once more with its row held and writes the audit log's entry with it in
+    // one transaction, so that two changes at once can't both decide on what the other is about to change.
     assert_eq!(
         used,
         [

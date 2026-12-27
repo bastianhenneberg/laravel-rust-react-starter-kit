@@ -105,8 +105,8 @@ pub(crate) async fn switch<T: DeserializeOwned + PartialEq>(
     .await
 }
 
-/// The value stored for `feature`, held until the transaction ends. `None` with another store than the database's, which
-/// has no row to hold, and for a value that no longer reads as one.
+/// The value stored for `feature`, held until the transaction ends. `None` with another store than the database's,
+/// which has no row to hold, and for a value that no longer reads as one.
 async fn held<T: DeserializeOwned>(feature: &str) -> laravel::Result<Option<T>> {
     let config = &laravel::config().features;
     if config.store != Store::Database {
