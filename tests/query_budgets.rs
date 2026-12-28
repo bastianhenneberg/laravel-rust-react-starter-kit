@@ -508,19 +508,31 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
             "tools/call",
             json!({ "name": "service_accounts_update", "arguments": { "service_account": robot.id, "name": "Import" } }),
             // The answer lists the account's OAuth clients in a build with them.
-            if cfg!(feature = "oauth") { 19 } else { 18 },
+            // The name it already has isn't looked up.
+            if cfg!(feature = "oauth") { 18 } else { 17 },
         ),
         (
             "tools/call",
             json!({ "name": "service_accounts_update", "arguments": {
                 "service_account": robot.id, "name": "Import", "roles": [sales.id], "permissions": [USE_MCP.name()],
             } }),
-            // Both lists together, as in the browser.
-            if cfg!(feature = "oauth") { 39 } else { 38 },
+            // Counted once the account holds both, so nothing is given and only the check is left.
+            if cfg!(feature = "oauth") { 25 } else { 24 },
         ),
     ];
 
     assert_mcp_budgets(&app, &token, budgets).await;
+
+    // Both lists given together, as in the browser.
+    let other = ServiceAccount::factory().create().await?;
+    let queries = count_queries();
+    queries.swap(0, Ordering::SeqCst);
+    let given = json!({
+        "service_account": other.id, "name": "Export", "roles": [sales.id], "permissions": [USE_MCP.name()],
+    });
+    app::testing::mcp_call(&app, &token, "service_accounts_update", given).await;
+    let used = queries.swap(0, Ordering::SeqCst);
+    assert_eq!(used, if cfg!(feature = "oauth") { 44 } else { 43 });
 
     Ok(())
 }

@@ -107,7 +107,9 @@ fn changes_schema(existing: bool) -> Value {
     });
     if existing {
         schema["properties"]["service_account"] = json!({ "type": "integer" });
-        schema["required"] = json!(["service_account", "name"]);
+        schema["properties"]["roles_seen"] = schema["properties"]["roles"].clone();
+        schema["properties"]["permissions_seen"] = schema["properties"]["permissions"].clone();
+        schema["required"] = json!(["service_account"]);
     }
 
     schema
@@ -278,8 +280,9 @@ impl Tool<Actor> for Update {
         lang::get!(
             "Changes a service account. Fields left out stay as they are; null empties roles or permissions. \
              permissions replaces only the direct ones: pass the values you read under direct_permissions as \
-             permissions, not the permissions you read, which include those of its roles. Only a super admin changes \
-             whether it may act as one."
+             permissions, not the permissions you read, which include those of its roles. Send the lists you read as \
+             roles_seen and permissions_seen too: then only what you added or took away changes, and what someone \
+             else changed meanwhile stays. Only a super admin changes whether it may act as one."
         )
     }
 

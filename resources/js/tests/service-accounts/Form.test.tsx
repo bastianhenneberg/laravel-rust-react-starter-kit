@@ -1,7 +1,7 @@
 import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { messages } from '@/vendor/mcp-access/i18n';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
@@ -176,11 +176,9 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
         [false, 'unticked'],
         [true, 'ticked'],
     ])('sends is_active as %s when %s, as a box sends nothing unticked', async (active) => {
-        renderForm(locale);
+        renderForm(locale, { account: { ...account, is_active: !active } });
 
-        if (!active) {
-            await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
-        }
+        await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
         await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
@@ -218,14 +216,26 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
         );
     });
 
-    it('sends empty lists and leaves out the super admin box it does not show', async () => {
-        renderForm(locale);
+    it('sends everything of a new account, unticked boxes too', async () => {
+        const post = vi.spyOn(router, 'post');
+        renderForm(locale, { account: null, action: '/administration/service-accounts' });
 
+        await userEvent.type(screen.getByLabelText(t('Name')), 'Import');
+        await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
         await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
-        const [, data] = put.mock.lastCall ?? [];
-        expect(data).toEqual(expect.objectContaining({ roles: [], permissions: [] }));
-        expect(data).not.toHaveProperty('may_act_as_super_admin');
+        expect(post).toHaveBeenLastCalledWith(
+            '/administration/service-accounts',
+            {
+                name: 'Import',
+                description: '',
+                is_active: false,
+                may_act_as_super_admin: false,
+                roles: [],
+                permissions: [],
+            },
+            expect.anything(),
+        );
     });
 
     it.each([
@@ -242,6 +252,124 @@ describe.each(locales)('service-accounts/Form active box (%s)', (locale) => {
             expect.objectContaining({ may_act_as_super_admin: acting }),
             expect.anything(),
         );
+    });
+});
+
+describe.each(locales)('service-accounts/Form sends only what was changed (%s)', (locale) => {
+    const t = (key: TranslationKey) => text(locale, key);
+    const put = vi.spyOn(router, 'put');
+    const manageUsers = { name: 'administration.users', label: 'Manage users' } as const;
+    const shown = {
+        ...access,
+        roles: [
+            { id: 3, name: 'Vertrieb', permissions: [] },
+            { id: 4, name: 'Support', permissions: [] },
+        ],
+        direct: [manageUsers.name],
+        groups: [{ label: 'Administration', permissions: [manageUsers] }],
+    };
+    const form = (edited: Partial<EditedAccount> | null = {}, assigned = [3], action = '/service-accounts/1') => {
+        setPage(locale);
+        return (
+            <Form
+                account={edited && { ...account, ...edited }}
+                access={{ ...shown, assigned }}
+                super_admin
+                confirmation={confirmation}
+                action={action}
+                back="/administration/service-accounts"
+            />
+        );
+    };
+    const sent = () => put.mock.lastCall?.[1];
+    const save = () => userEvent.click(screen.getByRole('button', { name: t('Save') }));
+    const field = (label: TranslationKey) => screen.getByLabelText(t(label)) as HTMLInputElement;
+    const box = (name: string) => screen.getByRole('checkbox', { name });
+    const notice = () =>
+        screen.queryByText(t("Someone changed this account meanwhile. What you didn't change shows how it is now."));
+
+    it('sends nothing when nothing was changed, also with a description of several lines', async () => {
+        render(form({ description: 'Liest die\nWarenwirtschaft' }));
+
+        await save();
+
+        expect(sent()).toEqual({});
+    });
+
+    it('sends each change alone, an emptied description too', async () => {
+        render(form());
+
+        await userEvent.type(field('Name'), ' 2');
+        await save();
+        expect(sent()).toEqual({ name: 'Import 2' });
+
+        await userEvent.clear(field('Description'));
+        await save();
+        expect(sent()).toEqual({ name: 'Import 2', description: '' });
+    });
+
+    it('sends the roles and permissions with what it showed, once changed', async () => {
+        render(form());
+
+        await userEvent.click(box('Support'));
+        await userEvent.click(box(text(locale, manageUsers.label)));
+        await save();
+
+        expect(sent()).toEqual({
+            roles: ['3', '4'],
+            roles_seen: ['3'],
+            permissions: [],
+            permissions_seen: [manageUsers.name],
+        });
+    });
+
+    // A refused save brings the account as it is now: Vera renamed it, switched it off, let it act as a super admin
+    // and swapped its roles while someone typed a description and ticked nothing but Vertrieb away.
+    it('shows the new state where nothing was changed, keeps what was entered, and says so', async () => {
+        const { rerender } = render(form());
+        await userEvent.type(field('Description'), '!');
+        await userEvent.click(box('Vertrieb'));
+        expect(notice()).toBeNull();
+
+        rerender(form({ name: 'Export', is_active: false, may_act_as_super_admin: true }, [3, 4]));
+        await act(async () => {});
+
+        expect(notice()).toBeTruthy();
+        expect(field('Name').value).toBe('Export');
+        expect(field('Description').value).toBe('Liest die Warenwirtschaft!');
+        const ticked = [t('Active'), t('May act as super admin'), 'Vertrieb', 'Support'].map((name) =>
+            box(name).getAttribute('aria-checked'),
+        );
+        expect(ticked).toEqual(['false', 'true', 'false', 'true']);
+        await save();
+        expect(sent()).toEqual({ description: 'Liest die Warenwirtschaft!', roles: ['4'], roles_seen: ['3', '4'] });
+    });
+
+    it('shows the new name and description where what was typed was taken back', async () => {
+        const { rerender } = render(form());
+        for (const label of ['Name', 'Description'] as const) {
+            await userEvent.type(field(label), 'x{Backspace}');
+        }
+
+        rerender(form({ name: 'Export', description: 'Schreibt Rechnungen' }));
+        await act(async () => {});
+
+        expect(field('Name').value).toBe('Export');
+        expect(field('Description').value).toBe('Schreibt Rechnungen');
+        await save();
+        expect(sent()).toEqual({});
+    });
+
+    it('starts anew on the page of the account it set up, which nobody else changed', async () => {
+        const { rerender } = render(form(null, [], '/service-accounts'));
+        await userEvent.type(field('Name'), 'Neu');
+
+        rerender(form({ name: 'Neu' }));
+        await act(async () => {});
+
+        expect(notice()).toBeNull();
+        await save();
+        expect(sent()).toEqual({});
     });
 });
 

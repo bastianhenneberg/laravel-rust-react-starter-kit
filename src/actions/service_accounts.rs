@@ -1,7 +1,5 @@
 //! Service accounts: set up, changed and deleted the same way by their pages and their MCP tools.
 
-use std::collections::BTreeSet;
-
 use laravel::db;
 use laravel::lang;
 use laravel::model::{create, update};
@@ -12,13 +10,13 @@ use laravel_rust_api_tokens::{ApiToken, HasApiTokens};
 use laravel_rust_mcp_access::{McpHolder, McpSettings, offered_to, record_from_browser};
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
-use laravel_rust_permissions::{HasPermissions, Permission, Role, ensure_may_grant, is_same_holder};
+use laravel_rust_permissions::{HasPermissions, ensure_may_grant, is_same_holder};
 use laravel_rust_support::{Text, text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::users::{chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
+use crate::actions::users::{SentAccess, chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
 use crate::http::listing::Direction;
 use crate::mcp::Area;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
@@ -52,8 +50,9 @@ pub struct NewServiceAccount {
 #[validate(authorize(ServiceAccountPolicy::view, route("service_account")))]
 #[derive(Debug)]
 pub struct ChangedServiceAccount {
+    /// Left out, the name stays as it is.
     #[validate(required, max_length(255), Printable)]
-    pub name: String,
+    pub name: Sometimes<String>,
     /// Left out, it stays as it is; sent empty, it goes.
     #[validate(max_length(1000), PrintableLines)]
     pub description: Sometimes<Option<String>>,
@@ -64,9 +63,16 @@ pub struct ChangedServiceAccount {
     /// Left out, the roles stay as they are; sent empty or as `null`, none are left.
     #[validate(bail, distinct, max_items(50))]
     pub roles: Sometimes<Option<Vec<i64>>>,
+    /// The roles the form showed: only those `roles` added or took away against them change. Left out, `roles`
+    /// replaces those the account holds.
+    #[validate(bail, distinct, max_items(50))]
+    pub roles_seen: Sometimes<Option<Vec<i64>>>,
     /// Left out, the direct permissions stay as they are; sent empty or as `null`, none are left.
     #[validate(distinct)]
     pub permissions: Sometimes<Option<Vec<String>>>,
+    /// As `roles_seen`, for `permissions`.
+    #[validate(distinct)]
+    pub permissions_seen: Sometimes<Option<Vec<String>>>,
 }
 
 /// How a service account stands, as the list filters by it.
@@ -198,6 +204,9 @@ pub async fn created_notice(me: &impl McpHolder<Area = Area>, account: &ServiceA
 }
 
 /// Saves `changes` to `account` for `me`, in the transaction that [holds](hold) it.
+///
+/// `account` is the row as held, and every change of its access holds that row first: what `changes` leaves out stays
+/// as someone else may have set it since the form opened.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
@@ -209,7 +218,13 @@ pub async fn update(
     if is_same_holder(me, account) && !is_active {
         invalid!(is_active => lang::get!("You cannot deactivate yourself."));
     }
-    ensure_name_free(&changes.name, Some(account.id)).await?;
+    let name = match changes.name {
+        Sometimes::Present(name) if name != account.name => {
+            ensure_name_free(&name, Some(account.id)).await?;
+            name
+        }
+        _ => account.name.clone(),
+    };
     let may_act_as_super_admin = changes
         .may_act_as_super_admin
         .present()
@@ -218,28 +233,24 @@ pub async fn update(
     if may_act_as_super_admin != account.may_act_as_super_admin && !me.is_super_admin() {
         invalid!(may_act_as_super_admin => lang::get!("Only a super admin can change this."));
     }
-    let roles = match changes.roles {
-        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
-        Sometimes::Missing => None,
-    };
-    let permissions = match changes.permissions {
-        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
-        Sometimes::Missing => None,
-    };
     let description = match changes.description {
         Sometimes::Present(description) => description.filter(|text| !text.trim().is_empty()),
         Sometimes::Missing => account.description.clone(),
     };
+    let (_, access) = SentAccess::of(
+        (changes.roles, changes.roles_seen),
+        (changes.permissions, changes.permissions_seen),
+        account,
+    )
+    .await?;
     // Refused before the password, so access beyond one's own costs no bcrypt; the roles and the holder stay held.
-    ensure_may_grant_sent(me, account, roles.as_deref(), permissions.as_deref()).await?;
-    if may_act_as_super_admin != account.may_act_as_super_admin
-        || changes_access(account, roles.as_deref(), permissions.as_deref()).await?
-    {
+    ensure_may_grant_sent(me, account, access.roles.as_deref(), access.permissions.as_deref()).await?;
+    if may_act_as_super_admin != account.may_act_as_super_admin || access.changes {
         through.confirm_access_change()?;
     }
 
     update!(account {
-        name: changes.name,
+        name,
         description,
         is_active,
         may_act_as_super_admin,
@@ -247,7 +258,11 @@ pub async fn update(
     .await
     .or_else(name_taken_meanwhile)?;
 
-    sync_sent(account, roles.as_deref(), permissions.as_deref()).await
+    if access.changes {
+        sync_sent(account, access.roles.as_deref(), access.permissions.as_deref()).await?;
+    }
+
+    Ok(())
 }
 
 /// Deletes the account, in the transaction that [holds](hold) it.
@@ -372,29 +387,6 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
     }
 
     Ok(())
-}
-
-/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
-async fn changes_access(
-    holder: &impl HasPermissions,
-    roles: Option<&[Role]>,
-    permissions: Option<&[Permission]>,
-) -> laravel::Result<bool> {
-    if let Some(roles) = roles {
-        let mut chosen: Vec<i64> = roles.iter().map(|role| role.id).collect();
-        let mut held: Vec<i64> = holder.roles().await?.iter().map(|role| role.id).collect();
-        chosen.sort_unstable();
-        held.sort_unstable();
-        if chosen != held {
-            return Ok(true);
-        }
-    }
-    if let Some(permissions) = permissions {
-        let chosen: BTreeSet<Permission> = permissions.iter().copied().collect();
-        return Ok(chosen != holder.direct_permissions().await?);
-    }
-
-    Ok(false)
 }
 
 /// Two saves at once both find the name free; the unique index refuses the later one, which so gets the same answer

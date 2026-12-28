@@ -1154,6 +1154,109 @@ async fn a_change_without_the_lists_leaves_what_the_account_may_do(app: Applicat
     Ok(())
 }
 
+// Wanda opens the form; before she saves, Vera renames the account, switches it off, gives it Support and takes a
+// permission. Wanda's form sends only what she changed, roles and permissions against those it showed: Vera's changes
+// stay, Wanda's are added to them, and the log names the account as it stands with both.
+#[laravel::test]
+async fn a_form_saved_after_someone_else_changed_the_account_keeps_their_changes(
+    app: Application,
+) -> laravel::Result<()> {
+    let [vera, wanda] = [administrator().await?, administrator().await?];
+    for admin in [&vera, &wanda] {
+        admin.give_permission(&USE_MCP).await?;
+    }
+    let [billing, sales, support] = [
+        create!(Role { name: "Billing" }).await?,
+        create!(Role { name: "Sales" }).await?,
+        create!(Role { name: "Support" }).await?,
+    ];
+    let import = create!(ServiceAccount::factory() { name: "Import", description: "Orders" }).await?;
+    import
+        .sync_access(std::slice::from_ref(&billing), &[MANAGE_USERS])
+        .await?;
+    let seen = (json!([billing.id]), json!([MANAGE_USERS.name()]));
+
+    for (admin, body) in [
+        (
+            &vera,
+            json!({
+                "name": "Export", "is_active": false,
+                "roles": [billing.id, support.id], "roles_seen": seen.0,
+                "permissions": [], "permissions_seen": seen.1,
+            }),
+        ),
+        (
+            &wanda,
+            json!({
+                "description": "Weekly orders",
+                "roles": [sales.id], "roles_seen": seen.0,
+                "permissions": [MANAGE_USERS.name(), USE_MCP.name()], "permissions_seen": seen.1,
+            }),
+        ),
+    ] {
+        app.put(route!(service_accounts::update, &import)?)
+            .with_cookies_from(&common::with_sudo(&app, admin, PASSWORD).await)
+            .acting_as(admin)
+            .json(body)
+            .await
+            .assert_redirect_to(route!(service_accounts::index)?);
+    }
+
+    app.assert_database_has(
+        "service_accounts",
+        json!({ "id": import.id, "name": "Export", "description": "Weekly orders", "is_active": false }),
+    )
+    .await;
+    let mut roles: Vec<i64> = import.roles().await?.iter().map(|role| role.id).collect();
+    roles.sort_unstable();
+    assert_eq!(roles, [sales.id, support.id]);
+    assert_eq!(names(&import.direct_permissions().await?), [USE_MCP.name()]);
+    let log = logged().await?;
+    let last = &log[log.len() - 1].arguments.0;
+    assert_eq!(
+        (&last["name"], &last["is_active"], &last["permissions"]),
+        (&json!("Export"), &json!(false), &json!([USE_MCP.name()]))
+    );
+
+    Ok(())
+}
+
+// What the form showed is only what the request says it showed: claimed for what the account lacks, it gives nothing,
+// and what the account doesn't hold yet is given only by someone who holds it, whatever else is claimed.
+#[laravel::test]
+async fn claiming_what_the_form_showed_gives_nothing_beyond_ones_own(app: Application) -> laravel::Result<()> {
+    let olga = administrator().await?;
+    let big = create!(Role { name: "Groß" }).await?;
+    big.sync_permissions(&[MANAGE_MCP]).await?;
+    let import = ServiceAccount::factory().create().await?;
+    let browser = common::with_sudo(&app, &olga, PASSWORD).await;
+    let update = route!(service_accounts::update, &import)?;
+    let saved = |body: Value| app.put(&update).with_cookies_from(&browser).acting_as(&olga).json(body);
+
+    saved(json!({
+        "roles": [big.id], "roles_seen": [big.id],
+        "permissions": [MANAGE_MCP.name()], "permissions_seen": [MANAGE_MCP.name()],
+    }))
+    .await
+    .assert_redirect_to(route!(service_accounts::index)?);
+    for seen in [json!([]), json!(null), json!([999_999])] {
+        saved(json!({ "roles": [big.id], "roles_seen": seen }))
+            .await
+            .assert_invalid(&["roles"]);
+    }
+    saved(json!({ "permissions": [MANAGE_MCP.name()], "permissions_seen": ["no.such"] }))
+        .await
+        .assert_invalid(&["permissions"]);
+
+    assert!(import.roles().await?.is_empty());
+    assert!(import.direct_permissions().await?.is_empty());
+
+    // What is left out stays; what is sent must not be empty.
+    saved(json!({ "name": "" })).await.assert_invalid(&["name"]);
+
+    Ok(())
+}
+
 // Giving or taking access in the browser needs whoever does it to have confirmed who they are,
 // and the rest of the form needs nothing.
 #[laravel::test]

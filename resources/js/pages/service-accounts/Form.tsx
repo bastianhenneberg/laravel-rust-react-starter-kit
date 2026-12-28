@@ -1,5 +1,6 @@
 import { TextField } from '@/components/text-field';
 import { BuildPart } from '@/components/build-part';
+import { ChangedMeanwhileNotice } from '@/components/changed-meanwhile-notice';
 import { DeleteSection } from '@/components/delete-section';
 import { AccessConfirmation } from '@/components/access-confirmation';
 import { FormFooter, FormSection } from '@/components/form-section';
@@ -10,19 +11,36 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { useShownValues } from '@/hooks/use-shown-values';
+import {
+    changedAccess,
+    enteredAccess,
+    movedAccess,
+    shownAccess,
+    type ShownAccess,
+    withShown,
+} from '@/lib/access-change';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { McpTokenList, McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
-import { type PageProps } from '@/wayfinder/pages';
-import { lazy, Suspense } from 'react';
+import { type EditedAccount, type PageProps } from '@/wayfinder/pages';
+import { type ComponentRef, lazy, Suspense, useRef } from 'react';
 
 // The packages' tables and filters, only on the page of an existing account, which lists its tokens.
 const PackageUi = lazy(() => import('@/components/package-ui'));
 
+// Setting an account up leads to its own page, which is this one again: it starts anew there, instead of taking the
+// new account for one that someone changed.
 export default function Form(props: PageProps<'service-accounts/Form'>) {
+    return <AccountForm key={props.action} {...props} />;
+}
+
+function AccountForm(props: PageProps<'service-accounts/Form'>) {
     const { account, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
+    const form = useRef<ComponentRef<typeof InertiaForm<Record<string, unknown>>>>(null);
+    const { shown, values, changedMeanwhile, key } = useShownValues(shownAs(account, access), form, entered, rebase);
 
     return (
         <>
@@ -40,17 +58,14 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
 
             {!account?.locked && <AccessConfirmation confirmation={confirmation} />}
 
+            {changedMeanwhile && <ChangedMeanwhileNotice />}
+
             <InertiaForm
+                ref={form}
                 action={action}
                 method={account ? 'put' : 'post'}
-                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked.
-                transform={(data) => ({
-                    ...data,
-                    is_active: 'is_active' in data,
-                    roles: data.roles ?? [],
-                    permissions: data.permissions ?? [],
-                    ...(super_admin ? { may_act_as_super_admin: 'may_act_as_super_admin' in data } : {}),
-                })}
+                // A new account sends everything; an unticked box sends nothing, so the form says what is ticked.
+                transform={(data) => (account ? changes(entered(data), shown) : everything(entered(data)))}
                 className="flex flex-col gap-6"
             >
                 {({ errors, processing }) => (
@@ -63,32 +78,35 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                         >
                             <div className="grid gap-7 xl:grid-cols-2">
                                 <TextField
+                                    key={key('name')}
                                     id="name"
                                     name="name"
                                     label={t('Name')}
                                     required
                                     maxLength={255}
                                     autoFocus={!account}
-                                    defaultValue={account?.name}
+                                    defaultValue={values.name}
                                     error={errors.name}
                                 />
                                 <TextField
+                                    key={key('description')}
                                     id="description"
                                     name="description"
                                     label={t('Description')}
                                     hint={t('What the account is for, such as which program uses its tokens.')}
                                     maxLength={1000}
-                                    defaultValue={account?.description ?? ''}
+                                    defaultValue={values.description}
                                     error={errors.description}
                                 />
                             </div>
                             <Field data-invalid={errors.is_active ? true : undefined}>
                                 <Field orientation="horizontal">
                                     <Checkbox
+                                        key={key('is_active')}
                                         id="is_active"
                                         name="is_active"
                                         value="1"
-                                        defaultChecked={account?.is_active ?? true}
+                                        defaultChecked={values.is_active}
                                         aria-describedby="is_active_hint"
                                     />
                                     <FieldLabel htmlFor="is_active">{t('Active')}</FieldLabel>
@@ -102,10 +120,11 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                                 <Field data-invalid={errors.may_act_as_super_admin ? true : undefined}>
                                     <Field orientation="horizontal">
                                         <Checkbox
+                                            key={key('may_act_as_super_admin')}
                                             id="may_act_as_super_admin"
                                             name="may_act_as_super_admin"
                                             value="1"
-                                            defaultChecked={account?.may_act_as_super_admin}
+                                            defaultChecked={values.may_act_as_super_admin}
                                             aria-describedby="may_act_as_super_admin_hint"
                                         />
                                         <FieldLabel htmlFor="may_act_as_super_admin">
@@ -122,7 +141,7 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
                             )}
                         </FormSection>
 
-                        <UserAccess access={access} errors={errors} />
+                        <UserAccess key={key('access')} access={withShown(access, values.access)} errors={errors} />
 
                         <FormFooter>
                             <Button variant="outline" asChild>
@@ -190,5 +209,55 @@ export default function Form(props: PageProps<'service-accounts/Form'>) {
         </>
     );
 }
+
+type Account = {
+    name: string;
+    description: string;
+    is_active: boolean;
+    may_act_as_super_admin: boolean;
+    access: ShownAccess;
+};
+
+// The account as the form shows it. A description set through MCP may have lines, which its one-line field runs
+// together: compared without them, it isn't taken for one the user changed.
+function shownAs(account: EditedAccount | null, access: PageProps<'service-accounts/Form'>['access']): Account {
+    return {
+        name: account?.name ?? '',
+        description: (account?.description ?? '').replace(/[\r\n]/g, ''),
+        is_active: account?.is_active ?? true,
+        may_act_as_super_admin: account?.may_act_as_super_admin ?? false,
+        access: shownAccess(access),
+    };
+}
+
+// The account as the form's fields hold it now.
+function entered(data: Record<string, unknown>): Account {
+    const field = (value: unknown) => (typeof value === 'string' ? value : '');
+
+    return {
+        name: field(data.name),
+        description: field(data.description),
+        is_active: 'is_active' in data,
+        may_act_as_super_admin: 'may_act_as_super_admin' in data,
+        access: enteredAccess(data),
+    };
+}
+
+const everything = ({ access, ...fields }: Account) => ({ ...fields, ...access });
+
+// Only what the user changed against what the form showed, so what someone else changed meanwhile stays.
+function changes(now: Account, shown: Account) {
+    return {
+        ...(now.name !== shown.name && { name: now.name }),
+        ...(now.description !== shown.description && { description: now.description }),
+        ...(now.is_active !== shown.is_active && { is_active: now.is_active }),
+        ...(now.may_act_as_super_admin !== shown.may_act_as_super_admin && {
+            may_act_as_super_admin: now.may_act_as_super_admin,
+        }),
+        ...changedAccess(now.access, shown.access),
+    };
+}
+
+const rebase = { access: movedAccess };
 
 Form.layout = breadcrumb('Service accounts');

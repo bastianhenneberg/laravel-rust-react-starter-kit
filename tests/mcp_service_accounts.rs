@@ -519,6 +519,50 @@ async fn a_token_keeps_what_it_leaves_out_and_empties_what_it_sends_as_null(app:
     Ok(())
 }
 
+// With the lists it read, a token changes only what it added or took away, as the form does: the role someone gave
+// meanwhile stays, and so does the name it leaves out. Without them, what it sends replaces what the account holds.
+#[laravel::test]
+async fn a_token_that_sends_the_lists_it_read_leaves_what_changed_meanwhile(app: Application) -> laravel::Result<()> {
+    let ada = manager().await?;
+    let token = mcp_token(&ada, &[Area::ServiceAccounts], false).await?;
+    let [billing, sales, support] = [
+        create!(Role { name: "Billing" }).await?,
+        create!(Role { name: "Sales" }).await?,
+        create!(Role { name: "Support" }).await?,
+    ];
+    let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
+    // Read with Billing alone; Support and the permission came since.
+    import
+        .sync_access(&[billing.clone(), support.clone()], &[MANAGE_USERS])
+        .await?;
+
+    for (arguments, roles, permissions) in [
+        (
+            json!({
+                "service_account": import.id,
+                "roles": [sales.id], "roles_seen": [billing.id], "permissions": [], "permissions_seen": [],
+            }),
+            json!([{ "id": sales.id, "name": "Sales" }, { "id": support.id, "name": "Support" }]),
+            json!([MANAGE_USERS.name()]),
+        ),
+        (
+            json!({ "service_account": import.id, "roles": [billing.id], "permissions": [] }),
+            json!([{ "id": billing.id, "name": "Billing" }]),
+            json!([]),
+        ),
+    ] {
+        let saved = mcp_call(&app, &token, "service_accounts_update", arguments).await;
+        let account = &saved["structuredContent"]["service_account"];
+        assert_eq!(
+            (&account["name"], &account["roles"], &account["direct_permissions"]),
+            (&json!("Import"), &roles, &permissions),
+            "{saved}"
+        );
+    }
+
+    Ok(())
+}
+
 // A change through a token grants no more than one on the page: nothing beyond one's own, by a role or directly, and
 // the account keeps what it had.
 #[laravel::test]

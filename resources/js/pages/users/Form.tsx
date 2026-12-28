@@ -1,12 +1,12 @@
 import { TextField } from '@/components/text-field';
 import { AccessConfirmation } from '@/components/access-confirmation';
 import { BuildPart } from '@/components/build-part';
+import { ChangedMeanwhileNotice } from '@/components/changed-meanwhile-notice';
 import { FormFooter, FormSection } from '@/components/form-section';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DeleteSection } from '@/components/delete-section';
 import { PageHeader } from '@/components/page-header';
 import { LockedNotice } from '@/components/locked-notice';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -15,11 +15,18 @@ import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/user-avatar';
 import { useConfirmedChange } from '@/hooks/use-confirmed-change';
 import { useShownValues } from '@/hooks/use-shown-values';
+import {
+    changedAccess,
+    enteredAccess,
+    movedAccess,
+    shownAccess,
+    type ShownAccess,
+    withShown,
+} from '@/lib/access-change';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link, router, usePage } from '@inertiajs/react';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
 import { type EditedUser, type PageProps, type SuperAdmin, type UserTwoFactor } from '@/wayfinder/pages';
-import { RefreshCw } from 'lucide-react';
 import { type ComponentRef, useRef, useState } from 'react';
 
 export default function Form(props: PageProps<'users/Form'>) {
@@ -55,14 +62,7 @@ export default function Form(props: PageProps<'users/Form'>) {
 
             {!user?.locked && <AccessConfirmation confirmation={confirmation} />}
 
-            {changedMeanwhile && (
-                <Alert>
-                    <RefreshCw aria-hidden />
-                    <AlertDescription>
-                        {t("Someone changed this account meanwhile. What you didn't change shows how it is now.")}
-                    </AlertDescription>
-                </Alert>
-            )}
+            {changedMeanwhile && <ChangedMeanwhileNotice />}
 
             <InertiaForm
                 ref={form}
@@ -175,15 +175,7 @@ export default function Form(props: PageProps<'users/Form'>) {
 
                         {user && super_admin && <SuperAdminSwitch name={user.name} switch={super_admin} />}
 
-                        <UserAccess
-                            key={key('access')}
-                            access={{
-                                ...access,
-                                assigned: values.access.roles.map(Number),
-                                direct: values.access.permissions,
-                            }}
-                            errors={errors}
-                        />
+                        <UserAccess key={key('access')} access={withShown(access, values.access)} errors={errors} />
 
                         <FormFooter>
                             <Button variant="outline" asChild>
@@ -320,7 +312,7 @@ type Account = {
     name: string;
     email: string;
     is_active: boolean;
-    access: { roles: string[]; permissions: string[] };
+    access: ShownAccess;
 };
 
 // The account as the form shows it, ids as the boxes send them, in one order to compare.
@@ -329,54 +321,32 @@ function account(user: EditedUser | null, access: PageProps<'users/Form'>['acces
         name: user?.name ?? '',
         email: user?.email ?? '',
         is_active: user?.is_active ?? false,
-        access: { roles: access.assigned.map(String).sort(), permissions: [...access.direct].sort() },
+        access: shownAccess(access),
     };
 }
 
 // The account as the form's fields hold it now.
 function entered(data: Record<string, unknown>): Account {
     const field = (value: unknown) => (typeof value === 'string' ? value : '');
-    const list = (value: unknown) => (Array.isArray(value) ? value.map(String).sort() : []);
 
     return {
         name: field(data.name),
         email: field(data.email),
         is_active: 'is_active' in data,
-        access: { roles: list(data.roles), permissions: list(data.permissions) },
+        access: enteredAccess(data),
     };
 }
 
-// Only what the user changed against what the form showed, so what someone else changed meanwhile stays. Roles and
-// permissions go with what was shown, against which the server applies what was added and taken away.
+// Only what the user changed against what the form showed, so what someone else changed meanwhile stays.
 function changes(now: Account, shown: Account) {
-    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
-    const { roles, permissions } = now.access;
-
     return {
-        ...(differs(now.name, shown.name) && { name: now.name }),
-        ...(differs(now.email, shown.email) && { email: now.email }),
-        ...(differs(now.is_active, shown.is_active) && { is_active: now.is_active }),
-        ...(differs(roles, shown.access.roles) && { roles, roles_seen: shown.access.roles }),
-        ...(differs(permissions, shown.access.permissions) && {
-            permissions,
-            permissions_seen: shown.access.permissions,
-        }),
+        ...(now.name !== shown.name && { name: now.name }),
+        ...(now.email !== shown.email && { email: now.email }),
+        ...(now.is_active !== shown.is_active && { is_active: now.is_active }),
+        ...changedAccess(now.access, shown.access),
     };
 }
 
-// Roles and permissions someone ticked or unticked, moved onto those the account holds now: as the server saves them.
-const rebase = {
-    access: (entered: Account['access'], seen: Account['access'], now: Account['access']) => ({
-        roles: moved(entered.roles, seen.roles, now.roles),
-        permissions: moved(entered.permissions, seen.permissions, now.permissions),
-    }),
-};
-
-function moved(entered: string[], seen: string[], now: string[]) {
-    const added = entered.filter((item) => !seen.includes(item));
-    const kept = now.filter((item) => entered.includes(item) || !seen.includes(item));
-
-    return [...new Set([...kept, ...added])].sort();
-}
+const rebase = { access: movedAccess };
 
 Form.layout = breadcrumb('Users');

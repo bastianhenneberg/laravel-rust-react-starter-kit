@@ -18,6 +18,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::HasApiTokens;
+use laravel_rust_mcp_access::McpAction;
 use laravel_rust_oauth::Client;
 use laravel_rust_permissions::{HasPermissions, Role};
 use races::{Race, database_server, hold_until, on_fresh_database};
@@ -406,6 +407,82 @@ async fn whether_one_may_delete_is_decided_on_the_account_as_it_is_then(_server:
         Ok(())
     })
     .await
+}
+
+// Someone switches the account off, renames it and swaps a role while Olga's save, on the page or through a token, waits
+// for its row. The save starts from the row as it is then: what Olga left out stays, her role is added to those the
+// account holds by then, and the answer or the log shows the account as it is saved.
+#[laravel::test(app = database_server)]
+async fn a_save_changes_only_what_it_sends_of_an_account_changed_meanwhile(
+    _server: Application,
+) -> laravel::Result<()> {
+    for by_token in [false, true] {
+        on_fresh_database("service_account_races_meanwhile", async |own| {
+            let (olga, robot) = olga_and_robot().await?;
+            let team = robot.roles().await?[0].id;
+            let [sales, support] = [
+                create!(Role { name: "Sales" }).await?.id,
+                create!(Role { name: "Support" }).await?.id,
+            ];
+            let browser = common::with_sudo(own, &olga, PASSWORD).await;
+            let token = mcp_token(&olga, &[Area::ServiceAccounts], false).await?;
+            let race = Race::with_second_side(0);
+            let change = format!(
+                "UPDATE service_accounts SET is_active = false, name = 'Robot 2' WHERE id = {robot}; \
+                 DELETE FROM service_account_roles WHERE service_account_id = {robot}; \
+                 INSERT INTO service_account_roles (service_account_id, role_id) VALUES ({robot}, {support})",
+                robot = robot.id
+            );
+            let mut body = json!({ "description": "Orders", "roles": [team, sales], "roles_seen": [team] });
+
+            let held = hold_until(&change, &race);
+            let saving = async {
+                race.holding.wait().await?;
+                if by_token {
+                    body["service_account"] = json!(robot.id);
+                    let saved = mcp_call(own, &token, "service_accounts_update", body).await;
+                    let account = &saved["structuredContent"]["service_account"];
+                    assert_eq!(
+                        (&account["name"], &account["is_active"]),
+                        (&json!("Robot 2"), &json!(false)),
+                        "{saved}"
+                    );
+                } else {
+                    own.put(route!(service_accounts::update, &robot)?)
+                        .with_cookies_from(&browser)
+                        .acting_as(&olga)
+                        .json(body)
+                        .await
+                        .assert_redirect_to(route!(service_accounts::index)?);
+                    let logged = &McpAction::query().get().await?[0].arguments.0;
+                    assert_eq!(
+                        (&logged["name"], &logged["is_active"]),
+                        (&json!("Robot 2"), &json!(false)),
+                        "{logged}"
+                    );
+                }
+
+                Ok::<_, laravel::Error>(())
+            };
+            let (held, saved) = laravel::task::join!(held, saving);
+            held?;
+            saved?;
+
+            own.assert_database_has(
+                "service_accounts",
+                json!({ "id": robot.id, "name": "Robot 2", "description": "Orders", "is_active": false }),
+            )
+            .await;
+            let mut roles: Vec<i64> = robot.roles().await?.iter().map(|role| role.id).collect();
+            roles.sort_unstable();
+            assert_eq!(roles, [sales, support], "by token: {by_token}");
+
+            Ok(())
+        })
+        .await?;
+    }
+
+    Ok(())
 }
 
 // The deletion holds the account and waits at its role entry while another change comes. That change waits for the

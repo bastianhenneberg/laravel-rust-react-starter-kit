@@ -743,21 +743,21 @@ impl<T: Ord + Clone> SetChange<T> {
 }
 
 /// The roles and direct permissions a change sends, each against what the form showed; left out, they stay.
-struct SentAccess {
+pub(crate) struct SentAccess {
     roles: Option<(SetChange<i64>, Vec<Role>)>,
     permissions: Option<SetChange<String>>,
 }
 
 /// A list a change sends, and the one the form showed when it opened.
-type SentList<T> = (Sometimes<Option<Vec<T>>>, Sometimes<Option<Vec<T>>>);
+pub(crate) type SentList<T> = (Sometimes<Option<Vec<T>>>, Sometimes<Option<Vec<T>>>);
 
 /// What a holder holds once a [`SentAccess`] applies to what they hold now: `None` where it sends nothing.
 #[derive(Debug)]
-struct NewAccess {
-    roles: Option<Vec<Role>>,
-    permissions: Option<Vec<Permission>>,
+pub(crate) struct NewAccess {
+    pub(crate) roles: Option<Vec<Role>>,
+    pub(crate) permissions: Option<Vec<Permission>>,
     /// Whether that differs from what they hold now.
-    changes: bool,
+    pub(crate) changes: bool,
 }
 
 /// The roles and direct permissions a holder holds, read only where a change sends them.
@@ -782,7 +782,7 @@ impl Held {
 
 impl SentAccess {
     /// The change, and what it makes of what `holder` holds as the request comes in.
-    async fn of(
+    pub(crate) async fn of(
         (roles, roles_seen): SentList<i64>,
         (permissions, permissions_seen): SentList<String>,
         holder: &impl HasPermissions,
