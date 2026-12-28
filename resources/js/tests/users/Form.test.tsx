@@ -595,6 +595,29 @@ describe.each(locales)('users/Form sends only what was changed (%s)', (locale) =
         expect(sent()).toEqual({});
     });
 
+    it('keeps a role added here ticked, beside one given meanwhile', async () => {
+        const { rerender } = render(form({}, []));
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Vertrieb' }));
+
+        rerender(form({}, [4]));
+        await act(async () => {});
+
+        expect(screen.getByRole('checkbox', { name: 'Vertrieb' }).getAttribute('aria-checked')).toBe('true');
+        await save();
+        expect(sent()).toEqual({ roles: ['3', '4'], roles_seen: ['4'] });
+    });
+
+    it('shows an address moved meanwhile where it was left as shown', async () => {
+        const { rerender } = render(form());
+
+        rerender(form({ email: 'ada@byron.example' }));
+        await act(async () => {});
+
+        expect((screen.getByLabelText(t('Email address')) as HTMLInputElement).value).toBe('ada@byron.example');
+        await save();
+        expect(sent()).toEqual({});
+    });
+
     it('keeps a name being typed when the account comes anew with another name', async () => {
         const { rerender } = render(form());
         await userEvent.clear(nameField());

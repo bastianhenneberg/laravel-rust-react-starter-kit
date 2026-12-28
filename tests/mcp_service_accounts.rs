@@ -563,6 +563,29 @@ async fn a_token_that_sends_the_lists_it_read_leaves_what_changed_meanwhile(app:
     Ok(())
 }
 
+// An agent knows only what the tool declares: without the two lists there, it would replace what someone else changed.
+#[laravel::test]
+async fn the_update_declares_the_lists_an_agent_read(app: Application) -> laravel::Result<()> {
+    let token = mcp_token(&manager().await?, &[Area::ServiceAccounts], false).await?;
+
+    let listed = mcp(&app, &token, "tools/list", json!({})).await.json();
+    let tools = listed["result"]["tools"].as_array().unwrap();
+    let schema = |name: &str| &tools.iter().find(|tool| tool["name"] == name).unwrap()["inputSchema"];
+
+    let update = schema("service_accounts_update");
+    assert_eq!(update["required"], json!(["service_account"]));
+    for (seen, list) in [("roles_seen", "roles"), ("permissions_seen", "permissions")] {
+        assert_eq!(update["properties"][seen], update["properties"][list], "{seen}");
+        assert!(update["properties"][seen].is_object(), "{seen}");
+        assert!(
+            schema("service_accounts_create")["properties"][seen].is_null(),
+            "{seen}"
+        );
+    }
+
+    Ok(())
+}
+
 // A change through a token grants no more than one on the page: nothing beyond one's own, by a role or directly, and
 // the account keeps what it had.
 #[laravel::test]
