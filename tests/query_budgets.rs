@@ -275,7 +275,7 @@ async fn own_account_security(app: Application) -> laravel::Result<()> {
             // Both list the devices, which a session in the database reads from its table.
             (
                 "/profile/security",
-                if cfg!(feature = "passkeys") { 8 } else { 6 } + SESSION_READ,
+                if cfg!(feature = "passkeys") { 9 } else { 7 } + SESSION_READ,
             ),
             ("/profile/security-log", 3),
             ("/profile/devices", 3 + SESSION_READ),

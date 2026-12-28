@@ -3,6 +3,7 @@
 mod actor;
 #[cfg(feature = "oauth")]
 mod agents;
+mod identities;
 #[cfg(feature = "notes")]
 mod notes;
 mod overview;
@@ -217,6 +218,8 @@ pub(crate) fn tools(devtools: bool) -> Vec<Arc<dyn Tool<Actor>>> {
         Arc::new(passkeys::List),
         #[cfg(feature = "passkeys")]
         Arc::new(passkeys::Rename),
+        Arc::new(identities::List),
+        Arc::new(identities::Unlink),
         Arc::new(profile::DevicesList),
         Arc::new(profile::SecurityLogList),
         #[cfg(feature = "oauth")]

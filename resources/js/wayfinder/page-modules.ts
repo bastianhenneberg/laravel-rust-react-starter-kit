@@ -29,6 +29,7 @@ export const pageModules = {
     'vendor/authentication/MagicLink': () => import('../pages/vendor/authentication/MagicLink'),
     'vendor/authentication/NewRecoveryCode': () => import('../pages/vendor/authentication/NewRecoveryCode'),
     'vendor/authentication/Register': () => import('../pages/vendor/authentication/Register'),
+    'vendor/authentication/RegisterSocial': () => import('../pages/vendor/authentication/RegisterSocial'),
     'vendor/authentication/ResetPassword': () => import('../pages/vendor/authentication/ResetPassword'),
     'vendor/authentication/Security': () => import('../pages/vendor/authentication/Security'),
     'vendor/authentication/SecurityLog': () => import('../pages/vendor/authentication/SecurityLog'),

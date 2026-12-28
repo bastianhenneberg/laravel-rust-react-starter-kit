@@ -299,7 +299,23 @@ fn translate(term: AuditTerm<'_>) -> String {
             kind: "user",
             field: "email",
         } => lang::get!("Email address"),
+        AuditTerm::Field { kind: "feature", field } if let Some(provider) = field.strip_prefix(SOCIAL) => {
+            lang::get!("Sign-in with :provider", provider = provider_name(provider))
+        }
         _ => term.translated(),
+    }
+}
+
+/// What the log calls the setting of each provider people may sign in with, before the provider's own name.
+pub(crate) const SOCIAL: &str = "social_";
+
+/// What people call `provider`; one the application added keeps the name it was added under.
+fn provider_name(provider: &str) -> &str {
+    match provider {
+        "google" => "Google",
+        "github" => "GitHub",
+        "microsoft" => "Microsoft",
+        _ => provider,
     }
 }
 
@@ -338,6 +354,11 @@ fn choice_text(kind: &str, field: &str, value: &str) -> Option<&'static str> {
         ("feature", "magic_link", "off") => "Nobody",
         ("feature", "magic_link", "with_second_factor") => "Accounts with a second factor",
         ("feature", "magic_link", "everyone") => "Every account",
+        ("feature", setting, "off") if setting.starts_with(SOCIAL) => "Nobody",
+        ("feature", setting, "with_second_factor") if setting.starts_with(SOCIAL) => {
+            "The second factor is still asked for"
+        }
+        ("feature", setting, "trusted") if setting.starts_with(SOCIAL) => "Trusted: the second factor isn't asked for",
         (_, "mcp_access_may_write" | "mcp_agent_may_write", "yes") => "Yes",
         (_, "mcp_access_may_write" | "mcp_agent_may_write", "no") => "No",
         (_, "mcp_agent_ended_because", "revoked") => "disconnected by hand",

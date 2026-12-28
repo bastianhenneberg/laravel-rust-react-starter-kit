@@ -22,7 +22,14 @@ const user: EditedUser = {
     delete_hint: 'The account and its tokens are gone at once.',
 };
 const access = { roles: [], assigned: [], direct: [], groups: [], switched_off: [] };
-const confirmation = { action: '/profile/confirm-password', confirmed: true, needs_code: false, passkey: null };
+const confirmation = {
+    action: '/profile/confirm-password',
+    confirmed: true,
+    needs_code: false,
+    passkey: null,
+    providers: null,
+    code: null,
+};
 const action = '/administration/users/2/super-admin';
 const post = vi.spyOn(router, 'post');
 const put = vi.spyOn(router, 'put');

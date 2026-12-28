@@ -36,7 +36,7 @@ use laravel_rust_audit::mcp::{AuditHolder, CalledBy, Kind};
 use laravel_rust_audit::{Action, Actor, AuditEntry, AuditTerm, AuditViewer, Auditable, http};
 #[cfg(feature = "mcp")]
 use laravel_rust_audit::{Subject, audit};
-use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, TwoFactor};
+use laravel_rust_authentication::{ConfirmSignUp, MagicLink, Methods, SocialLogin, TwoFactor};
 #[cfg(feature = "mcp")]
 use laravel_rust_mcp_access::{Agent, McpArea};
 #[cfg(feature = "monitor")]
@@ -779,7 +779,7 @@ fn german_texts(folder: &str) -> Vec<String> {
     texts.into_keys().collect()
 }
 
-// Four columns are named like something else the app says, and a value of a few choices is kept by its name.
+// Some columns are named like something else the app says, and a value of a few choices is kept by its name.
 #[laravel::test]
 async fn the_log_says_columns_and_choices_in_the_readers_words(app: Application) -> laravel::Result<()> {
     let olga = auditor().await?;
@@ -793,6 +793,8 @@ async fn the_log_says_columns_and_choices_in_the_readers_words(app: Application)
 
     for (kind, field, english, german) in [
         ("feature", "active", "Status", "Status"),
+        ("feature", "social_github", "Sign-in with GitHub", "Anmelden mit GitHub"),
+        ("feature", "social_acme", "Sign-in with acme", "Anmelden mit acme"),
         ("note", "created_by", "Written by", "Geschrieben von"),
         ("tenant", "notes", "Notes module", "Modul Notizen"),
         ("user", "email", "Email address", "E-Mail-Adresse"),
@@ -830,6 +832,10 @@ fn choices() -> Vec<(&'static str, &'static str, String)> {
     choices.extend(
         [MagicLink::Off, MagicLink::WithSecondFactor, MagicLink::Everyone]
             .map(|choice| ("feature", "magic_link", named(json!(choice)))),
+    );
+    choices.extend(
+        [SocialLogin::Off, SocialLogin::WithSecondFactor, SocialLogin::Trusted]
+            .map(|choice| ("feature", "social_google", named(json!(choice)))),
     );
     #[cfg(feature = "mcp")]
     choices.extend(token_choices());

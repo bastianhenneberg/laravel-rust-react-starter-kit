@@ -9,6 +9,7 @@ const pagesWithoutAppLayout = ['Error'];
 const guestPages = [
     'Login',
     'Register',
+    'RegisterSocial',
     'ConfirmRegistration',
     'ForgotPassword',
     'ResetPassword',

@@ -11,7 +11,14 @@ import Edit from '@/pages/profile/Edit';
 
 const security = '/profile/security';
 const deleteHint = 'Your account and your tokens are gone for good.';
-const unconfirmed = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
+const unconfirmed = {
+    action: '/profile/confirm-password',
+    confirmed: false,
+    needs_code: false,
+    passkey: null,
+    providers: null,
+    code: null,
+};
 const post = vi.spyOn(router, 'post');
 const remove = vi.spyOn(router, 'delete');
 

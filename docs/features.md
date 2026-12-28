@@ -23,6 +23,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Second factor | Authenticator app (TOTP) with recovery codes; required for everyone or for those who manage others | `laravel-rust-authentication` |
 | Passkeys | Sign in without a password, or as the second factor | `laravel-rust-authentication` |
 | Magic link | Sign in with a link from the mail (off, with second factor, or for everyone) | `laravel-rust-authentication` |
+| Google, GitHub, Microsoft | Sign in with a linked account at a provider, each off until a super admin switches it on; an equal address opens nothing, and the last way to sign in stays ([README](../README.md#signing-in-with-google-github-or-microsoft)) | `laravel-rust-authentication` |
 | Sudo mode | Sensitive changes ask for a fresh confirmation, valid 15 minutes | `laravel-rust-authentication` |
 | Devices and security log | See and sign out signed-in devices; log of one's own sign-ins (90 days); mail on a new device | `laravel-rust-authentication` |
 | Protection against guessing | Limits per address, IP and device, without locking out known devices; check against leaked passwords | `laravel-rust-authentication` |

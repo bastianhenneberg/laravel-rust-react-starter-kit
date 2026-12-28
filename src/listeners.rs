@@ -107,6 +107,10 @@ fn opened(what: Loosening) -> Text {
         Loosening::RegistrationOpened => text!("Anyone may now register themselves."),
         Loosening::NewDeviceMailOff => text!("The email about a sign-in on a new device is off."),
         Loosening::PasswordResetOn => text!("A forgotten password can be reset by mail again."),
+        Loosening::SocialLoginOn => text!("People may now sign in with their account at another provider."),
+        Loosening::SocialLoginTrusted => {
+            text!("A provider is trusted now: the second factor isn't asked for after signing in there.")
+        }
         _ => text!("A setting protects less now."),
     }
 }

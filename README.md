@@ -18,8 +18,8 @@ This is a community starter kit. It is not made, maintained or endorsed by Larav
 It starts where [laravel/rust](https://github.com/laravel/rust), the blank application of Laravel for Rust, stops: a
 welcome page with Inertia and React. It adds:
 
-- **Sign-in**: a second factor with an authenticator app, passkeys, links by mail, sudo for sensitive changes, a list of
-  devices and a security log.
+- **Sign-in**: a second factor with an authenticator app, passkeys, links by mail, Google, GitHub and Microsoft (off
+  until you switch them on), sudo for sensitive changes, a list of devices and a security log.
 - **Roles and permissions**, with the permissions in code; the role pages refuse to grant more than the granting person
   holds.
 - **Administration**: users, service accounts, an audit log of the watched models' changes and of the actions it
@@ -70,6 +70,31 @@ for your own machine, an ordinary account `test@example.com` without any role, a
 The Laravel CLI's `laravel new --rust` creates the framework's plain skeleton; it can't start from this repository
 (`--using` is for PHP applications only), so start from the template as above.
 
+## Signing in with Google, GitHub or Microsoft
+
+Built in, and off until you switch it on:
+
+1. Register the app at the provider, with the callback address below, and put the client ID and secret into `.env`
+   (`.env.example` has the lines). Restart the app.
+
+   | Provider | Where to register it | Callback address |
+   |---|---|---|
+   | Google | [Google Cloud console](https://console.cloud.google.com/apis/credentials), an OAuth client ID of type "Web application" | `{APP_URL}/auth/google/callback` |
+   | GitHub | Settings → Developer settings → OAuth Apps | `{APP_URL}/auth/github/callback` |
+   | Microsoft | Microsoft Entra admin center → App registrations, as a "Web" redirect URI | `{APP_URL}/auth/microsoft/callback` |
+
+   At Microsoft, add the optional claims `auth_time` and `xms_edov` to the ID token (Token configuration):
+   the first lets the app check that someone really signed in again, the second says that an address is confirmed.
+2. Under Super admin → Sign-in, choose for the provider whether an account's own second factor is still asked for, or
+   the provider is trusted instead. Switching one on asks for your password, goes into the logs and mails the super
+   admins.
+
+People then link their account under Profile → Security; nobody is let in, or linked, by an equal email address. Only
+while registration is open does someone new get an account this way, after a page that asks. Such an account has no
+password: creating an MCP token and saving roles still ask for one, which its owner sets under Security. Keep
+`SESSION_SAME_SITE` at `lax`, the default. In a build with tenants every tenant signs in at its own host, so register
+the callback address of each host, too.
+
 ## How it is checked
 
 - **Tests**: 633 Rust tests with the default features, 365 with none, 656 in the build with tenants, and 391 frontend
@@ -103,7 +128,7 @@ The kit is built from these community packages, all by the same author, each usa
 
 | Package | Version | In one sentence |
 |---|---|---|
-| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.22 | Sign-in with second factor, passkeys and magic links, devices and security log |
+| [`laravel-rust-authentication`](https://crates.io/crates/laravel-rust-authentication) | 0.23 | Sign-in with second factor, passkeys, magic links and Google, GitHub or Microsoft, devices and security log |
 | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.14 | Roles and permissions, with permissions in code |
 | [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.11 | Bearer tokens with abilities and an expiry |
 | [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.16 | An MCP server that acts with its holder's permissions |

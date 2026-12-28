@@ -192,7 +192,15 @@ needs_code: boolean,
 /**
  * Where one of the account's passkeys confirms it instead, if it has any.
  */
-passkey: AuthenticationPasskeyLinks | null, };
+passkey: AuthenticationPasskeyLinks | null, 
+/**
+ * The providers that confirm it, for an account without a password; `null` for one that has a password.
+ */
+providers: Array<AuthenticationProviderLink> | null, 
+/**
+ * Where the code goes that is asked for now, once one of the providers confirmed the account.
+ */
+code: string | null, };
 
 /**
  * The account's devices: `GET /devices`.
@@ -202,7 +210,34 @@ export type AuthenticationDevices = { sessions: Array<AuthenticationSignedInDevi
 /**
  * What happened.
  */
-export type AuthenticationEventKind = "signed_in" | "sign_in_failed" | "locked_out" | "signed_out" | "sessions_ended" | "revoked" | "breach_check_failed" | "known_password" | "sign_in_refused" | "device_forgotten" | "password_reset" | "password_changed" | "registered" | "two_factor_enabled" | "two_factor_disabled" | "two_factor_reset" | "recovery_codes_regenerated" | "recovery_code_used" | "second_factor_failed" | "second_factor_spent" | "remembered" | "remember_cookie_stolen" | "devices_ended" | "setting_loosened" | "first_password_link_sent" | "address_changed" | "magic_link_sent" | "magic_link_used" | "first_password_link_made" | "passkey_added" | "passkey_renamed" | "passkey_removed" | "passkey_clone_suspected" | "magic_code_used" | "magic_code_failed" | "magic_codes_stopped" | "address_confirmed";
+export type AuthenticationEventKind = "signed_in" | "sign_in_failed" | "locked_out" | "signed_out" | "sessions_ended" | "revoked" | "breach_check_failed" | "known_password" | "sign_in_refused" | "device_forgotten" | "password_reset" | "password_changed" | "registered" | "two_factor_enabled" | "two_factor_disabled" | "two_factor_reset" | "recovery_codes_regenerated" | "recovery_code_used" | "second_factor_failed" | "second_factor_spent" | "remembered" | "remember_cookie_stolen" | "devices_ended" | "setting_loosened" | "first_password_link_sent" | "address_changed" | "magic_link_sent" | "magic_link_used" | "first_password_link_made" | "passkey_added" | "passkey_renamed" | "passkey_removed" | "passkey_clone_suspected" | "magic_code_used" | "magic_code_failed" | "magic_codes_stopped" | "address_confirmed" | "identity_linked" | "identity_unlinked" | "identity_used";
+
+/**
+ * An account at a provider that is linked, as a list shows it.
+ */
+export type AuthenticationIdentity = { id: number, provider: string, provider_name: string, shown_as: string | null, created_at: string, last_used_at: string | null, signs_in: boolean, };
+
+/**
+ * The section on accounts at providers.
+ */
+export type AuthenticationIdentitySection = { identities: Array<AuthenticationIdentity>, 
+/**
+ * Where `POST` with a `provider` leaves to link an account there, and `DELETE` at `{action}/{id}` unlinks one.
+ */
+action: string, 
+/**
+ * The providers to link an account at.
+ */
+providers: Array<AuthenticationLinkableProvider>, 
+/**
+ * Whether another one may be linked now: a provider is on, and the account has fewer than 10.
+ */
+can_add: boolean, };
+
+/**
+ * A provider to link an account at.
+ */
+export type AuthenticationLinkableProvider = { provider: string, name: string, };
 
 /**
  * Where the list stands among its pages, with the links to the one before and after.
@@ -277,7 +312,11 @@ new_device_mail: boolean,
  * Whether people may add passkeys and sign in with them without a password. A build without the `passkeys`
  * feature reads it as off and leaves it out, so no client shows a switch for something it can't have.
  */
-passkeys?: boolean, };
+passkeys?: boolean, 
+/**
+ * How people sign in with each provider, by its name, such as `google`; one that isn't here is off.
+ */
+social: { [key in string]: AuthenticationSocialLogin }, };
 
 /**
  * A passkey of an account, as a list shows it; never its key.
@@ -349,6 +388,21 @@ export type AuthenticationPasskeySignal = { rp_id: string,
 user_id: string, name: string, display_name: string, };
 
 /**
+ * A provider on the settings page.
+ */
+export type AuthenticationProviderChoice = { provider: string, name: string, 
+/**
+ * Whether people can sign in with it here: its client ID and secret are set, and the session's cookie comes back
+ * from it.
+ */
+available: boolean, };
+
+/**
+ * A provider to sign in with, or to confirm who one is: a `POST` to `action` leads there.
+ */
+export type AuthenticationProviderLink = { name: string, action: string, };
+
+/**
  * A browser that stays signed in.
  */
 export type AuthenticationRememberedDevice = { id: number, browser: string, ip: string | null, last_used_at: string | null, expires_at: string, this_browser: boolean, 
@@ -365,6 +419,11 @@ export type AuthenticationSignedInDevice = { key: string, browser: string, ip: s
  * Where `DELETE` signs it out.
  */
 end: string, };
+
+/**
+ * How people sign in with a provider such as Google, once they linked their account there.
+ */
+export type AuthenticationSocialLogin = "off" | "with_second_factor" | "trusted";
 
 /**
  * Whether accounts use a second factor: an authenticator app's codes.
@@ -1615,6 +1674,8 @@ export type VendorAuthenticationLogin = {
     magic_link: string | null;
     /** Where a passkey signs in without an address, while the settings allow it. */
     passkey: AuthenticationPasskeyLinks | null;
+    /** The providers to sign in with, while the settings allow any; `POST` takes `remember` along. */
+    providers: Array<AuthenticationProviderLink>;
 };
 
 /** The props of the page `vendor/authentication/MagicLink`. */
@@ -1645,6 +1706,22 @@ export type VendorAuthenticationRegister = {
     action: string;
     /** The login page. */
     login: string;
+    /** The providers to sign up with, while the settings allow any. */
+    providers: Array<AuthenticationProviderLink>;
+};
+
+/** The page that asks whether the person wants an account. */
+export type VendorAuthenticationRegisterSocial = {
+    /** What people call the provider. */
+    provider: string;
+    /** The address the account gets, as the provider checked it. */
+    email: string;
+    /** The name the provider gave, to change. Not `name`, which applications share with every page as their own. */
+    suggested_name: string;
+    /** Where the form makes the account. */
+    action: string;
+    /** The login page. */
+    login: string;
 };
 
 /**
@@ -1667,6 +1744,8 @@ export type VendorAuthenticationSecurity = {
     two_factor: AuthenticationTwoFactorSection | null;
     /** While the installation offers them, or the account has any. */
     passkeys: AuthenticationPasskeySection | null;
+    /** While the installation offers a provider, or the account has any linked. */
+    identities: AuthenticationIdentitySection | null;
     /** The recovery code that replaced the one used to confirm, shown this once. */
     new_recovery_code: string | null;
     devices: AuthenticationDevices;
@@ -1713,6 +1792,8 @@ export type VendorAuthenticationAdminSettings = {
     passkeys_built: boolean;
     /** Whether passkeys can work here: built in, and `APP_URL` on HTTPS with a domain name, or on localhost. */
     passkeys_available: boolean;
+    /** The providers with a client ID and secret, and those switched on without: the others can't be switched on. */
+    social_providers: Array<AuthenticationProviderChoice>;
 };
 
 /** The log, as the page and a JSON client get it. */
@@ -1938,6 +2019,7 @@ export type PagePropsByComponent = {
     'vendor/authentication/MagicLink': VendorAuthenticationMagicLink;
     'vendor/authentication/NewRecoveryCode': VendorAuthenticationNewRecoveryCode;
     'vendor/authentication/Register': VendorAuthenticationRegister;
+    'vendor/authentication/RegisterSocial': VendorAuthenticationRegisterSocial;
     'vendor/authentication/ResetPassword': VendorAuthenticationResetPassword;
     'vendor/authentication/Security': VendorAuthenticationSecurity;
     'vendor/authentication/SecurityLog': VendorAuthenticationSecurityLog;

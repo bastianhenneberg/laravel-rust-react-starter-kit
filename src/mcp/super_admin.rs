@@ -1,5 +1,7 @@
 //! What the super admin switches for the whole installation.
 
+use std::collections::BTreeMap;
+
 use laravel::lang;
 use laravel::validation::invalid;
 use laravel_rust_mcp_access::{
@@ -10,7 +12,7 @@ use serde_json::{Map, Value, json};
 
 use super::{Actor, Area, object};
 use crate::actions::test_mail::{self, Sent};
-use laravel_rust_authentication::{LinkLifetime, MagicLink, Methods, TwoFactor};
+use laravel_rust_authentication::{LinkLifetime, MagicLink, Methods, SocialLogin, TwoFactor};
 
 use crate::features::{Devtools, MailStatus, Theme};
 use crate::modules::{self, Module};
@@ -314,14 +316,16 @@ struct ChangedMethods {
     new_device_mail: Option<bool>,
     #[cfg(feature = "passkeys")]
     passkeys: Option<bool>,
+    /// By the provider's name, such as `google`; a provider left out stays as it is, too.
+    social: Option<BTreeMap<String, SocialLogin>>,
 }
 
 super_admin_tool!(
     AuthenticationUpdate,
     "authentication_update",
     text!("Changes the sign-in settings; those left out stay as they are. What opens something (registration, less required \
-     two-factor, sign-in links for everyone or longer than 10 minutes, no mail on a new device) works only in the \
-     browser, after confirming the password."),
+     two-factor, sign-in links for everyone or longer than 10 minutes, no mail on a new device, signing in with a \
+     provider such as Google or trusting it) works only in the browser, after confirming the password."),
     effect: Updates
 );
 
@@ -340,6 +344,10 @@ impl AuthenticationUpdate {
             "magic_link": { "type": "string", "enum": ["off", "with_second_factor", "everyone"] },
             "magic_link_minutes": { "type": "integer", "minimum": LinkLifetime::MIN, "maximum": LinkLifetime::MAX },
             "new_device_mail": switch,
+            "social": {
+                "type": "object",
+                "additionalProperties": { "type": "string", "enum": ["off", "with_second_factor", "trusted"] },
+            },
         });
         if cfg!(feature = "passkeys") {
             properties["passkeys"] = switch;
@@ -389,6 +397,9 @@ impl ChangedMethods {
         #[cfg(feature = "passkeys")]
         if let Some(on) = self.passkeys {
             methods = methods.with_passkeys(on);
+        }
+        for (provider, login) in self.social.unwrap_or_default() {
+            methods = methods.with_social_login(provider, login);
         }
 
         methods

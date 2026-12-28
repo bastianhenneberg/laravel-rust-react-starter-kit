@@ -83,6 +83,8 @@ async fn the_profile_tools_speak_the_users_language(app: Application) -> laravel
             "security_status",
             "passkeys_list",
             "passkeys_rename",
+            "identities_list",
+            "identities_unlink",
             "devices_list",
             "security_log_list",
             #[cfg(feature = "oauth")]
@@ -142,6 +144,7 @@ async fn a_read_only_token_reads_and_changes_nothing(app: Application) -> larave
             "profile_get",
             "security_status",
             "passkeys_list",
+            "identities_list",
             "devices_list",
             "security_log_list",
             #[cfg(feature = "oauth")]

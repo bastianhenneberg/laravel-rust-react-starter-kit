@@ -4,12 +4,15 @@
 //! Each listener runs inside the package's transaction, so the entry is kept or undone with the change, and names
 //! whoever made it, through a token too.
 
+use std::collections::BTreeSet;
+
 use laravel::event::{Event, listener};
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::USER;
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::events::{TokenIssued, TokensRevoked};
 use laravel_rust_audit::{Action, Subject, audit};
+use laravel_rust_authentication::Methods;
 use laravel_rust_authentication::events::{
     FirstPasswordLinkSent, FirstPasswordLinkShown, Sessions, SessionsEnded, SettingsChanged, TwoFactorReset,
 };
@@ -39,7 +42,7 @@ use super::HEARTBEAT_FORGOTTEN;
 use super::{AGENT_CONNECTED, AGENT_DISCONNECTED, CLIENT_CREATED, CLIENT_DELETED, CLIENT_SECRET_ROTATED};
 use super::{
     FIRST_PASSWORD_LINK_SENT, FIRST_PASSWORD_LINK_SHOWN, SECOND_FACTOR_RESET, SESSIONS_ENDED, SIGN_IN_SETTINGS_CHANGED,
-    in_installation_language,
+    SOCIAL, in_installation_language,
 };
 #[cfg(feature = "mcp")]
 use super::{MCP_SWITCHED, TOKEN_ISSUED, TOKENS_REVOKED};
@@ -310,6 +313,17 @@ pub async fn sign_in_settings_changed(event: Event<SettingsChanged>) -> laravel:
     for (setting, was, now) in settings {
         if was != now {
             entry = entry.changed(setting, was, now);
+        }
+    }
+    let providers: BTreeSet<&str> = [before, after]
+        .into_iter()
+        .flat_map(Methods::social_logins)
+        .map(|(provider, _)| provider)
+        .collect();
+    for provider in providers {
+        let (was, now) = (before.social_login(provider), after.social_login(provider));
+        if was != now {
+            entry = entry.changed(&format!("{SOCIAL}{provider}"), was, now);
         }
     }
 

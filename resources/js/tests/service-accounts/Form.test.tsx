@@ -41,7 +41,14 @@ const clients: AccountClients = {
     create: '/administration/service-accounts/1/oauth-clients',
 };
 const access = { roles: [], assigned: [], direct: [], groups: [], switched_off: [] };
-const confirmation = { action: '/profile/confirm-password', confirmed: false, needs_code: false, passkey: null };
+const confirmation = {
+    action: '/profile/confirm-password',
+    confirmed: false,
+    needs_code: false,
+    passkey: null,
+    providers: null,
+    code: null,
+};
 const remove = vi.spyOn(router, 'delete');
 
 function renderForm(locale: string, props: Partial<Parameters<typeof Form>[0]> = {}) {
