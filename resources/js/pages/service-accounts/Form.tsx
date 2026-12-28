@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { Textarea } from '@/components/ui/textarea';
 import { useShownValues } from '@/hooks/use-shown-values';
 import {
     changedAccess,
@@ -20,7 +21,7 @@ import {
     type ShownAccess,
     withShown,
 } from '@/lib/access-change';
-import { oneLine } from '@/lib/field-value';
+import { lines, oneLine } from '@/lib/field-value';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { McpTokenList, McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
@@ -89,16 +90,22 @@ function AccountForm(props: PageProps<'service-accounts/Form'>) {
                                     defaultValue={values.name}
                                     error={errors.name}
                                 />
-                                <TextField
-                                    key={key('description')}
-                                    id="description"
-                                    name="description"
-                                    label={t('Description')}
-                                    hint={t('What the account is for, such as which program uses its tokens.')}
-                                    maxLength={1000}
-                                    defaultValue={values.description}
-                                    error={errors.description}
-                                />
+                                <Field data-invalid={errors.description ? true : undefined}>
+                                    <FieldLabel htmlFor="description">{t('Description')}</FieldLabel>
+                                    <Textarea
+                                        key={key('description')}
+                                        id="description"
+                                        name="description"
+                                        maxLength={1000}
+                                        defaultValue={values.description}
+                                        aria-describedby="description_hint"
+                                        aria-invalid={errors.description ? true : undefined}
+                                    />
+                                    <FieldDescription id="description_hint">
+                                        {t('What the account is for, such as which program uses its tokens.')}
+                                    </FieldDescription>
+                                    <FieldError>{errors.description}</FieldError>
+                                </Field>
                             </div>
                             <Field data-invalid={errors.is_active ? true : undefined}>
                                 <Field orientation="horizontal">
@@ -219,11 +226,11 @@ type Account = {
     access: ShownAccess;
 };
 
-// The account as the form's fields show it. A description set through MCP may have lines.
+// The account as the form's fields show it.
 function shownAs(account: EditedAccount | null, access: PageProps<'service-accounts/Form'>['access']): Account {
     return {
         name: oneLine(account?.name ?? ''),
-        description: oneLine(account?.description ?? ''),
+        description: lines(account?.description ?? ''),
         is_active: account?.is_active ?? true,
         may_act_as_super_admin: account?.may_act_as_super_admin ?? false,
         access: shownAccess(access),

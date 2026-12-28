@@ -5,3 +5,6 @@
 export const oneLine = (value: string) => value.replace(/[\r\n]/g, '');
 
 export const oneAddress = (value: string) => oneLine(value).trim();
+
+/** A value as a text area holds it, which makes every line break the same one. */
+export const lines = (value: string) => value.replace(/\r\n?/g, '\n');

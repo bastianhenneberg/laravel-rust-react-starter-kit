@@ -305,6 +305,16 @@ describe.each(locales)('service-accounts/Form sends only what was changed (%s)',
         expect(sent()).toEqual({ is_active: false });
     });
 
+    it.each(['\n', '\r\n', '\r'])('keeps the lines of a description that is changed (%j)', async (lineBreak) => {
+        render(form({ description: `Liest die${lineBreak}Warenwirtschaft` }));
+        expect(field('Description').value).toBe('Liest die\nWarenwirtschaft');
+
+        await userEvent.type(field('Description'), '{Enter}jede Nacht');
+        await save();
+
+        expect(sent()).toEqual({ description: 'Liest die\nWarenwirtschaft\njede Nacht' });
+    });
+
     it('sends each change alone, an emptied description too', async () => {
         render(form());
 
