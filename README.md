@@ -97,7 +97,7 @@ the callback address of each host, too.
 
 ## How it is checked
 
-- **Tests**: 633 Rust tests with the default features, 365 with none, 656 in the build with tenants, and 391 frontend
+- **Tests**: 640 Rust tests with the default features, 369 with none, 663 in the build with tenants, and 392 frontend
   tests, all passing in a run of every CI job on 28 December 2026. `tests/query_budgets.rs` holds pages to their
   number of database queries.
 - **CI** on every push to `main` and on pull requests: the tests with every feature and with none, the build with
