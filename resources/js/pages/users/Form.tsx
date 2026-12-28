@@ -26,6 +26,8 @@ export default function Form(props: PageProps<'users/Form'>) {
     const { errors: pageErrors } = usePage().props;
     const passwordLink = user?.password_link;
     const [removing, setRemoving] = useState(false);
+    // A refused save brings the account as it is now, while the box still shows it as it was when the form opened.
+    const [openedActive] = useState(user?.is_active);
 
     return (
         <>
@@ -54,11 +56,13 @@ export default function Form(props: PageProps<'users/Form'>) {
                 action={action}
                 method={user ? 'put' : 'post'}
                 // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked.
-                transform={(data) => ({
+                // The active box only counts once changed: left out, an account someone switched off meanwhile stays
+                // off.
+                transform={({ is_active, ...data }) => ({
                     ...data,
                     roles: data.roles ?? [],
                     permissions: data.permissions ?? [],
-                    ...(user ? { is_active: 'is_active' in data } : {}),
+                    ...(user && (is_active !== undefined) !== openedActive ? { is_active: !openedActive } : {}),
                 })}
                 className="flex flex-col gap-6"
             >

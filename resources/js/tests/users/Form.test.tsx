@@ -283,36 +283,69 @@ describe.each(locales)('users/Form of a stronger account (%s)', (locale) => {
 describe.each(locales)('users/Form active box (%s)', (locale) => {
     const t = (key: TranslationKey) => text(locale, key);
 
-    function renderForm() {
+    const form = (is_active: boolean) => (
+        <Form
+            user={{ ...user, is_active }}
+            access={access}
+            confirmation={confirmation}
+            super_admin={null}
+            action="/administration/users/2"
+            back="/administration/users"
+        />
+    );
+
+    function renderForm(is_active = true) {
         setPage(locale);
-        render(
-            <Form
-                user={user}
-                access={access}
-                confirmation={confirmation}
-                super_admin={null}
-                action="/administration/users/2"
-                back="/administration/users"
-            />,
-        );
+        return render(form(is_active));
     }
 
-    it.each([
-        [false, 'unticked'],
-        [true, 'ticked'],
-    ])('sends is_active as %s when %s, as a box sends nothing unticked', async (active) => {
+    it('sends is_active as false when unticked, as a box sends nothing unticked', async () => {
         renderForm();
 
-        if (!active) {
-            await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
-        }
+        await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
         await userEvent.click(screen.getByRole('button', { name: t('Save') }));
 
         expect(put).toHaveBeenLastCalledWith(
             '/administration/users/2',
-            expect.objectContaining({ is_active: active }),
+            expect.objectContaining({ is_active: false }),
             expect.anything(),
         );
+    });
+
+    // Someone may have switched the account off while the form was open: a box left as it was keeps it so.
+    it.each([0, 2])('leaves is_active out when the box is as it was, clicked %s times', async (clicks) => {
+        renderForm();
+
+        for (let click = 0; click < clicks; click++) {
+            await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
+        }
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
+
+        expect(put).toHaveBeenLastCalledWith('/administration/users/2', expect.anything(), expect.anything());
+        expect(put.mock.lastCall?.[1]).not.toHaveProperty('is_active');
+    });
+
+    it('sends is_active as true when ticked on an account that was off', async () => {
+        renderForm(false);
+
+        await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
+
+        expect(put).toHaveBeenLastCalledWith(
+            '/administration/users/2',
+            expect.objectContaining({ is_active: true }),
+            expect.anything(),
+        );
+    });
+
+    it('leaves is_active out when a refused save brings the account switched off meanwhile', async () => {
+        const { rerender } = renderForm();
+
+        rerender(form(false));
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
+
+        expect(put).toHaveBeenLastCalledWith('/administration/users/2', expect.anything(), expect.anything());
+        expect(put.mock.lastCall?.[1]).not.toHaveProperty('is_active');
     });
 
     it('sends empty lists when nothing is ticked, as unticked boxes send nothing', async () => {
