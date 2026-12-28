@@ -252,3 +252,46 @@ async fn a_token_changes_only_what_it_changed_and_answers_with_the_account_as_sa
     })
     .await
 }
+
+// Sam's token only gives Ada another name while someone switches her off: it doesn't switch her back on, so nothing
+// stops it, and she stays off, as the answer says and without the log naming Sam's token for it.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = database_server)]
+async fn a_token_renames_an_account_switched_off_meanwhile(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_renamed", async |own| {
+        let sam = User::factory().super_admin().with_second_factor().create().await?;
+        let token = mcp_token(&sam, &[Area::Users], false).await?;
+        let ada = create!(User::factory() { name: "Ada" }).await?;
+        let race = Race::with_second_side(0);
+        let switching_off = format!("UPDATE users SET is_active = false WHERE id = {}", ada.id);
+
+        let held = hold_until(&switching_off, &race);
+        let calling = async {
+            race.holding.wait().await?;
+            let arguments = json!({ "user": ada.id, "name": "Ada Byron" });
+            Ok::<_, laravel::Error>(mcp_call(own, &token, "users_update", arguments).await)
+        };
+        let (held, answer) = laravel::task::join!(held, calling);
+        held?;
+
+        let answer = answer?;
+        assert_eq!(answer["isError"], json!(false), "{answer}");
+        assert_eq!(
+            answer["structuredContent"]["user"]["is_active"],
+            json!(false),
+            "{answer}"
+        );
+        own.assert_database_has(
+            "users",
+            json!({ "id": ada.id, "name": "Ada Byron", "is_active": false }),
+        )
+        .await;
+        assert_eq!(
+            changes_logged(&sam, &ada).await?,
+            [("name".to_owned(), Some(json!("Ada")), Some(json!("Ada Byron")))]
+        );
+
+        Ok(())
+    })
+    .await
+}
