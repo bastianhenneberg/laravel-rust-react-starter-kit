@@ -504,6 +504,41 @@ async fn an_update_without_the_switch_leaves_the_account_on_or_off(app: Applicat
     Ok(())
 }
 
+// A token that leaves the name out switches the account off without putting back a name someone gave it since; one that
+// sends it must give one.
+#[laravel::test]
+async fn an_update_without_the_name_leaves_it_as_it_is(app: Application) -> laravel::Result<()> {
+    let ada = manager("en").await?;
+    let token = mcp_token(&ada, &[Area::Users], false).await?;
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+
+    let refused = mcp_call(
+        &app,
+        &token,
+        "users_update",
+        json!({ "user": bob.id, "name": "", "is_active": false }),
+    )
+    .await;
+    assert_eq!(
+        refused["structuredContent"]["errors"],
+        json!({ "name": ["The name field is required."] }),
+        "{refused}"
+    );
+    let saved = mcp_call(
+        &app,
+        &token,
+        "users_update",
+        json!({ "user": bob.id, "is_active": false }),
+    )
+    .await;
+
+    assert_eq!(saved["structuredContent"]["user"]["name"], json!("Bob"), "{saved}");
+    app.assert_database_has("users", json!({ "id": bob.id, "name": "Bob", "is_active": false }))
+        .await;
+
+    Ok(())
+}
+
 // The link to a first password goes out with the token of a person who may look after the account and confirmed who
 // they are by holding a token that may write among the users; one that only reads, or a service account, sends none.
 #[laravel::test(app = app::testing::working)]

@@ -500,8 +500,9 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
         (
             "tools/call",
             json!({ "name": "users_update", "arguments": { "user": bob.id, "name": "Bob" } }),
-            // One of them holds the account and one reads its permissions again, to decide on it as it is by then.
-            19,
+            // One of them holds the account and one reads its permissions again, to decide on it as it is by then. The
+            // address it leaves out isn't looked up.
+            18,
         ),
         (
             "tools/call",
@@ -526,7 +527,9 @@ async fn mcp_changes(app: Application) -> laravel::Result<()> {
 
 // An account's roles and direct permissions saved together hold the roles, then the account, once, and tell one
 // change, where the two set one after the other cost five queries more. The account's row is held once and its
-// permissions are read once more, to decide on the account as it is by then.
+// permissions are read once more, to decide on the account as it is by then. What it holds is read before and again
+// under the lock, so a role someone gave or took since the form opened stays; the address the form leaves out isn't
+// looked up.
 #[laravel::test(app = app::testing::working)]
 async fn access_changes(app: Application) -> laravel::Result<()> {
     let admin = administrator().await?;
@@ -536,15 +539,18 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
     let queries = count_queries();
 
     let mut used = Vec::new();
-    for (roles, permissions) in [
-        (json!([sales.id]), json!([MANAGE_ROLES.name()])),
-        (json!([]), json!([])),
-    ] {
+    let given = (json!([sales.id]), json!([MANAGE_ROLES.name()]));
+    let nothing = (json!([]), json!([]));
+    for ((roles, permissions), (roles_seen, permissions_seen)) in [(&given, &nothing), (&nothing, &given)] {
         queries.swap(0, Ordering::SeqCst);
         app.put(route!(users::update, &bob)?)
             .with_cookies_from(&confirmed)
             .acting_as(&admin)
-            .json(json!({ "name": "Bob", "email": bob.email, "roles": roles, "permissions": permissions }))
+            .json(json!({
+                "name": "Bob",
+                "roles": roles, "roles_seen": roles_seen,
+                "permissions": permissions, "permissions_seen": permissions_seen,
+            }))
             .await
             .assert_redirect_to(route!(users::index)?);
         used.push(queries.swap(0, Ordering::SeqCst));
@@ -552,7 +558,7 @@ async fn access_changes(app: Application) -> laravel::Result<()> {
 
     // The toast it redirects with is written into the session.
     let session = SESSION_READ + SESSION_WRITE;
-    assert_eq!(used, [39 + session, 25 + session]);
+    assert_eq!(used, [41 + session, 27 + session]);
 
     Ok(())
 }

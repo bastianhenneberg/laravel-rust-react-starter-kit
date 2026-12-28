@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { DeleteSection } from '@/components/delete-section';
 import { PageHeader } from '@/components/page-header';
 import { LockedNotice } from '@/components/locked-notice';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -13,21 +14,23 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui
 import { Switch } from '@/components/ui/switch';
 import { UserAvatar } from '@/components/user-avatar';
 import { useConfirmedChange } from '@/hooks/use-confirmed-change';
+import { useShownValues } from '@/hooks/use-shown-values';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link, router, usePage } from '@inertiajs/react';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
-import { type PageProps, type SuperAdmin, type UserTwoFactor } from '@/wayfinder/pages';
-import { useState } from 'react';
+import { type EditedUser, type PageProps, type SuperAdmin, type UserTwoFactor } from '@/wayfinder/pages';
+import { RefreshCw } from 'lucide-react';
+import { type ComponentRef, useRef, useState } from 'react';
 
 export default function Form(props: PageProps<'users/Form'>) {
     const { user, access, super_admin, confirmation, action, back } = props;
     const { t } = useTranslation();
-    // Deleting answers outside the form below, so its error comes with the page.
+    // Deleting the account and sending the link answer outside the form below, so their errors come with the page.
     const { errors: pageErrors } = usePage().props;
     const passwordLink = user?.password_link;
     const [removing, setRemoving] = useState(false);
-    // A refused save brings the account as it is now, while the box still shows it as it was when the form opened.
-    const [openedActive] = useState(user?.is_active);
+    const form = useRef<ComponentRef<typeof InertiaForm<Record<string, unknown>>>>(null);
+    const { shown, values, changedMeanwhile, key } = useShownValues(account(user, access), form, entered, rebase);
 
     return (
         <>
@@ -52,18 +55,21 @@ export default function Form(props: PageProps<'users/Form'>) {
 
             {!user?.locked && <AccessConfirmation confirmation={confirmation} />}
 
+            {changedMeanwhile && (
+                <Alert>
+                    <RefreshCw aria-hidden />
+                    <AlertDescription>
+                        {t("Someone changed this account meanwhile. What you didn't change shows how it is now.")}
+                    </AlertDescription>
+                </Alert>
+            )}
+
             <InertiaForm
+                ref={form}
                 action={action}
                 method={user ? 'put' : 'post'}
-                // An unticked box sends nothing, which the server reads as unchanged, so the form says what is ticked.
-                // The active box only counts once changed: left out, an account someone switched off meanwhile stays
-                // off.
-                transform={({ is_active, ...data }) => ({
-                    ...data,
-                    roles: data.roles ?? [],
-                    permissions: data.permissions ?? [],
-                    ...(user && (is_active !== undefined) !== openedActive ? { is_active: !openedActive } : {}),
-                })}
+                // A new account sends everything; an unticked box sends nothing, so the form says what is ticked.
+                transform={(data) => (user ? changes(entered(data), shown) : { ...data, ...entered(data).access })}
                 className="flex flex-col gap-6"
             >
                 {({ errors, processing }) => (
@@ -75,21 +81,23 @@ export default function Form(props: PageProps<'users/Form'>) {
                         >
                             <div className="grid gap-7 xl:grid-cols-2">
                                 <TextField
+                                    key={key('name')}
                                     id="name"
                                     name="name"
                                     label={t('Name')}
                                     required
                                     autoFocus={!user}
-                                    defaultValue={user?.name}
+                                    defaultValue={values.name}
                                     error={errors.name}
                                 />
                                 <TextField
+                                    key={key('email')}
                                     id="email"
                                     name="email"
                                     type="email"
                                     label={t('Email address')}
                                     required
-                                    defaultValue={user?.email}
+                                    defaultValue={values.email}
                                     error={errors.email}
                                 />
                             </div>
@@ -97,10 +105,11 @@ export default function Form(props: PageProps<'users/Form'>) {
                                 <Field data-invalid={errors.is_active ? true : undefined}>
                                     <Field orientation="horizontal">
                                         <Checkbox
+                                            key={key('is_active')}
                                             id="is_active"
                                             name="is_active"
                                             value="1"
-                                            defaultChecked={user.is_active}
+                                            defaultChecked={values.is_active}
                                         />
                                         <FieldLabel htmlFor="is_active">{t('Active')}</FieldLabel>
                                     </Field>
@@ -123,9 +132,10 @@ export default function Form(props: PageProps<'users/Form'>) {
                                             >
                                                 {t('Send the link again')}
                                             </Button>
-                                            <FieldError>{errors.password_link}</FieldError>
                                         </div>
                                     )}
+                                    {/* Outside the button's block, which goes when someone switches the account off. */}
+                                    <FieldError>{pageErrors.password_link}</FieldError>
                                     <FieldError>{errors.is_active}</FieldError>
                                 </Field>
                             )}
@@ -165,7 +175,15 @@ export default function Form(props: PageProps<'users/Form'>) {
 
                         {user && super_admin && <SuperAdminSwitch name={user.name} switch={super_admin} />}
 
-                        <UserAccess access={access} errors={errors} />
+                        <UserAccess
+                            key={key('access')}
+                            access={{
+                                ...access,
+                                assigned: values.access.roles.map(Number),
+                                direct: values.access.permissions,
+                            }}
+                            errors={errors}
+                        />
 
                         <FormFooter>
                             <Button variant="outline" asChild>
@@ -296,6 +314,69 @@ function SuperAdminSwitch({ name, switch: { granted, own, action } }: { name: st
             />
         </FormSection>
     );
+}
+
+type Account = {
+    name: string;
+    email: string;
+    is_active: boolean;
+    access: { roles: string[]; permissions: string[] };
+};
+
+// The account as the form shows it, ids as the boxes send them, in one order to compare.
+function account(user: EditedUser | null, access: PageProps<'users/Form'>['access']): Account {
+    return {
+        name: user?.name ?? '',
+        email: user?.email ?? '',
+        is_active: user?.is_active ?? false,
+        access: { roles: access.assigned.map(String).sort(), permissions: [...access.direct].sort() },
+    };
+}
+
+// The account as the form's fields hold it now.
+function entered(data: Record<string, unknown>): Account {
+    const field = (value: unknown) => (typeof value === 'string' ? value : '');
+    const list = (value: unknown) => (Array.isArray(value) ? value.map(String).sort() : []);
+
+    return {
+        name: field(data.name),
+        email: field(data.email),
+        is_active: 'is_active' in data,
+        access: { roles: list(data.roles), permissions: list(data.permissions) },
+    };
+}
+
+// Only what the user changed against what the form showed, so what someone else changed meanwhile stays. Roles and
+// permissions go with what was shown, against which the server applies what was added and taken away.
+function changes(now: Account, shown: Account) {
+    const differs = (a: unknown, b: unknown) => JSON.stringify(a) !== JSON.stringify(b);
+    const { roles, permissions } = now.access;
+
+    return {
+        ...(differs(now.name, shown.name) && { name: now.name }),
+        ...(differs(now.email, shown.email) && { email: now.email }),
+        ...(differs(now.is_active, shown.is_active) && { is_active: now.is_active }),
+        ...(differs(roles, shown.access.roles) && { roles, roles_seen: shown.access.roles }),
+        ...(differs(permissions, shown.access.permissions) && {
+            permissions,
+            permissions_seen: shown.access.permissions,
+        }),
+    };
+}
+
+// Roles and permissions someone ticked or unticked, moved onto those the account holds now: as the server saves them.
+const rebase = {
+    access: (entered: Account['access'], seen: Account['access'], now: Account['access']) => ({
+        roles: moved(entered.roles, seen.roles, now.roles),
+        permissions: moved(entered.permissions, seen.permissions, now.permissions),
+    }),
+};
+
+function moved(entered: string[], seen: string[], now: string[]) {
+    const added = entered.filter((item) => !seen.includes(item));
+    const kept = now.filter((item) => entered.includes(item) || !seen.includes(item));
+
+    return [...new Set([...kept, ...added])].sort();
 }
 
 Form.layout = breadcrumb('Users');

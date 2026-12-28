@@ -1,7 +1,7 @@
 import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -347,18 +347,6 @@ describe.each(locales)('users/Form active box (%s)', (locale) => {
         expect(put).toHaveBeenLastCalledWith('/administration/users/2', expect.anything(), expect.anything());
         expect(put.mock.lastCall?.[1]).not.toHaveProperty('is_active');
     });
-
-    it('sends empty lists when nothing is ticked, as unticked boxes send nothing', async () => {
-        renderForm();
-
-        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
-
-        expect(put).toHaveBeenLastCalledWith(
-            '/administration/users/2',
-            expect.objectContaining({ roles: [], permissions: [] }),
-            expect.anything(),
-        );
-    });
 });
 
 describe.each(locales)('users/Form access confirmation (%s)', (locale) => {
@@ -483,5 +471,187 @@ describe.each(locales)('users/Form MCP tokens (%s)', (locale) => {
             ),
         ).toBeNull();
         expect(screen.queryByRole('link', { name: t('What this account’s tokens changed') })).toBeNull();
+    });
+});
+
+describe.each(locales)('users/Form sends only what was changed (%s)', (locale) => {
+    const t = (key: TranslationKey) => text(locale, key);
+    const sales = { id: 3, name: 'Vertrieb', permissions: [] };
+    const support = { id: 4, name: 'Support', permissions: [] };
+    const manageRoles = { name: 'administration.roles', label: 'Manage roles' } as const;
+    const shownAccess = {
+        ...access,
+        roles: [sales, support],
+        assigned: [3],
+        direct: [manageRoles.name],
+        groups: [{ label: 'Administration', permissions: [manageRoles] }],
+    };
+
+    const form = (edited: Partial<EditedUser> = {}, assigned = [3], errors: Record<string, string> = {}) => {
+        setPage(locale, { errors });
+        return (
+            <Form
+                user={{ ...user, ...edited }}
+                access={{ ...shownAccess, assigned }}
+                confirmation={confirmation}
+                super_admin={null}
+                action="/administration/users/2"
+                back="/administration/users"
+            />
+        );
+    };
+    const sent = () => put.mock.lastCall?.[1];
+    const save = () => userEvent.click(screen.getByRole('button', { name: t('Save') }));
+    const nameField = () => screen.getByLabelText(t('Name')) as HTMLInputElement;
+    const activeBox = () => screen.getByRole('checkbox', { name: t('Active') });
+    const notice = () =>
+        screen.queryByText(t("Someone changed this account meanwhile. What you didn't change shows how it is now."));
+
+    it('sends nothing when nothing was changed', async () => {
+        render(form());
+
+        await save();
+
+        expect(sent()).toEqual({});
+    });
+
+    it('sends a changed name or address alone', async () => {
+        render(form());
+
+        await userEvent.clear(nameField());
+        await userEvent.type(nameField(), 'Ada Byron');
+        await userEvent.type(screen.getByLabelText(t('Email address')), 'x');
+        await save();
+
+        expect(sent()).toEqual({ name: 'Ada Byron', email: 'ada@example.comx' });
+    });
+
+    it('sends a name typed back to what it was as unchanged', async () => {
+        render(form());
+
+        await userEvent.type(nameField(), 'x');
+        await userEvent.type(nameField(), '{Backspace}');
+        await save();
+
+        expect(sent()).toEqual({});
+    });
+
+    it('sends the roles and permissions with what it showed, once changed', async () => {
+        render(form());
+
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Support' }));
+        await userEvent.click(screen.getByRole('checkbox', { name: text(locale, manageRoles.label) }));
+        await save();
+
+        expect(sent()).toEqual({
+            roles: ['3', '4'],
+            roles_seen: ['3'],
+            permissions: [],
+            permissions_seen: [manageRoles.name],
+        });
+    });
+
+    // A refused save brings the account as it is now: Vera renamed Ada, switched her off and gave her Support.
+    it('shows the new state where nothing was changed, keeps what was typed, and says so', async () => {
+        const { rerender } = render(form());
+        await userEvent.type(screen.getByLabelText(t('Email address')), 'x');
+        expect(notice()).toBeNull();
+
+        rerender(form({ name: 'Ada Byron', email: 'ada@byron.example', is_active: false }, [3, 4]));
+        await act(async () => {});
+
+        expect(notice()).toBeTruthy();
+        expect(nameField().value).toBe('Ada Byron');
+        expect((screen.getByLabelText(t('Email address')) as HTMLInputElement).value).toBe('ada@example.comx');
+        expect(activeBox().getAttribute('aria-checked')).toBe('false');
+        expect(screen.getByRole('checkbox', { name: 'Support' }).getAttribute('aria-checked')).toBe('true');
+
+        await save();
+        expect(sent()).toEqual({ email: 'ada@example.comx' });
+
+        // The box shows the account off, so ticking it switches the account on...
+        await userEvent.click(activeBox());
+        await save();
+        expect(sent()).toEqual({ email: 'ada@example.comx', is_active: true });
+    });
+
+    // Vera took Vertrieb away while Wim gave Support: the boxes show what saving makes of both.
+    it('moves changed roles onto those the account holds now when it comes anew', async () => {
+        const { rerender } = render(form());
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Vertrieb' }));
+
+        rerender(form({}, [3, 4]));
+        await act(async () => {});
+
+        expect(notice()).toBeTruthy();
+        expect(screen.getByRole('checkbox', { name: 'Vertrieb' }).getAttribute('aria-checked')).toBe('false');
+        expect(screen.getByRole('checkbox', { name: 'Support' }).getAttribute('aria-checked')).toBe('true');
+        await save();
+        expect(sent()).toEqual({ roles: ['4'], roles_seen: ['3', '4'] });
+
+        // Ticked back, it is what the account holds now, so nothing is left to send.
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Vertrieb' }));
+        await save();
+        expect(sent()).toEqual({});
+    });
+
+    it('keeps a name being typed when the account comes anew with another name', async () => {
+        const { rerender } = render(form());
+        await userEvent.clear(nameField());
+        await userEvent.type(nameField(), 'Augusta');
+
+        rerender(form({ name: 'Ada Byron' }));
+        await act(async () => {});
+
+        expect(nameField().value).toBe('Augusta');
+        await save();
+        expect(sent()).toEqual({ name: 'Augusta' });
+    });
+
+    // What the form showed first is a change by now, so it is sent rather than taken for untouched.
+    it('sends a name and the active box put back to what they were once someone else changed them', async () => {
+        const { rerender } = render(form({ is_active: false }));
+        await userEvent.type(nameField(), 'x');
+        await userEvent.click(activeBox());
+
+        rerender(form({ name: 'Ada Byron', is_active: true }));
+        await act(async () => {});
+        await userEvent.type(nameField(), '{Backspace}');
+        await userEvent.click(activeBox());
+
+        expect(nameField().value).toBe(user.name);
+        expect(activeBox().getAttribute('aria-checked')).toBe('false');
+        await save();
+        expect(sent()).toEqual({ name: user.name, is_active: false });
+    });
+
+    it('shows why the link went out no more once the account is off and the button gone', () => {
+        const refusal = 'The account is switched off.';
+        const { rerender } = render(form({ is_active: true, verified: false, password_link: passwordLink }));
+
+        rerender(form({ is_active: false, verified: false, password_link: null }, [3], { password_link: refusal }));
+
+        expect(screen.queryByRole('button', { name: t('Send the link again') })).toBeNull();
+        expect(screen.getByText(refusal)).toBeTruthy();
+    });
+
+    it('sends everything for a new account', async () => {
+        setPage(locale);
+        render(
+            <Form
+                user={null}
+                access={access}
+                confirmation={confirmation}
+                super_admin={null}
+                action="/administration/users"
+                back="/administration/users"
+            />,
+        );
+
+        await userEvent.type(nameField(), 'Neu');
+        await userEvent.type(screen.getByLabelText(t('Email address')), 'neu@example.com');
+        await userEvent.click(screen.getByRole('button', { name: t('Save') }));
+
+        expect(post.mock.lastCall?.[1]).toEqual({ name: 'Neu', email: 'neu@example.com', roles: [], permissions: [] });
     });
 });

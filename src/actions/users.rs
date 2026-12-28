@@ -55,23 +55,33 @@ pub struct FirstSuperAdmin {
     pub email: String,
 }
 
-/// What an administrator changes about an account.
+/// What an administrator changes about an account. The form sends only what its user changed, so whatever someone
+/// else changed while it was open stays as they left it.
 #[laravel::input]
 #[validate(authorize(UserPolicy::update, route("user")))]
 #[derive(Debug)]
 pub struct ChangedUser {
+    /// Left out, the name stays as it is.
     #[validate(required, max_length(255), Printable)]
-    pub name: String,
+    pub name: Sometimes<String>,
+    /// Left out, the address stays as it is.
     #[validate(required, email, max_length(255), Printable)]
-    pub email: String,
+    pub email: Sometimes<String>,
     /// Left out, the account stays switched on or off as it is.
     pub is_active: Sometimes<bool>,
     /// Left out, the roles stay as they are; sent empty or as `null`, none are left.
     #[validate(bail, distinct, max_items(50))]
     pub roles: Sometimes<Option<Vec<i64>>>,
+    /// The roles the form showed: only those `roles` added or took away against them change. Left out, those the
+    /// account holds as the request comes in count as shown, so `roles` replaces them.
+    #[validate(bail, distinct, max_items(50))]
+    pub roles_seen: Sometimes<Option<Vec<i64>>>,
     /// Left out, the direct permissions stay as they are; sent empty or as `null`, none are left.
     #[validate(distinct)]
     pub permissions: Sometimes<Option<Vec<String>>>,
+    /// As `roles_seen`, for `permissions`.
+    #[validate(distinct)]
+    pub permissions_seen: Sometimes<Option<Vec<String>>>,
 }
 
 /// Users on one page of the list.
@@ -289,12 +299,21 @@ pub async fn update(
     changes: ChangedUser,
     request: &Request,
 ) -> laravel::Result<Saved> {
-    let email = changes.email.to_lowercase();
     let is_active = changes.is_active.present().copied().unwrap_or(user.is_active);
     let switching = is_active != user.is_active;
-    let renaming = changes.name != user.name;
+    let new_name = changes.name.present().filter(|name| **name != user.name).cloned();
+    let new_email = changes
+        .email
+        .present()
+        .map(|email| email.to_lowercase())
+        .filter(|email| *email != user.email);
     if through.is_token() {
-        ensure_token_leaves_alone(user, &email, &changes, is_active)?;
+        ensure_left_out_for_tokens([
+            ("email", new_email.is_some()),
+            ("roles", !changes.roles.is_missing()),
+            ("permissions", !changes.permissions.is_missing()),
+        ])?;
+        ensure_token_may_switch(user, is_active)?;
     }
     // Locking yourself out needs a second administrator to undo.
     if is_same_holder(me, user) && !is_active {
@@ -302,7 +321,7 @@ pub async fn update(
     }
 
     // The address leads to the password through a reset link: moving it is a change of access.
-    let moved_from = (email != user.email).then(|| user.email.clone());
+    let moved_from = new_email.as_ref().map(|_| user.email.clone());
     let moved_by = match moved_from {
         Some(_) => {
             let Some(sudo) = through.sudo() else {
@@ -323,17 +342,24 @@ pub async fn update(
         .await?;
         through.confirm_access_change()?;
     }
-    ensure_email_free_for(me, &email, Some(user.id)).await?;
-    let (roles, permissions) = chosen_access(changes.roles, changes.permissions).await?;
+    if let Some(email) = &new_email {
+        ensure_email_free_for(me, email, Some(user.id)).await?;
+    }
+    let (sent, access) = SentAccess::of(
+        (changes.roles, changes.roles_seen),
+        (changes.permissions, changes.permissions_seen),
+        user,
+    )
+    .await?;
     // As in `create`: refused before saving, and checked once more in the transaction that holds the roles' rows.
-    ensure_may_grant_sent(me, user, roles.as_deref(), permissions.as_deref()).await?;
-    if changes_access(user, roles.as_deref(), permissions.as_deref()).await? {
+    ensure_may_grant_sent(me, user, access.roles.as_deref(), access.permissions.as_deref()).await?;
+    if access.changes {
         through.confirm_access_change()?;
     }
     let kept = laravel::resolve::<KeptForSelf>().await?;
 
     Box::pin(db::transaction(async |_| {
-        ensure_may_grant_sent(me, user, roles.as_deref(), permissions.as_deref()).await?;
+        let access = sent.held_and_applied(me, user, through, &access).await?;
 
         let kept_before = if is_same_holder(me, user) {
             kept.held_by(me).await?
@@ -346,11 +372,11 @@ pub async fn update(
         if through.is_token() && switching {
             ensure_token_may_switch(&held, is_active)?;
         }
-        // The save starts from the row as someone may have changed it meanwhile, and changes only what the caller
-        // changed on the account they saw: the rest stays as it is now, the audit log names only what this save
-        // changes, and whoever answers with the account shows it as it is saved.
+        // The save starts from the row as someone may have changed it since this request read the account, and changes
+        // only what the request changed against what it read: the rest stays as it is now, the audit log names only
+        // what this save changes, and whoever answers with the account shows it as it is saved.
         let is_active = if switching { is_active } else { held.is_active };
-        let name = if renaming { changes.name } else { held.name.clone() };
+        let name = new_name.unwrap_or_else(|| held.name.clone());
         *user = held;
         if is_last_active {
             invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
@@ -358,10 +384,9 @@ pub async fn update(
         }
 
         // An address the administrator sets counts right away, and no link for an older wish may replace it.
-        let (email, pending_email) = if moved_from.is_some() {
-            (email, None)
-        } else {
-            (user.email.clone(), user.pending_email.clone())
+        let (email, pending_email) = match new_email {
+            Some(email) => (email, None),
+            None => (user.email.clone(), user.pending_email.clone()),
         };
         update!(user {
             name,
@@ -371,7 +396,9 @@ pub async fn update(
         })
         .await?;
 
-        sync_sent(&*user, roles.as_deref(), permissions.as_deref()).await?;
+        if access.changes {
+            sync_sent(&*user, access.roles.as_deref(), access.permissions.as_deref()).await?;
+        }
         if let Some(sudo) = &moved_by {
             security_log::address_changed(&*user, sudo, request).await?;
         }
@@ -387,18 +414,6 @@ pub async fn update(
     })
 }
 
-/// Refuses what only the browser changes, after sudo: the address and the access, which lead to the account, a super
-/// admin switched on or off, and a switched off account switched on.
-fn ensure_token_leaves_alone(user: &User, email: &str, changes: &ChangedUser, is_active: bool) -> laravel::Result<()> {
-    ensure_left_out_for_tokens([
-        ("email", email != user.email),
-        ("roles", !changes.roles.is_missing()),
-        ("permissions", !changes.permissions.is_missing()),
-    ])?;
-
-    ensure_token_may_switch(user, is_active)
-}
-
 /// Refuses a token that switches a super admin on or off, or a switched off account on.
 fn ensure_token_may_switch(user: &User, is_active: bool) -> laravel::Result<()> {
     if user.is_super_admin && is_active != user.is_active {
@@ -409,23 +424,6 @@ fn ensure_token_may_switch(user: &User, is_active: bool) -> laravel::Result<()> 
     }
 
     Ok(())
-}
-
-/// The roles and permissions a save sets, each only where it sends them: what it leaves out stays as it is.
-async fn chosen_access(
-    roles: Sometimes<Option<Vec<i64>>>,
-    permissions: Sometimes<Option<Vec<String>>>,
-) -> laravel::Result<(Option<Vec<Role>>, Option<Vec<Permission>>)> {
-    let roles = match roles {
-        Sometimes::Present(ids) => Some(chosen_roles(ids).await?),
-        Sometimes::Missing => None,
-    };
-    let permissions = match permissions {
-        Sometimes::Present(names) => Some(chosen_permissions(names).await?),
-        Sometimes::Missing => None,
-    };
-
-    Ok((roles, permissions))
 }
 
 /// Tells the old address `from` that `user` signs in with another one now, and who moved it.
@@ -712,27 +710,160 @@ pub(crate) async fn sync_sent(
     }
 }
 
-/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
-pub(crate) async fn changes_access(
-    holder: &impl HasPermissions,
-    roles: Option<&[Role]>,
-    permissions: Option<&[Permission]>,
-) -> laravel::Result<bool> {
-    if let Some(roles) = roles {
-        let mut chosen: Vec<i64> = roles.iter().map(|role| role.id).collect();
-        let mut held: Vec<i64> = holder.roles().await?.iter().map(|role| role.id).collect();
-        chosen.sort_unstable();
-        held.sort_unstable();
-        if chosen != held {
-            return Ok(true);
+/// A set the form changed: what it sends, against what it showed when it opened.
+#[derive(Debug)]
+struct SetChange<T> {
+    sent: BTreeSet<T>,
+    seen: BTreeSet<T>,
+}
+
+impl<T: Ord + Clone> SetChange<T> {
+    /// `seen` left out counts as `held`, what the holder held as the request came in: `sent` then replaces it.
+    fn new(sent: impl IntoIterator<Item = T>, seen: Sometimes<Option<Vec<T>>>, held: &BTreeSet<T>) -> Self {
+        let seen = match seen {
+            Sometimes::Present(seen) => seen.unwrap_or_default().into_iter().collect(),
+            Sometimes::Missing => held.clone(),
+        };
+
+        Self {
+            sent: sent.into_iter().collect(),
+            seen,
         }
     }
-    if let Some(permissions) = permissions {
-        let chosen: BTreeSet<Permission> = permissions.iter().copied().collect();
-        return Ok(chosen != holder.direct_permissions().await?);
+
+    /// What the holder ends up with, holding `held` now: what the sender added comes in, what they took away goes, and
+    /// what someone else gave or took since the form opened stays as they left it.
+    fn onto(&self, held: &BTreeSet<T>) -> BTreeSet<T> {
+        held.iter()
+            .filter(|item| self.sent.contains(*item) || !self.seen.contains(*item))
+            .chain(self.sent.difference(&self.seen))
+            .cloned()
+            .collect()
+    }
+}
+
+/// The roles and direct permissions a change sends, each against what the form showed; left out, they stay.
+struct SentAccess {
+    roles: Option<(SetChange<i64>, Vec<Role>)>,
+    permissions: Option<SetChange<String>>,
+}
+
+/// A list a change sends, and the one the form showed when it opened.
+type SentList<T> = (Sometimes<Option<Vec<T>>>, Sometimes<Option<Vec<T>>>);
+
+/// What a holder holds once a [`SentAccess`] applies to what they hold now: `None` where it sends nothing.
+#[derive(Debug)]
+struct NewAccess {
+    roles: Option<Vec<Role>>,
+    permissions: Option<Vec<Permission>>,
+    /// Whether that differs from what they hold now.
+    changes: bool,
+}
+
+/// The roles and direct permissions a holder holds, read only where a change sends them.
+struct Held {
+    roles: Option<Vec<Role>>,
+    permissions: Option<BTreeSet<String>>,
+}
+
+impl Held {
+    async fn of(holder: &impl HasPermissions, roles: bool, permissions: bool) -> laravel::Result<Self> {
+        Ok(Self {
+            roles: if roles { Some(holder.roles().await?) } else { None },
+            permissions: if permissions {
+                let held = holder.direct_permissions().await?;
+                Some(held.iter().map(|permission| permission.name().to_owned()).collect())
+            } else {
+                None
+            },
+        })
+    }
+}
+
+impl SentAccess {
+    /// The change, and what it makes of what `holder` holds as the request comes in.
+    async fn of(
+        (roles, roles_seen): SentList<i64>,
+        (permissions, permissions_seen): SentList<String>,
+        holder: &impl HasPermissions,
+    ) -> laravel::Result<(Self, NewAccess)> {
+        let held = Held::of(holder, !roles.is_missing(), !permissions.is_missing()).await?;
+        let roles = match (roles, &held.roles) {
+            (Sometimes::Present(ids), Some(held)) => {
+                let sent = chosen_roles(ids).await?;
+                let held: BTreeSet<i64> = held.iter().map(|role| role.id).collect();
+                Some((SetChange::new(sent.iter().map(|role| role.id), roles_seen, &held), sent))
+            }
+            _ => None,
+        };
+        let permissions = match (permissions, &held.permissions) {
+            (Sometimes::Present(names), Some(held)) => {
+                let sent = chosen_permissions(names).await?;
+                let sent = sent.iter().map(|permission| permission.name().to_owned());
+                Some(SetChange::new(sent, permissions_seen, held))
+            }
+            _ => None,
+        };
+        let sent = Self { roles, permissions };
+        let access = sent.applied(held).await?;
+
+        Ok((sent, access))
     }
 
-    Ok(false)
+    /// Holds `holder`'s access, checks `before` against it, and applies the change to what they hold now that nobody
+    /// else changes it. Someone may have given or taken a role since `before` was worked out. `before` still names
+    /// everything the sender adds, so what they may grant is checked; but a change that made no difference then may
+    /// make one now, and needs the confirmation.
+    async fn held_and_applied(
+        &self,
+        me: &impl HasPermissions,
+        holder: &impl HasPermissions,
+        through: Through<'_>,
+        before: &NewAccess,
+    ) -> laravel::Result<NewAccess> {
+        ensure_may_grant_sent(me, holder, before.roles.as_deref(), before.permissions.as_deref()).await?;
+        let held = Held::of(holder, self.roles.is_some(), self.permissions.is_some()).await?;
+        let access = self.applied(held).await?;
+        if access.changes {
+            through.confirm_access_change()?;
+        }
+
+        Ok(access)
+    }
+
+    async fn applied(&self, held: Held) -> laravel::Result<NewAccess> {
+        let mut changes = false;
+        let roles = match (&self.roles, held.roles) {
+            (Some((change, sent)), Some(held)) => {
+                let held_ids: BTreeSet<i64> = held.iter().map(|role| role.id).collect();
+                let ids = change.onto(&held_ids);
+                changes |= ids != held_ids;
+                let mut roles: Vec<Role> = held
+                    .into_iter()
+                    .chain(sent.iter().cloned())
+                    .filter(|role| ids.contains(&role.id))
+                    .collect();
+                roles.sort_unstable_by_key(|role| role.id);
+                roles.dedup_by_key(|role| role.id);
+                Some(roles)
+            }
+            _ => None,
+        };
+        let permissions = match (&self.permissions, held.permissions) {
+            (Some(change), Some(held)) => {
+                let names = change.onto(&held);
+                changes |= names != held;
+                Some(chosen_permissions(Some(names.into_iter().collect())).await?)
+            }
+            _ => None,
+        };
+
+        Ok(NewAccess {
+            roles,
+            permissions,
+            changes,
+        })
+    }
 }
 
 pub(crate) async fn chosen_permissions(names: Option<Vec<String>>) -> laravel::Result<Vec<Permission>> {
@@ -778,5 +909,18 @@ mod tests {
         };
 
         assert!([UserStatus::Active, UserStatus::Inactive].into_iter().all(offered));
+    }
+
+    #[test]
+    fn a_set_change_applies_only_what_was_added_and_taken_away() {
+        let set = |items: &[i64]| items.iter().copied().collect::<BTreeSet<i64>>();
+        let change = SetChange::new([1, 3], Sometimes::Present(Some(vec![1, 2])), &set(&[1, 2]));
+
+        // 3 added, 2 taken away; 4, given meanwhile, stays, and 1, taken meanwhile, doesn't come back.
+        assert_eq!(change.onto(&set(&[2, 4])), set(&[3, 4]));
+        assert_eq!(change.onto(&set(&[1, 2])), set(&[1, 3]));
+
+        let replacing = SetChange::new([3], Sometimes::Missing, &set(&[1, 2]));
+        assert_eq!(replacing.onto(&set(&[1, 2])), set(&[3]));
     }
 }

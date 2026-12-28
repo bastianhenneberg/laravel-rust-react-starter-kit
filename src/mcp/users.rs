@@ -109,7 +109,7 @@ fn changed_account_schema() -> Value {
             "name": { "type": "string", "maxLength": 255 },
             "is_active": { "type": "boolean" },
         },
-        "required": ["user", "name"],
+        "required": ["user"],
     })
 }
 
@@ -129,8 +129,9 @@ struct NewAccount {
 /// which refuses them.
 #[laravel::input]
 struct ChangedAccount {
+    /// Left out, the name stays as it is.
     #[validate(required, max_length(255), Printable)]
-    name: String,
+    name: Sometimes<String>,
     email: Option<String>,
     /// Left out, the account stays switched on or off as it is.
     is_active: Sometimes<bool>,
@@ -304,9 +305,9 @@ impl Tool<Actor> for Update {
 
     fn description(&self, _: &Actor) -> String {
         lang::get!(
-            "Changes the name and switches accounts off. Switching back on, email address, password, roles and \
-             permissions happen only in the browser, as does switching a super admin on or off. Only accounts holding \
-             no permission you lack."
+            "Changes the name and switches accounts off; what you leave out stays as it is. Switching back on, email \
+             address, password, roles and permissions happen only in the browser, as does switching a super admin on \
+             or off. Only accounts holding no permission you lack."
         )
     }
 
@@ -321,10 +322,12 @@ impl Tool<Actor> for Update {
             let account = arguments::<ChangedAccount>(input).await?;
             let changes = ChangedUser {
                 name: account.name,
-                email: account.email.unwrap_or_else(|| user.email.clone()),
+                email: account.email.map_or(Sometimes::Missing, Sometimes::Present),
                 is_active: account.is_active,
                 roles: account.roles,
+                roles_seen: Sometimes::Missing,
                 permissions: account.permissions,
+                permissions_seen: Sometimes::Missing,
             };
             // A token switches nobody on, so the account is never handed over through a link here, and never moved:
             // a token changes no address.

@@ -1,5 +1,7 @@
 //! Service accounts: set up, changed and deleted the same way by their pages and their MCP tools.
 
+use std::collections::BTreeSet;
+
 use laravel::db;
 use laravel::lang;
 use laravel::model::{create, update};
@@ -10,13 +12,13 @@ use laravel_rust_api_tokens::{ApiToken, HasApiTokens};
 use laravel_rust_mcp_access::{McpHolder, McpSettings, offered_to, record_from_browser};
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::Client;
-use laravel_rust_permissions::{HasPermissions, ensure_may_grant, is_same_holder};
+use laravel_rust_permissions::{HasPermissions, Permission, Role, ensure_may_grant, is_same_holder};
 use laravel_rust_support::{Text, text};
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::users::{changes_access, chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
+use crate::actions::users::{chosen_permissions, chosen_roles, ensure_may_grant_sent, sync_sent};
 use crate::http::listing::Direction;
 use crate::mcp::Area;
 use crate::models::{ServiceAccount, ServiceAccountPolicy, User};
@@ -370,6 +372,29 @@ async fn ensure_name_free(name: &str, except: Option<i64>) -> laravel::Result<()
     }
 
     Ok(())
+}
+
+/// Whether the roles or direct permissions chosen differ from what `holder` holds now; left out, they stay.
+async fn changes_access(
+    holder: &impl HasPermissions,
+    roles: Option<&[Role]>,
+    permissions: Option<&[Permission]>,
+) -> laravel::Result<bool> {
+    if let Some(roles) = roles {
+        let mut chosen: Vec<i64> = roles.iter().map(|role| role.id).collect();
+        let mut held: Vec<i64> = holder.roles().await?.iter().map(|role| role.id).collect();
+        chosen.sort_unstable();
+        held.sort_unstable();
+        if chosen != held {
+            return Ok(true);
+        }
+    }
+    if let Some(permissions) = permissions {
+        let chosen: BTreeSet<Permission> = permissions.iter().copied().collect();
+        return Ok(chosen != holder.direct_permissions().await?);
+    }
+
+    Ok(false)
 }
 
 /// Two saves at once both find the name free; the unique index refuses the later one, which so gets the same answer

@@ -10,12 +10,14 @@ use app::mcp::Area;
 use app::models::User;
 use app::models::{ServiceAccount, StoredLocale};
 use app::permissions::{MANAGE_ROLES, MANAGE_SERVICE_ACCOUNTS, MANAGE_USERS, USE_MCP, names};
-use app::testing::{app_transaction, mcp_call, mcp_token};
+use app::testing::{app_transaction, audit_trail, mcp_call, mcp_token};
 use laravel::model::{create, update};
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel::{db, mail};
 use laravel_rust_api_tokens::ApiToken;
 use laravel_rust_permissions::{HasPermissions, Role};
+use serde_json::Value;
 
 const REFUSED: &str = "Du kannst nur vergeben, was du selbst hast.";
 const BROWSER_ONLY: &str = "Das geht nur im Browser.";
@@ -355,6 +357,139 @@ async fn keeping_what_someone_has_needs_nothing_of_the_editor(app: Application) 
     assert_eq!(carl.name, "Carl");
     assert!(carl.roles().await?.is_empty());
     assert_eq!(names(&carl.direct_permissions().await?), [USE_MCP.name()]);
+    Ok(())
+}
+
+/// `me` confirms their password and saves `account` with `body`.
+async fn saved_by(app: &Application, me: &User, account: &User, body: Value) -> laravel::Result<TestResponse> {
+    Ok(app
+        .put(route!(users::update, account)?)
+        .with_cookies_from(&common::with_sudo(app, me, "password").await)
+        .acting_as(me)
+        .json(body)
+        .await)
+}
+
+/// A role that grants more than Uwe holds, and one that grants everything.
+async fn roles_beyond_uwe() -> laravel::Result<[Role; 2]> {
+    let big = create!(Role { name: "Groß" }).await?;
+    big.sync_permissions(&[MANAGE_ROLES]).await?;
+    let system = create!(Role {
+        name: "Alles",
+        is_system: true
+    })
+    .await?;
+
+    Ok([big, system])
+}
+
+// What the form showed is only what the request says it showed. Claimed for a role or permission the account lacks, it
+// makes sending it no change: nothing is given, and nothing is written down.
+#[laravel::test]
+async fn claiming_to_have_seen_what_an_account_lacks_never_gives_it(app: Application) -> laravel::Result<()> {
+    let root = User::factory().super_admin().create().await?;
+    let uwe = uwe().await?;
+    let bob = User::factory().create().await?;
+
+    for role in roles_beyond_uwe().await? {
+        saved_by(
+            &app,
+            &uwe,
+            &bob,
+            json!({
+                "roles": [role.id], "roles_seen": [role.id],
+                "permissions": [MANAGE_ROLES.name()], "permissions_seen": [MANAGE_ROLES.name()],
+            }),
+        )
+        .await?
+        .assert_redirect_to(route!(users::index)?);
+        assert!(bob.roles().await?.is_empty(), "{}", role.name);
+        assert!(bob.direct_permissions().await?.is_empty(), "{}", role.name);
+    }
+    assert!(
+        audit_trail(&root, "user", bob.id)
+            .await?
+            .iter()
+            .flat_map(|entry| &entry.changes)
+            .all(|change| change.field != "roles" && change.field != "direct_permissions")
+    );
+
+    Ok(())
+}
+
+// ...and whatever else it claims, what the account doesn't hold yet is given only by someone who holds it, to
+// themselves as well.
+#[laravel::test]
+async fn giving_more_than_one_holds_is_refused_whatever_the_form_claims_to_have_shown(
+    app: Application,
+) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    let bob = User::factory().create().await?;
+
+    for role in roles_beyond_uwe().await? {
+        for body in [
+            json!({ "roles": [role.id] }),
+            json!({ "roles": [role.id], "roles_seen": [] }),
+            json!({ "roles": [role.id], "roles_seen": null }),
+            json!({ "roles": [role.id], "roles_seen": [999_999] }),
+        ] {
+            for account in [&bob, &uwe] {
+                saved_by(&app, &uwe, account, body.clone())
+                    .await?
+                    .assert_invalid_messages(&[("roles", REFUSED)]);
+            }
+        }
+    }
+    for body in [
+        json!({ "permissions": [MANAGE_ROLES.name()] }),
+        json!({ "permissions": [MANAGE_ROLES.name()], "permissions_seen": ["no.such"] }),
+    ] {
+        saved_by(&app, &uwe, &bob, body)
+            .await?
+            .assert_invalid_messages(&[("permissions", REFUSED)]);
+    }
+
+    for account in [&bob, &uwe] {
+        assert!(account.roles().await?.is_empty());
+        assert!(!holds(account, MANAGE_ROLES.name()).await?);
+    }
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn nobody_strips_an_account_holding_more_by_claiming_what_the_form_showed(
+    app: Application,
+) -> laravel::Result<()> {
+    let uwe = uwe().await?;
+    let [big, system] = roles_beyond_uwe().await?;
+    let [bob, carl, dora] = [
+        User::factory().create().await?,
+        User::factory().create().await?,
+        User::factory().create().await?,
+    ];
+    bob.assign_role(&big).await?;
+    carl.assign_role(&system).await?;
+    dora.give_permission(&MANAGE_ROLES).await?;
+    let root = User::factory().super_admin().create().await?;
+    root.assign_role(&big).await?;
+    let stripping = json!({
+        "roles": [], "roles_seen": [big.id, system.id],
+        "permissions": [], "permissions_seen": [MANAGE_ROLES.name()],
+    });
+
+    for account in [&bob, &carl, &dora] {
+        saved_by(&app, &uwe, account, stripping.clone())
+            .await?
+            .assert_forbidden();
+    }
+    saved_by(&app, &uwe, &root, stripping).await?.assert_not_found();
+
+    for account in [&bob, &carl, &root] {
+        assert_eq!(account.roles().await?.len(), 1);
+    }
+    assert!(holds(&dora, MANAGE_ROLES.name()).await?);
+
     Ok(())
 }
 

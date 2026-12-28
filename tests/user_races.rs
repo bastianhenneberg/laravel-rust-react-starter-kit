@@ -9,14 +9,15 @@ use app::http::handlers::users;
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
 use app::models::User;
-use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT};
 use app::testing::audit_trail;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
-use races::{Race, database_server, hold_until, on_fresh_database};
+use laravel_rust_permissions::{HasPermissions, Role};
+use races::{Race, database_server, hold_after, hold_until, on_fresh_database};
 
 const PASSWORD: &str = "mein-langes-passwort";
 
@@ -290,6 +291,180 @@ async fn a_token_renames_an_account_switched_off_meanwhile(_server: Application)
             changes_logged(&sam, &ada).await?,
             [("name".to_owned(), Some(json!("Ada")), Some(json!("Ada Byron")))]
         );
+
+        Ok(())
+    })
+    .await
+}
+
+// Wanda's form switches Ada off and leaves out what Wanda didn't change, while someone renames Ada and moves her
+// address: their name and address stay, and the audit log names only what Wanda changed.
+#[laravel::test(app = database_server)]
+async fn a_form_leaves_a_name_and_address_changed_meanwhile_as_they_are(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_left_out", async |own| {
+        let sam = User::factory().super_admin().create().await?;
+        let wanda = User::factory()
+            .with_permissions([MANAGE_USERS])
+            .with_second_factor()
+            .create()
+            .await?;
+        let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
+        let race = Race::with_second_side(0);
+        let change = format!(
+            "UPDATE users SET name = 'Ada Lovelace', email = 'lovelace@example.com' WHERE id = {}",
+            ada.id
+        );
+
+        let held = hold_until(&change, &race);
+        let saving = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.put(route!(users::update, &ada)?)
+                    .acting_as(&wanda)
+                    .json(json!({ "is_active": false }))
+                    .await,
+            )
+        };
+        let (held, saved) = laravel::task::join!(held, saving);
+        held?;
+
+        saved?.assert_redirect_to(route!(users::index)?);
+        own.assert_database_has(
+            "users",
+            json!({ "id": ada.id, "name": "Ada Lovelace", "email": "lovelace@example.com", "is_active": false }),
+        )
+        .await;
+        assert_eq!(
+            changes_logged(&sam, &ada).await?,
+            [("is_active".to_owned(), Some(json!(true)), Some(json!(false)))]
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+// Wanda's form gives Ada Sales and takes Ops, gives her a permission and takes one, against what it showed. Meanwhile
+// someone gives Ada Support and another permission and takes Billing, holding her access until the save waits: the save
+// applies only Wanda's changes, to what Ada holds by then, and logs only them.
+#[laravel::test(app = database_server)]
+async fn a_form_changes_only_the_roles_and_permissions_it_changed(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_access", async |own| {
+        let sam = User::factory().super_admin().create().await?;
+        let wanda = create!(
+            User::factory()
+                .with_permissions([MANAGE_USERS, MANAGE_ROLES, VIEW_AUDIT])
+                .with_second_factor() { password: PASSWORD }
+        )
+        .await?;
+        let sales = create!(Role { name: "Sales" }).await?;
+        let support = create!(Role { name: "Support" }).await?;
+        let billing = create!(Role { name: "Billing" }).await?;
+        let ops = create!(Role { name: "Ops" }).await?;
+        let ada = create!(User::factory() { name: "Ada" }).await?;
+        ada.sync_access(&[billing.clone(), ops.clone()], &[VIEW_AUDIT]).await?;
+        let browser = common::with_sudo(own, &wanda, PASSWORD).await;
+        let race = Race::with_second_side(0);
+
+        let held = hold_after(
+            async || {
+                ada.assign_role(&support).await?;
+                ada.remove_role(&billing).await?;
+                ada.give_permission(&MANAGE_USERS).await
+            },
+            &race,
+        );
+        let saving = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.put(route!(users::update, &ada)?)
+                    .with_cookies_from(&browser)
+                    .acting_as(&wanda)
+                    .json(json!({
+                        "roles": [billing.id, sales.id],
+                        "roles_seen": [billing.id, ops.id],
+                        "permissions": [MANAGE_ROLES.name()],
+                        "permissions_seen": [VIEW_AUDIT.name()],
+                    }))
+                    .await,
+            )
+        };
+        let (held, saved) = laravel::task::join!(held, saving);
+        held?;
+
+        saved?.assert_redirect_to(route!(users::index)?);
+        let roles: Vec<String> = ada.roles().await?.into_iter().map(|role| role.name).collect();
+        assert_eq!(roles, ["Sales", "Support"]);
+        assert_eq!(
+            ada.direct_permissions().await?,
+            [MANAGE_USERS, MANAGE_ROLES].into_iter().collect()
+        );
+        // The newest entry first: Wanda's, one for both.
+        let logged = changes_logged(&sam, &ada).await?;
+        assert_eq!(
+            logged[..2],
+            [
+                (
+                    "roles".to_owned(),
+                    Some(json!(["Ops", "Support"])),
+                    Some(json!(["Sales", "Support"]))
+                ),
+                (
+                    "direct_permissions".to_owned(),
+                    Some(json!([MANAGE_USERS.name(), VIEW_AUDIT.name()])),
+                    Some(json!([MANAGE_ROLES.name(), MANAGE_USERS.name()]))
+                ),
+            ],
+            "{logged:?}"
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+// Wanda's form adds Billing, which Ada already holds: no change of access, so it saves without the confirmation. When
+// someone takes Billing while the save waits, the same form would give it back: then it needs the confirmation, and
+// without one nothing is saved.
+#[laravel::test(app = database_server)]
+async fn a_form_that_becomes_a_change_of_access_meanwhile_needs_the_confirmation(
+    _server: Application,
+) -> laravel::Result<()> {
+    on_fresh_database("user_races_confirmation", async |own| {
+        let wanda = User::factory()
+            .with_permissions([MANAGE_USERS])
+            .with_second_factor()
+            .create()
+            .await?;
+        let billing = create!(Role { name: "Billing" }).await?;
+        let ada = create!(User::factory() { name: "Ada" }).await?;
+        ada.assign_role(&billing).await?;
+        let unconfirmed = async |name: &str| -> laravel::Result<TestResponse> {
+            Ok(own
+                .put(route!(users::update, &ada)?)
+                .acting_as(&wanda)
+                .header("accept-language", "en")
+                .json(json!({ "name": name, "roles": [billing.id], "roles_seen": [] }))
+                .await)
+        };
+
+        unconfirmed("Ada Lovelace")
+            .await?
+            .assert_redirect_to(route!(users::index)?);
+
+        let race = Race::with_second_side(0);
+        let held = hold_after(async || ada.remove_role(&billing).await, &race);
+        let saving = async {
+            race.holding.wait().await?;
+            unconfirmed("Ada Byron").await
+        };
+        let (held, refused) = laravel::task::join!(held, saving);
+        held?;
+
+        refused?.assert_invalid_messages(&[("confirmation", "Confirm your password first.")]);
+        assert!(ada.roles().await?.is_empty());
+        own.assert_database_has("users", json!({ "id": ada.id, "name": "Ada Lovelace" }))
+            .await;
 
         Ok(())
     })

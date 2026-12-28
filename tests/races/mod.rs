@@ -87,11 +87,23 @@ impl Step {
 /// once it holds the lock, and once the first statement waits for it; checks every 20 milliseconds and fails when the
 /// race doesn't settle within five seconds.
 pub async fn hold_until(lock: &str, race: &Race) -> laravel::Result<()> {
+    hold_after(
+        async || {
+            db::default_connection()?
+                .query(AssertSqlSafe(lock))
+                .unprepared()
+                .await?;
+            Ok(())
+        },
+        race,
+    )
+    .await
+}
+
+/// As [`hold_until`], with a `change` made through the app's own code, which takes the locks it takes there.
+pub async fn hold_after(change: impl AsyncFnOnce() -> laravel::Result<()>, race: &Race) -> laravel::Result<()> {
     db::transaction(async |_| {
-        db::default_connection()?
-            .query(AssertSqlSafe(lock))
-            .unprepared()
-            .await?;
+        change().await?;
         race.holding.set();
         for _ in 0..250 {
             let waiting = app::testing::statements_waiting_for_a_lock().await?;

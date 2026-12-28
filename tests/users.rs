@@ -15,7 +15,7 @@ use app::models::ServiceAccount;
 use app::models::{StoredLocale, User};
 #[cfg(feature = "mcp")]
 use app::permissions::{MANAGE_MCP, USE_MCP};
-use app::permissions::{MANAGE_ROLES, MANAGE_USERS, names};
+use app::permissions::{MANAGE_ROLES, MANAGE_USERS, VIEW_AUDIT, names};
 use app::testing::PageTexts;
 use app::testing::{audit_trail, flashed, fresh, refuse_security_log_entries, reset_links};
 #[cfg(feature = "mcp")]
@@ -844,6 +844,200 @@ async fn an_update_replaces_roles_and_keeps_an_empty_password(app: Application) 
     assert_eq!(bob.password, password);
     assert!(bob.roles().await?.is_empty());
     assert!(!bob.has_permission(&MANAGE_ROLES).await?);
+
+    Ok(())
+}
+
+// Wanda opens Ada's form; before she saves, Vera renames Ada, moves her address, gives her Support and takes a
+// permission. Wanda's form sends only what she changed, roles and permissions against those it showed: Vera's changes
+// stay, Wanda's are added to them, and the audit log names only what Wanda's save changed.
+#[laravel::test]
+async fn a_form_saved_after_someone_else_changed_the_account_keeps_their_changes(
+    app: Application,
+) -> laravel::Result<()> {
+    let root = User::factory().super_admin().create().await?;
+    let [billing, sales, support] = [
+        create!(Role { name: "Billing" }).await?,
+        create!(Role { name: "Sales" }).await?,
+        create!(Role { name: "Support" }).await?,
+    ];
+    let ada = create!(User::factory() { name: "Ada", email: "ada@example.com", email_verified_at: None::<laravel::time::Timestamp> }).await?;
+    ada.sync_access(std::slice::from_ref(&billing), &[VIEW_AUDIT]).await?;
+    let [vera, wanda] = [administrator().await?, administrator().await?];
+    for admin in [&vera, &wanda] {
+        admin
+            .sync_permissions(&[MANAGE_USERS, MANAGE_ROLES, VIEW_AUDIT])
+            .await?;
+    }
+    let roles_seen = [billing.id];
+    let permissions_seen = [VIEW_AUDIT.name()];
+
+    app.put(route!(users::update, &ada)?)
+        .with_cookies_from(&common::with_sudo(&app, &vera, "password").await)
+        .acting_as(&vera)
+        .json(json!({
+            "name": "Ada Lovelace",
+            "email": "ada@lovelace.example",
+            "roles": [billing.id, support.id],
+            "roles_seen": roles_seen,
+            "permissions": [],
+            "permissions_seen": permissions_seen,
+        }))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+    app.put(route!(users::update, &ada)?)
+        .with_cookies_from(&common::with_sudo(&app, &wanda, "password").await)
+        .acting_as(&wanda)
+        .json(json!({
+            "is_active": false,
+            "roles": [billing.id, sales.id],
+            "roles_seen": roles_seen,
+            "permissions": [VIEW_AUDIT.name(), MANAGE_ROLES.name()],
+            "permissions_seen": permissions_seen,
+        }))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+
+    app.assert_database_has(
+        "users",
+        json!({ "id": ada.id, "name": "Ada Lovelace", "email": "ada@lovelace.example", "is_active": false }),
+    )
+    .await;
+    let roles: Vec<String> = ada.roles().await?.into_iter().map(|role| role.name).collect();
+    assert_eq!(roles, ["Billing", "Sales", "Support"]);
+    assert_eq!(names(&ada.direct_permissions().await?), [MANAGE_ROLES.name()]);
+    let wandas: Vec<_> = audit_trail(&root, "user", ada.id)
+        .await?
+        .into_iter()
+        .take(2)
+        .flat_map(|entry| entry.changes)
+        .map(|change| (change.field, change.old, change.new))
+        .collect();
+    assert_eq!(
+        wandas,
+        [
+            (
+                "roles".to_owned(),
+                Some(json!(["Billing", "Support"])),
+                Some(json!(["Billing", "Sales", "Support"]))
+            ),
+            (
+                "direct_permissions".to_owned(),
+                Some(json!([])),
+                Some(json!([MANAGE_ROLES.name()]))
+            ),
+            ("is_active".to_owned(), Some(json!(true)), Some(json!(false))),
+        ]
+    );
+
+    Ok(())
+}
+
+// What the form leaves out stays; what it sends must not be empty.
+#[laravel::test(app = app::testing::in_german)]
+async fn a_change_leaves_out_what_stays_and_sends_no_empty_name_or_address(app: Application) -> laravel::Result<()> {
+    let root = User::factory().super_admin().create().await?;
+    let admin = administrator().await?;
+    let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
+
+    app.put(route!(users::update, &ada)?)
+        .acting_as(&admin)
+        .json(json!({}))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+    app.assert_database_has(
+        "users",
+        json!({ "id": ada.id, "name": "Ada", "email": "ada@example.com" }),
+    )
+    .await;
+    assert!(
+        audit_trail(&root, "user", ada.id)
+            .await?
+            .iter()
+            .all(|entry| entry.action != "updated")
+    );
+
+    for (locale, name, email) in [
+        (
+            "de",
+            "Das Feld Name ist erforderlich.",
+            "Das Feld E-Mail-Adresse ist erforderlich.",
+        ),
+        (
+            "en",
+            "The name field is required.",
+            "The email address field is required.",
+        ),
+    ] {
+        app.put(route!(users::update, &ada)?)
+            .acting_as(&admin)
+            .header("accept-language", locale)
+            .json(json!({ "name": "", "email": " " }))
+            .await
+            .assert_invalid_messages(&[("name", name), ("email", email)]);
+    }
+    app.assert_database_has(
+        "users",
+        json!({ "id": ada.id, "name": "Ada", "email": "ada@example.com" }),
+    )
+    .await;
+
+    Ok(())
+}
+
+// What the form showed is a claim of the request: malformed it is refused, sent alone it changes nothing, and it takes
+// neither the confirmation of a change of access away nor what one must keep oneself.
+#[laravel::test]
+async fn what_the_form_claims_to_have_shown_opens_no_way_around_the_rules(app: Application) -> laravel::Result<()> {
+    let admin = administrator().await?;
+    let sales = create!(Role { name: "Sales" }).await?;
+    let ada = User::factory().create().await?;
+    ada.assign_role(&sales).await?;
+    let confirmed = common::with_sudo(&app, &admin, "password").await;
+
+    let too_many_roles: Vec<i64> = (1..=51).collect();
+    for (field, seen) in [
+        ("roles_seen", json!([sales.id, sales.id])),
+        ("roles_seen", json!(too_many_roles)),
+        ("permissions_seen", json!([VIEW_AUDIT.name(), VIEW_AUDIT.name()])),
+    ] {
+        app.put(route!(users::update, &ada)?)
+            .with_cookies_from(&confirmed)
+            .acting_as(&admin)
+            .json(json!({ field: seen }))
+            .await
+            .assert_invalid(&[field]);
+    }
+
+    app.put(route!(users::update, &ada)?)
+        .with_cookies_from(&confirmed)
+        .acting_as(&admin)
+        .json(json!({ "roles_seen": [sales.id], "permissions_seen": ["no.such"] }))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+
+    for body in [
+        json!({ "roles": [], "roles_seen": [sales.id] }),
+        json!({ "permissions": [MANAGE_USERS.name()], "permissions_seen": [] }),
+    ] {
+        app.put(route!(users::update, &ada)?)
+            .acting_as(&admin)
+            .json(body)
+            .await
+            .assert_invalid(&["confirmation"]);
+    }
+
+    app.put(route!(users::update, &admin)?)
+        .with_cookies_from(&confirmed)
+        .acting_as(&admin)
+        .header("accept-language", "en")
+        .json(json!({ "permissions": [], "permissions_seen": [MANAGE_USERS.name()] }))
+        .await
+        .assert_invalid_messages(&[("permissions", "You cannot take this permission from yourself.")]);
+
+    assert_eq!(ada.roles().await?.len(), 1);
+    assert!(ada.direct_permissions().await?.is_empty());
+    assert_eq!(names(&admin.direct_permissions().await?), [MANAGE_USERS.name()]);
 
     Ok(())
 }
