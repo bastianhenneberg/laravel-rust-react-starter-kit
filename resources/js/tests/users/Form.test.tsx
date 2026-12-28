@@ -515,6 +515,16 @@ describe.each(locales)('users/Form sends only what was changed (%s)', (locale) =
         expect(sent()).toEqual({});
     });
 
+    // The app stores no such name or address, but whoever fills the table past it may.
+    it.each(['\n', '\r\n', '\r'])('takes no line break the fields drop for a change (%j)', async (lineBreak) => {
+        render(form({ name: `Ada${lineBreak}Lovelace`, email: `${lineBreak} ada@example.com ${lineBreak}` }));
+
+        await userEvent.click(activeBox());
+        await save();
+
+        expect(sent()).toEqual({ is_active: false });
+    });
+
     it('sends a changed name or address alone', async () => {
         render(form());
 

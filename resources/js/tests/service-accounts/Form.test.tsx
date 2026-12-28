@@ -296,6 +296,15 @@ describe.each(locales)('service-accounts/Form sends only what was changed (%s)',
         expect(sent()).toEqual({});
     });
 
+    it.each(['\n', '\r\n', '\r'])('takes no line break the fields drop for a change (%j)', async (lineBreak) => {
+        render(form({ name: `Waren${lineBreak}wirtschaft`, description: `Liest${lineBreak}alles` }));
+
+        await userEvent.click(screen.getByRole('checkbox', { name: t('Active') }));
+        await save();
+
+        expect(sent()).toEqual({ is_active: false });
+    });
+
     it('sends each change alone, an emptied description too', async () => {
         render(form());
 

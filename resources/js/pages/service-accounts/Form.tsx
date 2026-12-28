@@ -20,6 +20,7 @@ import {
     type ShownAccess,
     withShown,
 } from '@/lib/access-change';
+import { oneLine } from '@/lib/field-value';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link } from '@inertiajs/react';
 import { McpTokenList, McpTokensSection } from '@/vendor/mcp-access/components/McpTokens';
@@ -218,12 +219,11 @@ type Account = {
     access: ShownAccess;
 };
 
-// The account as the form shows it. A description set through MCP may have lines, which its one-line field runs
-// together: compared without them, it isn't taken for one the user changed.
+// The account as the form's fields show it. A description set through MCP may have lines.
 function shownAs(account: EditedAccount | null, access: PageProps<'service-accounts/Form'>['access']): Account {
     return {
-        name: account?.name ?? '',
-        description: (account?.description ?? '').replace(/[\r\n]/g, ''),
+        name: oneLine(account?.name ?? ''),
+        description: oneLine(account?.description ?? ''),
         is_active: account?.is_active ?? true,
         may_act_as_super_admin: account?.may_act_as_super_admin ?? false,
         access: shownAccess(access),

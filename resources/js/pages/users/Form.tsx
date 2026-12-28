@@ -23,6 +23,7 @@ import {
     type ShownAccess,
     withShown,
 } from '@/lib/access-change';
+import { oneAddress, oneLine } from '@/lib/field-value';
 import { breadcrumb, useTranslation } from '@/lib/i18n';
 import { Form as InertiaForm, Link, router, usePage } from '@inertiajs/react';
 import { UserAccess } from '@/vendor/permissions/components/UserAccess';
@@ -318,8 +319,8 @@ type Account = {
 // The account as the form shows it, ids as the boxes send them, in one order to compare.
 function account(user: EditedUser | null, access: PageProps<'users/Form'>['access']): Account {
     return {
-        name: user?.name ?? '',
-        email: user?.email ?? '',
+        name: oneLine(user?.name ?? ''),
+        email: oneAddress(user?.email ?? ''),
         is_active: user?.is_active ?? false,
         access: shownAccess(access),
     };
