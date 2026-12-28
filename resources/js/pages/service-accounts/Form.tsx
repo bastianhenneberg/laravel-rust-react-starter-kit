@@ -78,7 +78,7 @@ function AccountForm(props: PageProps<'service-accounts/Form'>) {
                                 'An account for programs that work only through MCP tokens. It never signs in in the browser.',
                             )}
                         >
-                            <div className="grid gap-7 xl:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-7 xl:grid-cols-2">
                                 <TextField
                                     key={key('name')}
                                     id="name"
