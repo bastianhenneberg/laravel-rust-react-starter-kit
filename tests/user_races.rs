@@ -1,5 +1,6 @@
 //! Someone made super admin or given a permission while a manager of users changes and deletes their account: whether
-//! the manager may is decided on the account as it is once it is theirs to change.
+//! the manager may is decided on the account as it is once it is theirs to change, and their save changes only what
+//! they changed on the account they saw.
 
 mod common;
 mod races;
@@ -9,6 +10,7 @@ use app::http::handlers::users;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS};
+use app::testing::audit_trail;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
@@ -134,6 +136,116 @@ async fn a_token_neither_switches_off_nor_deletes_a_new_super_admin(_server: App
             let answer = answer?;
             assert_eq!(answer["isError"], json!(true), "{tool}: {answer}");
             own.assert_database_has("users", json!({ "id": ada.id, "is_active": true })).await;
+        }
+
+        Ok(())
+    })
+    .await
+}
+
+/// What the audit log says was changed on `user` after it was made, field by field.
+async fn changes_logged(
+    reader: &User,
+    user: &User,
+) -> laravel::Result<Vec<(String, Option<serde_json::Value>, Option<serde_json::Value>)>> {
+    Ok(audit_trail(reader, "user", user.id)
+        .await?
+        .into_iter()
+        .filter(|entry| entry.action == "updated")
+        .flat_map(|entry| entry.changes)
+        .map(|change| (change.field, change.old, change.new))
+        .collect())
+}
+
+// The form sends Ada as Wanda saw her, switched on and with her old address, while someone switches her off, renames
+// her and moves her address: Wanda's new name replaces theirs, and the rest stays as they left it.
+#[laravel::test(app = database_server)]
+async fn a_form_changes_only_the_name_of_an_account_changed_meanwhile(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_form", async |own| {
+        let sam = User::factory().super_admin().create().await?;
+        let wanda = User::factory()
+            .with_permissions([MANAGE_USERS])
+            .with_second_factor()
+            .create()
+            .await?;
+        let ada = create!(User::factory() { name: "Ada", email: "ada@example.com" }).await?;
+        let race = Race::with_second_side(0);
+        let change = format!(
+            "UPDATE users SET is_active = false, name = 'Ada Lovelace', email = 'lovelace@example.com' WHERE id = {}",
+            ada.id
+        );
+
+        let held = hold_until(&change, &race);
+        let saving = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.put(route!(users::update, &ada)?)
+                    .acting_as(&wanda)
+                    .form([("name", "Ada Byron"), ("email", "ada@example.com"), ("is_active", "1")])
+                    .await,
+            )
+        };
+        let (held, saved) = laravel::task::join!(held, saving);
+        held?;
+
+        saved?.assert_redirect_to(route!(users::index)?);
+        own.assert_database_has(
+            "users",
+            json!({ "id": ada.id, "name": "Ada Byron", "email": "lovelace@example.com", "is_active": false }),
+        )
+        .await;
+        assert_eq!(
+            changes_logged(&sam, &ada).await?,
+            [("name".to_owned(), Some(json!("Ada Lovelace")), Some(json!("Ada Byron")))]
+        );
+
+        Ok(())
+    })
+    .await
+}
+
+// Meanwhile Ada is switched off, renamed and made super admin. Sam's token sends her as it saw her, with a new name or
+// the one it saw: it changes only the name, and only when it gives another, and answers with Ada as she is saved.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = database_server)]
+async fn a_token_changes_only_what_it_changed_and_answers_with_the_account_as_saved(
+    _server: Application,
+) -> laravel::Result<()> {
+    on_fresh_database("user_races_answer", async |own| {
+        let sam = User::factory().super_admin().with_second_factor().create().await?;
+        let token = mcp_token(&sam, &[Area::Users, Area::SuperAdmin], false).await?;
+
+        for (sent, saved) in [("Ada Byron", "Ada Byron"), ("Ada", "Ada Lovelace")] {
+            let ada = create!(User::factory() { name: "Ada" }).await?;
+            let race = Race::with_second_side(0);
+            let change = format!(
+                "UPDATE users SET is_active = false, name = 'Ada Lovelace', is_super_admin = true WHERE id = {}",
+                ada.id
+            );
+            let held = hold_until(&change, &race);
+            let calling = async {
+                race.holding.wait().await?;
+                let arguments = json!({ "user": ada.id, "name": sent, "is_active": true });
+                Ok::<_, laravel::Error>(mcp_call(own, &token, "users_update", arguments).await)
+            };
+            let (held, answer) = laravel::task::join!(held, calling);
+            held?;
+
+            let answer = answer?;
+            assert_eq!(answer["isError"], json!(false), "{sent}: {answer}");
+            let user = &answer["structuredContent"]["user"];
+            assert_eq!(
+                (&user["name"], &user["is_active"], &user["is_super_admin"]),
+                (&json!(saved), &json!(false), &json!(true)),
+                "{sent}: {answer}"
+            );
+            own.assert_database_has(
+                "users",
+                json!({ "id": ada.id, "name": saved, "is_active": false, "is_super_admin": true }),
+            )
+            .await;
+            let renamed = (sent != "Ada").then(|| ("name".to_owned(), Some(json!("Ada Lovelace")), Some(json!(sent))));
+            assert_eq!(changes_logged(&sam, &ada).await?, Vec::from_iter(renamed), "{sent}");
         }
 
         Ok(())

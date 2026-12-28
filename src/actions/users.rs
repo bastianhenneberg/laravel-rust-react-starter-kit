@@ -291,6 +291,8 @@ pub async fn update(
 ) -> laravel::Result<Saved> {
     let email = changes.email.to_lowercase();
     let is_active = changes.is_active.present().copied().unwrap_or(user.is_active);
+    let switching = is_active != user.is_active;
+    let renaming = changes.name != user.name;
     if through.is_token() {
         ensure_token_leaves_alone(user, &email, &changes, is_active)?;
     }
@@ -341,23 +343,29 @@ pub async fn update(
 
         let is_last_active = !is_active && super_admin::is_last_active(user).await?;
         let held = hold_to_change(me, user).await?;
-        if through.is_token() && is_active != user.is_active {
+        if through.is_token() && switching {
             ensure_token_may_switch(&held, is_active)?;
         }
+        // The save starts from the row as someone may have changed it meanwhile, and changes only what the caller
+        // changed on the account they saw: the rest stays as it is now, the audit log names only what this save
+        // changes, and whoever answers with the account shows it as it is saved.
+        let is_active = if switching { is_active } else { held.is_active };
+        let name = if renaming { changes.name } else { held.name.clone() };
+        *user = held;
         if is_last_active {
             invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
                 first."));
         }
 
         // An address the administrator sets counts right away, and no link for an older wish may replace it.
-        let pending_email = if email == user.email {
-            user.pending_email.clone()
+        let (email, pending_email) = if moved_from.is_some() {
+            (email, None)
         } else {
-            None
+            (user.email.clone(), user.pending_email.clone())
         };
         update!(user {
-            name: changes.name,
-            email: email.clone(),
+            name,
+            email,
             pending_email,
             is_active,
         })
