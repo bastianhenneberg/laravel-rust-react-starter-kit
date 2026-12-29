@@ -16,6 +16,7 @@ use laravel_rust_monitor::MonitorServiceProvider;
 #[cfg(feature = "oauth")]
 use laravel_rust_oauth::OAuthServiceProvider;
 use laravel_rust_permissions::{PermissionsServiceProvider, roles};
+use laravel_rust_session::SessionServiceProvider;
 use laravel_rust_support::text;
 use laravel_rust_wayfinder::WayfinderServiceProvider;
 
@@ -99,6 +100,7 @@ pub fn configure() -> ApplicationBuilder {
             #[cfg(feature = "tenancy")]
             providers.add(crate::tenancy::provider());
             providers.add(LoadFeaturesFirst);
+            providers.add(SessionServiceProvider);
             let authentication = AuthenticationServiceProvider::<User>::new()
                 .home(home::show)
                 .two_factor_setup(laravel_rust_authentication::security::show::<User>)

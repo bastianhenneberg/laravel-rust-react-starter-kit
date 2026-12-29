@@ -28,6 +28,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Devices and security log | See and sign out signed-in devices; log of one's own sign-ins (90 days); mail on a new device | `laravel-rust-authentication` |
 | Protection against guessing | Limits per address, IP and device, without locking out known devices; check against leaked passwords | `laravel-rust-authentication` |
 | Security headers | Strict Content Security Policy with a nonce per request, HSTS, the other browser policies, an endpoint for violation reports | [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) |
+| Sessions | What two requests of one browser store at once is kept, so no toast gets lost; a session that was signed out stays signed out | [`laravel-rust-session`](https://crates.io/crates/laravel-rust-session) |
 
 ## Profile
 

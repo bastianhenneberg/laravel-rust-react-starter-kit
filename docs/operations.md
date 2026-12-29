@@ -8,6 +8,11 @@ What matters when the app runs in production. The values live in `.env.example`.
 Between creating a new MCP token and showing it once, for example, the session holds it in plain text: anyone who can
 read the `sessions` table, say through a backup, would otherwise have it.
 
+The driver behind `database` is that of [`laravel-rust-session`](https://docs.rs/laravel-rust-session): requests of one
+browser that overlap keep what each of them stored, so a toast isn't lost to a request in the background. A request
+that changes nothing leaves the session as it is, encrypted with the key from before: after replacing `APP_KEY`, keep
+the old one in `APP_PREVIOUS_KEYS` for a while.
+
 ## Behind a proxy
 
 `TRUSTED_PROXIES` lists the addresses or networks of the proxy the app runs behind, separated by commas. Only it may

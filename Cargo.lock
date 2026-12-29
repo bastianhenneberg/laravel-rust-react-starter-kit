@@ -3615,6 +3615,7 @@ dependencies = [
  "laravel-rust-permissions",
  "laravel-rust-react-starter-kit",
  "laravel-rust-security-headers",
+ "laravel-rust-session",
  "laravel-rust-support",
  "laravel-rust-wayfinder",
  "lettre",
@@ -3709,6 +3710,16 @@ dependencies = [
  "serde_json",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "laravel-rust-session"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54f5ab215837c54ef556ef64f70be965d2369a7fb3620245f5864d4f18c46cec"
+dependencies = [
+ "laravel-rust",
+ "serde_json",
 ]
 
 [[package]]
