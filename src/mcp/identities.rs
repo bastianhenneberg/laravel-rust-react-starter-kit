@@ -44,7 +44,7 @@ impl Tool<Actor> for List {
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    identity: Option<i64>,
+    identity: i64,
 }
 
 pub struct Unlink;
@@ -82,7 +82,7 @@ impl Tool<Actor> for Unlink {
         Box::pin(async move {
             let user = actor.user()?;
             let chosen: Chosen = arguments(input).await?;
-            identities::unlink_by_token(request, Area::Profile, user, chosen.identity.unwrap_or_default()).await?;
+            identities::unlink_by_token(request, Area::Profile, user, chosen.identity).await?;
 
             Ok(json!({ "message": lang::get!(
                 "Account unlinked. You are signed out of every browser, and every token and agent of yours has ended, \

@@ -290,11 +290,13 @@ mod by_mcp {
             let refused = mcp_call(&app, &token, "identities_unlink", json!({ "identity": id })).await;
             assert_eq!(refused["content"][0]["text"], json!("Nicht gefunden."), "{refused}");
         }
-        let invalid = mcp_call(&app, &token, "identities_unlink", json!({})).await;
-        assert!(
-            invalid["structuredContent"]["errors"]["identity"].is_array(),
-            "{invalid}"
-        );
+        for left_out in [json!({}), json!({ "identity": null })] {
+            let invalid = mcp_call(&app, &token, "identities_unlink", left_out).await;
+            assert!(
+                invalid["structuredContent"]["errors"]["identity"].is_array(),
+                "{invalid}"
+            );
+        }
         assert_eq!(links_of("bob@example.com").await?, 1);
         assert_eq!(links_of("ada@example.com").await?, 1);
 
