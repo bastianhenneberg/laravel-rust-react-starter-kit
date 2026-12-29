@@ -295,7 +295,8 @@ pub struct Saved {
 /// it: whoever took over a session of a manager can't move an account to their own mailbox, reset its password and sign
 /// in unseen (OWASP ASVS 6.3.7), and a move the log can't record doesn't happen.
 ///
-/// Switching an account off [ends its access](end_access) for good: switched on again, its owner signs in anew.
+/// Switching an account off [ends its access](end_access) for good: switched on again, its owner signs in anew. Switching
+/// it on ends it as well, for an account switched off some other way or before the app did so.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
@@ -373,9 +374,9 @@ pub async fn update(
         // what this save changes, and whoever answers with the account shows it as it is saved.
         let is_active = if switching { is_active } else { held.is_active };
         let name = new_name.unwrap_or_else(|| held.name.clone());
-        let switched_off = held.is_active && !is_active;
+        let switched = held.is_active != is_active;
         // The mark also refuses the tokens a build without MCP leaves, and a code an agent hasn't exchanged yet.
-        let marked = switched_off.then(|| laravel::now().timestamp());
+        let marked = switched.then(|| laravel::now().timestamp());
         let credentials_changed_at = marked.or(held.credentials_changed_at);
         if is_last_active {
             invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
@@ -395,7 +396,7 @@ pub async fn update(
             credentials_changed_at,
         })
         .await?;
-        if switched_off {
+        if switched {
             end_access(&held).await?;
         }
 
@@ -428,9 +429,9 @@ fn sudo_to_move(through: Through<'_>) -> laravel::Result<Sudo<'_, User>> {
     Ok(sudo)
 }
 
-/// Ends whatever lets `user`, just switched off, in, in the transaction that saves it: sessions, remembered browsers,
-/// open links, tokens and connected agents. Being switched off only suspends them, so all of it would work again once
-/// the account is switched on.
+/// Ends whatever lets `user`, just switched off or on, in, in the transaction that saves it: sessions, remembered
+/// browsers, open links, tokens and connected agents. Being switched off only suspends them, so all of it would work
+/// again once the account is switched on.
 async fn end_access(user: &User) -> laravel::Result<()> {
     laravel_rust_authentication::revoke_everything(user).await?;
     #[cfg(feature = "mcp")]

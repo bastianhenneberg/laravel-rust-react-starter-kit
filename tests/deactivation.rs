@@ -1,4 +1,5 @@
-//! Switching an account off ends whatever let its owner in, so none of it works again once the account is switched on.
+//! Switching an account off ends whatever let its owner in, so none of it works again once the account is switched on:
+//! nor does what an account still has that was switched off without that.
 
 use app::features::MailStatus;
 use app::http::handlers::{profile, users};
@@ -13,7 +14,7 @@ use app::testing::{fresh, reset_token, with_second_factor};
 use app::testing::{mcp, mcp_call, mcp_token};
 use laravel::db;
 use laravel::mail::{self, MailFake};
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_authentication::{MagicLink, MagicLinkMail, Methods};
@@ -38,6 +39,27 @@ async fn bob() -> laravel::Result<User> {
         ]) { name: "Bob", email: "bob@example.com" }
     )
     .await
+}
+
+/// How an account was switched off.
+#[derive(Clone, Copy)]
+enum SwitchedOff {
+    /// On its page.
+    OnThePage,
+    /// In the database, as a version that ended nothing left it.
+    InTheDatabase,
+}
+
+async fn switch_off_and_on(app: &Application, admin: &User, user: &User, off: SwitchedOff) -> laravel::Result<()> {
+    match off {
+        SwitchedOff::OnThePage => switch(app, admin, user, false).await?,
+        SwitchedOff::InTheDatabase => {
+            let mut stored = fresh(user).await?;
+            update!(stored { is_active: false }).await?;
+        }
+    }
+
+    switch(app, admin, user, true).await
 }
 
 async fn switch(app: &Application, admin: &User, user: &User, is_active: bool) -> laravel::Result<()> {
@@ -90,6 +112,17 @@ async fn sign_in_code(mail: &MailFake) -> Option<String> {
 async fn no_sign_in_or_token_from_before_works_once_the_account_is_switched_on_again(
     app: Application,
 ) -> laravel::Result<()> {
+    no_sign_in_or_token_works_again(app, SwitchedOff::OnThePage).await
+}
+
+#[laravel::test(app = app::testing::with_sessions)]
+async fn no_sign_in_or_token_left_by_an_earlier_version_works_once_the_account_is_switched_on(
+    app: Application,
+) -> laravel::Result<()> {
+    no_sign_in_or_token_works_again(app, SwitchedOff::InTheDatabase).await
+}
+
+async fn no_sign_in_or_token_works_again(app: Application, off: SwitchedOff) -> laravel::Result<()> {
     // Signing in on a new device sends a mail.
     let _mail = mail::fake();
     let admin = administrator().await?;
@@ -107,8 +140,7 @@ async fn no_sign_in_or_token_from_before_works_once_the_account_is_switched_on_a
     #[cfg(feature = "mcp")]
     mcp(&app, &token, "ping", json!({})).await.assert_ok();
 
-    switch(&app, &admin, &bob, false).await?;
-    switch(&app, &admin, &bob, true).await?;
+    switch_off_and_on(&app, &admin, &bob, off).await?;
 
     // The mark that refuses what a build without MCP leaves.
     assert!(fresh(&bob).await?.credentials_changed_at.is_some());
@@ -138,6 +170,17 @@ async fn no_sign_in_or_token_from_before_works_once_the_account_is_switched_on_a
 
 #[laravel::test(app = app::testing::with_sessions)]
 async fn no_link_from_before_works_once_the_account_is_switched_on_again(app: Application) -> laravel::Result<()> {
+    no_link_works_again(app, SwitchedOff::OnThePage).await
+}
+
+#[laravel::test(app = app::testing::with_sessions)]
+async fn no_link_left_by_an_earlier_version_works_once_the_account_is_switched_on(
+    app: Application,
+) -> laravel::Result<()> {
+    no_link_works_again(app, SwitchedOff::InTheDatabase).await
+}
+
+async fn no_link_works_again(app: Application, off: SwitchedOff) -> laravel::Result<()> {
     MailStatus::passed_test().await?;
     Methods::current()
         .await?
@@ -158,8 +201,7 @@ async fn no_link_from_before_works_once_the_account_is_switched_on_again(app: Ap
         .assert_successful();
     let reset = reset_token(&mail).await;
 
-    switch(&app, &admin, &bob, false).await?;
-    switch(&app, &admin, &bob, true).await?;
+    switch_off_and_on(&app, &admin, &bob, off).await?;
 
     let mut works = Vec::new();
     let by_code = app

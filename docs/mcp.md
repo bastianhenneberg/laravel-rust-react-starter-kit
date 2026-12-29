@@ -57,7 +57,8 @@ the agents' grants with them, so the profile lists none; the check above would r
 
 Deactivating an account, in the browser or over MCP, ends the same in the transaction that saves it (`end_access` in
 `src/actions/users.rs`): it sets the mark, revokes the tokens and with them the agents' grants, and ends the sessions,
-remembered browsers and open links. Otherwise all of them would work again once the account is activated. A service
+remembered browsers and open links. Otherwise all of them would work again once the account is activated. Activating it
+ends them once more, for an account that was deactivated in the database or by a version that didn't end them. A service
 account is different: deactivating it only suspends its tokens and clients.
 
 Removing a passkey and signing out the other devices end browser sessions only: tokens and agents stay, and their owner

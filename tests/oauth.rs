@@ -593,23 +593,44 @@ async fn a_deactivated_person_gets_no_new_token_for_their_agent(app: Application
 
 #[laravel::test(app = app::testing::working)]
 async fn an_agent_stays_disconnected_when_its_person_is_switched_on_again(app: Application) -> laravel::Result<()> {
+    an_agent_stays_disconnected(app, true).await
+}
+
+// Switched off in the database, as a version that ended nothing left the account.
+#[laravel::test(app = app::testing::working)]
+async fn an_agent_left_by_an_earlier_version_is_disconnected_when_its_person_is_switched_on(
+    app: Application,
+) -> laravel::Result<()> {
+    an_agent_stays_disconnected(app, false).await
+}
+
+async fn switch(app: &Application, admin: &User, user: &User, is_active: bool) -> laravel::Result<()> {
+    app.put(route!(users::update, user)?)
+        .acting_as(admin)
+        .json(json!({ "is_active": is_active }))
+        .await
+        .assert_redirect_to(route!(users::index)?);
+
+    Ok(())
+}
+
+async fn an_agent_stays_disconnected(app: Application, ended_when_off: bool) -> laravel::Result<()> {
     let admin = User::factory()
         .with_permissions([MANAGE_USERS, USE_MCP])
         .with_second_factor()
         .create()
         .await?;
-    let ada = mcp_user("Ada").await?;
+    let mut ada = mcp_user("Ada").await?;
     let client = agent().await?;
     let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
     assert_eq!(Grant::query().count().await?, 1);
 
-    for is_active in [false, true] {
-        app.put(route!(users::update, &ada)?)
-            .acting_as(&admin)
-            .json(json!({ "is_active": is_active }))
-            .await
-            .assert_redirect_to(route!(users::index)?);
+    if ended_when_off {
+        switch(&app, &admin, &ada, false).await?;
+    } else {
+        update!(ada { is_active: false }).await?;
     }
+    switch(&app, &admin, &ada, true).await?;
 
     assert_eq!(Grant::query().count().await?, 0);
     let refused = app
