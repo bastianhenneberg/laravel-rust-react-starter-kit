@@ -4,6 +4,7 @@ use laravel::model::update;
 use laravel::validation::invalid;
 
 use crate::actions::through::Through;
+use crate::actions::users;
 use crate::models::User;
 
 /// Makes `user` a super admin: a person in the browser with their own password, or the console, never a token,
@@ -18,7 +19,7 @@ pub async fn revoke(through: Through<'_>, user: User) -> laravel::Result<User> {
     change(through, user, false).await
 }
 
-async fn change(through: Through<'_>, mut user: User, granted: bool) -> laravel::Result<User> {
+async fn change(through: Through<'_>, user: User, granted: bool) -> laravel::Result<User> {
     if through.is_token() {
         invalid!(super_admin => lang::get!("Only a person in the browser switches a super admin on or off."));
     }
@@ -33,14 +34,16 @@ async fn change(through: Through<'_>, mut user: User, granted: bool) -> laravel:
                 first."));
         }
 
-        update!(user {
+        // The account as it is by now: a second click at the same moment changes nothing more, and logs nothing.
+        let mut held = users::hold(&user).await?;
+        update!(held {
             is_super_admin: granted
         })
-        .await
-    })
-    .await?;
+        .await?;
 
-    Ok(user)
+        Ok(held)
+    })
+    .await
 }
 
 /// Whether `user` is the only active super admin left, asked in the transaction that would take them away. It

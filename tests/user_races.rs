@@ -1,6 +1,6 @@
 //! Someone made super admin or given a permission while a manager of users changes and deletes their account: whether
 //! the manager may is decided on the account as it is once it is theirs to change, and their save changes only what
-//! they changed on the account they saw.
+//! they changed on the account they saw. The super admin switch, clicked twice at once, switches once.
 
 mod common;
 mod races;
@@ -465,6 +465,61 @@ async fn a_form_that_becomes_a_change_of_access_meanwhile_needs_the_confirmation
         assert!(ada.roles().await?.is_empty());
         own.assert_database_has("users", json!({ "id": ada.id, "name": "Ada Lovelace" }))
             .await;
+
+        Ok(())
+    })
+    .await
+}
+
+// Sam and Tess click the super admin switch of Ada at the same moment, both on a page that showed the other state: the
+// later click finds it done, and the log tells it once.
+#[laravel::test(app = database_server)]
+async fn a_super_admin_switched_twice_at_once_is_logged_once(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("user_races_switch", async |own| {
+        let sam = create!(User::factory().super_admin().with_second_factor() { password: PASSWORD }).await?;
+        let tess = create!(User::factory().super_admin().with_second_factor() { password: PASSWORD }).await?;
+        let browser_of_sam = common::with_sudo(own, &sam, PASSWORD).await;
+        let browser_of_tess = common::with_sudo(own, &tess, PASSWORD).await;
+        let ada = create!(User::factory() { name: "Ada" }).await?;
+        let switch = route!(users::super_admin::store, &ada)?;
+
+        for granting in [true, false] {
+            let race = Race::with_second_side(1);
+            let row = format!("SELECT id FROM users WHERE id = {} FOR UPDATE", ada.id);
+            let held = hold_until(&row, &race);
+            let click = async |who: &User, browser: &TestResponse| {
+                let request = if granting {
+                    own.post(&switch)
+                } else {
+                    own.delete(&switch)
+                };
+                request.with_cookies_from(browser).acting_as(who).await
+            };
+            let first = async {
+                race.holding.wait().await?;
+                Ok::<_, laravel::Error>(click(&sam, &browser_of_sam).await)
+            };
+            let second = async {
+                race.holding.wait().await?;
+                Ok::<_, laravel::Error>(race.second_side(click(&tess, &browser_of_tess)).await)
+            };
+            let (held, first, second) = laravel::task::join!(held, first, second);
+            held?;
+
+            first?.assert_redirect().assert_valid(&["super_admin"]);
+            second?.assert_redirect().assert_valid(&["super_admin"]);
+            own.assert_database_has("users", json!({ "id": ada.id, "is_super_admin": granting }))
+                .await;
+            assert_eq!(
+                changes_logged(&sam, &ada).await?.first(),
+                Some(&(
+                    "is_super_admin".to_owned(),
+                    Some(json!(!granting)),
+                    Some(json!(granting))
+                ))
+            );
+        }
+        assert_eq!(changes_logged(&sam, &ada).await?.len(), 2, "one for each switch");
 
         Ok(())
     })
