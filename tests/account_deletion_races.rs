@@ -1,6 +1,6 @@
 //! Accounts deleted while something else is under way. A token someone makes for themselves holds the account's row
-//! first, as the deletion does: what comes second waits, and no token outlives the account it was made for. A deletion
-//! the database ends for a deadlock runs again.
+//! first, as the deletion does: what comes second waits, and no token outlives the account it was made for, nor its
+//! being switched off. A deletion the database ends for a deadlock runs again.
 
 #![cfg(feature = "mcp")]
 
@@ -85,6 +85,72 @@ async fn a_token_made_while_the_own_account_goes_is_refused(_server: Application
         deleted?.assert_redirect();
         made?.assert_not_found();
         own.assert_database_missing("users", json!({ "id": uwe.id })).await;
+        own.assert_database_count("api_tokens", 0).await;
+
+        Ok(())
+    })
+    .await
+}
+
+// Olga switches Uwe off, which holds his account and waits to take the token he had: the token he asks for meanwhile
+// waits for the account and is refused, or it would work once he is switched on again. As above, the sign-in records
+// lose their foreign key, so the account's own lock is what the token waits for.
+#[laravel::test(app = database_server)]
+async fn a_token_made_while_the_account_is_switched_off_is_refused(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("account_deletion_races_switch", async |own| {
+        db::default_connection()?
+            .query(AssertSqlSafe(
+                "ALTER TABLE authentication_events DROP CONSTRAINT authentication_events_user_id_foreign; \
+                 ALTER TABLE authentication_accounts DROP CONSTRAINT authentication_accounts_user_id_foreign",
+            ))
+            .unprepared()
+            .await?;
+        let olga = olga().await?;
+        let uwe = create!(
+            User::factory()
+                .with_permissions([USE_MCP]) { name: "Uwe", email: "uwe@example.com", password: PASSWORD }
+        )
+        .await?;
+        mcp_token(&uwe, &[Area::Profile], true).await?;
+        let making_browser = common::with_sudo(own, &uwe, PASSWORD).await;
+        let race = Race::with_second_side(1);
+
+        let entry = format!(
+            "SELECT * FROM api_tokens WHERE holder_type = '{USER}' AND holder_id = {} FOR UPDATE",
+            uwe.id
+        );
+        let held = hold_until(&entry, &race);
+        let switching = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(
+                own.put(route!(users::update, &uwe)?)
+                    .acting_as(&olga)
+                    .json(json!({ "is_active": false }))
+                    .await,
+            )
+        };
+        let making = async {
+            race.waited_for.wait().await?;
+            let request = own
+                .post(route!(mcp_tokens::store)?)
+                .with_cookies_from(&making_browser)
+                .acting_as(&uwe)
+                .form([
+                    ("name", "Laptop"),
+                    ("expires_in_days", "90"),
+                    ("access", "read"),
+                    ("areas[]", "profile"),
+                    ("current_password", PASSWORD),
+                ]);
+            Ok::<_, laravel::Error>(race.second_side(request.into_future()).await)
+        };
+        let (held, switched, made) = laravel::task::join!(held, switching, making);
+        held?;
+
+        switched?.assert_redirect();
+        made?.assert_forbidden();
+        own.assert_database_has("users", json!({ "id": uwe.id, "is_active": false }))
+            .await;
         own.assert_database_count("api_tokens", 0).await;
 
         Ok(())

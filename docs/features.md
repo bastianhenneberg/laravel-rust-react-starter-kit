@@ -44,7 +44,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 
 | Feature | What it means for you | Delivered by |
 |---|---|---|
-| Users | Create, edit, deactivate, delete; remove a picture, send a password link, reset the second factor | app, `laravel-rust-authentication` |
+| Users | Create, edit, deactivate (ends sign-ins, open links, tokens and agents for good), delete; remove a picture, send a password link, reset the second factor | app, `laravel-rust-authentication` |
 | Roles and permissions | Roles are yours to create, permissions are fixed in code; the role pages and routes refuse to grant more than the granting person has; the Administrator system role comes with the migrations | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) |
 | Service accounts | Accounts for machines and agents, with their own permissions, tokens and OAuth clients (secret can be rotated) | app, `laravel-rust-oauth`, `laravel-rust-api-tokens` |
 | MCP overview | See and revoke every token; log of every MCP action that changed something | `laravel-rust-mcp-access` |

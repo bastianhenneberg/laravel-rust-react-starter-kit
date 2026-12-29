@@ -22,8 +22,9 @@ console.
    `<host>` is the host in `APP_URL`: the endpoint answers only there and on `localhost`, `127.0.0.1` and `::1`, and
    refuses every other name with `403`, so a page elsewhere can't point its own name at the server. If clients reach
    it under another name as well, add that name with `McpAccessServiceProvider::trust_hosts` in `src/mcp/mod.rs`.
-3. A token never does more than its holder, and only in the chosen areas. Whoever loses the permission or is
-   deactivated, their tokens stop working at once. Each person has at most 20 valid tokens.
+3. A token never does more than its holder, and only in the chosen areas. Whoever loses the permission, their tokens
+   stop working at once. Whoever is deactivated, their tokens and connected agents end for good: activated again, they
+   make new ones. Each person has at most 20 valid tokens.
 4. What a token changes is listed under Administration → MCP log; entries older than 365 days are deleted daily.
    Under Administration → MCP access an administrator also revokes other people's tokens.
 
@@ -53,6 +54,11 @@ and switching it off stops all of it.
 
 The listener `revoke_mcp_tokens_after_a_new_password` still revokes the tokens at once on a new password, which ends
 the agents' grants with them, so the profile lists none; the check above would refuse them anyway.
+
+Deactivating an account, in the browser or over MCP, ends the same in the transaction that saves it (`end_access` in
+`src/actions/users.rs`): it sets the mark, revokes the tokens and with them the agents' grants, and ends the sessions,
+remembered browsers and open links. Otherwise all of them would work again once the account is activated. A service
+account is different: deactivating it only suspends its tokens and clients.
 
 Removing a passkey and signing out the other devices end browser sessions only: tokens and agents stay, and their owner
 ends them in the profile. For an app that wants a removed passkey to end them too, a listener of `PasskeyRemoved` that

@@ -129,7 +129,9 @@ pub async fn store(
     .await?;
     let token = input.token()?;
     let issued = db::transaction(async |_| {
-        users::hold(&me).await?;
+        // Switched off while this waited: the token would work once the account is switched on again.
+        let me = users::hold(&me).await?;
+        laravel::abort_unless(me.is_active, 403)?;
         laravel_rust_mcp_access::issue(&me, token).await
     })
     .await?;

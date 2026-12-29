@@ -7,7 +7,7 @@
 mod common;
 
 use app::features::MailStatus;
-use app::http::handlers::profile;
+use app::http::handlers::{profile, users};
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_USERS, USE_MCP};
@@ -587,6 +587,41 @@ async fn a_deactivated_person_gets_no_new_token_for_their_agent(app: Application
     )
     .await;
     profile.assert_status(401);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn an_agent_stays_disconnected_when_its_person_is_switched_on_again(app: Application) -> laravel::Result<()> {
+    let admin = User::factory()
+        .with_permissions([MANAGE_USERS, USE_MCP])
+        .with_second_factor()
+        .create()
+        .await?;
+    let ada = mcp_user("Ada").await?;
+    let client = agent().await?;
+    let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
+    assert_eq!(Grant::query().count().await?, 1);
+
+    for is_active in [false, true] {
+        app.put(route!(users::update, &ada)?)
+            .acting_as(&admin)
+            .json(json!({ "is_active": is_active }))
+            .await
+            .assert_redirect_to(route!(users::index)?);
+    }
+
+    assert_eq!(Grant::query().count().await?, 0);
+    let refused = app
+        .post("/oauth/token")
+        .form([
+            ("grant_type", "refresh_token"),
+            ("refresh_token", tokens["refresh_token"].as_str().unwrap_or_default()),
+            ("client_id", client.client_id.as_str()),
+        ])
+        .await;
+    refused.assert_status(400);
+    assert_eq!(refused.json()["error"], "invalid_grant");
 
     Ok(())
 }

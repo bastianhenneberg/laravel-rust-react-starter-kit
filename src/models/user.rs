@@ -55,8 +55,8 @@ pub struct User {
     pub password: PasswordHash,
     #[serde(skip)]
     pub remember_token: Option<RememberToken>,
-    /// When its password, second factor or sessions were last ended by a change: its MCP tokens and OAuth grants from
-    /// before no longer work. Written by `listeners`, in every build.
+    /// When its password, second factor or sessions were last ended by a change, or it was switched off: its MCP tokens
+    /// and OAuth grants from before no longer work. Written by `listeners` and `actions::users`, in every build.
     #[default]
     #[serde(skip)]
     pub credentials_changed_at: Option<Timestamp>,

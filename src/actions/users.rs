@@ -11,8 +11,10 @@ use laravel::pagination::Paginator;
 use laravel::prelude::*;
 use laravel::rate_limit::{self, Limit};
 use laravel::validation::{InvalidInput, Sometimes, Validate, invalid};
+#[cfg(feature = "mcp")]
+use laravel_rust_api_tokens::HasApiTokens;
 use laravel_rust_authentication::passwords::FirstPasswordLink;
-use laravel_rust_authentication::security_log;
+use laravel_rust_authentication::{Sudo, security_log};
 use laravel_rust_localization::locale;
 use laravel_rust_permissions::{
     Catalog, HasPermissions, HolderTables, KeptForSelf, Permission, Role, ensure_may_grant, ensure_may_grant_to,
@@ -23,7 +25,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::{DELETION_ATTEMPTS, email_change, first_password, super_admin};
+use crate::actions::{ENDING_ATTEMPTS, email_change, first_password, super_admin};
 use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
@@ -292,6 +294,8 @@ pub struct Saved {
 /// A move goes into the account's security log under whoever confirmed it in the browser, in the transaction that saves
 /// it: whoever took over a session of a manager can't move an account to their own mailbox, reset its password and sign
 /// in unseen (OWASP ASVS 6.3.7), and a move the log can't record doesn't happen.
+///
+/// Switching an account off [ends its access](end_access) for good: switched on again, its owner signs in anew.
 pub async fn update(
     me: &impl HasPermissions,
     through: Through<'_>,
@@ -322,15 +326,7 @@ pub async fn update(
 
     // The address leads to the password through a reset link: moving it is a change of access.
     let moved_from = new_email.as_ref().map(|_| user.email.clone());
-    let moved_by = match moved_from {
-        Some(_) => {
-            let Some(sudo) = through.sudo() else {
-                invalid!(confirmation => lang::get!("Confirm your password first."));
-            };
-            Some(sudo)
-        }
-        None => None,
-    };
+    let moved_by = moved_from.as_ref().map(|_| sudo_to_move(through)).transpose()?;
     let handing_over = is_active && user.account_state() == AccountState::SwitchedOffBeforeFirstPassword;
     if handing_over {
         ensure_mail_works(
@@ -358,7 +354,7 @@ pub async fn update(
     }
     let kept = laravel::resolve::<KeptForSelf>().await?;
 
-    Box::pin(db::transaction(async |_| {
+    *user = Box::pin(db::transaction_with_attempts(ENDING_ATTEMPTS, async |_| {
         let access = sent.held_and_applied(me, user, through, &access).await?;
 
         let kept_before = if is_same_holder(me, user) {
@@ -368,7 +364,7 @@ pub async fn update(
         };
 
         let is_last_active = !is_active && super_admin::is_last_active(user).await?;
-        let held = hold_to_change(me, user).await?;
+        let mut held = hold_to_change(me, user).await?;
         if through.is_token() && switching {
             ensure_token_may_switch(&held, is_active)?;
         }
@@ -377,7 +373,10 @@ pub async fn update(
         // what this save changes, and whoever answers with the account shows it as it is saved.
         let is_active = if switching { is_active } else { held.is_active };
         let name = new_name.unwrap_or_else(|| held.name.clone());
-        *user = held;
+        let switched_off = held.is_active && !is_active;
+        // The mark also refuses the tokens a build without MCP leaves, and a code an agent hasn't exchanged yet.
+        let marked = switched_off.then(|| laravel::now().timestamp());
+        let credentials_changed_at = marked.or(held.credentials_changed_at);
         if is_last_active {
             invalid!(is_active => lang::get!("This is the last active super admin. Make someone else super admin \
                 first."));
@@ -386,24 +385,30 @@ pub async fn update(
         // An address the administrator sets counts right away, and no link for an older wish may replace it.
         let (email, pending_email) = match new_email {
             Some(email) => (email, None),
-            None => (user.email.clone(), user.pending_email.clone()),
+            None => (held.email.clone(), held.pending_email.clone()),
         };
-        update!(user {
+        update!(held {
             name,
             email,
             pending_email,
             is_active,
+            credentials_changed_at,
         })
         .await?;
+        if switched_off {
+            end_access(&held).await?;
+        }
 
         if access.changes {
-            sync_sent(&*user, access.roles.as_deref(), access.permissions.as_deref()).await?;
+            sync_sent(&held, access.roles.as_deref(), access.permissions.as_deref()).await?;
         }
         if let Some(sudo) = &moved_by {
-            security_log::address_changed(&*user, sudo, request).await?;
+            security_log::address_changed(&held, sudo, request).await?;
         }
 
-        kept.ensure_still_held_by(me, &kept_before).await
+        kept.ensure_still_held_by(me, &kept_before).await?;
+
+        Ok(held)
     }))
     .await
     .or_else(email_taken_meanwhile)?;
@@ -412,6 +417,26 @@ pub async fn update(
         handed_over: handing_over,
         moved_from,
     })
+}
+
+/// The confirmation of whoever moves an account to another address, which a token can't give.
+fn sudo_to_move(through: Through<'_>) -> laravel::Result<Sudo<'_, User>> {
+    let Some(sudo) = through.sudo() else {
+        invalid!(confirmation => lang::get!("Confirm your password first."));
+    };
+
+    Ok(sudo)
+}
+
+/// Ends whatever lets `user`, just switched off, in, in the transaction that saves it: sessions, remembered browsers,
+/// open links, tokens and connected agents. Being switched off only suspends them, so all of it would work again once
+/// the account is switched on.
+async fn end_access(user: &User) -> laravel::Result<()> {
+    laravel_rust_authentication::revoke_everything(user).await?;
+    #[cfg(feature = "mcp")]
+    user.revoke_tokens().await?;
+
+    Ok(())
 }
 
 /// Refuses a token that switches a super admin on or off, or a switched off account on.
@@ -472,7 +497,7 @@ pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) 
     ensure_may_delete(through, &user)?;
     through.confirm_access_change()?;
 
-    Box::pin(db::transaction_with_attempts(DELETION_ATTEMPTS, async |_| {
+    Box::pin(db::transaction_with_attempts(ENDING_ATTEMPTS, async |_| {
         let is_last_active = super_admin::is_last_active(&user).await?;
         let held = hold_to_change(me, &user).await?;
         ensure_may_delete(through, &held)?;
@@ -522,7 +547,7 @@ pub async fn delete_at_console(_console: &mut Console, user: User) -> laravel::R
 
 /// Deletes `user` where no right to change them is asked for: at the console, or their own account.
 async fn erase_unasked(user: &User) -> laravel::Result<()> {
-    Box::pin(db::transaction_with_attempts(DELETION_ATTEMPTS, async |_| {
+    Box::pin(db::transaction_with_attempts(ENDING_ATTEMPTS, async |_| {
         let is_last_active = super_admin::is_last_active(user).await?;
         let held = hold(user).await?;
 

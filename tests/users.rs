@@ -21,7 +21,7 @@ use app::testing::{audit_trail, flashed, fresh, refuse_security_log_entries, res
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::mail;
-use laravel::model::create;
+use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, PermissionGroup, Role};
@@ -1541,9 +1541,12 @@ async fn a_rejected_user_form_confirms_nothing(app: Application) -> laravel::Res
     Ok(())
 }
 
+// Such as one switched off before that ended its sessions.
 #[laravel::test]
-async fn a_deactivated_account_is_signed_out_on_its_next_request(app: Application) -> laravel::Result<()> {
-    let bob = create!(User::factory() { email: "bob@example.com", password: "das-passwort" }).await?;
+async fn a_deactivated_account_with_a_session_left_is_signed_out_on_its_next_request(
+    app: Application,
+) -> laravel::Result<()> {
+    let mut bob = create!(User::factory() { email: "bob@example.com", password: "das-passwort" }).await?;
     let bobs_browser = app
         .post(route!(sessions::store::<User>)?)
         .form([("email", "bob@example.com"), ("password", "das-passwort")])
@@ -1553,11 +1556,7 @@ async fn a_deactivated_account_is_signed_out_on_its_next_request(app: Applicatio
         .await
         .assert_ok();
 
-    app.put(route!(users::update, &bob)?)
-        .acting_as(&administrator().await?)
-        .form([("name", "Bob"), ("email", "bob@example.com"), ("is_active", "0")])
-        .await
-        .assert_redirect_to(route!(users::index)?);
+    update!(bob { is_active: false }).await?;
 
     let signed_out = app.get(route!(profile::edit)?).with_cookies_from(&bobs_browser).await;
     signed_out.assert_redirect_to(route!(sessions::create)?);
