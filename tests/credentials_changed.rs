@@ -1,6 +1,6 @@
-//! A new password, a second factor reset by whoever looks after accounts, an account at a provider unlinked and sessions
-//! ended from the console mark an account's credentials as changed, in every build: MCP tokens and OAuth grants from before no longer work, even when
-//! the build that saw the change had neither and so revoked nothing.
+//! A new password, a second factor reset by whoever looks after accounts, an account at a provider unlinked and
+//! sessions ended from the console mark an account's credentials as changed, in every build: MCP tokens and OAuth
+//! grants from before no longer work, even when the build that saw the change had neither and so revoked nothing.
 
 mod common;
 
