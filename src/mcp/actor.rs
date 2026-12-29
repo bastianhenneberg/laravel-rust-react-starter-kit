@@ -41,7 +41,7 @@ impl Actor {
     }
 }
 
-/// An [`Actor`] as one call may act, which [`acting`](super::acting) narrows by the token: it answers whether it is a
+/// An [`Actor`] as one call may act, which `acting` narrows by the token: it answers whether it is a
 /// super admin for this call, and leaves the loaded account as it is, so nothing narrowed is ever saved.
 #[derive(Clone, Copy, Debug)]
 pub struct Acting<'a> {

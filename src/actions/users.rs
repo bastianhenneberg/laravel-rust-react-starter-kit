@@ -283,7 +283,7 @@ pub struct Saved {
 
 /// Saves `changes` to `user` for `me`, who may [update](UserPolicy::update) them.
 ///
-/// Whether `me` may is decided once more on the account's row, [held](hold_to_change) until the save is through:
+/// Whether `me` may is decided once more on the account's row, held until the save is through:
 /// someone made super admin meanwhile keeps their address.
 ///
 /// Switching on an account that was switched off before its first password hands it to whoever reads its mailbox,
@@ -295,7 +295,7 @@ pub struct Saved {
 /// it: whoever took over a session of a manager can't move an account to their own mailbox, reset its password and sign
 /// in unseen (OWASP ASVS 6.3.7), and a move the log can't record doesn't happen.
 ///
-/// Switching an account off [ends its access](end_access) for good: switched on again, its owner signs in anew. Switching
+/// Switching an account off ends its access for good: switched on again, its owner signs in anew. Switching
 /// it on ends it as well, for an account switched off some other way or before the app did so.
 pub async fn update(
     me: &impl HasPermissions,
