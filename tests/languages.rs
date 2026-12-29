@@ -263,6 +263,29 @@ async fn the_apps_wording_of_a_packages_text_wins(app: Application) -> laravel::
     Ok(())
 }
 
+// Unlinking an account at a provider ends the person's tokens and agents, which the package's own text doesn't say.
+#[laravel::test]
+async fn the_security_page_says_beforehand_what_unlinking_ends(app: Application) -> laravel::Result<()> {
+    let ada = User::factory().create().await?;
+    for (language, ends) in [
+        ("de", "hast du Tokens oder verbundene Agenten, enden auch sie."),
+        ("en", "ends any tokens and connected agents you have."),
+    ] {
+        let page = app
+            .get("/profile/security")
+            .acting_as(&ada)
+            .header("accept-language", language)
+            .header("x-inertia", "true")
+            .await
+            .assert_ok()
+            .json();
+        let text = &page["props"]["translations"]["authentication.identities.description"];
+        assert!(text.as_str().is_some_and(|text| text.ends_with(ends)), "{text}");
+    }
+
+    Ok(())
+}
+
 // From a page, the answer would be HTML in a modal; it goes back to the page it came from instead, and only within
 // this application: a referer from elsewhere leads to the start page.
 #[laravel::test]

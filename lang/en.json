@@ -1,4 +1,5 @@
 {
+    "authentication.identities.description": "Accounts elsewhere that sign in to this one. Linking and unlinking go into your security log, and you get a mail. Unlinking signs you out of every other browser and ends any tokens and connected agents you have.",
     "avatar": "profile picture",
     "body": "text",
     "email": "email address",

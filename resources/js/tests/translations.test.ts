@@ -50,6 +50,10 @@ const wordedByPackages = [
     'The selected role does not exist.',
 ];
 
+// The pages' own texts of a package are looked up by a name, not by their English, and the app words these anew: here
+// unlinking an account ends tokens and agents, too, which laravel-rust-authentication doesn't know of.
+const rewordedForPages = ['authentication.identities.description'];
+
 // The words laravel-rust-audit builds from the names of actions, records and columns, such as `Is super admin`.
 // `tests/audit.rs` checks them against what the log watches and writes, both ways.
 const AUDIT = 'lang-server/audit';
@@ -116,8 +120,8 @@ describe('translations', () => {
         const byName = (locale: string) =>
             folders.flatMap((folder) => texts(folder, locale)).filter((key) => /^[a-z-]+(?:\.[a-z_]+)+$/.test(key));
 
-        expect(byName('de')).toEqual([]);
-        expect(byName('en')).toEqual([]);
+        expect(byName('de')).toEqual(rewordedForPages);
+        expect(byName('en')).toEqual(rewordedForPages);
     });
 
     // The server reads all of them as one: a text in two places could differ between them, and only one would show.
@@ -176,6 +180,7 @@ describe('translations', () => {
             ...templates.flatMap(spelledInRust),
             ...pages.flatMap(spelledInPages),
             ...saidByPackages,
+            ...rewordedForPages,
         ]);
         // The name of a field in validation messages: `first name` for `first_name`.
         const fields = new Set(rust.flatMap((source) => source.match(/\b[a-z][a-z0-9_]*(?=:)/g) ?? []));
