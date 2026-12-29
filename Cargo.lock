@@ -3714,12 +3714,13 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-session"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54f5ab215837c54ef556ef64f70be965d2369a7fb3620245f5864d4f18c46cec"
+checksum = "173529246036e90d0815499be7f156c6953c0e9707de83046fd9a24585ae0534"
 dependencies = [
  "laravel-rust",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]

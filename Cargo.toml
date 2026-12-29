@@ -131,7 +131,7 @@ laravel-rust-security-headers = "0.6.0"
 # Sessions in the database that overlapping requests don't overwrite, the kit author's crate (MIT): with the framework's
 # own driver a toast is lost when another request of the same browser ends after it (laravel/rust-framework#1226, closed
 # as not planned).
-laravel-rust-session = "0.1.0"
+laravel-rust-session = "0.2.0"
 laravel-rust = { version = "0.7", features = ["database-postgres"] }
 # Developer toolbar, the kit author's crate (MIT): a release build contains none of it.
 laravel-rust-devtools = "0.10.0"
