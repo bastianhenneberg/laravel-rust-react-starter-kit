@@ -1,7 +1,7 @@
 import { type TranslationKey } from '@/lib/i18n';
 import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -24,6 +24,8 @@ const list: PageProps<'notes/Index'> = {
 };
 
 const destroy = vi.spyOn(router, 'delete');
+const post = vi.spyOn(router, 'post');
+const put = vi.spyOn(router, 'put');
 
 describe.each(locales)('notes (%s)', (locale) => {
     const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
@@ -73,5 +75,55 @@ describe.each(locales)('notes (%s)', (locale) => {
         await user.click(within(dialog).getByRole('button', { name: t('Delete') }));
 
         expect(destroy).toHaveBeenCalledWith('/notes/1', expect.anything());
+    });
+});
+
+describe.each(locales)('notes/Form sends only what was changed (%s)', (locale) => {
+    const t = (key: TranslationKey) => text(locale, key);
+    const form = (note: { title: string; body: string | null } | null, action = '/notes/1') => {
+        setPage(locale);
+        return <Form note={note && { ...note, destroy: '/notes/1' }} action={action} back="/notes" />;
+    };
+    const field = (label: TranslationKey) => screen.getByLabelText(t(label)) as HTMLInputElement;
+    const save = () => userEvent.click(screen.getByRole('button', { name: t('Save') }));
+    const sent = () => put.mock.lastCall?.[1];
+    const notice = () =>
+        screen.queryByText(t("Someone changed this meanwhile. What you didn't change shows how it is now."));
+
+    it('sends a new note whole', async () => {
+        render(form(null, '/notes'));
+        await userEvent.type(field('Title'), 'Einkauf');
+        await save();
+
+        expect(post).toHaveBeenLastCalledWith('/notes', { title: 'Einkauf', body: '' }, expect.anything());
+    });
+
+    it('sends each change alone, and nothing for a note left as it is', async () => {
+        render(form({ title: 'Einkauf\nMontag', body: 'Milch\r\nBrot' }));
+        await save();
+        expect(sent()).toEqual({});
+
+        await userEvent.type(field('Title'), '!');
+        await save();
+        expect(sent()).toEqual({ title: 'EinkaufMontag!' });
+
+        await userEvent.clear(field('Text'));
+        await save();
+        expect(sent()).toEqual({ title: 'EinkaufMontag!', body: '' });
+    });
+
+    // A refused save brings the note as it is by now.
+    it('shows what someone else changed, keeps what was entered, and says so', async () => {
+        const { rerender } = render(form({ title: 'Einkauf', body: 'Milch' }));
+        await userEvent.type(field('Title'), '!');
+        expect(notice()).toBeNull();
+
+        rerender(form({ title: 'Einkauf', body: 'Milch, Brot' }));
+        await act(async () => {});
+
+        expect(notice()).toBeTruthy();
+        expect([field('Title').value, field('Text').value]).toEqual(['Einkauf!', 'Milch, Brot']);
+        await save();
+        expect(sent()).toEqual({ title: 'Einkauf!' });
     });
 });

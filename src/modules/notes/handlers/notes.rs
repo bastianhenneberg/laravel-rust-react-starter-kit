@@ -6,7 +6,7 @@ use laravel_rust_wayfinder::Page;
 use serde::Serialize;
 use ts_rs::TS;
 
-use crate::actions::notes::{self, NoteFilter, WrittenNote};
+use crate::actions::notes::{self, ChangedNote, NoteFilter, WrittenNote};
 use crate::http::listing::Pages;
 use crate::http::toast::Toast;
 use crate::models::{Note, User};
@@ -111,8 +111,8 @@ pub async fn edit(note: Note) -> laravel::Result<inertia::Page> {
     .render())
 }
 
-pub async fn update(mut note: Note, Valid(written): Valid<WrittenNote>) -> laravel::Result<Redirect> {
-    notes::update(&mut note, written).await?;
+pub async fn update(note: Note, Valid(changes): Valid<ChangedNote>) -> laravel::Result<Redirect> {
+    notes::update(&note, changes).await?;
 
     Toast::success(text!("Note saved.")).flash()?;
 

@@ -57,6 +57,8 @@ needs it granted again.
    it brings) and a flag `module.<name>`, which is its switch. Add the module to `ALL`.
 2. A migration with indexes for the order its list uses, a model, and actions that both the pages and MCP call.
 3. Its permissions as constants and a group in `src/permissions.rs`.
-4. Handlers and pages, MCP tools in an area of their own, and a line in the audit log.
+4. Handlers and pages, MCP tools in an area of their own, and a line in the audit log. A form that changes a record
+   sends only what its user changed, and the action holds the row, as the notes do: otherwise the save puts back what
+   someone else changed meanwhile.
 5. Texts in German and English, then `cargo run -- wayfinder:generate`.
 6. Tests for each endpoint: guest, missing permission, invalid input and success, as `tests/notes.rs` does.

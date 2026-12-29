@@ -293,7 +293,7 @@ describe.each(locales)('service-accounts/Form sends only what was changed (%s)',
     const field = (label: TranslationKey) => screen.getByLabelText(t(label)) as HTMLInputElement;
     const box = (name: string) => screen.getByRole('checkbox', { name });
     const notice = () =>
-        screen.queryByText(t("Someone changed this account meanwhile. What you didn't change shows how it is now."));
+        screen.queryByText(t("Someone changed this meanwhile. What you didn't change shows how it is now."));
 
     it('sends nothing when nothing was changed, also with a description of several lines', async () => {
         render(form({ description: 'Liest die\nWarenwirtschaft' }));

@@ -5,6 +5,7 @@
 use laravel::db;
 use laravel::model::{create, update};
 use laravel::pagination::Paginator;
+use laravel::validation::Sometimes;
 
 use crate::models::Note;
 use crate::support::printable::{Printable, PrintableLines};
@@ -12,7 +13,7 @@ use crate::support::printable::{Printable, PrintableLines};
 /// Notes on one page of the list.
 pub const PER_PAGE: u64 = 25;
 
-/// A note as its form and its MCP tools write one, new or changed.
+/// A new note, as its form and its MCP tool write one.
 #[laravel::input]
 #[validate(authenticated)]
 #[derive(Debug)]
@@ -21,6 +22,20 @@ pub struct WrittenNote {
     pub title: String,
     #[validate(max_length(10000), PrintableLines)]
     pub body: Option<String>,
+}
+
+/// What changes about a note. The form sends only what its user changed, so whatever someone else changed while it was
+/// open stays as they left it.
+#[laravel::input]
+#[validate(authenticated)]
+#[derive(Debug)]
+pub struct ChangedNote {
+    /// Left out, the title stays as it is.
+    #[validate(required, max_length(200), Printable)]
+    pub title: Sometimes<String>,
+    /// Left out, the text stays as it is; sent empty, it goes.
+    #[validate(max_length(10000), PrintableLines)]
+    pub body: Sometimes<Option<String>>,
 }
 
 #[laravel::query]
@@ -60,13 +75,25 @@ pub async fn create(author: Option<i64>, written: WrittenNote) -> laravel::Resul
     .await
 }
 
-pub async fn update(note: &mut Note, written: WrittenNote) -> laravel::Result<()> {
+/// Saves `changes` to `note` as it stands by now, not as the request read it: of two saves at once, the later one keeps
+/// what the earlier one changed.
+pub async fn update(note: &Note, changes: ChangedNote) -> laravel::Result<()> {
     db::transaction(async |_| {
-        update!(note {
-            title: written.title,
-            body: text(written.body),
-        })
-        .await
+        let mut held = Note::query()
+            .filter(Note::id.eq(note.id))
+            .lock_for_update()
+            .first_or_fail()
+            .await?;
+        let title = match changes.title {
+            Sometimes::Present(title) => title,
+            Sometimes::Missing => held.title.clone(),
+        };
+        let body = match changes.body {
+            Sometimes::Present(body) => text(body),
+            Sometimes::Missing => held.body.clone(),
+        };
+
+        update!(held { title, body }).await
     })
     .await
 }

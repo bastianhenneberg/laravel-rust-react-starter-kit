@@ -512,7 +512,7 @@ describe.each(locales)('users/Form sends only what was changed (%s)', (locale) =
     const nameField = () => screen.getByLabelText(t('Name')) as HTMLInputElement;
     const activeBox = () => screen.getByRole('checkbox', { name: t('Active') });
     const notice = () =>
-        screen.queryByText(t("Someone changed this account meanwhile. What you didn't change shows how it is now."));
+        screen.queryByText(t("Someone changed this meanwhile. What you didn't change shows how it is now."));
 
     it('sends nothing when nothing was changed', async () => {
         render(form());

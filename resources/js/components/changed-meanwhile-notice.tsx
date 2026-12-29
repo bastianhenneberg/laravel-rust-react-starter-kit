@@ -2,7 +2,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { useTranslation } from '@/lib/i18n';
 import { RefreshCw } from 'lucide-react';
 
-/** Above the form of an account whose page came anew with what someone else changed. */
+/** Above a form whose page came anew with what someone else changed. */
 export function ChangedMeanwhileNotice() {
     const { t } = useTranslation();
 
@@ -10,7 +10,7 @@ export function ChangedMeanwhileNotice() {
         <Alert>
             <RefreshCw aria-hidden />
             <AlertDescription>
-                {t("Someone changed this account meanwhile. What you didn't change shows how it is now.")}
+                {t("Someone changed this meanwhile. What you didn't change shows how it is now.")}
             </AlertDescription>
         </Alert>
     );

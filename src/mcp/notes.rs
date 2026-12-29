@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 use super::{Actor, Area, object};
-use crate::actions::notes::{self, NoteFilter, WrittenNote};
+use crate::actions::notes::{self, ChangedNote, NoteFilter, WrittenNote};
 use crate::models::Note;
 
 /// Which note a tool works on.
@@ -59,7 +59,7 @@ fn written_schema(existing: bool) -> Value {
     });
     if existing {
         schema["properties"]["note"] = json!({ "type": "integer" });
-        schema["required"] = json!(["note", "title"]);
+        schema["required"] = json!(["note"]);
     }
 
     schema
@@ -190,7 +190,7 @@ impl Tool<Actor> for Update {
     }
 
     fn description(&self, _: &Actor) -> String {
-        lang::get!("Changes a note's title and text; a text left out or empty is removed.")
+        lang::get!("Changes a note's title and text. What you leave out stays as it is; an empty text is removed.")
     }
 
     fn input_schema(&self) -> Map<String, Value> {
@@ -199,8 +199,9 @@ impl Tool<Actor> for Update {
 
     fn call<'a>(&'a self, _: &'a Actor, input: Value, _: &'a McpRequest) -> Called<'a> {
         Box::pin(async move {
-            let mut note = chosen(&input).await?;
-            notes::update(&mut note, arguments::<WrittenNote>(input).await?).await?;
+            let note = chosen(&input).await?;
+            notes::update(&note, arguments::<ChangedNote>(input).await?).await?;
+            let note = chosen(&json!({ "note": note.id })).await?;
 
             Ok(json!({ "message": lang::get!("Note saved."), "note": described(&note) }))
         })

@@ -2,6 +2,8 @@
 
 #![cfg(feature = "notes")]
 
+mod races;
+
 use app::http::handlers::profile;
 #[cfg(feature = "mcp")]
 use app::mcp::Area;
@@ -14,8 +16,10 @@ use app::testing::{audit_trail, note_keeper};
 #[cfg(feature = "mcp")]
 use app::testing::{mcp_call, mcp_token};
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_permissions::{HasPermissions, Role, roles};
+use races::{Race, database_server, hold_until, on_fresh_database};
 
 #[laravel::test]
 async fn guests_and_users_without_the_right_stay_out(app: Application) -> laravel::Result<()> {
@@ -301,6 +305,96 @@ async fn a_note_is_written_changed_and_deleted(app: Application) -> laravel::Res
     );
 
     Ok(())
+}
+
+// The form sends only what its user changed: whoever gives a note another title doesn't bring back a text someone
+// changed since the form was opened, nor the other way round.
+#[laravel::test]
+async fn a_save_leaves_what_it_does_not_name_as_someone_else_changed_it(app: Application) -> laravel::Result<()> {
+    let olga = note_keeper().await?;
+    let note = create!(Note {
+        title: "Einkauf",
+        body: Some("Milch")
+    })
+    .await?;
+    let save = async |fields: serde_json::Value| -> laravel::Result<()> {
+        app.put(route!(notes::update, &note)?)
+            .acting_as(&olga)
+            .json(fields)
+            .await
+            .assert_redirect_to(route!(notes::index)?);
+
+        Ok(())
+    };
+
+    save(json!({ "body": "Milch, Brot" })).await?;
+    save(json!({ "title": "Wocheneinkauf" })).await?;
+    app.assert_database_has(
+        "notes",
+        json!({ "id": note.id, "title": "Wocheneinkauf", "body": "Milch, Brot" }),
+    )
+    .await;
+
+    save(json!({})).await?;
+    app.assert_database_has(
+        "notes",
+        json!({ "id": note.id, "title": "Wocheneinkauf", "body": "Milch, Brot" }),
+    )
+    .await;
+    save(json!({ "body": "" })).await?;
+    app.assert_database_has(
+        "notes",
+        json!({ "id": note.id, "title": "Wocheneinkauf", "body": null }),
+    )
+    .await;
+
+    Ok(())
+}
+
+// Both saves have read the note before either changes it: the later one changes the note as it then is, so the log
+// tells the new title once.
+#[laravel::test(app = database_server)]
+async fn the_same_save_twice_at_once_is_logged_once(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("notes_races", async |own| {
+        let olga = note_keeper().await?;
+        let note = create!(Note {
+            title: "Einkauf",
+            body: Some("Milch")
+        })
+        .await?;
+        let race = Race::with_second_side(1);
+        let row = format!("SELECT id FROM notes WHERE id = {} FOR UPDATE", note.id);
+        let save = async || -> laravel::Result<TestResponse> {
+            race.holding.wait().await?;
+
+            Ok(own
+                .put(route!(notes::update, &note)?)
+                .acting_as(&olga)
+                .json(json!({ "title": "Wocheneinkauf" }))
+                .await)
+        };
+
+        let (held, first, second) = laravel::task::join!(hold_until(&row, &race), save(), race.second_side(save()));
+        held?;
+
+        for saved in [first?, second?] {
+            saved.assert_redirect_to(route!(notes::index)?);
+        }
+        own.assert_database_has(
+            "notes",
+            json!({ "id": note.id, "title": "Wocheneinkauf", "body": "Milch" }),
+        )
+        .await;
+        let root = User::factory().super_admin().create().await?;
+        let trail = audit_trail(&root, "note", note.id).await?;
+        assert_eq!(
+            trail.iter().map(|entry| entry.action.as_str()).collect::<Vec<_>>(),
+            ["updated", "created"]
+        );
+
+        Ok(())
+    })
+    .await
 }
 
 #[laravel::test(app = app::testing::in_german)]

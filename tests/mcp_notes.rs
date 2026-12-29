@@ -88,6 +88,21 @@ async fn notes_are_written_changed_and_deleted_as_on_their_pages(app: Applicatio
     )
     .await;
     assert_eq!(changed["structuredContent"]["message"], json!("Notiz gespeichert."));
+    // What a call leaves out stays, as in a form; a text sent empty goes.
+    assert_eq!(
+        changed["structuredContent"]["note"]["body"],
+        json!("Milch"),
+        "{changed}"
+    );
+    assert_eq!(
+        changed["structuredContent"]["note"]["author"],
+        json!("Ada"),
+        "{changed}"
+    );
+    app.assert_database_has("notes", json!({ "id": id, "title": "Wocheneinkauf", "body": "Milch" }))
+        .await;
+    let emptied = mcp_call(&app, &token, "notes_update", json!({ "note": id, "body": null })).await;
+    assert_eq!(emptied["structuredContent"]["note"]["body"], json!(null), "{emptied}");
     app.assert_database_has("notes", json!({ "id": id, "title": "Wocheneinkauf", "body": null }))
         .await;
 
