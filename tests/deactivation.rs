@@ -17,6 +17,8 @@ use laravel::mail::{self, MailFake};
 use laravel::model::{create, update};
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
+#[cfg(feature = "mcp")]
+use laravel_rust_api_tokens::USER;
 use laravel_rust_authentication::{MagicLink, MagicLinkMail, Methods};
 
 async fn administrator() -> laravel::Result<User> {
@@ -52,7 +54,10 @@ enum SwitchedOff {
 
 async fn switch_off_and_on(app: &Application, admin: &User, user: &User, off: SwitchedOff) -> laravel::Result<()> {
     match off {
-        SwitchedOff::OnThePage => switch(app, admin, user, false).await?,
+        SwitchedOff::OnThePage => {
+            switch(app, admin, user, false).await?;
+            assert_nothing_left(app, user).await;
+        }
         SwitchedOff::InTheDatabase => {
             let mut stored = fresh(user).await?;
             update!(stored { is_active: false }).await?;
@@ -71,6 +76,15 @@ async fn switch(app: &Application, admin: &User, user: &User, is_active: bool) -
     assert_eq!(fresh(user).await?.is_active, is_active);
 
     Ok(())
+}
+
+/// Switching off ends at once what switching on would end anyway: no session or token waits for it.
+async fn assert_nothing_left(app: &Application, user: &User) {
+    app.assert_database_missing("sessions", json!({ "user_id": user.id }))
+        .await;
+    #[cfg(feature = "mcp")]
+    app.assert_database_missing("api_tokens", json!({ "holder_type": USER, "holder_id": user.id }))
+        .await;
 }
 
 /// Signs Bob in with his password, in a browser that stays signed in if `remember`.
@@ -271,6 +285,7 @@ async fn switched_off_through_mcp_nothing_from_before_works_again_either(app: Ap
     )
     .await;
     assert_eq!(switched_off["isError"], json!(false), "{switched_off}");
+    assert_nothing_left(&app, &bob).await;
     switch(&app, &admin, &bob, true).await?;
 
     assert!(!is_signed_in(&app, &session).await?);

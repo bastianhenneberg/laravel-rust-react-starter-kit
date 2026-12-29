@@ -61,22 +61,14 @@ async fn ask(app: &Application, user: &User, client: &Client, scope: &str) -> Te
         .await
 }
 
+/// The code the agent gets once the person allows the profile.
+async fn allowed_code(app: &Application, user: &User, client: &Client) -> String {
+    code_for(app, user, client, "profile", &["profile"]).await
+}
+
 /// The person allows `kept`; the agent exchanges the code.
 async fn connect(app: &Application, user: &User, client: &Client, scope: &str, kept: &[&str]) -> Value {
-    let page = ask(app, user, client, scope).await;
-    page.assert_ok();
-    let answer = app
-        .post("/oauth/authorize")
-        .acting_as(user)
-        .with_cookies_from(&page)
-        .json(json!({ "authorization": page.json()["authorization"], "scopes": kept }))
-        .await;
-    let location = answer.json()["redirect_to"].as_str().unwrap_or_default().to_owned();
-    let code = location
-        .split(['?', '&'])
-        .find_map(|pair| pair.strip_prefix("code="))
-        .unwrap_or_default()
-        .to_owned();
+    let code = code_for(app, user, client, scope, kept).await;
 
     app.post("/oauth/token")
         .form([
@@ -88,6 +80,24 @@ async fn connect(app: &Application, user: &User, client: &Client, scope: &str, k
         ])
         .await
         .json()
+}
+
+/// The code of the answer when the person allows `kept`.
+async fn code_for(app: &Application, user: &User, client: &Client, scope: &str, kept: &[&str]) -> String {
+    let page = ask(app, user, client, scope).await;
+    page.assert_ok();
+    let answer = app
+        .post("/oauth/authorize")
+        .acting_as(user)
+        .with_cookies_from(&page)
+        .json(json!({ "authorization": page.json()["authorization"], "scopes": kept }))
+        .await;
+    let location = answer.json()["redirect_to"].as_str().unwrap_or_default().to_owned();
+    location
+        .split(['?', '&'])
+        .find_map(|pair| pair.strip_prefix("code="))
+        .unwrap_or_default()
+        .to_owned()
 }
 
 #[laravel::test(app = app::testing::working)]
@@ -627,6 +637,7 @@ async fn an_agent_stays_disconnected(app: Application, ended_when_off: bool) -> 
 
     if ended_when_off {
         switch(&app, &admin, &ada, false).await?;
+        assert_eq!(Grant::query().count().await?, 0);
     } else {
         update!(ada { is_active: false }).await?;
     }
@@ -643,6 +654,46 @@ async fn an_agent_stays_disconnected(app: Application, ended_when_off: bool) -> 
         .await;
     refused.assert_status(400);
     assert_eq!(refused.json()["error"], "invalid_grant");
+
+    Ok(())
+}
+
+// A code Ada allowed a moment ago but the agent hasn't exchanged yet gives no token once she is switched off, nor
+// once she is switched on again: the mark refuses every code from before.
+#[laravel::test(app = app::testing::working)]
+async fn an_open_code_gives_no_token_once_its_person_is_switched_off(app: Application) -> laravel::Result<()> {
+    let admin = User::factory()
+        .with_permissions([MANAGE_USERS, USE_MCP])
+        .with_second_factor()
+        .create()
+        .await?;
+    for switched_on_again in [false, true] {
+        let ada = mcp_user("Ada").await?;
+        let client = agent().await?;
+        let code = allowed_code(&app, &ada, &client).await;
+
+        switch(&app, &admin, &ada, false).await?;
+        if switched_on_again {
+            switch(&app, &admin, &ada, true).await?;
+        }
+
+        let refused = app
+            .post("/oauth/token")
+            .form([
+                ("grant_type", "authorization_code"),
+                ("code", code.as_str()),
+                ("redirect_uri", REDIRECT_URI),
+                ("code_verifier", VERIFIER),
+                ("client_id", client.client_id.as_str()),
+            ])
+            .await;
+        refused.assert_status(400);
+        assert_eq!(
+            refused.json()["error"],
+            "invalid_grant",
+            "switched on again: {switched_on_again}"
+        );
+    }
 
     Ok(())
 }
