@@ -150,6 +150,18 @@ describe.each(locales)('Data table (%s)', (locale) => {
         expect(within(month).getByRole('option', { selected: true }).textContent).toBe(locale === 'de' ? 'Dez' : 'Dec');
     });
 
+    it('reaches the years ahead and opens on a day in one of them', async () => {
+        const next = new Date().getFullYear() + 1;
+        const user = renderTable({ from: `${next}-02-01` }, people, <DataTableDate name="from" label="From" />);
+        await user.click(screen.getByLabelText('From'));
+
+        const year = await screen.findByRole('combobox', { name: /year|jahr/i });
+        expect(within(year).getByRole('option', { selected: true }).textContent).toBe(String(next));
+        expect(within(year).getByRole('option', { name: String(next + 9) })).toBeDefined();
+        const month = screen.getByRole('combobox', { name: /month|monat/i });
+        expect(within(month).getByRole('option', { selected: true }).textContent).toBe('Feb');
+    });
+
     it('filters through the URL from the first page on, and resets only the filters', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         vi.setSystemTime(new Date(2026, 11, 5, 12));

@@ -19,8 +19,15 @@ export default function DayPicker({
             selected={day}
             defaultMonth={day}
             captionLayout="dropdown"
+            endMonth={lastMonth()}
             locale={language === 'de' ? de : enUS}
             onSelect={onSelect}
         />
     );
 }
+
+/** The last month its lists of months and years offer; without one, they end with this year. */
+const lastMonth = () => new Date(new Date().getFullYear() + YEARS_AHEAD, 11);
+
+/** How far ahead a day may be chosen: far enough for anything planned, not without end. */
+const YEARS_AHEAD = 10;
