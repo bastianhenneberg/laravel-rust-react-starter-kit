@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 use crate::actions::through::Through;
-use crate::actions::{email_change, first_password, super_admin};
+use crate::actions::{DELETION_ATTEMPTS, email_change, first_password, super_admin};
 use crate::features::MailStatus;
 use crate::http::listing::Direction;
 use crate::models::{AccountState, StoredLocale, User, UserPolicy, sees_super_admins};
@@ -472,7 +472,7 @@ pub async fn delete(me: &impl HasPermissions, through: Through<'_>, user: User) 
     ensure_may_delete(through, &user)?;
     through.confirm_access_change()?;
 
-    Box::pin(db::transaction(async |_| {
+    Box::pin(db::transaction_with_attempts(DELETION_ATTEMPTS, async |_| {
         let is_last_active = super_admin::is_last_active(&user).await?;
         let held = hold_to_change(me, &user).await?;
         ensure_may_delete(through, &held)?;
@@ -522,7 +522,7 @@ pub async fn delete_at_console(_console: &mut Console, user: User) -> laravel::R
 
 /// Deletes `user` where no right to change them is asked for: at the console, or their own account.
 async fn erase_unasked(user: &User) -> laravel::Result<()> {
-    Box::pin(db::transaction(async |_| {
+    Box::pin(db::transaction_with_attempts(DELETION_ATTEMPTS, async |_| {
         let is_last_active = super_admin::is_last_active(user).await?;
         let held = hold(user).await?;
 

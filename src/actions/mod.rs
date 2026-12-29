@@ -14,3 +14,9 @@ pub mod super_admin;
 pub mod test_mail;
 pub mod through;
 pub mod users;
+
+/// How often deleting a person or a service account runs when it meets a deadlock.
+///
+/// It takes the holder's tokens and OAuth clients along, which exchanging a code or removing a client may hold in
+/// another order.
+pub const DELETION_ATTEMPTS: u32 = 3;

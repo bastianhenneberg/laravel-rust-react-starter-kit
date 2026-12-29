@@ -60,7 +60,7 @@ impl Race {
 pub struct Step(AtomicBool);
 
 impl Step {
-    fn set(&self) {
+    pub fn set(&self) {
         self.0.store(true, Ordering::SeqCst);
     }
 

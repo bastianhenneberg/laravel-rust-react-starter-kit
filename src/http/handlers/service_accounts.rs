@@ -21,6 +21,7 @@ use serde::Serialize;
 use serde_json::json;
 use ts_rs::TS;
 
+use crate::actions::DELETION_ATTEMPTS;
 use crate::actions::service_accounts::{
     self, Change, ChangedServiceAccount, NewServiceAccount, ServiceAccountFilter, ServiceAccountSort,
     ServiceAccountStatus,
@@ -291,7 +292,7 @@ async fn saved(account: &ServiceAccount) -> laravel::Result<serde_json::Value> {
 pub async fn destroy(Authenticated(me): Authenticated<User>, account: ServiceAccount) -> laravel::Result<Redirect> {
     me.authorize(ServiceAccountPolicy::view, &account).await?;
 
-    Box::pin(db::transaction(async |_| {
+    Box::pin(db::transaction_with_attempts(DELETION_ATTEMPTS, async |_| {
         let account = service_accounts::hold(&me, &account).await?;
         service_accounts::delete(account.clone()).await?;
         // Logged last, as every other change of the account is and as the MCP tool does: the log waits for nothing
