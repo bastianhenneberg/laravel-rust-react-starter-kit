@@ -15,7 +15,7 @@ use laravel::model::create;
 use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_audit::AuditEntry;
-use laravel_rust_authentication::{Methods, SocialLogin};
+use laravel_rust_authentication::{Methods, SocialLogin, SocialSignUpCode};
 use serde_json::Value;
 
 /// The application with a client at Google; GitHub's lines are empty, as `.env.example` has them.
@@ -177,7 +177,7 @@ async fn the_super_admin_switches_a_provider_on_and_the_log_and_a_mail_say_so(ap
 #[laravel::test(app = with_google)]
 async fn someone_new_signs_up_with_a_provider_and_reaches_their_profile(app: Application) -> laravel::Result<()> {
     let _google = social::fake().with("google", person("1", "ada@example.com"));
-    let _mail = mail::fake();
+    let mails = mail::fake();
     MailStatus::passed_test().await?;
     stored(&app, |methods| {
         methods
@@ -195,11 +195,20 @@ async fn someone_new_signs_up_with_a_provider_and_reaches_their_profile(app: App
         .component("vendor/authentication/RegisterSocial")
         .equals("suggested_name", "Ada at Google");
     assert_eq!(User::query().count().await?, 0);
-    let signed_in = app
-        .post("/register/social")
-        .with_cookies_from(&waiting)
-        .json(json!({ "name": "Ada Lovelace" }))
-        .await;
+    let sign_up = |code: Option<String>| {
+        app.post("/register/social")
+            .with_cookies_from(&waiting)
+            .json(json!({ "name": "Ada Lovelace", "code": code }))
+    };
+    // Google doesn't host the address, so its mailbox confirms it first.
+    sign_up(None).await.assert_status(202);
+    assert_eq!(User::query().count().await?, 0);
+    let mailed = mails.queued::<SocialSignUpCode>();
+    let text = mailed.last().and_then(|mail| mail.text()).unwrap_or_default();
+    let code = text
+        .lines()
+        .find(|line| line.len() == 8 && line.bytes().all(|byte| byte.is_ascii_digit()));
+    let signed_in = sign_up(code.map(str::to_owned)).await;
     signed_in.assert_no_content();
 
     let ada = User::query().first_or_fail().await?;

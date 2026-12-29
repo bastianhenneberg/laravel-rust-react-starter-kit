@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import Settings from '@/pages/vendor/mcp-access/Settings';
 import { messages } from '@/vendor/mcp-access/i18n';
 
-const put = vi.spyOn(router, 'put');
+const patch = vi.spyOn(router, 'patch');
 const areas = [
     { name: 'profile', label: 'Profile', state: 'on' },
     { name: 'users', label: 'Users', state: 'read_only' },
@@ -30,16 +30,16 @@ describe.each(locales)('vendor/mcp-access/Settings (%s)', (locale) => {
         return userEvent.setup();
     }
 
-    it('switches MCP as a whole and keeps the areas as they are', async () => {
+    it('switches MCP as a whole and leaves the areas alone', async () => {
         const user = renderPage();
         const toggle = screen.getByRole('switch', { name: t('enabled') });
         expect(toggle.getAttribute('aria-checked')).toBe('true');
 
         await user.click(toggle);
 
-        expect(put).toHaveBeenCalledWith(
+        expect(patch).toHaveBeenCalledWith(
             '/super-admin/mcp/settings',
-            { enabled: false, areas: { profile: 'on', users: 'read_only' } },
+            { enabled: false, enabled_seen: true },
             expect.anything(),
         );
     });
@@ -56,9 +56,9 @@ describe.each(locales)('vendor/mcp-access/Settings (%s)', (locale) => {
 
         await user.click(within(users).getByRole('radio', { name: t('states.off') }));
 
-        expect(put).toHaveBeenCalledWith(
+        expect(patch).toHaveBeenCalledWith(
             '/super-admin/mcp/settings',
-            { enabled: false, areas: { profile: 'on', users: 'off' } },
+            { areas: { users: 'off' }, areas_seen: { users: 'read_only' } },
             expect.anything(),
         );
     });

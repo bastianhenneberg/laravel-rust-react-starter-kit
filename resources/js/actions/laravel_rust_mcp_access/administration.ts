@@ -3,6 +3,14 @@
 
 import { action as $action } from '../../wayfinder';
 
+/** `PATCH /super-admin/mcp/settings`: `laravel_rust_mcp_access::administration::change` */
+export const change = $action<void, ['patch']>({
+    handler: 'laravel_rust_mcp_access::administration::change',
+    methods: ['patch'],
+    uri: '/super-admin/mcp/settings',
+    segments: ['super-admin', 'mcp', 'settings'],
+});
+
 /** `GET|HEAD /super-admin/mcp/settings`: `laravel_rust_mcp_access::administration::show` */
 export const show = $action<void, ['get', 'head']>({
     handler: 'laravel_rust_mcp_access::administration::show',
@@ -19,4 +27,4 @@ export const update = $action<void, ['put']>({
     segments: ['super-admin', 'mcp', 'settings'],
 });
 
-export default { show, update };
+export default { change, show, update };

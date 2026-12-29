@@ -132,7 +132,7 @@ The kit is built from these community packages, all by the same author, each usa
 | [`laravel-rust-permissions`](https://crates.io/crates/laravel-rust-permissions) | 0.14 | Roles and permissions, with permissions in code |
 | [`laravel-rust-api-tokens`](https://crates.io/crates/laravel-rust-api-tokens) | 0.11 | Bearer tokens with abilities and an expiry |
 | [`laravel-rust-mcp-access`](https://crates.io/crates/laravel-rust-mcp-access) | 0.16 | An MCP server that acts with its holder's permissions |
-| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.13 | OAuth 2.1 for agents and service accounts |
+| [`laravel-rust-oauth`](https://crates.io/crates/laravel-rust-oauth) | 0.14 | OAuth 2.1 for agents and service accounts |
 | [`laravel-rust-audit`](https://crates.io/crates/laravel-rust-audit) | 0.16 | Audit log of the watched models' changes and of recorded actions |
 | [`laravel-rust-monitor`](https://crates.io/crates/laravel-rust-monitor) | 0.16 | Monitoring in production: errors, slow pages and queries, failed jobs |
 | [`laravel-rust-multi-tenant`](https://crates.io/crates/laravel-rust-multi-tenant) | 0.9 | Tenants, in the optional build with tenants |

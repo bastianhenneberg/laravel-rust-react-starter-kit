@@ -2995,9 +2995,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.16.1"
+version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f18b0b8442b9d6fe5c0c9539f4c2cef5a88c95f710512d64ac1be821f21e10db"
+checksum = "3a81bcbe3b4b6a5c7dc67df6ee7936bc2aa662c9c11f122ffdd75c6dea9ee483"
 dependencies = [
  "laravel-rust",
  "laravel-rust-mcp-access",
@@ -3011,9 +3011,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.23.0"
+version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f13aaaaea3ff77c7b68147895d70542aeb0da2bf693051724ccd9bd9198dc330"
+checksum = "2faac4e845f8a9dcb367d1eef7452c13fb3def7a35cd1937c4cbb991e6a4794b"
 dependencies = [
  "base64 0.23.1",
  "email_address",
@@ -3407,9 +3407,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-mcp-access"
-version = "0.16.0"
+version = "0.16.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6efad34b0b12847184cee0df10e8bf1305c8ba3424ef8fb825d7c787a7fc8e48"
+checksum = "353bf87b9f8174d7495813f761ce53496417a2723de4a5713357745fba0df9a5"
 dependencies = [
  "base64 0.23.1",
  "laravel-rust",
@@ -3443,9 +3443,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.16.1"
+version = "0.16.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "be4bfedac5e9cdb29748151d03a6312b01f8ad5ad801f49b82039f31c8527a5d"
+checksum = "d100a02bf7632579371d2dd64d5491b0a6ea5be7c05580662474c8a8ac30cfe4"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3516,9 +3516,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-oauth"
-version = "0.13.0"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ebcd91c8581a59d951d929f75806648f54516381ce56d5f1c50115ca3f2f167"
+checksum = "9c1b1950ae2f199ca0bcd3891800c75748e1cfc8a0a52e6d3acce399cab6a9b3"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -3538,9 +3538,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-permissions"
-version = "0.14.1"
+version = "0.14.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a343c97615f80324ee54d8f80657bfcb6684e5892e3f716c157589761f2cec1"
+checksum = "b97e28adb1bd54de1bf2b289d1e8a12679b20a28122b1905830bcfb30f6b7ddf"
 dependencies = [
  "laravel-rust",
  "laravel-rust-support",
@@ -3699,9 +3699,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-security-headers"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3e049c4221da078c64e67cf0e9c336853ccf8aac8c90a4e30222f6948de8595"
+checksum = "a3b0166aacbc709eee82a63a108df43fd228c6c3854cc9d15ff29b6197dd8a08"
 dependencies = [
  "getrandom 0.4.4",
  "hex",
@@ -3713,9 +3713,9 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-support"
-version = "0.3.0"
+version = "0.3.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5341cbb493614e79852d707138d3865ddcbed90ccba3f87a047702bf9fa826e2"
+checksum = "0f5d3288f9cfece5a7276cb6c6552d2d006d014b002c109748ed6799ddfc1770"
 dependencies = [
  "getrandom 0.4.4",
  "hex",
