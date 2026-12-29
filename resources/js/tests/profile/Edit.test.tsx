@@ -3,7 +3,7 @@ import { locales, setPage, text } from '@/tests/page';
 import { router } from '@inertiajs/react';
 import { messages } from '@/vendor/mcp-access/i18n';
 import { type OwnTokens } from '@/wayfinder/pages';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
@@ -20,15 +20,16 @@ const unconfirmed = {
     code: null,
 };
 const post = vi.spyOn(router, 'post');
+const put = vi.spyOn(router, 'put');
 const remove = vi.spyOn(router, 'delete');
 
 describe.each(locales)('profile/Edit address (%s)', (locale) => {
     const t = (key: TranslationKey, replace?: Record<string, string>) => text(locale, key, replace);
 
-    const page = (pending_email: string | null, confirmation = unconfirmed) => (
+    const page = (pending_email: string | null, confirmation = unconfirmed, name = 'Anna') => (
         <Edit
             profile={{
-                name: 'Anna',
+                name,
                 email: 'anna@example.com',
                 pending_email,
                 locale,
@@ -116,6 +117,41 @@ describe.each(locales)('profile/Edit address (%s)', (locale) => {
             'anna@example.com',
         );
         expect(screen.queryByText(t('A new address needs your confirmed password.'))).toBeNull();
+    });
+
+    // The administration may have changed the other one since the page was opened.
+    it('sends the name or the address alone, whichever was changed', async () => {
+        renderEdit(null, { ...unconfirmed, confirmed: true });
+        const name = () => screen.getByLabelText(text(locale, 'Name')) as HTMLInputElement;
+        const email = screen.getByLabelText(text(locale, 'Email address'));
+        // The first of the page's two, as the language has one of its own.
+        const save = () => userEvent.click(screen.getAllByRole('button', { name: t('Save') })[0]);
+        const sent = () => put.mock.lastCall?.[1];
+
+        await userEvent.type(name(), ' Berg');
+        await save();
+        expect(sent()).toEqual({ name: 'Anna Berg' });
+
+        // Saved, the page brings the new name, and the next save changes nothing more.
+        rerender(page(null, { ...unconfirmed, confirmed: true }, 'Anna Berg'));
+        await act(async () => {});
+        expect(name().value).toBe('Anna Berg');
+        await userEvent.clear(email);
+        await userEvent.type(email, 'Anna@Example.com');
+        await save();
+        expect(sent()).toEqual({});
+
+        await userEvent.clear(email);
+        await userEvent.type(email, 'neu@example.com');
+        await save();
+        expect(sent()).toEqual({ email: 'neu@example.com' });
+
+        // A name someone else gave shows up, as nobody typed over it here.
+        rerender(page(null, { ...unconfirmed, confirmed: true }, 'Anna Tal'));
+        await act(async () => {});
+        expect(name().value).toBe('Anna Tal');
+        await save();
+        expect(sent()).toEqual({ email: 'neu@example.com' });
     });
 
     it('says under the buttons when the link went just now', () => {

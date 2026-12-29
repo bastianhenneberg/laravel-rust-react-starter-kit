@@ -130,7 +130,9 @@ pub async fn update(
     let (input, request) = input.into_parts();
     let me = user.clone();
     let sudo = Sudo::current(&session, &me);
-    let requested = email_change::request(&mut user, &input.name, &input.email, sudo.as_ref(), &request).await?;
+    let name = input.name.present().unwrap_or(&me.name);
+    let email = input.email.present().unwrap_or(&me.email);
+    let requested = email_change::request(&mut user, name, email, sudo.as_ref(), &request).await?;
 
     Toast::success(match requested {
         Requested::Pending => text!("Saved. Please confirm the new address through the link we sent there."),

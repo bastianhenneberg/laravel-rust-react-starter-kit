@@ -16,11 +16,13 @@ import { Field, FieldDescription, FieldError } from '@/components/ui/field';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { UserAvatar } from '@/components/user-avatar';
+import { useShownValues } from '@/hooks/use-shown-values';
+import { oneAddress, oneLine } from '@/lib/field-value';
 import { breadcrumb, type TranslationKey, useTranslation } from '@/lib/i18n';
 import { type Locale } from '@/types';
 import { type Appearance, type AuthenticationConfirmation, type PageProps, type Profile } from '@/wayfinder/pages';
 import { Form, Link, router, useForm, usePage } from '@inertiajs/react';
-import { type ChangeEvent, lazy, Suspense, useRef, useState } from 'react';
+import { type ChangeEvent, type ComponentRef, lazy, Suspense, useRef, useState } from 'react';
 
 // Each only for whom it concerns, and only once needed: together they weighed more than the rest of the page.
 const AvatarCropDialog = lazy(() => import('@/components/avatar-crop-dialog'));
@@ -330,8 +332,10 @@ function Choices({
 // typed.
 function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation: AuthenticationConfirmation }) {
     const { t } = useTranslation();
+    const form = useRef<ComponentRef<typeof Form<Record<string, unknown>>>>(null);
+    const { shown, values, key } = useShownValues(details(profile), form, (data) => details(data as Details));
     const [email, setEmail] = useState(profile.email);
-    const changesEmail = email.trim().toLowerCase() !== profile.email;
+    const changesEmail = sameAddress(email) !== shown.email;
 
     return (
         <>
@@ -340,7 +344,12 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
                     <AccessConfirmation confirmation={confirmation} />
                 </Suspense>
             )}
-            <Form action={updateProfile()} options={{ preserveScroll: true }}>
+            <Form
+                ref={form}
+                action={updateProfile()}
+                options={{ preserveScroll: true }}
+                transform={(data) => changedDetails(details(data as Details), shown)}
+            >
                 {({ errors, processing }) => (
                     <FormSection
                         title={t('Personal details')}
@@ -348,12 +357,13 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
                     >
                         <div className="grid gap-7 xl:grid-cols-2">
                             <TextField
+                                key={key('name')}
                                 id="name"
                                 name="name"
                                 label={t('Name')}
                                 required
                                 autoComplete="name"
-                                defaultValue={profile.name}
+                                defaultValue={values.name}
                                 error={errors.name}
                             />
                             <TextField
@@ -378,6 +388,22 @@ function DetailsForm({ profile, confirmation }: { profile: Profile; confirmation
             </Form>
         </>
     );
+}
+
+type Details = { name: string; email: string };
+
+// The server keeps an address in lower case, so another spelling of it is no change.
+const sameAddress = (email: string) => oneAddress(email).toLowerCase();
+
+// As the fields hold them.
+const details = ({ name, email }: Details): Details => ({ name: oneLine(name), email: sameAddress(email) });
+
+// Only what its user changed: another name doesn't ask to go back to an address the administration has moved since.
+function changedDetails(entered: Details, shown: Details): Partial<Details> {
+    return {
+        ...(entered.name !== shown.name && { name: entered.name }),
+        ...(entered.email !== shown.email && { email: entered.email }),
+    };
 }
 
 function PendingEmail({ email }: { email: string }) {

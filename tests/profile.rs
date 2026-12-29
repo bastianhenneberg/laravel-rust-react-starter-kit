@@ -89,6 +89,46 @@ async fn name_and_email_change_but_the_email_stays_unique(app: Application) -> l
     Ok(())
 }
 
+// The form sends only what its user changed: another name doesn't ask to go back to an address the administration has
+// moved since the page was opened, and needs no sudo.
+#[laravel::test]
+async fn a_name_or_an_address_changes_alone(app: Application) -> laravel::Result<()> {
+    let user = create!(User::factory() { name: "Anna", email: "anna@example.com", password: "altes-passwort" }).await?;
+
+    app.put(route!(profile::update)?)
+        .acting_as(&user)
+        .json(json!({ "name": "Anna Berg" }))
+        .await
+        .assert_redirect();
+    app.assert_database_has(
+        "users",
+        json!({ "id": user.id, "name": "Anna Berg", "email": "anna@example.com", "pending_email": null }),
+    )
+    .await;
+
+    let user = User::find_or_fail(user.id).await?;
+    app.put(route!(profile::update)?)
+        .with_cookies_from(&common::with_sudo(&app, &user, "altes-passwort").await)
+        .acting_as(&user)
+        .json(json!({ "email": "berg@example.com" }))
+        .await
+        .assert_redirect();
+    app.assert_database_has(
+        "users",
+        json!({ "id": user.id, "name": "Anna Berg", "email": "berg@example.com" }),
+    )
+    .await;
+
+    let user = User::find_or_fail(user.id).await?;
+    app.put(route!(profile::update)?)
+        .acting_as(&user)
+        .json(json!({ "name": "", "email": "" }))
+        .await
+        .assert_invalid(&["name", "email"]);
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_chosen_language_follows_the_user_after_signing_in(app: Application) -> laravel::Result<()> {
     let user = create!(User::factory() { email: "anna@example.com", password: "secret123" }).await?;

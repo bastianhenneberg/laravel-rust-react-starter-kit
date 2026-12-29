@@ -2,22 +2,27 @@ use std::future::ready;
 
 use laravel::db;
 use laravel::model::update;
-use laravel::validation::{Field, RuleError, ValidationRule};
+use laravel::validation::{Field, RuleError, Sometimes, ValidationRule};
 
 use crate::models::{Appearance, StoredLocale, User};
 use crate::support::printable::Printable;
 
-/// The name and address as the profile page and the MCP tool `profile_update` submit them.
+/// What someone changes about their own name and address.
+///
+/// The page sends only what they changed, so another name doesn't ask to go back to an address the administration has
+/// moved since the page was opened.
 #[laravel::input]
 #[validate(authenticated)]
 #[derive(Debug)]
 pub struct ChangedProfile {
+    /// Left out, the name stays as it is.
     #[validate(required, max_length(255), Printable)]
-    pub name: String,
+    pub name: Sometimes<String>,
+    /// Left out, the address stays as it is.
     // Whether another account has the address, the action tells only once the password proved who asks.
     #[transform(lowercase)]
     #[validate(required, email, max_length(255), Printable)]
-    pub email: String,
+    pub email: Sometimes<String>,
 }
 
 #[laravel::input]
