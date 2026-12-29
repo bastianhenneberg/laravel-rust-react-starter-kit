@@ -78,6 +78,57 @@ async fn the_installation_names_its_proxies(app: Application) -> laravel::Result
     Ok(())
 }
 
+fn without_the_forwarded_host() -> Application {
+    app::testing::configure()
+        .with_envs([("TRUST_FORWARDED_HOST", "false")])
+        .create()
+}
+
+/// Where a guest who asks a proxy for `/profile` is sent, while the proxy names another host than its `Host`
+/// header does.
+async fn sent_to(app: &Application) -> String {
+    let response = app
+        .get("/profile")
+        .with_ip([127, 0, 0, 1])
+        .header("host", "localhost")
+        .header("x-forwarded-proto", "https")
+        .header("x-forwarded-host", "other.localhost")
+        .await;
+
+    response.header("location").unwrap_or_default().to_owned()
+}
+
+// A proxy that hands the visitor's own `X-Forwarded-Host` on lets them choose the host in the app's addresses. Whoever
+// has one switches the header off; who the visitor is and that they came over HTTPS still counts. A build with tenants
+// knows no such host; `tests/tenancy.rs` names a tenant's.
+#[cfg(not(feature = "tenancy"))]
+#[laravel::test]
+async fn a_trusted_proxy_names_the_host(app: Application) {
+    assert_eq!(sent_to(&app).await, "https://other.localhost/login");
+}
+
+#[laravel::test(app = without_the_forwarded_host)]
+async fn switched_off_the_forwarded_host_counts_for_nothing(app: Application) -> laravel::Result<()> {
+    assert_eq!(sent_to(&app).await, "https://localhost/login");
+
+    create!(User::factory() { email: "anna@example.com" }).await?;
+    for _ in 1..=5 {
+        guess(&app, [127, 0, 0, 1], "198.51.100.1").await?;
+    }
+    assert!(
+        guess(&app, [127, 0, 0, 1], "198.51.100.1")
+            .await?
+            .starts_with("Too many")
+    );
+    assert!(
+        !guess(&app, [127, 0, 0, 1], "198.51.100.2")
+            .await?
+            .starts_with("Too many")
+    );
+
+    Ok(())
+}
+
 // Behind a trusted proxy the budget over every account counts the client it names, not the proxy: a client that tries
 // account after account runs out, the next one behind the same proxy doesn't.
 #[laravel::test(app = app::testing::in_german)]

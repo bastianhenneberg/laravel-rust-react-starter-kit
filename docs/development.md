@@ -180,7 +180,8 @@ it. The app's own host stays the operator's. Build and test it with `--features 
   consent page and its MCP endpoint name the host the agent reached, its people connect agents there, and its service
   accounts get clients. Clients, codes and tokens lie in the tenant's database, so what one host gave out counts at no
   other. The server trusts every host (`trust_hosts(["*"])` in `src/app.rs`) only because the tenancy package turns a
-  host no tenant has away before it; behind a proxy, its forwarded host counts only from `TRUSTED_PROXIES`.
+  host no tenant has away before it; behind a proxy, its forwarded host counts only from `TRUSTED_PROXIES`,
+  and not at all with `TRUST_FORWARDED_HOST=false`.
 - The monitor and the developer tools belong to the installation: the monitor records every tenant's requests in the
   app's own database, and the developer tools' traces span the process. Only the super admins at the app's own host
   have their pages, menu entry, switches and MCP tools; at a tenant's host they answer `404`, and the token dialog

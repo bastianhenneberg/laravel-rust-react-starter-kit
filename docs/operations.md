@@ -20,6 +20,14 @@ and guess past the per-IP limits.
 - An entry that is neither an address nor a network stops the app at start, with a message. Empty means the default:
   there is no "trust nobody", since behind a proxy every visitor would then share its IP, and with it the per-IP limit.
 
+The proxy also says which host the visitor called, in `X-Forwarded-Host`, and that host goes into the addresses the app
+makes. So the proxy must set that header itself or remove the one it gets, in nginx for example with
+`proxy_set_header X-Forwarded-Host $host;`. One that passes the visitor's own along lets them choose the host; in
+production only among `APP_URL`'s host and its subdomains, with tenants among theirs. For such a proxy set
+`TRUST_FORWARDED_HOST=false`: then only the `Host` header counts, which the proxy has to hand on as the visitor sent
+it, and of the forwarded headers only `X-Forwarded-For` and `X-Forwarded-Proto`. Caddy as `deploy/` sets it up sets
+the header itself.
+
 ## Sign-in limits
 
 Per address and IP, 5 attempts a minute; per address across all IPs, 20 an hour.

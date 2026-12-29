@@ -80,7 +80,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Setup | `scripts/setup.sh` turns a clone into a running app with its first super admin | app |
 | First account | `users:create` creates the first super admin and shows the link to their first password | app |
 | The packages' commands | Sign-in, tokens, roles, OAuth clients, audit, monitor and MCP have commands that work without the interface | all packages |
-| Behind a proxy | `TRUSTED_PROXIES` names whom the app believes about the visitor's IP | app |
+| Behind a proxy | `TRUSTED_PROXIES` names whom the app believes about the visitor's IP; `TRUST_FORWARDED_HOST=false` ignores the host they name | app |
 | Health check | `/up` | framework |
 | Database | PostgreSQL; queries per page measured and capped in tests | app |
 

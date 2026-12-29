@@ -148,7 +148,11 @@ pub fn configure() -> ApplicationBuilder {
             ensure_no_debug_mode()
         })
         .with_middleware(|middleware, config| {
-            middleware.trust_proxies(config.section::<Proxies>().trusted.as_slice());
+            let proxies = config.section::<Proxies>();
+            middleware.trust_proxies(proxies.trusted.as_slice());
+            if !proxies.name_the_host {
+                middleware.trust_forwarded_headers(["X-Forwarded-For", "X-Forwarded-Proto"]);
+            }
             // The sidebar writes this cookie itself in the browser, so it stays unencrypted.
             middleware.replace(EncryptCookies::except(["sidebar_state"]));
             middleware.append(cache_built_assets);

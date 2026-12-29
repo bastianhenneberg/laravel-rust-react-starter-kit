@@ -15,6 +15,12 @@ pub struct Proxies {
     /// that is neither refuses to start the app; an empty one means loopback, as when it's unset.
     #[env("TRUSTED_PROXIES", default = TrustedProxies::loopback())]
     pub trusted: TrustedProxies,
+
+    /// `TRUST_FORWARDED_HOST`: whether those proxies also say in `X-Forwarded-Host` which host the visitor called. Off
+    /// for a proxy that hands on that header as the visitor sent it, or they would choose the host in the app's
+    /// addresses.
+    #[env("TRUST_FORWARDED_HOST", default = true)]
+    pub name_the_host: bool,
 }
 
 /// Each entry already checked, so handing the list to the framework can't fail.
