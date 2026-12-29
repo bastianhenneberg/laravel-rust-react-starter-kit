@@ -34,6 +34,13 @@ lock=$root/.deploy.lock
 chmod 600 "$lock"
 exec 9> "$lock"
 flock -n 9 || { echo "Another deploy, rollback or restore is running." >&2; exit 1; }
+# Shared with backup.sh, which says why: a backup that starts now waits until this restore is through.
+install -d -m 700 "$dumps"
+exec 8> "$dumps/.backup.lock"
+flock -n 8 || {
+    echo "A backup is running. Wait until it is through, or stop it: systemctl stop $app-backup.service" >&2
+    exit 1
+}
 # What a killed run left of its decrypted snapshot goes: under the lock, no other restore of this app uses it.
 find /var/tmp -mindepth 1 -maxdepth 1 -type d -user root -name "$app-restore.*" -exec rm -rf -- {} +
 work=$(mktemp -d -p /var/tmp "$app-restore.XXXXXXXXXX")
@@ -164,7 +171,6 @@ trap 'drop_restorer || echo "The role $restorer is left; the next restore drops 
     rm -rf -- "${work:?}"' EXIT
 
 echo "== keeping what is there now"
-install -d -m 700 "$dumps"
 PGOPTIONS=$over_owner_settings runuser -u postgres -- pg_dump --format=custom "$user" \
     > "$dumps/before-restore-$now.dump"
 if [[ -n ${restored_tenants:-} ]]; then

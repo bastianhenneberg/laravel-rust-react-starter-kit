@@ -390,7 +390,8 @@ sudo myapp-restore 4f2a9c1e   # a given one, from: sudo sh -c 'set -a; . /etc/my
 sudo myapp-restore /var/backups/myapp/before-<commit>.dump   # the database only, from before a deploy
 ```
 
-While a deploy, a rollback or another restore of the app runs, the command refuses, as they do while it runs. It
+While a deploy, a rollback or another restore of the app runs, the command refuses, as they do while it runs. It also
+refuses while a backup runs, and says how to stop that one; a backup that starts during a restore waits for its end. It
 stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
 `shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: the nightly
 backup doesn't take them along. Then it empties the database and restores it in a single transaction, then the files.

@@ -876,12 +876,64 @@ check_restore_keeps_others_out() {
     [[ $out == *"$refused"* ]] || fail "a second restore during a restore: $out"
     [[ $(current) == "$before" ]] || fail "$(current) is live after the refused rollback and deploy, not $before"
     if vps systemctl is-active --quiet myapp-web; then fail "the app runs while its database is replaced"; fi
+    vps systemctl start --no-block myapp-backup.service
+    sleep 3
+    [[ $(vps systemctl show -P ActiveState myapp-backup.service) == activating ]] ||
+        fail "a backup doesn't wait for a restore: $(backup_says)"
+    if grep -q "== database" <<< "$(backup_says)"; then fail "a backup dumps the database during a restore"; fi
 
     in_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
         WHERE application_name = 'holds-restore'" > /dev/null
     wait "$restoring" || fail "the restore after it was held: $(tail -5 "$SIM_WORK/restore-held.txt")"
     cat "$SIM_WORK/restore-held.txt"
+    backup_ends || fail "the backup after the restore: $(backup_says)"
+    if vps pg_restore --list /var/backups/myapp/myapp.dump | grep -q deploy_probes; then
+        fail "the backup that waited holds the database from before the restore"
+    fi
     echo "   while it replaced the database, a rollback, a deploy and a second restore: refused, $before live as before"
+    echo "   a backup started meanwhile waited, and holds the restored database"
+}
+
+# What the last run of myapp's backup said, and whether the one that runs now ends well.
+backup_says() {
+    vps journalctl --no-pager -o cat "_SYSTEMD_INVOCATION_ID=$(vps systemctl show -P InvocationID myapp-backup.service)"
+}
+backup_ends() {
+    for _ in {1..300}; do
+        [[ $(vps systemctl show -P ActiveState myapp-backup.service) == activating ]] || break
+        sleep 0.2
+    done
+    [[ $(vps systemctl show -P ActiveState,Result myapp-backup.service | paste -sd ' ') == "inactive success" ]]
+}
+
+# A restore that starts while the backup dumps the database, held here by a lock on a table, is refused before it stops
+# the app, and says what to do; the backup goes on.
+check_backup_keeps_a_restore_out() {
+    local waits= out
+    vps runuser -u postgres -- psql -q "dbname=myapp application_name=holds-backup" -c "BEGIN" \
+        -c "LOCK TABLE users IN ACCESS EXCLUSIVE MODE" -c "SELECT pg_sleep(600)" > /dev/null 2>&1 &
+    for _ in {1..50}; do
+        [[ -n $(in_database myapp "SELECT 1 FROM pg_stat_activity
+            WHERE application_name = 'holds-backup' AND query LIKE 'SELECT pg_sleep%'") ]] && break
+        sleep 0.2
+    done
+    vps systemctl start --no-block myapp-backup.service
+    for _ in {1..100}; do
+        waits=$(in_database postgres "SELECT 1 FROM pg_stat_activity
+            WHERE datname = 'myapp' AND wait_event_type = 'Lock' AND application_name = 'pg_dump'")
+        [[ -n $waits ]] && break
+        sleep 0.2
+    done
+    [[ -n $waits ]] || fail "the backup never came to the database: $(backup_says)"
+
+    out=$(vps myapp-restore 2>&1) && fail "a restore went through during a backup: $out"
+    [[ $out == *"or stop it: systemctl stop myapp-backup.service"* ]] || fail "a restore during a backup: $out"
+    vps systemctl is-active --quiet myapp-web || fail "the refused restore stopped the app"
+
+    in_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+        WHERE application_name = 'holds-backup'" > /dev/null
+    backup_ends || fail "the backup after the refused restore: $(backup_says)"
+    echo "   a restore during a backup: refused, the app ran on, and the backup came to its end"
 }
 
 # A link in the login's own incoming, deployed as $1 (a release name) pointing to $2: root must not follow it.
@@ -1330,6 +1382,8 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     wait
     cat "$SIM_WORK/during-restore-second.txt"
     none_failed during-restore-second.txt
+
+    check_backup_keeps_a_restore_out
 
     step "5b. $second backs up and restores its own, while myapp keeps answering"
     keep_asking "$domain" during-second-restore.txt

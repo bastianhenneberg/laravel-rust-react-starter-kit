@@ -19,6 +19,12 @@ set +a
 
 dumps=/var/backups/$app
 install -d -m 700 "$dumps"
+# Shared with restore.sh: a backup in the middle of a restore would put half of each state into the newest snapshot,
+# which the next restore takes. Not the deploy lock: its folder is read-only for the nightly backup, and a backup that
+# hangs must not keep a rollback out. Kept to the end, as restic locks the repository while it prunes and checks. A
+# restore takes minutes; a backup that waits an hour fails, for `systemctl --failed` to show.
+exec 9> "$dumps/.backup.lock"
+flock -w 3600 9 || { echo "Another backup or a restore still runs; nothing was backed up." >&2; exit 1; }
 # The owner of a database, the app or a tenant, may set role, default_transaction_read_only, a timeout or
 # local_preload_libraries for it, and such a setting holds for postgres's session there too: with role, pg_dump would
 # read as that owner, and a table with FORCE ROW LEVEL SECURITY would stop it; a library that isn't there lets no
