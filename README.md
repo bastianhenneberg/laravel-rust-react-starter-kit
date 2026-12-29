@@ -139,7 +139,7 @@ The kit is built from these community packages, all by the same author, each usa
 | [`laravel-rust-localization`](https://crates.io/crates/laravel-rust-localization) | 0.11 | Languages, from the profile, a link or the browser |
 | [`laravel-rust-wayfinder`](https://crates.io/crates/laravel-rust-wayfinder) | 0.6 | Typed routes and page props for TypeScript |
 | [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) | 0.6 | CSP with nonces, HSTS and the other security headers |
-| [`laravel-rust-session`](https://crates.io/crates/laravel-rust-session) | 0.1 | Sessions in the database that overlapping requests don't overwrite |
+| [`laravel-rust-session`](https://crates.io/crates/laravel-rust-session) | 0.2 | Sessions in the database that overlapping requests don't overwrite |
 | [`laravel-rust-devtools`](https://crates.io/crates/laravel-rust-devtools) | 0.10 | Developer toolbar with a request debugger |
 | [`laravel-rust-support`](https://crates.io/crates/laravel-rust-support) | 0.3 | What the packages share, such as random secrets, menu items and the type of a text |
 
