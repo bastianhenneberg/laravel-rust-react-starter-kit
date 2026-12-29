@@ -292,11 +292,15 @@ mod by_mcp {
         let unlinked = mcp_call(&app, &token, "identities_unlink", json!({ "identity": adas })).await;
         assert_eq!(
             unlinked["structuredContent"]["message"],
-            json!("Konto getrennt. Du bist in jedem Browser abgemeldet."),
+            json!(
+                "Konto getrennt. Du bist in jedem Browser abgemeldet, und alle deine Tokens und Agenten sind beendet, \
+                 auch dieses."
+            ),
             "{unlinked}"
         );
         assert_eq!(links_of("ada@example.com").await?, 0);
         assert_eq!(links_of("bob@example.com").await?, 1);
+        mcp(&app, &token, "ping", json!({})).await.assert_unauthorized();
 
         Ok(())
     }

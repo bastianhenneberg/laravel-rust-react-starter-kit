@@ -39,8 +39,9 @@ no password and no sign-in, with roles, tokens and OAuth clients of their own.
 ## A new password ends every agent
 
 A changed or reset password must end the tokens and agents the old one let in, and so must a second factor reset by
-whoever looks after accounts and sessions ended from the console. The app notes each of them in
-`users.credentials_changed_at`, with three listeners in `src/listeners.rs` that run in every build, with or without MCP.
+whoever looks after accounts, an account at a provider such as Google unlinked, since a stranger may have taken it over
+there and let an agent in here, and sessions ended from the console. The app notes each of them in
+`users.credentials_changed_at`, with four listeners in `src/listeners.rs` that run in every build, with or without MCP.
 `User::tokens_valid_since` returns it, and `laravel-rust-api-tokens` refuses every token issued before it on every
 request, while `laravel-rust-oauth` gives a grant from before it no new token (`invalid_grant`, and the log says the
 sign-in changed). That is the security stamp of ASP.NET Identity, and RFC 9700 §4.14.2 allows it in OAuth: the check is
@@ -52,6 +53,10 @@ and switching it off stops all of it.
 
 The listener `revoke_mcp_tokens_after_a_new_password` still revokes the tokens at once on a new password, which ends
 the agents' grants with them, so the profile lists none; the check above would refuse them anyway.
+
+Removing a passkey and signing out the other devices end browser sessions only: tokens and agents stay, and their owner
+ends them in the profile. For an app that wants a removed passkey to end them too, a listener of `PasskeyRemoved` that
+does the same as those four is enough; signing out the other devices tells of itself with no event.
 
 `PasswordChanged` comes for exactly a new password, from the profile or a link, and not when signing in hashes the
 same password anew.

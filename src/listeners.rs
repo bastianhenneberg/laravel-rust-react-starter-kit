@@ -4,7 +4,9 @@ use laravel::mail;
 use laravel::prelude::*;
 #[cfg(feature = "mcp")]
 use laravel_rust_api_tokens::HasApiTokens;
-use laravel_rust_authentication::events::{PasswordChanged, Sessions, SessionsEnded, SettingLoosened, TwoFactorReset};
+use laravel_rust_authentication::events::{
+    IdentityUnlinked, PasswordChanged, Sessions, SessionsEnded, SettingLoosened, TwoFactorReset,
+};
 use laravel_rust_authentication::{Loosening, settings};
 use laravel_rust_localization::in_locale_of;
 use laravel_rust_support::{Text, text};
@@ -26,6 +28,13 @@ pub async fn note_a_new_password(event: Event<PasswordChanged>) -> laravel::Resu
 /// does: the sessions go with it, and the tokens must too.
 #[listener(at_dispatch)]
 pub async fn note_a_reset_second_factor(event: Event<TwoFactorReset>) -> laravel::Result<()> {
+    credentials_changed(Some(event.user_id)).await
+}
+
+/// An account at a provider unlinked ends what came before as a new password does: whoever took it over there signed in
+/// with it, and may have let an agent in.
+#[listener(at_dispatch)]
+pub async fn note_an_unlinked_identity(event: Event<IdentityUnlinked>) -> laravel::Result<()> {
     credentials_changed(Some(event.user_id)).await
 }
 

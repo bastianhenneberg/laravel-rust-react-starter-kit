@@ -1,5 +1,5 @@
-//! A new password, a second factor reset by whoever looks after accounts, and sessions ended from the console mark an
-//! account's credentials as changed, in every build: MCP tokens and OAuth grants from before no longer work, even when
+//! A new password, a second factor reset by whoever looks after accounts, an account at a provider unlinked and sessions
+//! ended from the console mark an account's credentials as changed, in every build: MCP tokens and OAuth grants from before no longer work, even when
 //! the build that saw the change had neither and so revoked nothing.
 
 mod common;
@@ -12,7 +12,6 @@ use app::permissions::USE_MCP;
 use app::testing::with_second_factor;
 #[cfg(feature = "mcp")]
 use app::testing::{mcp, mcp_token};
-#[cfg(feature = "mcp")]
 use laravel::db;
 use laravel::mail;
 use laravel::model::create;
@@ -87,6 +86,67 @@ async fn sessions_ended_at_the_console_mark_the_credentials_of_one_or_every_acco
         .await
         .assert_successful();
     assert!(changed_at(&carl).await?.is_some());
+
+    Ok(())
+}
+
+/// Links an account at Google to `user`, as linking it in the browser stores it.
+async fn linked(user: &User) -> laravel::Result<i64> {
+    db::table("authentication_identities")
+        .insert_get_id(
+            db::values! {
+                user_id: user.id, provider: "google", subject_hash: user.id.to_string(), shown_as: &user.email,
+                created_at: Timestamp::from(laravel::now()),
+            },
+            "id",
+        )
+        .await
+}
+
+async fn unlink(app: &Application, user: &User, identity: i64) -> laravel::Result<()> {
+    app.delete(format!("/profile/identities/{identity}"))
+        .with_cookies_from(&common::with_sudo(app, user, "password").await)
+        .acting_as(user)
+        .json(json!({}))
+        .await
+        .assert_no_content();
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn unlinking_an_account_at_a_provider_marks_the_credentials_changed(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let bob = create!(User::factory() { name: "Bob" }).await?;
+    let carl = create!(User::factory() { name: "Carl" }).await?;
+    let identity = linked(&bob).await?;
+
+    unlink(&app, &bob, identity).await?;
+
+    assert!(changed_at(&bob).await?.is_some());
+    assert_eq!(changed_at(&carl).await?, None);
+
+    Ok(())
+}
+
+// Whoever took over the account at the provider may have let an agent in while it signed them in here.
+#[cfg(feature = "mcp")]
+#[laravel::test]
+async fn a_token_from_before_an_account_was_unlinked_works_no_more(app: Application) -> laravel::Result<()> {
+    let _mail = mail::fake();
+    let ada = mcp_user("Ada").await?;
+    let bob = mcp_user("Bob").await?;
+    let adas = mcp_token(&ada, &[Area::Profile], true).await?;
+    let bobs = mcp_token(&bob, &[Area::Profile], true).await?;
+    let identity = linked(&ada).await?;
+    mcp(&app, &adas, "ping", json!({})).await.assert_ok();
+
+    unlink(&app, &ada, identity).await?;
+    let after = mcp_token(&ada, &[Area::Profile], true).await?;
+
+    mcp(&app, &adas, "ping", json!({})).await.assert_unauthorized();
+    mcp(&app, &after, "ping", json!({})).await.assert_ok();
+    mcp(&app, &bobs, "ping", json!({})).await.assert_ok();
 
     Ok(())
 }

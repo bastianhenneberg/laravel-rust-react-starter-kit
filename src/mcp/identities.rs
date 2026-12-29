@@ -65,7 +65,8 @@ impl Tool<Actor> for Unlink {
     fn description(&self, _: &Actor) -> String {
         lang::get!(
             "Unlinks one of your accounts at a provider (`identity`, the `id` from `identities_list`), so it no longer \
-             signs you in here. It signs you out of every browser, and you get an email. The last way to sign in stays."
+             signs you in here. It signs you out of every browser, ends every token and agent of yours, this one \
+             included, and you get an email. The last way to sign in stays."
         )
     }
 
@@ -83,7 +84,10 @@ impl Tool<Actor> for Unlink {
             let chosen: Chosen = arguments(input).await?;
             identities::unlink_by_token(request, Area::Profile, user, chosen.identity.unwrap_or_default()).await?;
 
-            Ok(json!({ "message": lang::get!("Account unlinked. You are signed out of every browser.") }))
+            Ok(json!({ "message": lang::get!(
+                "Account unlinked. You are signed out of every browser, and every token and agent of yours has ended, \
+                 this one included."
+            ) }))
         })
     }
 }
