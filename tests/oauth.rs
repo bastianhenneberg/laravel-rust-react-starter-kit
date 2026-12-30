@@ -265,7 +265,12 @@ async fn a_new_password_disconnects_the_agents(app: Application) -> laravel::Res
         .assert_no_content();
     assert_eq!(still_connected(&tokens).await?, (false, 0));
 
-    // ...or chosen through the link of a forgotten password.
+    // ...or chosen through the link of a forgotten password. The account as a request after the change reads it: a
+    // consent for it as it was before gives no code.
+    let ada = User::query()
+        .find(ada.id)
+        .await?
+        .unwrap_or_else(|| unreachable!("Ada is there"));
     let tokens = connect(&app, &ada, &client, "profile", &["profile"]).await;
     assert_eq!(still_connected(&tokens).await?, (true, 1));
     app.post("/forgot-password")
@@ -531,16 +536,18 @@ async fn signing_an_agent_in_stays_within_its_budget(app: Application) -> larave
     app.get("/oauth/connections").acting_as(&ada).await.assert_ok();
     measure("connections");
 
-    // The token is one transaction: the code under a lock, the holder with when their credentials changed, a lock for
-    // the holder and the agents they gave since counted under it, the holder, the access token, the grant, the log's
-    // entry naming the holder, the code marked used and the refresh token, besides the switch and the client before it,
-    // and the application's other switches, read together once the holder is found.
+    // The approval holds the account in a transaction of its own around the code it stores, so a new password at that
+    // moment waits for it or is seen. The token is the code read to find its holder, then one transaction: the holder
+    // held first, the code under a lock, a lock for the holder and the agents they gave since counted under it, the
+    // holder, the holder held once more as the access token is issued, the access token, the grant, the log's entry
+    // naming the holder, the code marked used and the refresh token, besides the switch and the client before it, and
+    // the application's other switches, read together once the holder is found.
     assert_eq!(
         used,
         [
             ("consent page", 3 + SESSION_READ),
-            ("approve", 5 + SESSION_READ + SESSION_WRITE),
-            ("token", 18),
+            ("approve", 8 + SESSION_READ + SESSION_WRITE),
+            ("token", 20),
             ("mcp call", 7),
             ("connections", 4 + SESSION_READ)
         ]

@@ -1,6 +1,7 @@
 //! A new password, a second factor reset by whoever looks after accounts, an account at a provider unlinked and
 //! sessions ended from the console mark an account's credentials as changed, in every build: MCP tokens and OAuth
-//! grants from before no longer work, even when the build that saw the change had neither and so revoked nothing.
+//! grants from before no longer work, even when the build that saw the change had neither and so revoked nothing. So
+//! does signing out everywhere else, for whoever leaves its box ticked.
 
 mod common;
 
@@ -90,6 +91,48 @@ async fn sessions_ended_at_the_console_mark_the_credentials_of_one_or_every_acco
     Ok(())
 }
 
+// The box on the security page is ticked unless its owner unticks it: whoever took over a session may have let an agent
+// in.
+#[cfg(feature = "mcp")]
+#[laravel::test(app = app::testing::with_sessions)]
+async fn signing_out_everywhere_else_ends_the_agents_access_only_with_its_box_ticked(
+    app: Application,
+) -> laravel::Result<()> {
+    let ada = mcp_user("Ada").await?;
+    let bob = mcp_user("Bob").await?;
+    let adas = mcp_token(&ada, &[Area::Profile], true).await?;
+    let bobs = mcp_token(&bob, &[Area::Profile], true).await?;
+    let browser = common::with_sudo(&app, &ada, "password").await;
+
+    app.get("/profile/security")
+        .with_cookies_from(&browser)
+        .acting_as(&ada)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .equals("offers_ending_agent_access", true);
+
+    app.delete("/profile/devices")
+        .with_cookies_from(&browser)
+        .acting_as(&ada)
+        .json(json!({}))
+        .await
+        .assert_no_content();
+    mcp(&app, &adas, "ping", json!({})).await.assert_ok();
+    assert_eq!(changed_at(&ada).await?, None);
+
+    app.delete("/profile/devices?end_agent_access=1")
+        .with_cookies_from(&browser)
+        .acting_as(&ada)
+        .json(json!({}))
+        .await
+        .assert_no_content();
+    mcp(&app, &adas, "ping", json!({})).await.assert_unauthorized();
+    mcp(&app, &bobs, "ping", json!({})).await.assert_ok();
+
+    Ok(())
+}
+
 /// Links an account at Google to `user`, as linking it in the browser stores it.
 async fn linked(user: &User) -> laravel::Result<i64> {
     db::table("authentication_identities")
@@ -142,6 +185,7 @@ async fn a_token_from_before_an_account_was_unlinked_works_no_more(app: Applicat
     mcp(&app, &adas, "ping", json!({})).await.assert_ok();
 
     unlink(&app, &ada, identity).await?;
+    let ada = as_it_is_now(&ada).await?;
     let after = mcp_token(&ada, &[Area::Profile], true).await?;
 
     mcp(&app, &adas, "ping", json!({})).await.assert_unauthorized();
@@ -159,6 +203,15 @@ async fn mcp_user(name: &str) -> laravel::Result<User> {
     Ok(user)
 }
 
+// The account as a request after the change reads it: a token is issued only for an account as it is now.
+#[cfg(feature = "mcp")]
+async fn as_it_is_now(user: &User) -> laravel::Result<User> {
+    User::query()
+        .find(user.id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("the account is gone"))
+}
+
 // What a build without MCP leaves: the mark of a new password, and the tokens it didn't know to revoke.
 #[cfg(feature = "mcp")]
 #[laravel::test]
@@ -171,6 +224,7 @@ async fn a_token_from_before_a_change_another_build_saw_works_no_more(app: Appli
     db::query!("UPDATE users SET credentials_changed_at = {now} WHERE id = {ada.id}")
         .update()
         .await?;
+    let ada = as_it_is_now(&ada).await?;
     let after = mcp_token(&ada, &[Area::Profile], true).await?;
 
     mcp(&app, &before, "ping", json!({})).await.assert_unauthorized();
@@ -187,6 +241,7 @@ async fn a_token_made_right_after_a_new_password_works(app: Application) -> lara
     let before = mcp_token(&ada, &[Area::Profile], true).await?;
 
     new_password(&app, &ada).await;
+    let ada = as_it_is_now(&ada).await?;
     let after = mcp_token(&ada, &[Area::Profile], true).await?;
 
     mcp(&app, &before, "ping", json!({})).await.assert_unauthorized();
@@ -209,11 +264,8 @@ async fn the_token_pages_show_a_token_from_before_the_change_as_ended(app: Appli
     db::query!("UPDATE users SET credentials_changed_at = {now} WHERE id = {ada.id}")
         .update()
         .await?;
+    let ada = as_it_is_now(&ada).await?;
     mcp_token(&ada, &[Area::Profile], true).await?;
-    let ada = User::query()
-        .find(ada.id)
-        .await?
-        .unwrap_or_else(|| unreachable!("Ada is there"));
 
     app.get("/profile")
         .acting_as(&ada)

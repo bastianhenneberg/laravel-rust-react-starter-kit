@@ -3,7 +3,7 @@ use laravel::hash::Password;
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
-use laravel_rust_api_tokens::{ApiToken, NewAccessToken};
+use laravel_rust_api_tokens::{ApiToken, HOLDER_CHANGED, NewAccessToken};
 use laravel_rust_mcp_access::{
     AREA_CLOSED, Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
 };
@@ -130,9 +130,13 @@ pub async fn store(
     let token = input.token()?;
     let issued = db::transaction(async |_| {
         // Switched off while this waited: the token would work once the account is switched on again.
-        let me = users::hold(&me).await?;
-        laravel::abort_unless(me.is_active, 403)?;
-        laravel_rust_mcp_access::issue(&me, token).await
+        let held = users::hold(&me).await?;
+        laravel::abort_unless(held.is_active, 403)?;
+        // A new password since the request read the account: the token would come after it and work.
+        if held.credentials_changed_at > me.credentials_changed_at {
+            invalid!(name => lang::get!(HOLDER_CHANGED));
+        }
+        laravel_rust_mcp_access::issue(&held, token).await
     })
     .await?;
     show_once(issued)?;

@@ -25,7 +25,7 @@ Each feature names what delivers it: the app itself, the framework, or a package
 | Magic link | Sign in with a link from the mail (off, with second factor, or for everyone) | `laravel-rust-authentication` |
 | Google, GitHub, Microsoft | Sign in with a linked account at a provider, each off until a super admin switches it on; an equal address opens nothing, and the last way to sign in stays ([README](../README.md#signing-in-with-google-github-or-microsoft)) | `laravel-rust-authentication` |
 | Sudo mode | Sensitive changes ask for a fresh confirmation, valid 15 minutes | `laravel-rust-authentication` |
-| Devices and security log | See and sign out signed-in devices; log of one's own sign-ins (90 days); mail on a new device | `laravel-rust-authentication` |
+| Devices and security log | See and sign out signed-in devices, and end the agents' access along with them; log of one's own sign-ins (90 days); mail on a new device | `laravel-rust-authentication` |
 | Protection against guessing | Limits per address, IP and device, without locking out known devices; check against leaked passwords | `laravel-rust-authentication` |
 | Security headers | Strict Content Security Policy with a nonce per request, HSTS, the other browser policies, an endpoint for violation reports | [`laravel-rust-security-headers`](https://crates.io/crates/laravel-rust-security-headers) |
 | Sessions | What two requests of one browser store at once is kept, so no toast gets lost; a session that was signed out stays signed out | [`laravel-rust-session`](https://crates.io/crates/laravel-rust-session) |

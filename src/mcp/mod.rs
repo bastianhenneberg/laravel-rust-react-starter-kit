@@ -343,6 +343,16 @@ impl HasApiTokens for User {
         User::query().find(id).await
     }
 
+    // Issuing holds the account first, as a new password and switching it off do: one waits for the other, so no token
+    // issued at that moment outlives the change.
+    async fn hold_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
+        if kind != USER {
+            return Ok(None);
+        }
+
+        User::query().filter(User::id.eq(id)).lock_for_update().first().await
+    }
+
     fn token_holder_id(&self) -> i64 {
         self.id
     }
@@ -441,6 +451,19 @@ impl HasApiTokens for ServiceAccount {
         }
 
         ServiceAccount::query().find(id).await
+    }
+
+    // Held first, as switching it off holds it: no token is issued to an account switched off at that moment.
+    async fn hold_token_holder(kind: &str, id: i64) -> laravel::Result<Option<Self>> {
+        if kind != SERVICE_ACCOUNT {
+            return Ok(None);
+        }
+
+        ServiceAccount::query()
+            .filter(ServiceAccount::id.eq(id))
+            .lock_for_update()
+            .first()
+            .await
     }
 
     fn holder_kind(&self) -> &'static str {

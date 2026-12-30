@@ -41,16 +41,18 @@ no password and no sign-in, with roles, tokens and OAuth clients of their own.
 
 A changed or reset password must end the tokens and agents the old one let in, and so must a second factor reset by
 whoever looks after accounts, an account at a provider such as Google unlinked, since a stranger may have taken it over
-there and let an agent in here, and sessions ended from the console. The app notes each of them in
-`users.credentials_changed_at`, with four listeners in `src/listeners.rs` that run in every build, with or without MCP.
-`User::tokens_valid_since` returns it, and `laravel-rust-api-tokens` refuses every token issued before it on every
-request, while `laravel-rust-oauth` gives a grant from before it no new token (`invalid_grant`, and the log says the
-sign-in changed). That is the security stamp of ASP.NET Identity, and RFC 9700 §4.14.2 allows it in OAuth: the check is
-made when a token is read, so it holds however the token survived the change, such as through a build without MCP or
-OAuth, whose listeners couldn't revoke what they didn't know. The profile and an account's page show such a token as
-ended. A token made right after the change, in the same moment, still works. A service account has no password, second
-factor or session of its own, so nothing of it changes: its tokens end by revoking them, its clients by a new secret,
-and switching it off stops all of it.
+there and let an agent in here, sessions ended from the console, and signing out everywhere else with "Also end agent
+access" ticked. The app notes each of them in `users.credentials_changed_at`, with four listeners in `src/listeners.rs`
+that run in every build, with or without MCP. `User::tokens_valid_since` returns it, and `laravel-rust-api-tokens`
+refuses every token issued before it on every request, while `laravel-rust-oauth` gives a grant from before it no new
+token (`invalid_grant`, and the log says the sign-in changed). That is the security stamp of ASP.NET Identity, and RFC
+9700 §4.14.2 allows it in OAuth: the check is made when a token is read, so it holds however the token survived the
+change, such as through a build without MCP or OAuth, whose listeners couldn't revoke what they didn't know. The profile
+and an account's page show such a token as ended. A token made right after the change, in the same moment, still works.
+One asked for before the change and made while it is saved doesn't: both hold the account's row first
+(`hold_token_holder` in `src/mcp/mod.rs`), and whichever waited sees what the other did. A service account has no
+password, second factor or session of its own, so nothing of it changes: its tokens end by revoking them, its clients by
+a new secret, and switching it off stops all of it.
 
 The listener `revoke_mcp_tokens_after_a_new_password` still revokes the tokens at once on a new password, which ends
 the agents' grants with them, so the profile lists none; the check above would refuse them anyway.
@@ -61,9 +63,11 @@ remembered browsers and open links. Otherwise all of them would work again once 
 ends them once more, for an account that was deactivated in the database or by a version that didn't end them. A service
 account is different: deactivating it only suspends its tokens and clients.
 
-Removing a passkey and signing out the other devices end browser sessions only: tokens and agents stay, and their owner
-ends them in the profile. For an app that wants a removed passkey to end them too, a listener of `PasskeyRemoved` that
-does the same as those four is enough; signing out the other devices tells of itself with no event.
+Signing out everywhere else, under Profile → Security, ends the agents' access too unless its box is unticked;
+`offer_ending_agent_access()` in `src/app.rs` offers it, and the package tells of it with `SessionsEnded`. Without the
+tick, and when a single device is signed out or a passkey removed, only browser sessions end: tokens and agents stay,
+and their owner ends them in the profile. For an app that wants a removed passkey to end them too, a listener of
+`PasskeyRemoved` that does the same as those four is enough.
 
 `PasswordChanged` comes for exactly a new password, from the profile or a link, and not when signing in hashes the
 same password anew.

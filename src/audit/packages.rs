@@ -345,7 +345,8 @@ pub async fn second_factor_reset(event: Event<TwoFactorReset>) -> laravel::Resul
     entry.with("ended_sessions", event.sessions_ended).await
 }
 
-/// Sessions ended from the console: on the account, or on the sign-in for every account.
+/// Sessions ended from the console, or by the account with its agents' access: on the account, or on the sign-in for
+/// every account.
 #[listener(at_dispatch)]
 pub async fn sessions_ended(event: Event<SessionsEnded>) -> laravel::Result<()> {
     let subject = match event.of {

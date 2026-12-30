@@ -38,7 +38,8 @@ pub async fn note_an_unlinked_identity(event: Event<IdentityUnlinked>) -> larave
     credentials_changed(Some(event.user_id)).await
 }
 
-/// Sessions ended from the console, of one account or of all, end their tokens and grants with them.
+/// Sessions ended from the console, of one account or of all, or by an account that signed out everywhere else and
+/// asked to end its agents' access too, end their tokens and grants with them.
 #[listener(at_dispatch)]
 pub async fn note_ended_sessions(event: Event<SessionsEnded>) -> laravel::Result<()> {
     let one = if let Sessions::Account(user_id) = event.of {

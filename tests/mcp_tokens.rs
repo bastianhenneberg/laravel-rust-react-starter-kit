@@ -603,7 +603,11 @@ async fn a_new_password_ends_the_accounts_tokens(app: Application) -> laravel::R
     assert_eq!(tokens_of(&anna).await?, 0);
 
     // ...and only hers: an administrator sets no password, so a save of the account, whatever it sends, leaves
-    // everyone's tokens alone.
+    // everyone's tokens alone. Her account as a request after her new password reads it.
+    let anna = User::query()
+        .find(anna.id)
+        .await?
+        .ok_or_else(|| laravel::Error::msg("Anna is gone"))?;
     let admin = mcp_user().await?;
     admin.give_permission(&MANAGE_USERS).await?;
     app::testing::with_second_factor(&admin).await?;
