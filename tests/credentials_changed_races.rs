@@ -7,7 +7,6 @@
 mod common;
 mod races;
 
-use app::actions::users::hold_all;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::USE_MCP;
@@ -116,7 +115,7 @@ async fn a_token_asked_for_with_the_old_password_does_not_outlive_the_change(
 // them first as well, though Bob's key comes before Rita's: else each would hold what the other waits for.
 #[laravel::test(app = database_server)]
 async fn ending_every_session_holds_the_super_admins_before_the_others(_server: Application) -> laravel::Result<()> {
-    on_fresh_database("credentials_changed_races_order", async |_own| {
+    on_fresh_database("credentials_changed_races_order", async |own| {
         let bob = create!(User::factory() { name: "Bob" }).await?;
         let rita = create!(User::factory().super_admin() { name: "Rita" }).await?;
         assert!(bob.id < rita.id);
@@ -126,7 +125,7 @@ async fn ending_every_session_holds_the_super_admins_before_the_others(_server: 
         let held = hold_until(&bobs, &race);
         let ending = async {
             race.holding.wait().await?;
-            db::transaction(async |_| hold_all().await).await
+            Ok::<_, laravel::Error>(own.command("authentication:end-sessions --all").await)
         };
         let asking = async {
             race.waited_for.wait().await?;
@@ -135,7 +134,7 @@ async fn ending_every_session_holds_the_super_admins_before_the_others(_server: 
         };
         let (held, ended, free) = laravel::task::join!(held, ending, asking);
         held?;
-        ended?;
+        ended?.assert_successful();
         assert_eq!(free?, None, "Rita is held while Bob is waited for");
 
         Ok(())

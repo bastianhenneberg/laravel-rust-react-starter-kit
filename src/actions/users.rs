@@ -600,7 +600,7 @@ pub async fn hold(user: &User) -> laravel::Result<User> {
 
 /// Holds every account until the transaction ends, in the order a deletion and a save hold theirs: the active super
 /// admins, then the others by their keys.
-pub async fn hold_all() -> laravel::Result<()> {
+pub(crate) async fn hold_all() -> laravel::Result<()> {
     super_admin::hold_active().await?;
     User::query()
         .order_by(User::id)
