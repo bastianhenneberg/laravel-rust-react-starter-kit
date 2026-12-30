@@ -260,7 +260,8 @@ It builds on Debian 12 because its glibc (2.36) is older than Ubuntu 26.04's (2.
 glibc than the server's doesn't start there at all: it stops before writing a single log line. So the script checks
 the highest glibc version the program asks for and refuses a package that wants more.
 
-A working tree with changes is refused: a version is always a commit.
+A working tree with changes is refused: a version is always a commit. The app is compiled anew for each version, an
+older commit's too; only its dependencies come out of the cache.
 
 ## 4. Deploy
 

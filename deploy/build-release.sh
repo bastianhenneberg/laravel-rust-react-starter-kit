@@ -45,7 +45,9 @@ stage=$(mktemp -d)
 trap 'rm -rf "${stage:?}"' EXIT
 mkdir -p "$cache/cargo" "$cache/target" "$cache/npm" dist
 
-git archive HEAD | tar -x -C "$stage"
+# -m: git archive stamps every file with the commit's time, and cargo takes a program built after that for up to date:
+# a commit older than the last build in this cache would ship the program of that build under its own name.
+git archive HEAD | tar -xm -C "$stage"
 
 checkout=$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd)
 dependencies=()
