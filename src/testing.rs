@@ -151,7 +151,10 @@ pub async fn on_own_database(name: &str) -> laravel::Result<Application> {
         .unprepared()
         .await?;
     let url = url_of_database(name)?;
-    let app = settings().with_envs([("DATABASE_URL", url.as_str())]).create();
+    // The sessions in the database as in an installation, where the console can end them.
+    let app = settings()
+        .with_envs([("DATABASE_URL", url.as_str()), ("SESSION_DRIVER", "database")])
+        .create();
     app.command("migrate").await.assert_successful();
 
     Ok(app)
