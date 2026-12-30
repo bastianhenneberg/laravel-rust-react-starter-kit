@@ -598,6 +598,19 @@ pub async fn hold(user: &User) -> laravel::Result<User> {
         .ok_or_else(|| laravel::abort(404))
 }
 
+/// Holds every account until the transaction ends, in the order a deletion and a save hold theirs: the active super
+/// admins, then the others by their keys.
+pub async fn hold_all() -> laravel::Result<()> {
+    super_admin::hold_active().await?;
+    User::query()
+        .order_by(User::id)
+        .lock_for_update()
+        .pluck(User::id)
+        .await?;
+
+    Ok(())
+}
+
 /// Two saves at once both find the address free; the unique index refuses the later one, which so gets the same
 /// answer as when it had come second.
 fn email_taken_meanwhile<T>(error: laravel::Error) -> laravel::Result<T> {

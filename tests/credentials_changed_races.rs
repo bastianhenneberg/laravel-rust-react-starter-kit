@@ -1,15 +1,18 @@
-//! Tokens for MCP made while an account's credentials change, on connections of their own: whichever comes first, no
-//! token from before the change works after it.
+//! What happens at the moment an account's credentials change, on connections of their own: whichever comes first, no
+//! token for MCP from before the change works after it, and ending every session holds the accounts in the order
+//! every other change does.
 
 #![cfg(feature = "mcp")]
 
 mod common;
 mod races;
 
+use app::actions::users::hold_all;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::USE_MCP;
 use app::testing::{flashed, mcp, mcp_token};
+use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
 use races::{Race, database_server, hold_until, on_fresh_database};
@@ -103,6 +106,37 @@ async fn a_token_asked_for_with_the_old_password_does_not_outlive_the_change(
         }
         own.assert_database_missing("api_tokens", json!({ "holder_id": ada.id }))
             .await;
+
+        Ok(())
+    })
+    .await
+}
+
+// Deleting an account and switching it off hold the active super admins before the account. Ending every session holds
+// them first as well, though Bob's key comes before Rita's: else each would hold what the other waits for.
+#[laravel::test(app = database_server)]
+async fn ending_every_session_holds_the_super_admins_before_the_others(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("credentials_changed_races_order", async |_own| {
+        let bob = create!(User::factory() { name: "Bob" }).await?;
+        let rita = create!(User::factory().super_admin() { name: "Rita" }).await?;
+        assert!(bob.id < rita.id);
+        let race = Race::with_second_side(1);
+
+        let bobs = format!("SELECT id FROM users WHERE id = {} FOR UPDATE", bob.id);
+        let held = hold_until(&bobs, &race);
+        let ending = async {
+            race.holding.wait().await?;
+            db::transaction(async |_| hold_all().await).await
+        };
+        let asking = async {
+            race.waited_for.wait().await?;
+            let ritas_if_free = db::query!("SELECT id FROM users WHERE id = {rita.id} FOR UPDATE SKIP LOCKED");
+            race.second_side(ritas_if_free.scalar::<i64>()).await
+        };
+        let (held, ended, free) = laravel::task::join!(held, ending, asking);
+        held?;
+        ended?;
+        assert_eq!(free?, None, "Rita is held while Bob is waited for");
 
         Ok(())
     })

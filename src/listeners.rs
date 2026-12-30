@@ -11,7 +11,7 @@ use laravel_rust_authentication::{Loosening, settings};
 use laravel_rust_localization::in_locale_of;
 use laravel_rust_support::{Text, text};
 
-use crate::actions::super_admin;
+use crate::actions::{super_admin, users};
 use crate::mail::SignInSettingOpened;
 
 use crate::models::User;
@@ -56,9 +56,7 @@ async fn credentials_changed(user_id: Option<i64>) -> laravel::Result<()> {
     // A change of one account holds it already; one of every account holds none. Read before waiting for a token being
     // made, the moment would come before that token, which would then work on.
     if user_id.is_none() {
-        db::query!("SELECT id FROM users ORDER BY id FOR UPDATE")
-            .statement()
-            .await?;
+        users::hold_all().await?;
     }
     let now = laravel::now().timestamp();
     if let Some(id) = user_id {

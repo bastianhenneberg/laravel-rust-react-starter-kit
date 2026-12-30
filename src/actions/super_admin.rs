@@ -50,15 +50,19 @@ async fn change(through: Through<'_>, user: User, granted: bool) -> laravel::Res
 /// locks the active super admins until that transaction ends: a second save taking one away waits for it, then
 /// counts without the one it took.
 pub(crate) async fn is_last_active(user: &User) -> laravel::Result<bool> {
-    let active: Vec<i64> = User::query()
+    Ok(hold_active().await? == [user.id])
+}
+
+/// Holds the active super admins until the transaction ends, in order of their keys, and answers with their keys.
+/// Whoever holds other accounts as well holds these first.
+pub(crate) async fn hold_active() -> laravel::Result<Vec<i64>> {
+    User::query()
         .filter(User::is_super_admin.eq(true))
         .filter(User::is_active.eq(true))
         .order_by(User::id)
         .lock_for_update()
         .pluck(User::id)
-        .await?;
-
-    Ok(active == [user.id])
+        .await
 }
 
 /// The super admins who are switched on, the longest-serving first.
