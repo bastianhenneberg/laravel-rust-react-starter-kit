@@ -604,6 +604,57 @@ check_tenant_cannot_stop_restores() {
     echo "   restore, with all of that set, restores every tenant again"
 }
 
+# A tenant's dump that can't be read stops the restore before anything changes, as the app's own does. One that breaks
+# off only as it is loaded, or that the tenant's own code stops, leaves that tenant's database and those after it as they
+# were; the restore says which are from the backup, and the app starts.
+check_broken_tenant_dump() {
+    local running out
+    beta_changes() { in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta after the snapshot')" > /dev/null; }
+    # $1 is what stopped the restore, which said $out.
+    stopped_at_beta() {
+        [[ $out == *"on a mix. From the backup: the app's database, ${tenants}_acme."* ]] || fail "$1: $out"
+        [[ $(in_database "${tenants}_beta" "WITH kept AS (DELETE FROM deploy_probes
+            WHERE note = 'beta after the snapshot' RETURNING 1) SELECT count(*) FROM kept") == 1 ]] ||
+            fail "$1: beta's database is not as it was"
+        [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = '${tenants}__restore'") ]] ||
+            fail "$1: the role the restore signed in with is still there"
+        [[ -z $(restore_folders "$tenants") ]] || fail "$1: a decrypted snapshot stayed: $(restore_folders "$tenants")"
+        vps systemctl is-active -q "$tenants-web.service" "$tenants-tenants-work.service" ||
+            fail "$1: the app is not running"
+    }
+    # The newest snapshot still holds what the checks before planted in the tenants' databases.
+    vps systemctl start "$tenants-backup.service"
+    running=$(vps systemctl show -P InvocationID "$tenants-web")
+    break_program pg_restore "#!/bin/sh
+case \"\$*\" in *_beta.dump) echo cut off; exit 1 ;; esac
+exec /usr/bin/pg_restore \"\$@\""
+    out=$(with_broken "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore with half a dump of beta went through: $out"
+    vps rm -r /root/broken
+    [[ $out == *"${tenants}_beta.dump can't be read to its end. Nothing was restored."* ]] || fail "half a dump of beta: $out"
+    [[ $(vps systemctl show -P InvocationID "$tenants-web") == "$running" ]] || fail "half a dump of beta stopped the app"
+
+    # Cut off where the first rows would come: in the middle of a statement psql would find an error and roll back.
+    break_program pg_restore "#!/bin/sh
+case \"\$*\" in *_beta.dump) mkdir /root/broken/read-once 2>/dev/null ||
+    { /usr/bin/pg_restore \"\$@\" | sed '/^COPY /q'; exit 1; } ;; esac
+exec /usr/bin/pg_restore \"\$@\""
+    beta_changes
+    out=$(with_broken "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore whose dump of beta broke off went through: $out"
+    vps rm -r /root/broken
+    stopped_at_beta "beta's dump that broke off as it was loaded"
+
+    plant_restore_stopper beta "RAISE EXCEPTION 'beta stops here';"
+    vps systemctl start "$tenants-backup.service"
+    beta_changes
+    out=$(vps "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore that beta's code stopped went through: $out"
+    stopped_at_beta "beta's own code"
+    in_database "${tenants}_beta" "DROP TABLE restore_stop; DROP FUNCTION restore_stop_check" > /dev/null
+    vps systemctl start "$tenants-backup.service"
+    echo "   a dump of beta that can't be read: nothing restored, the app never stopped; one that breaks off as it"
+    echo "   is loaded, or that beta's own code stops: beta's database as it was, the restore names what is from the"
+    echo "   backup, the app runs"
+}
+
 # A database's owner, the app or a tenant, may set role for it and force row level security on a table of its own:
 # pg_dump as postgres would then read as that owner and stop at the table. A tenant may also name a library that isn't
 # there in local_preload_libraries, which lets no session into its database. The nightly backup and a deploy dump all
@@ -892,6 +943,68 @@ check_restore_keeps_others_out() {
     fi
     echo "   while it replaced the database, a rollback, a deploy and a second restore: refused, $before live as before"
     echo "   a backup started meanwhile waited, and holds the restored database"
+}
+
+# Puts a program $2 of the name $1 before the real one in the PATH of what with_broken runs on the server.
+break_program() {
+    vps install -d /root/broken
+    vps sh -c "cat > '/root/broken/$1' && chmod 755 '/root/broken/$1'" <<< "$2"
+}
+with_broken() { vps env PATH=/root/broken:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin "$@"; }
+
+# A restore that can't come to its end leaves the database and the files whole. A dump cut off in the middle, as by a
+# full disk, and too little room for its SQL are found before the app is stopped. A dump that breaks off only as it is
+# loaded, here a pg_restore that reads it once to its end and then stops halfway, leaves the database as it was; files
+# that can't all be copied leave the live ones as they were. The app runs after each.
+check_broken_restore_leaves_no_half() {
+    local dumps=/var/backups/myapp running storage out
+    probes() { in_database myapp "SELECT count(*) FROM restore_half"; }
+    vps runuser -u myapp -- psql -q --set ON_ERROR_STOP=1 myapp \
+        -c "CREATE TABLE restore_half AS SELECT n, md5(n::text) FROM generate_series(1, 200000) n"
+    vps sh -c "runuser -u postgres -- pg_dump --format=custom myapp > $dumps/whole.dump &&
+        head -c \$((\$(stat -c %s $dumps/whole.dump) / 2)) $dumps/whole.dump > $dumps/half.dump"
+    running=$(vps systemctl show -P InvocationID myapp-web)
+
+    out=$(vps myapp-restore "$dumps/half.dump" 2>&1) && fail "a restore of half a dump went through: $out"
+    [[ $(probes) == 200000 ]] || fail "half a dump left $(probes) of 200000 rows"
+    [[ $out == *"half.dump can't be read to its end. Nothing was restored."* ]] || fail "a restore of half a dump: $out"
+
+    vps mount -t tmpfs -o size=1M tmpfs /var/tmp
+    out=$(vps myapp-restore "$dumps/whole.dump" 2>&1) && fail "a restore without room for its SQL went through: $out"
+    vps umount /var/tmp
+    [[ $out == *" free in /var/tmp, which has "*"Nothing was restored."* ]] || fail "a restore without room: $out"
+    [[ $(vps systemctl show -P InvocationID myapp-web) == "$running" ]] ||
+        fail "a restore refused before it changes anything stopped the app"
+
+    break_program pg_restore '#!/bin/sh
+mkdir /root/broken/read-once 2>/dev/null && exec /usr/bin/pg_restore "$@"
+/usr/bin/pg_restore "$@" | head -c 5000000
+exit 1'
+    out=$(with_broken myapp-restore "$dumps/whole.dump" 2>&1) && fail "a restore that broke off went through: $out"
+    [[ $(probes) == 200000 ]] || fail "a dump that broke off as it was loaded left $(probes) of 200000 rows"
+    [[ $out == *"Nothing was restored: the app starts on what was there before."* ]] || fail "a restore that broke off: $out"
+    vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "the app is off after a restore that broke off"
+    vps rm -r /root/broken
+
+    break_program cp '#!/bin/sh
+/usr/bin/cp "$@"
+exit 1'
+    storage=$(vps stat -c %i /srv/myapp/shared/storage)
+    out=$(with_broken myapp-restore 2>&1) && fail "a restore whose files were not all copied went through: $out"
+    vps rm -r /root/broken
+    [[ $(vps stat -c %i /srv/myapp/shared/storage) == "$storage" ]] || fail "half the files are live: $out"
+    [[ $out == *"halfway, and the app starts on a mix. From the backup: the app's database."* ]] ||
+        fail "a restore whose files were not all copied: $out"
+    if vps test -e /srv/myapp/shared/storage.new; then fail "the half copy of the files stayed"; fi
+    vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "the app is off after half the files"
+    [[ -z $(restore_folders myapp) ]] || fail "a decrypted snapshot stayed: $(restore_folders myapp)"
+    # The snapshot is from before the table.
+    [[ -z $(in_database myapp "SELECT to_regclass('restore_half')") ]] || fail "the snapshot's database isn't back"
+    vps rm "$dumps/whole.dump" "$dumps/half.dump"
+    for _ in $(seq 30); do [[ $(status /up) == 200 ]] && break; sleep 1; done
+    [[ $(status /up) == 200 ]] || fail "/up after the restores that failed"
+    echo "   half a dump, and no room for its SQL: refused, the app never stopped; a dump that broke off as it was"
+    echo "   loaded: the database as it was, all 200000 rows; files that broke off: the live ones as they were"
 }
 
 # What the last run of myapp's backup said, and whether the one that runs now ends well.
@@ -1384,6 +1497,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     none_failed during-restore-second.txt
 
     check_backup_keeps_a_restore_out
+    check_broken_restore_leaves_no_half
 
     step "5b. $second backs up and restores its own, while myapp keeps answering"
     keep_asking "$domain" during-second-restore.txt
@@ -1531,6 +1645,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     echo "7. backups of every tenant's database, and a restore of all of them from one snapshot:"
     check_tenants_backed_up_and_restored
     check_tenant_cannot_stop_restores
+    check_broken_tenant_dump
     check_dumps_hold_against_owner_settings
 
     check_memory_limits "$tenants-web" "$tenants-queue" "$tenants-schedule" "$tenants-tenants-work" \

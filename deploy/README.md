@@ -224,7 +224,8 @@ A tenant owns its database, and its code may limit it to no connections, take it
 `default_transaction_read_only` or `local_preload_libraries` for it while its dump loads. None of that stops the restore: it drops its role all the
 same, and before it reads or loads a tenant's database it sets it back as it was made, without such settings, which a
 dump doesn't carry either. What the code sets for its database while it loads stays on the restored database, for
-that tenant alone, until the next restore sets it back.
+that tenant alone, until the next restore sets it back. Code that raises an error as its dump loads does stop it: that
+tenant's database and those after it stay as they were (section 7, "If a step fails").
 
 Killed with `kill -9` while it loads, the script leaves the app stopped, its working folder
 `/var/tmp/tenants-restore.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with
@@ -392,12 +393,27 @@ sudo myapp-restore /var/backups/myapp/before-<commit>.dump   # the database only
 ```
 
 While a deploy, a rollback or another restore of the app runs, the command refuses, as they do while it runs. It also
-refuses while a backup runs, and says how to stop that one; a backup that starts during a restore waits for its end. It
-stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
+refuses while a backup runs, and says how to stop that one; a backup that starts during a restore waits for its end.
+
+Before it changes anything, it reads each dump through once, while the app still runs. If one is damaged or cut off, or
+if `/var/tmp` lacks the room, it says so and restores nothing. It needs twice the size of the largest database as SQL:
+once for the file it loads, once for the database that grows beside it.
+
+Then it stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
 `shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: the nightly
 backup doesn't take them along. Then it empties the database and restores it in a single transaction, then the files.
-If a step fails, the app starts again with the old state. At the end it starts the app and shows when the newest user
-was created (UTC). That tells how old the content really is, whatever the snapshot's date.
+At the end it starts the app and shows when the newest user was created (UTC). That tells how old the content really
+is, whatever the snapshot's date.
+
+**If a step fails**, no database and no files are left half restored, and the app starts again. The command says what it
+runs on:
+
+- "Nothing was restored": everything is as it was before.
+- "The restore failed halfway": the app's database, and with tenants the named ones of theirs, are from the backup, the
+  rest is as it was. Remove the cause (`df -h`, or the error above that line) and run the restore again. Or put the
+  app's database back with `sudo myapp-restore /var/backups/myapp/before-restore-<time>.dump`; the tenants' ones are in
+  the folder of that name, to load by hand (2c). A repeated restore keeps a mix as "before", so the state from before
+  the first one is in its dump, not in the newest.
 
 The `.env` from the backup lands as `shared/.env.restored-<time>` **next to** the running one: a new server has its
 own `.env`. On a **new server**, take the `APP_KEY` from that file into the `.env` and restart
@@ -485,7 +501,8 @@ It builds three versions:
 It proves: HTTPS with all of the app's security headers; a restart after `kill -9`; the restart planned at 04:00 after
 an update that asks for it (and none without), and both apps after it; the scheduler running from the first deploy on;
 migrating on deploy; every request answered during a deploy; a failed deploy without consequences; queue and scheduler;
-backup and a real restore including signing in; going back; root and X11 forwarding refused over SSH; and the narrow
+backup and a real restore including signing in; a cut-off dump, a full disk and files that can't all be copied, none of
+which leaves half a database or half the files; going back; root and X11 forwarding refused over SSH; and the narrow
 rights of the deploy logins: their key runs no command of its choice and copies nothing with `scp`. For the second app
 also: it reads neither the `.env` nor the files nor the database of the first; its deploy login may do nothing to the
 first, not even if it had a shell after all: neither hold its deploy lock nor have `/dev/zero` or someone else's files

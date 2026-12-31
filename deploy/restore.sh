@@ -143,6 +143,7 @@ drop_restorer() {
     in_postgres "DROP ROLE \"$restorer\"" >/dev/null
 }
 
+loads=("$restored_dump")
 if [[ -n ${restored_tenants:-} ]]; then
     # Before anything changes: the restoring role a killed run left goes, and one not made here stops the restore.
     drop_restorer || { echo "Nothing was restored." >&2; exit 1; }
@@ -150,6 +151,7 @@ if [[ -n ${restored_tenants:-} ]]; then
     lacking=()
     for dump in "$restored_tenants"/*.dump; do
         [[ -e $dump ]] || continue
+        loads+=("$dump")
         database=$(basename "$dump" .dump)
         [[ -n $(in_postgres "SELECT 1 FROM pg_roles WHERE rolname = '$database'") ]] ||
             grep -qE "^CREATE ROLE \"?$database\"? " "$restored_tenants/roles.sql" || lacking+=("$database")
@@ -161,14 +163,53 @@ if [[ -n ${restored_tenants:-} ]]; then
     fi
 fi
 
+echo "== reading the backup through"
+# Before anything changes: a damaged dump is found while the app still runs, and the size of its SQL is known. as_sql
+# writes one dump at a time, and the database that loads it grows by about as much beside what it replaces.
+largest=0
+for dump in "${loads[@]}"; do
+    size=$(pg_restore --no-owner --file=- "$dump" | wc -c) || {
+        echo "$(basename "$dump") can't be read to its end. Nothing was restored." >&2
+        exit 1
+    }
+    ((size <= largest)) || largest=$size
+done
+free=$(df --output=avail -B1 "$work" | tail -1)
+if ((free < 2 * largest)); then
+    echo "The restore needs $(numfmt --to=iec $((2 * largest))) free in /var/tmp, which has $(numfmt --to=iec "$free")." \
+        "Nothing was restored." >&2
+    exit 1
+fi
+
+# Writes the dump $1 as SQL to $work/load.sql, after the statements $2. Not through a pipe into psql: where pg_restore
+# breaks off, psql would see no more than the end of its input, and commit half a database.
+as_sql() {
+    (umask 077 && { echo "$2" && pg_restore --no-owner --file=- "$1"; } > "$work/load.sql")
+}
+
 echo "== stopping the app"
 systemctl stop "${services[@]}"
-# Also when a step fails: the database is restored in one transaction, so it is then as it was, and so is storage.
-# Under set -e a step of the trap that fails would end it there and leave the decrypted snapshot behind, so the role's
-# and the start's are caught.
-trap 'drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
-    systemctl start "${services[@]}" || echo "The app didn'"'"'t start again: systemctl start ${services[*]}" >&2
-    rm -rf -- "${work:?}"' EXIT
+# Each database is replaced in one transaction and the files at once, so after a step that failed each of them is
+# whole, from the backup or as it was, and the app starts on them. Under set -e a step of the trap that fails would end
+# it there and leave the decrypted snapshot behind, so the role's and the start's are caught.
+replaced=()
+complete=
+finish() {
+    local from_backup
+    drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
+    if [[ -z $complete && ${#replaced[@]} == 0 ]]; then
+        echo "The restore failed. Nothing was restored: the app starts on what was there before." >&2
+    elif [[ -z $complete ]]; then
+        from_backup=$(printf ', %s' "${replaced[@]}")
+        echo "The restore failed halfway, and the app starts on a mix. From the backup: ${from_backup:2}." >&2
+        echo "Everything else is as it was. Remove the cause and restore again, or put the app's database from before" \
+            "back: $app-restore $dumps/before-restore-$now.dump" >&2
+        [[ -z ${restored_tenants:-} ]] || echo "The tenants' from before are in $dumps/before-restore-$now/." >&2
+    fi
+    systemctl start "${services[@]}" || echo "The app didn't start again: systemctl start ${services[*]}" >&2
+    rm -rf -- "${work:?}" "${root:?}/shared/storage.new"
+}
+trap finish EXIT
 
 echo "== keeping what is there now"
 PGOPTIONS=$over_owner_settings runuser -u postgres -- pg_dump --format=custom "$user" \
@@ -184,10 +225,9 @@ fi
 
 echo "== database"
 # Emptying the schema first also drops what migrations newer than the backup added; --clean alone would leave it.
-{
-    echo 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-    pg_restore --no-owner --file=- "$restored_dump"
-} | runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" >/dev/null
+as_sql "$restored_dump" 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" < "$work/load.sql" >/dev/null
+replaced+=("the app's database")
 # A database made anew by hand, as after losing it, lets every role connect until this, as add-app.sh closes it.
 in_postgres "REVOKE CONNECT ON DATABASE \"$user\" FROM PUBLIC" >/dev/null
 
@@ -207,13 +247,12 @@ if [[ -n ${restored_tenants:-} ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
         fi
         as_made "$database"
+        as_sql "$dump" "SET client_min_messages = warning; SET ROLE \"$database\";
+            DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
         restorer_password=$(make_restorer "$database")
-        {
-            printf 'SET client_min_messages = warning; SET ROLE "%s";\n' "$database"
-            echo 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-            pg_restore --no-owner --file=- "$dump"
-        } | PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
-            --set ON_ERROR_STOP=1 --single-transaction "$database" >/dev/null
+        PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
+            --set ON_ERROR_STOP=1 --single-transaction "$database" < "$work/load.sql" >/dev/null
+        replaced+=("$database")
         drop_restorer
         restored=$((restored + 1))
     done
@@ -238,12 +277,16 @@ fi
 
 if [[ -n $restored_shared ]]; then
     echo "== files"
-    mv "$root/shared/storage" "$root/shared/storage.before-$now"
-    cp -a "$restored_shared/storage" "$root/shared/storage"
-    # A new server may have given the app's user another uid than the one the backup recorded.
-    chown -R "$user:$user" "$root/shared/storage"
     install -o root -g "$user" -m 640 "$restored_shared/.env" "$root/shared/.env.restored-$now"
+    # Copied beside the live files first: a copy that fails, on a full disk say, leaves those as they are.
+    rm -rf -- "${root:?}/shared/storage.new"
+    cp -a "$restored_shared/storage" "$root/shared/storage.new"
+    # A new server may have given the app's user another uid than the one the backup recorded.
+    chown -R "$user:$user" "$root/shared/storage.new"
+    mv "$root/shared/storage" "$root/shared/storage.before-$now"
+    mv "$root/shared/storage.new" "$root/shared/storage"
 fi
+complete=1
 
 echo "== starting the app"
 systemctl start "${services[@]}"
