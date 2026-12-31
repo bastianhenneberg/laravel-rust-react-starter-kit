@@ -998,6 +998,12 @@ exit 1'
     if vps test -e /srv/myapp/shared/storage.new; then fail "the half copy of the files stayed"; fi
     vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "the app is off after half the files"
     [[ -z $(restore_folders myapp) ]] || fail "a decrypted snapshot stayed: $(restore_folders myapp)"
+    break_program mv '#!/bin/sh
+case "$1" in */storage.new) exit 1 ;; esac
+exec /usr/bin/mv "$@"'
+    out=$(with_broken myapp-restore 2>&1) && fail "a restore whose files were not swapped in went through: $out"
+    vps rm -r /root/broken
+    [[ $(vps stat -c %i /srv/myapp/shared/storage) == "$storage" ]] || fail "the live files are not back in place: $out"
     # The snapshot is from before the table.
     [[ -z $(in_database myapp "SELECT to_regclass('restore_half')") ]] || fail "the snapshot's database isn't back"
     vps rm "$dumps/whole.dump" "$dumps/half.dump"
@@ -1005,6 +1011,98 @@ exit 1'
     [[ $(status /up) == 200 ]] || fail "/up after the restores that failed"
     echo "   half a dump, and no room for its SQL: refused, the app never stopped; a dump that broke off as it was"
     echo "   loaded: the database as it was, all 200000 rows; files that broke off: the live ones as they were"
+}
+
+# A restore that is stopped while it loads leaves the database as it was, starts the app and removes the decrypted
+# snapshot: with Ctrl-C while nobody reads its output any more, as with `| tee` or a lost SSH connection, and when only
+# the script is ended, not the psql it waits for. So does one stopped while it stops the app. A session that reads a
+# table holds the restore where it replaces the database, and the live database lacks a row of the dump's.
+check_stopped_restore_starts_the_app() {
+    local dump=/var/backups/myapp/whole.dump way out
+    vps runuser -u myapp -- psql -q --set ON_ERROR_STOP=1 myapp \
+        -c "CREATE TABLE restore_stopped AS SELECT n FROM generate_series(1, 1000) n"
+    vps sh -c "runuser -u postgres -- pg_dump --format=custom myapp > $dump"
+    in_database myapp "DELETE FROM restore_stopped WHERE n = 1" > /dev/null
+    left_as_it_was() {
+        [[ $(in_database myapp "SELECT count(*) FROM restore_stopped") == 999 ]] || fail "$1: the database is the dump's: $out"
+        vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "$1: the app is off: $out"
+        [[ -z $(restore_folders myapp) ]] || fail "$1: the decrypted dump stayed: $(restore_folders myapp)"
+    }
+    for way in ctrl-c kill; do
+        vps runuser -u postgres -- psql -q "dbname=myapp application_name=holds-restore" -c "BEGIN" \
+            -c "LOCK TABLE users IN ACCESS SHARE MODE" -c "SELECT pg_sleep(600)" > /dev/null 2>&1 &
+        for _ in {1..50}; do
+            [[ -n $(in_database myapp "SELECT 1 FROM pg_stat_activity
+                WHERE application_name = 'holds-restore' AND query LIKE 'SELECT pg_sleep%'") ]] && break
+            sleep 0.2
+        done
+        out=$(vps timeout 120 python3 - "$way" "$dump" <<'PYTHON'
+import os, signal, subprocess, sys, time
+
+way, dump = sys.argv[1:]
+restore = subprocess.Popen(["/usr/local/sbin/myapp-restore", dump], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                           stderr=subprocess.STDOUT, start_new_session=True)
+waits = "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query LIKE '%DROP SCHEMA public%'"
+for _ in range(300):
+    if subprocess.run(["runuser", "-u", "postgres", "--", "psql", "-tAc", waits + " AND datname = 'myapp'"],
+                      capture_output=True, text=True).stdout.strip():
+        break
+    time.sleep(0.2)
+else:
+    sys.exit("the restore never came to the database")
+if way == "ctrl-c":
+    restore.stdout.close()
+    os.killpg(restore.pid, signal.SIGINT)
+else:
+    os.kill(restore.pid, signal.SIGTERM)
+    # psql, which outlives the script, may hold the output open: as much as is there once the script has ended.
+    restore.wait()
+    os.set_blocking(restore.stdout.fileno(), False)
+    print((restore.stdout.read() or b"").decode())
+restore.wait()
+print("stopped")
+PYTHON
+        ) || fail "$way: $out"
+        in_database postgres "SELECT pg_terminate_backend(pid) FROM pg_stat_activity
+            WHERE application_name = 'holds-restore'" > /dev/null
+        # A psql that still loads commits now.
+        for _ in {1..50}; do
+            [[ -z $(in_database postgres "SELECT 1 FROM pg_stat_activity WHERE datname = 'myapp'
+                AND query LIKE '%DROP SCHEMA public%' AND pid <> pg_backend_pid()") ]] && break
+            sleep 0.2
+        done
+        wait
+        left_as_it_was "a restore stopped by $way as it loads"
+    done
+    [[ $out == *"Nothing was restored: the app starts on what was there before."* ]] || fail "a killed restore: $out"
+
+    break_program systemctl '#!/bin/sh
+/usr/bin/systemctl "$@" || exit
+[ "$1" != stop ]'
+    out=$(with_broken myapp-restore "$dump" 2>&1) && fail "a restore stopped with the app went through: $out"
+    vps rm -r /root/broken
+    left_as_it_was "a restore stopped as it stops the app"
+    vps rm "$dump"
+    in_database myapp "DROP TABLE restore_stopped" > /dev/null
+    for _ in $(seq 30); do [[ $(status /up) == 200 ]] && break; sleep 1; done
+    [[ $(status /up) == 200 ]] || fail "/up after the stopped restores"
+    echo "   stopped as it loads, with Ctrl-C and its output gone or by a kill of the script alone, and as it stops the"
+    echo "   app: the database as it was, the app runs, no decrypted dump stays"
+}
+
+# A deploy of $1 keeps the dumps of the newest three deploys, and every dump a restore made of what was there before:
+# that is the way back from it, until someone deletes it.
+check_deploy_keeps_dumps_of_restores() {
+    local dumps=/var/backups/myapp of_restores
+    of_restores=$(vps sh -c "ls $dumps/before-restore-*.dump")
+    (($(wc -l <<< "$of_restores") > 3)) || fail "too few dumps of restores to see a deploy delete one: $of_restores"
+    vps touch -d 2020-01-01 "$dumps/before-00000000000a.dump" "$dumps/before-00000000000b.dump" \
+        "$dumps/before-00000000000c.dump"
+    deploy "$1"
+    [[ $(vps sh -c "ls $dumps/before-restore-*.dump") == "$of_restores" ]] || fail "the deploy deleted a dump of a restore"
+    [[ $(vps sh -c "ls $dumps/before-[0-9a-f]*.dump | wc -l") == 3 ]] ||
+        fail "the deploy didn't keep three dumps of deploys: $(vps ls "$dumps")"
+    echo "   the deploy kept the $(wc -l <<< "$of_restores") dumps of restores, and three of deploys"
 }
 
 # What the last run of myapp's backup said, and whether the one that runs now ends well.
@@ -1498,6 +1596,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
 
     check_backup_keeps_a_restore_out
     check_broken_restore_leaves_no_half
+    check_stopped_restore_starts_the_app
 
     step "5b. $second backs up and restores its own, while myapp keeps answering"
     keep_asking "$domain" during-second-restore.txt
@@ -1526,7 +1625,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
         fail "deploy_probes outlived the restore"
     fi
     echo "deploy_probes: gone"
-    deploy v2
+    check_deploy_keeps_dumps_of_restores v2
     show vps runuser -u postgres -- psql -tA myapp -c '\d deploy_probes'
     [[ $(current) == "$(revision v2)" ]] || fail "v2 again"
     echo "$second goes back on its own, myapp stays on $(current):"

@@ -397,16 +397,17 @@ refuses while a backup runs, and says how to stop that one; a backup that starts
 
 Before it changes anything, it reads each dump through once, while the app still runs. If one is damaged or cut off, or
 if `/var/tmp` lacks the room, it says so and restores nothing. It needs twice the size of the largest database as SQL:
-once for the file it loads, once for the database that grows beside it.
+once for the file it loads, once for the database that grows beside it. A database with many indexes grows by more; if
+the disk fills up then, the step fails as below.
 
 Then it stops the app and keeps the present state next to it: a dump in `/var/backups/myapp/` and
-`shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: the nightly
-backup doesn't take them along. Then it empties the database and restores it in a single transaction, then the files.
-At the end it starts the app and shows when the newest user was created (UTC). That tells how old the content really
-is, whatever the snapshot's date.
+`shared/storage.before-<time>`, so a restore can be undone too. Once all is well, delete both by hand: no deploy
+does, and the nightly backup doesn't take them along. Then it empties the database and restores it in a single
+transaction, then the files. At the end it starts the app and shows when the newest user was created (UTC). That tells
+how old the content really is, whatever the snapshot's date.
 
-**If a step fails**, no database and no files are left half restored, and the app starts again. The command says what it
-runs on:
+**If a step fails**, or Ctrl-C or a lost SSH connection ends the command, no database and no files are left half
+restored, and the app starts again. The command says what it runs on:
 
 - "Nothing was restored": everything is as it was before.
 - "The restore failed halfway": the app's database, and with tenants the named ones of theirs, are from the backup, the
@@ -502,7 +503,8 @@ It proves: HTTPS with all of the app's security headers; a restart after `kill -
 an update that asks for it (and none without), and both apps after it; the scheduler running from the first deploy on;
 migrating on deploy; every request answered during a deploy; a failed deploy without consequences; queue and scheduler;
 backup and a real restore including signing in; a cut-off dump, a full disk and files that can't all be copied, none of
-which leaves half a database or half the files; going back; root and X11 forwarding refused over SSH; and the narrow
+which leaves half a database or half the files; a restore stopped on the way, after which the app runs; a deploy that
+keeps the dumps of restores; going back; root and X11 forwarding refused over SSH; and the narrow
 rights of the deploy logins: their key runs no command of its choice and copies nothing with `scp`. For the second app
 also: it reads neither the `.env` nor the files nor the database of the first; its deploy login may do nothing to the
 first, not even if it had a shell after all: neither hold its deploy lock nor have `/dev/zero` or someone else's files

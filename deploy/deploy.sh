@@ -87,7 +87,8 @@ PGOPTIONS='-c role=none -c default_transaction_read_only=off -c statement_timeou
     -c transaction_timeout=0 -c idle_session_timeout=0 -c idle_in_transaction_session_timeout=0
     -c local_preload_libraries=' \
     runuser -u postgres -- pg_dump --format=custom "$user" > "$dumps/before-$revision.dump"
-ls -1t "$dumps"/before-*.dump | tail -n +4 | xargs -r rm -f --
+# Only those of deploys: what a restore kept (before-restore-<time>.dump) is its way back, until someone deletes it.
+ls -1t "$dumps"/before-[0-9a-f]*.dump | tail -n +4 | xargs -r rm -f --
 
 echo "== migrating"
 as_app migrate --force

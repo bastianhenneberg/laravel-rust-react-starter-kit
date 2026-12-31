@@ -187,15 +187,19 @@ as_sql() {
     (umask 077 && { echo "$2" && pg_restore --no-owner --file=- "$1"; } > "$work/load.sql")
 }
 
-echo "== stopping the app"
-systemctl stop "${services[@]}"
 # Each database is replaced in one transaction and the files at once, so after a step that failed each of them is
-# whole, from the backup or as it was, and the app starts on them. Under set -e a step of the trap that fails would end
-# it there and leave the decrypted snapshot behind, so the role's and the start's are caught.
+# whole, from the backup or as it was, and the app starts on them.
 replaced=()
 complete=
 finish() {
     local from_backup
+    # To its end, whatever fails: with the SSH connection gone every message does, and a second Ctrl-C comes easily. The
+    # app would stay off and the decrypted snapshot here.
+    set +e
+    trap '' HUP INT PIPE TERM
+    # Where only this script was killed, psql still loads, and would commit after the app has started.
+    in_postgres "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity
+        WHERE usename = '$user' AND application_name = '$app-restore'" >/dev/null
     drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
     if [[ -z $complete && ${#replaced[@]} == 0 ]]; then
         echo "The restore failed. Nothing was restored: the app starts on what was there before." >&2
@@ -206,10 +210,15 @@ finish() {
             "back: $app-restore $dumps/before-restore-$now.dump" >&2
         [[ -z ${restored_tenants:-} ]] || echo "The tenants' from before are in $dumps/before-restore-$now/." >&2
     fi
+    # Stopped between the two moves of the files.
+    [[ -e $root/shared/storage ]] || mv "$root/shared/storage.before-$now" "$root/shared/storage"
     systemctl start "${services[@]}" || echo "The app didn't start again: systemctl start ${services[*]}" >&2
     rm -rf -- "${work:?}" "${root:?}/shared/storage.new"
 }
 trap finish EXIT
+
+echo "== stopping the app"
+systemctl stop "${services[@]}"
 
 echo "== keeping what is there now"
 PGOPTIONS=$over_owner_settings runuser -u postgres -- pg_dump --format=custom "$user" \
@@ -226,7 +235,8 @@ fi
 echo "== database"
 # Emptying the schema first also drops what migrations newer than the backup added; --clean alone would leave it.
 as_sql "$restored_dump" 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
-runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" < "$work/load.sql" >/dev/null
+PGAPPNAME=$app-restore runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" \
+    < "$work/load.sql" >/dev/null
 replaced+=("the app's database")
 # A database made anew by hand, as after losing it, lets every role connect until this, as add-app.sh closes it.
 in_postgres "REVOKE CONNECT ON DATABASE \"$user\" FROM PUBLIC" >/dev/null
