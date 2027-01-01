@@ -246,6 +246,7 @@ rust_job() {
     local checks=${2:-'
             step cargo fmt --all --check
             step cargo clippy --all-targets -- -D warnings
+            step env RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
             step cargo test
             step env APP_ENV=testing cargo run --quiet -- wayfinder:generate --check
         '}

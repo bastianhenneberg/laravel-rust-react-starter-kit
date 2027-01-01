@@ -79,6 +79,12 @@ jobs:
             - name: Lint
               run: cargo clippy --all-targets -- -D warnings
 
+            # A doc link to a private or missing item is only a warning of rustdoc.
+            - name: Docs
+              run: cargo doc --no-deps
+              env:
+                  RUSTDOCFLAGS: -D warnings
+
             - name: Test
               run: |
                   df -h /
