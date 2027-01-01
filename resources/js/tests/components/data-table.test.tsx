@@ -162,6 +162,21 @@ describe.each(locales)('Data table (%s)', (locale) => {
         expect(within(month).getByRole('option', { selected: true }).textContent).toBe('Feb');
     });
 
+    it("on New Year's Eve, lets a day in January of the next year be chosen", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        vi.setSystemTime(new Date(2026, 11, 31, 23, 30));
+        const user = renderTable({ from: null }, people, <DataTableDate name="from" label="From" />);
+        await user.click(screen.getByLabelText('From'));
+
+        const year = await screen.findByRole('combobox', { name: /year|jahr/i });
+        await user.selectOptions(year, '2027');
+        const month = screen.getByRole('combobox', { name: /month|monat/i });
+        await user.selectOptions(month, within(month).getAllByRole('option')[0]);
+        await user.click(within((await screen.findAllByRole('gridcell', { name: '15' }))[0]).getByRole('button'));
+        expect(get).toHaveBeenLastCalledWith('/', { from: '2027-01-15' }, expect.anything());
+        vi.useRealTimers();
+    });
+
     it('filters through the URL from the first page on, and resets only the filters', async () => {
         vi.useFakeTimers({ shouldAdvanceTime: true });
         vi.setSystemTime(new Date(2026, 11, 5, 12));

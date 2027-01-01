@@ -33,14 +33,15 @@ async fn a_toast_outlives_a_request_that_overlaps_the_save(app: Application) -> 
     let page = app.get(route!(profile::edit)?).acting_as(&user).await;
 
     // A fetch changes nothing in the session, a page is remembered there as the previous one.
-    for requested_with in ["XMLHttpRequest", "a visit"] {
+    for requested_with in [Some("XMLHttpRequest"), None] {
         let background = async {
-            app.get("/background")
-                .with_cookies_from(&page)
-                .acting_as(&user)
-                .header("X-Requested-With", requested_with)
-                .await
-                .assert_ok();
+            let request = app.get("/background").with_cookies_from(&page).acting_as(&user);
+            match requested_with {
+                Some(value) => request.header("X-Requested-With", value),
+                None => request,
+            }
+            .await
+            .assert_ok();
         };
         let save = async {
             STARTED.notified().await;
