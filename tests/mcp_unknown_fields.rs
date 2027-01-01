@@ -39,23 +39,24 @@ async fn a_field_a_tool_needs_left_out_or_null_is_refused_by_its_name(app: Appli
     let token = mcp_token(&sam, Area::ALL, false).await?;
     let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
 
-    let mut needed = vec![
+    let needed = [
         ("roles_delete", json!({}), "role"),
         ("users_get", json!({}), "user"),
         ("service_accounts_get", json!({}), "service_account"),
+        ("devtools_switch", json!({}), "shown"),
+        #[cfg(feature = "notes")]
+        ("notes_get", json!({}), "note"),
+        #[cfg(feature = "oauth")]
         (
             "service_account_clients_delete",
             json!({ "service_account": import.id }),
             "client",
         ),
-        ("devtools_switch", json!({}), "shown"),
+        #[cfg(feature = "oauth")]
+        ("agents_disconnect", json!({}), "agent"),
+        #[cfg(feature = "monitor")]
+        ("monitoring_switch", json!({}), "recording"),
     ];
-    #[cfg(feature = "notes")]
-    needed.push(("notes_get", json!({}), "note"));
-    #[cfg(feature = "oauth")]
-    needed.push(("agents_disconnect", json!({}), "agent"));
-    #[cfg(feature = "monitor")]
-    needed.push(("monitoring_switch", json!({}), "recording"));
 
     for (tool, mut arguments, field) in needed {
         let left_out = mcp_call(&app, &token, tool, arguments.clone()).await;
