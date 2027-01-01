@@ -33,6 +33,8 @@
     "arguments": "Angaben",
     "Audit log": "Änderungsprotokoll",
     "authentication.identities.description": "Konten anderswo, mit denen du dich hier anmeldest. Verknüpfen und Trennen kommen in dein Sicherheitsprotokoll, und du bekommst eine Mail. Trennen meldet dich in allen anderen Browsern ab; hast du Tokens oder verbundene Agenten, enden auch sie.",
+    "authentication.password.description": "Ein neues Passwort meldet dich in allen anderen Browsern ab; hast du Tokens oder verbundene Agenten, enden auch sie.",
+    "authentication.password.description_none": "Dieses Konto hat kein Passwort. Mit einem meldest du dich auch ohne Anbieter an. Es festzulegen meldet dich in allen anderen Browsern ab; hast du Tokens oder verbundene Agenten, enden auch sie.",
     "avatar": "Profilbild",
     "Awaiting confirmation: :email": "Wartet auf Bestätigung: :email",
     "Awaiting password": "Wartet auf Passwort",

@@ -263,9 +263,12 @@ async fn the_apps_wording_of_a_packages_text_wins(app: Application) -> laravel::
     Ok(())
 }
 
-// Unlinking an account at a provider ends the person's tokens and agents, which the package's own text doesn't say.
+// Unlinking an account at a provider and a new password, the first one too, end the person's tokens and agents, which
+// the package's own texts don't say.
 #[laravel::test]
-async fn the_security_page_says_beforehand_what_unlinking_ends(app: Application) -> laravel::Result<()> {
+async fn the_security_page_says_beforehand_what_unlinking_and_a_new_password_end(
+    app: Application,
+) -> laravel::Result<()> {
     let ada = User::factory().create().await?;
     for (language, ends) in [
         ("de", "hast du Tokens oder verbundene Agenten, enden auch sie."),
@@ -279,8 +282,17 @@ async fn the_security_page_says_beforehand_what_unlinking_ends(app: Application)
             .await
             .assert_ok()
             .json();
-        let text = &page["props"]["translations"]["authentication.identities.description"];
-        assert!(text.as_str().is_some_and(|text| text.ends_with(ends)), "{text}");
+        for name in [
+            "authentication.identities.description",
+            "authentication.password.description",
+            "authentication.password.description_none",
+        ] {
+            let text = &page["props"]["translations"][name];
+            assert!(
+                text.as_str().is_some_and(|text| text.ends_with(ends)),
+                "{language} {name}: {text}"
+            );
+        }
     }
 
     Ok(())

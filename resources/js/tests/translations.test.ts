@@ -51,8 +51,12 @@ const wordedByPackages = [
 ];
 
 // The pages' own texts of a package are looked up by a name, not by their English, and the app words these anew: here
-// unlinking an account ends tokens and agents, too, which laravel-rust-authentication doesn't know of.
-const rewordedForPages = ['authentication.identities.description'];
+// unlinking an account and a new password end tokens and agents, too, which laravel-rust-authentication doesn't know of.
+const rewordedForPages = [
+    'authentication.identities.description',
+    'authentication.password.description',
+    'authentication.password.description_none',
+];
 
 // The words laravel-rust-audit builds from the names of actions, records and columns, such as `Is super admin`.
 // `tests/audit.rs` checks them against what the log watches and writes, both ways.
