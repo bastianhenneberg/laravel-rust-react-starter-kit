@@ -28,7 +28,7 @@ pub(super) async fn listed(account: &ServiceAccount) -> laravel::Result<Value> {
 #[derive(Deserialize, Validate)]
 struct ChosenClient {
     #[validate(required, max_length(255), Printable)]
-    client: Option<String>,
+    client: String,
 }
 
 pub struct DeleteClient;
@@ -71,7 +71,7 @@ impl Tool<Actor> for DeleteClient {
             Box::pin(db::transaction(async |_| {
                 let account = service_accounts::hold(me, &account).await?;
                 let chosen: ChosenClient = arguments(input).await?;
-                let client = service_accounts::client_of(&account, &chosen.client.unwrap_or_default()).await?;
+                let client = service_accounts::client_of(&account, &chosen.client).await?;
                 client.remove().await
             }))
             .await?;

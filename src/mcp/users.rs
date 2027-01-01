@@ -23,14 +23,14 @@ use crate::support::printable::Printable;
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    user: Option<i64>,
+    user: i64,
 }
 
 /// The account the arguments name, if `me` may see it: a super admin is not found by anyone else.
 async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<User> {
     let chosen: Chosen = arguments(input.clone()).await?;
     let user = User::query()
-        .find(chosen.user.unwrap_or_default())
+        .find(chosen.user)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
     UserPolicy::viewing(me, &user).authorize()?;

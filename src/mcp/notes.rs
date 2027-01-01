@@ -15,7 +15,7 @@ use crate::models::Note;
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    note: Option<i64>,
+    note: i64,
 }
 
 /// The note the tool works on, found before its changes are read: an unknown one is not found, whatever came with it.
@@ -24,7 +24,7 @@ async fn chosen(input: &Value) -> laravel::Result<Note> {
 
     Note::query()
         .with(Note::author)
-        .find(chosen.note.unwrap_or_default())
+        .find(chosen.note)
         .await?
         .ok_or_else(|| laravel::abort(404))
 }

@@ -67,7 +67,7 @@ impl Tool<Actor> for List {
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    agent: Option<i64>,
+    agent: i64,
 }
 
 pub struct Disconnect;
@@ -104,7 +104,7 @@ impl Tool<Actor> for Disconnect {
         Box::pin(async move {
             let user = actor.user()?;
             let chosen: Chosen = arguments(input).await?;
-            if !laravel_rust_oauth::disconnect(user, chosen.agent.unwrap_or_default()).await? {
+            if !laravel_rust_oauth::disconnect(user, chosen.agent).await? {
                 return Err(laravel::abort(404));
             }
 

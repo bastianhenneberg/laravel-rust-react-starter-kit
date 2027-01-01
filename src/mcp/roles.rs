@@ -15,14 +15,14 @@ use crate::permissions;
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    role: Option<i64>,
+    role: i64,
 }
 
 async fn chosen(input: &Value) -> laravel::Result<Role> {
     let chosen: Chosen = arguments(input.clone()).await?;
 
     Role::query()
-        .find(chosen.role.unwrap_or_default())
+        .find(chosen.role)
         .await?
         .ok_or_else(|| laravel::abort(404))
 }

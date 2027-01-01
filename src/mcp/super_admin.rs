@@ -156,7 +156,7 @@ impl DevtoolsGet {
 #[laravel::input]
 struct Shown {
     #[validate(required)]
-    shown: Option<bool>,
+    shown: bool,
 }
 
 super_admin_tool!(DevtoolsSwitch, "devtools_switch", text!("Switches the developer tools on or off. Off, they are gone for \
@@ -172,7 +172,7 @@ impl DevtoolsSwitch {
     }
 
     async fn run(_: &Actor, input: Value) -> laravel::Result<Value> {
-        let shown = arguments::<Shown>(input).await?.shown.unwrap_or_default();
+        let shown = arguments::<Shown>(input).await?.shown;
 
         Devtools::show(shown).await?;
 
@@ -206,7 +206,7 @@ impl MonitoringGet {
 #[laravel::input]
 struct Recording {
     #[validate(required)]
-    recording: Option<bool>,
+    recording: bool,
 }
 
 #[cfg(feature = "monitor")]
@@ -224,7 +224,7 @@ impl MonitoringSwitch {
     }
 
     async fn run(_: &Actor, input: Value) -> laravel::Result<Value> {
-        let recording = arguments::<Recording>(input).await?.recording.unwrap_or_default();
+        let recording = arguments::<Recording>(input).await?.recording;
 
         monitor::switch_recording(recording).await?;
 

@@ -1,7 +1,7 @@
 #![cfg(feature = "mcp")]
 
 //! A field no tool takes is refused by its name, in the caller's language, after the right and the record are checked,
-//! instead of passed over as if the change it asked for had been made.
+//! instead of passed over as if the change it asked for had been made. So is a field a tool needs, left out or null.
 
 use app::mail::TestMail;
 use app::mcp::Area;
@@ -29,6 +29,48 @@ async fn every_tool_says_that_it_takes_no_other_fields(app: Application) -> lara
 
     assert!(tools.len() > 30, "{listed}");
     assert_eq!(open, Vec::<&str>::new());
+
+    Ok(())
+}
+
+#[laravel::test]
+async fn a_field_a_tool_needs_left_out_or_null_is_refused_by_its_name(app: Application) -> laravel::Result<()> {
+    let sam = create!(User::factory().super_admin().with_permissions([USE_MCP]).with_second_factor() {}).await?;
+    let token = mcp_token(&sam, Area::ALL, false).await?;
+    let import = create!(ServiceAccount::factory() { name: "Import" }).await?;
+
+    let mut needed = vec![
+        ("roles_delete", json!({}), "role"),
+        ("users_get", json!({}), "user"),
+        ("service_accounts_get", json!({}), "service_account"),
+        (
+            "service_account_clients_delete",
+            json!({ "service_account": import.id }),
+            "client",
+        ),
+        ("devtools_switch", json!({}), "shown"),
+    ];
+    #[cfg(feature = "notes")]
+    needed.push(("notes_get", json!({}), "note"));
+    #[cfg(feature = "oauth")]
+    needed.push(("agents_disconnect", json!({}), "agent"));
+    #[cfg(feature = "monitor")]
+    needed.push(("monitoring_switch", json!({}), "recording"));
+
+    for (tool, mut arguments, field) in needed {
+        let left_out = mcp_call(&app, &token, tool, arguments.clone()).await;
+        arguments[field] = json!(null);
+        let null = mcp_call(&app, &token, tool, arguments).await;
+
+        for refused in [left_out, null] {
+            assert_eq!(refused["isError"], json!(true), "{tool}: {refused}");
+            assert!(
+                refused["structuredContent"]["errors"][field][0].is_string(),
+                "{tool}: {refused}"
+            );
+        }
+    }
+    ServiceAccount::find_or_fail(import.id).await?;
 
     Ok(())
 }

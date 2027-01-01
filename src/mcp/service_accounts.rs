@@ -28,14 +28,14 @@ pub use clients::DeleteClient;
 #[derive(Deserialize, Validate)]
 struct Chosen {
     #[validate(required)]
-    service_account: Option<i64>,
+    service_account: i64,
 }
 
 /// The account the tool works on, if `me` may [see](ServiceAccountPolicy::viewing) it.
 async fn found(me: &Acting<'_>, input: &Value) -> laravel::Result<ServiceAccount> {
     let chosen: Chosen = arguments(input.clone()).await?;
     let account = ServiceAccount::query()
-        .find(chosen.service_account.unwrap_or_default())
+        .find(chosen.service_account)
         .await?
         .ok_or_else(|| laravel::abort(404))?;
     ServiceAccountPolicy::viewing(me, &account).authorize()?;
