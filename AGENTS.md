@@ -78,11 +78,12 @@ When skills disagree, the Laravel for Rust skills win for anything the framework
 
 ## Dependencies
 
-Dependabot raises the crates, the npm packages and the pinned actions every Monday, with three exceptions in `.github/dependabot.yml`:
+Dependabot raises the crates, the npm packages and the pinned actions every Monday, with two exceptions in `.github/dependabot.yml`:
 
-- `vite-plus` and `@voidzero-dev/vite-plus-core` are raised by hand and together: vite-plus wants exactly one core, which the `vite` alias names in `dependencies` and in `overrides`.
+- `vite-plus` and `@voidzero-dev/vite-plus-core` are raised by hand and together: vite-plus wants exactly one core, which the `vite` alias names in `devDependencies` and in `overrides`.
 - `@types/node` stays on the major version of the oldest Node in `engines`.
-- `nodemon` stays on 3.1.11 until a newer one depends on minimatch 11.0.8 or newer: the minimatch 10 that nodemon 3.1.12 and later bring has advisories that fail `npm audit`.
+
+After a change to `package.json` or `package-lock.json`, `scripts/check-lock.sh` runs `npm ci` in CI's Node image within seconds: a lock an older npm wrote may pass on your machine and fail there.
 
 ## Quality gates
 

@@ -9,7 +9,8 @@ The kit's names are placeholders. Before your first release:
 
 - The package's name, `laravel-rust-react-starter-kit`, in `package.json` and twice in `Cargo.toml`: `[package] name`
   and the `app` dev-dependency, through which the tests use the app's test helpers (changing only the first breaks
-  `cargo test`). `cargo build` and `npm install --package-lock-only` carry it into the lock files. Keep
+  `cargo test`). `cargo build` and `npm install --package-lock-only` carry it into the lock files; take npm 11.16 or
+  newer, as an older one writes a lock CI's `npm ci` refuses (`scripts/check-lock.sh` says so). Keep
   `[lib] name = "app"`: `src/main.rs` and the tests import the app as `app`. The name of the program on a server is
   chosen apart from it, by `deploy/build-release.sh <name>` (see [deploy/](../deploy/README.md)).
 - `APP_NAME` in `.env`: the browser's tab, the mails and the name an agent's MCP command gives the server.
