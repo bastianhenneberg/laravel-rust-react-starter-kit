@@ -1,9 +1,8 @@
-use laravel::db;
 use laravel::hash::Password;
 use laravel::lang;
 use laravel::prelude::*;
 use laravel::validation::{ValidRequest, invalid};
-use laravel_rust_api_tokens::{ApiToken, HOLDER_CHANGED, NewAccessToken};
+use laravel_rust_api_tokens::{ApiToken, NewAccessToken};
 use laravel_rust_mcp_access::{
     AREA_CLOSED, Access, ListedAction, ListedToken, McpArea, McpSettings, NewToken, OfferedArea, offered_to,
 };
@@ -12,7 +11,7 @@ use laravel_rust_support::text;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::actions::{current_password, mcp, users};
+use crate::actions::{current_password, mcp};
 use crate::http::flash::Flash;
 use crate::http::toast::Toast;
 use crate::mcp::Area;
@@ -127,18 +126,9 @@ pub async fn store(
         text!("Confirm with your password."),
     )
     .await?;
-    let token = input.token()?;
-    let issued = db::transaction(async |_| {
-        // Switched off while this waited: the token would work once the account is switched on again.
-        let held = users::hold(&me).await?;
-        laravel::abort_unless(held.is_active, 403)?;
-        // A new password since the request read the account: the token would come after it and work.
-        if held.credentials_changed_at > me.credentials_changed_at {
-            invalid!(name => lang::get!(HOLDER_CHANGED));
-        }
-        laravel_rust_mcp_access::issue(&held, token).await
-    })
-    .await?;
+    // Issuing holds the account first and refuses the token when it was switched off, deleted or given a new password
+    // since the request read it: else the token would come after the change and work.
+    let issued = laravel_rust_mcp_access::issue(&me, input.token()?).await?;
     show_once(issued)?;
 
     Ok(Redirect::back())

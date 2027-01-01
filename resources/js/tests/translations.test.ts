@@ -104,7 +104,7 @@ const spells = /\btext!\(/g;
 
 // What `lang::get!` says without spelling it, each in one place, next to a `Text` by its `english()`: texts of the
 // packages, and what `text()` in `src/testing.rs` is asked for. `tests/audit.rs` checks the audit log's values, `text`.
-const saidFromElsewhere = ['AREA_CLOSED', 'ARGUMENTS_UNREADABLE', 'HOLDER_CHANGED', 'key', 'text'];
+const saidFromElsewhere = ['AREA_CLOSED', 'ARGUMENTS_UNREADABLE', 'key', 'text'];
 
 describe('translations', () => {
     it.each(folders)('has every text of %s in German', (folder) => {

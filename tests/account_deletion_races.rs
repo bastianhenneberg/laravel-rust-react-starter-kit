@@ -16,14 +16,14 @@ use app::testing::{mcp_call, mcp_token};
 use laravel::db::{self, AssertSqlSafe};
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use laravel_rust_api_tokens::USER;
+use laravel_rust_api_tokens::{HOLDER_CHANGED, USER};
 use laravel_rust_permissions::HasPermissions;
 use races::{Race, database_server, hold_until, on_fresh_database};
 
 const PASSWORD: &str = "mein-langes-passwort";
 
 // The deletion holds Uwe's account and waits to take the token he had: the token he asks for meanwhile waits for the
-// account and is refused, as for one that doesn't exist.
+// account and is refused, as for an account that changed.
 //
 // Before the tokens, the deletion writes the account's sign-in records, whose foreign key shares the account's row
 // until it ends: the token would wait for that as well. They lose that key here, so the deletion's own lock is what
@@ -83,7 +83,7 @@ async fn a_token_made_while_the_own_account_goes_is_refused(_server: Application
         held?;
 
         deleted?.assert_redirect();
-        made?.assert_not_found();
+        made?.assert_invalid_messages(&[("name", HOLDER_CHANGED)]);
         own.assert_database_missing("users", json!({ "id": uwe.id })).await;
         own.assert_database_count("api_tokens", 0).await;
 
@@ -148,7 +148,7 @@ async fn a_token_made_while_the_account_is_switched_off_is_refused(_server: Appl
         held?;
 
         switched?.assert_redirect();
-        made?.assert_forbidden();
+        made?.assert_invalid_messages(&[("name", HOLDER_CHANGED)]);
         own.assert_database_has("users", json!({ "id": uwe.id, "is_active": false }))
             .await;
         own.assert_database_count("api_tokens", 0).await;
