@@ -1,10 +1,5 @@
 #!/usr/bin/env bash
-# Brings back the database and the uploaded files from a backup, through sudo:
-#
-#   sudo myapp-restore            # the latest snapshot
-#   sudo myapp-restore 4f2a9c1e   # a snapshot from `restic snapshots`
-#   sudo myapp-restore /var/backups/myapp/before-1a2b3c4d5e6f.dump
-#                                           # only the database, as it was before that release migrated it
+# Brings back the database and the uploaded files from a backup, through sudo; `myapp-restore --help` says how.
 #
 # What is there now is kept next to it (a dump in /var/backups/myapp, storage.before-<time>), so a restore
 # can itself be undone. The .env is restored next to the live one, not over it: a new server has its own.
@@ -24,10 +19,34 @@ app=${app%-restore}
 # shellcheck source=/dev/null
 source "/etc/$app/app.env"
 user=${app//-/_}
-source=${1:-latest}
 root=/srv/$app
 dumps=/var/backups/$app
 now=$(date +%Y%m%d-%H%M%S)
+
+usage() {
+    cat <<EOF
+Brings back the database and the uploaded files of $app. Without one of these it changes nothing:
+
+  sudo $app-restore latest
+      from the latest snapshot
+  sudo $app-restore 4f2a9c1e
+      from a snapshot of \`restic snapshots\`
+  sudo $app-restore $dumps/before-<commit>.dump
+      only the database, as it was before that release migrated it
+EOF
+}
+refuse() { echo "$1" >&2; exit "${2:-1}"; }
+# A restore replaces what is there: it starts only on a word that names what to bring back, never on none, and no
+# option goes to restic as the name of a snapshot.
+source=${1:-}
+case $source in
+    '') usage >&2; exit 2 ;;
+    -h | --help) usage; exit ;;
+    -*) refuse "No option $source. What there is: $app-restore --help" 2 ;;
+esac
+(($# == 1)) || refuse "Too many arguments. What there is: $app-restore --help" 2
+[[ $source == latest || $source =~ ^[0-9a-f]+$ || -f $source ]] ||
+    refuse "$source is neither a dump on this server nor the id of a snapshot."
 # Shared with deploy.sh, which says why it lives here: a deploy or rollback in the middle would migrate the database and
 # start the app while both are being replaced. Taken before anything else, so a second restore doesn't fetch a snapshot
 # first, nor take the restoring role from the one that runs.

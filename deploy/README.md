@@ -200,15 +200,15 @@ root alone, only into the encrypted repository, and deleted right after, also wh
 holds the app's `.env` with its `APP_KEY`, as for every app; `provision.env` it leaves out, and `add-app.sh --tenancy`
 on a new server gives the provisioner a new password.
 
-`sudo tenants-restore` brings back the app's database and every tenant's from one snapshot. It first makes sure that
-the snapshot or the server has the role of each database it holds, and restores nothing otherwise; it makes a dropped
-database or role anew, and closes each tenant's database to every other role, one made by hand too. What was there
-before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to look into or bring back by
-hand with `pg_restore`: the script restores only from a snapshot. A database of the pattern `<user>_…` that no tenant
-of the restored app names, made after the snapshot or while the backup ran, it keeps with its content and lists by
-name; the next backup takes it along until it is dropped by hand. So does a tenant's database whose dump failed at
-the backup. Their content stays; their settings it sets back as they were made, as for every tenant's database
-(below). One tenant alone can't be restored yet (Still open).
+`sudo tenants-restore latest` brings back the app's database and every tenant's from one snapshot. It first makes sure
+that the snapshot or the server has the role of each database it holds, and restores nothing otherwise; it makes a
+dropped database or role anew, and closes each tenant's database to every other role, one made by hand too. What was
+there before it keeps in `/var/backups/tenants/before-restore-<time>/`, one dump a database, to look into or bring back
+by hand with `pg_restore`: the script restores only from a snapshot. A database of the pattern `<user>_…` that no tenant
+of the restored app names, made after the snapshot or while the backup ran, it keeps with its content and lists by name;
+the next backup takes it along until it is dropped by hand. So does a tenant's database whose dump failed at the backup.
+Their content stays; their settings it sets back as they were made, as for every tenant's database (below). One tenant
+alone can't be restored yet (Still open).
 
 A dump holds its database's code, functions in a `CHECK` for one, which runs while it loads. Loaded by `postgres` it
 runs as the superuser, and `SET ROLE` or `SET SESSION AUTHORIZATION` is no wall, as the code can reset either. So the
@@ -399,10 +399,12 @@ A backup whose restore was never tried isn't one. Go through section 7 once a qu
 ## 7. Restore
 
 ```sh
-sudo myapp-restore            # the latest state
+sudo myapp-restore latest     # the latest state
 sudo myapp-restore 4f2a9c1e   # a given one, from: sudo sh -c 'set -a; . /etc/myapp/backup.env; restic snapshots'
 sudo myapp-restore /var/backups/myapp/before-<commit>.dump   # the database only, from before a deploy
 ```
+
+Without one of these, or with `--help`, it only says so and changes nothing; an option it doesn't know it refuses.
 
 While a deploy, a rollback or another restore of the app runs, the command refuses, as they do while it runs. It also
 refuses while a backup runs, and says how to stop that one; a backup that starts during a restore waits for its end.
@@ -438,7 +440,7 @@ own `.env`. On a **new server**, take the `APP_KEY` from that file into the `.en
 (`sudo systemctl restart myapp-web myapp-queue`); otherwise two-factor secrets and sessions can't be read.
 
 A whole new server: steps 1, 2 and 6 (with the same restic password and the same Storage Box, without `restic init`),
-deploy a version, then `myapp-restore`. Every further app the same, under its name.
+deploy a version, then `myapp-restore latest`. Every further app the same, under its name.
 
 ## 8. Logs
 
@@ -519,9 +521,10 @@ It builds three versions:
 It proves: HTTPS with all of the app's security headers; a restart after `kill -9`; the restart planned at 04:00 after
 an update that asks for it (and none without), and both apps after it; the scheduler running from the first deploy on;
 migrating on deploy; every request answered during a deploy; a failed deploy without consequences; queue and scheduler;
-backup and a real restore including signing in; a cut-off dump, a full disk and files that can't all be copied, none of
-which leaves half a database or half the files; a restore stopped on the way, after which the app runs; a deploy that
-keeps the dumps of restores; going back; root and X11 forwarding refused over SSH; and the narrow
+backup and a real restore including signing in; a restore without a snapshot named, which changes nothing; a cut-off
+dump, a full disk and files that can't all be copied, none of which leaves half a database or half the files; a restore
+stopped on the way, after which the app runs; a deploy that keeps the dumps of restores; going back; root and X11
+forwarding refused over SSH; and the narrow
 rights of the deploy logins: their key runs no command of its choice and copies nothing with `scp`. For the second app
 also: it reads neither the `.env` nor the files nor the database of the first; its deploy login may do nothing to the
 first, not even if it had a shell after all: neither hold its deploy lock nor have `/dev/zero` or someone else's files

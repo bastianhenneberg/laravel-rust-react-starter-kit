@@ -500,7 +500,7 @@ restore_folders() { vps find /var/tmp -mindepth 1 -maxdepth 1 -name "$1-restore.
 check_killed_restore_leaves_role_inert() {
     local restorer="${tenants}__restore" left
     in_database postgres "CREATE ROLE $restorer" > /dev/null
-    if vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-foreign-role.txt" 2>&1; then
+    if vps "/usr/local/sbin/$tenants-restore" latest > "$SIM_WORK/restore-foreign-role.txt" 2>&1; then
         fail "the restore took over a role $restorer it didn't make"
     fi
     grep -q "Nothing was restored" "$SIM_WORK/restore-foreign-role.txt" || fail "$(cat "$SIM_WORK/restore-foreign-role.txt")"
@@ -508,7 +508,7 @@ check_killed_restore_leaves_role_inert() {
         fail "the restore changed a role $restorer it didn't make"
     in_database postgres "DROP ROLE $restorer" > /dev/null
 
-    vps sh -c "setsid sh -c 'echo \$\$ > /root/restore-killed.pid; exec /usr/local/sbin/$tenants-restore' \
+    vps sh -c "setsid sh -c 'echo \$\$ > /root/restore-killed.pid; exec /usr/local/sbin/$tenants-restore latest' \
         > /root/restore-killed.txt 2>&1 &"
     vps sh -c "for _ in \$(seq 600); do
             [ -n \"\$(runuser -u postgres -- psql -tAc \"SELECT 1 FROM pg_stat_activity
@@ -594,7 +594,7 @@ check_tenant_cannot_stop_restores() {
     plant_restore_stopper gamma "ALTER DATABASE ${tenants}_gamma SET role = ${tenants}_gamma;"
     vps systemctl start "$tenants-backup.service"
     databases=$(in_database postgres "SELECT count(*) FROM pg_database WHERE datname LIKE '${tenants}\_%'")
-    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-stoppers.txt" 2>&1 ||
+    vps "/usr/local/sbin/$tenants-restore" latest > "$SIM_WORK/restore-stoppers.txt" 2>&1 ||
         fail "a tenant's code stopped the restore: $(tail -5 "$SIM_WORK/restore-stoppers.txt")"
     grep -qx "   $databases restored" "$SIM_WORK/restore-stoppers.txt" || fail "$(cat "$SIM_WORK/restore-stoppers.txt")"
     vps systemctl is-active -q "$tenants-web.service" "$tenants-tenants-work.service" ||
@@ -604,7 +604,7 @@ check_tenant_cannot_stop_restores() {
     [[ $(in_database postgres "SELECT datconnlimit FROM pg_database WHERE datname = '${tenants}_acme'") == 0 ]] ||
         fail "acme's code, as its dump loaded, didn't limit its database to no connections"
     # What the tenants' code did as it loaded is in their databases now, and doesn't stop the next restore either.
-    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-stoppers-again.txt" 2>&1 ||
+    vps "/usr/local/sbin/$tenants-restore" latest > "$SIM_WORK/restore-stoppers-again.txt" 2>&1 ||
         fail "what a tenant's code set for its database stopped the next restore:" \
             "$(tail -5 "$SIM_WORK/restore-stoppers-again.txt")"
     grep -qx "   $databases restored" "$SIM_WORK/restore-stoppers-again.txt" ||
@@ -654,7 +654,7 @@ check_broken_tenant_dump() {
     break_program pg_restore "#!/bin/sh
 case \"\$*\" in *_beta.dump) echo cut off; exit 1 ;; esac
 exec /usr/bin/pg_restore \"\$@\""
-    out=$(with_broken "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore with half a dump of beta went through: $out"
+    out=$(with_broken "/usr/local/sbin/$tenants-restore" latest 2>&1) && fail "a restore with half a dump of beta went through: $out"
     vps rm -r /root/broken
     [[ $out == *"${tenants}_beta.dump can't be read to its end. Nothing was restored."* ]] || fail "half a dump of beta: $out"
     [[ $(vps systemctl show -P InvocationID "$tenants-web") == "$running" ]] || fail "half a dump of beta stopped the app"
@@ -665,14 +665,14 @@ case \"\$*\" in *_beta.dump) mkdir /root/broken/read-once 2>/dev/null ||
     { /usr/bin/pg_restore \"\$@\" | sed '/^COPY /q'; exit 1; } ;; esac
 exec /usr/bin/pg_restore \"\$@\""
     after_the_snapshot
-    out=$(with_broken "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore whose dump of beta broke off went through: $out"
+    out=$(with_broken "/usr/local/sbin/$tenants-restore" latest 2>&1) && fail "a restore whose dump of beta broke off went through: $out"
     vps rm -r /root/broken
     beta_alone_kept "beta's dump that broke off as it was loaded"
 
     plant_restore_stopper beta "RAISE EXCEPTION 'beta stops here';"
     vps systemctl start "$tenants-backup.service"
     after_the_snapshot
-    out=$(vps "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore that beta's code stopped went through: $out"
+    out=$(vps "/usr/local/sbin/$tenants-restore" latest 2>&1) && fail "a restore that beta's code stopped went through: $out"
     beta_alone_kept "beta's own code"
     in_database "${tenants}_beta" "DROP TABLE restore_stop; DROP FUNCTION restore_stop_check" > /dev/null
     vps systemctl start "$tenants-backup.service"
@@ -723,7 +723,7 @@ SQL
     # after it migrates every tenant, beta too.
     in_database postgres "ALTER DATABASE ${tenants}_beta WITH ALLOW_CONNECTIONS true" > /dev/null
     in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta after the snapshot')" > /dev/null
-    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-without-beta.txt" 2>&1 ||
+    vps "/usr/local/sbin/$tenants-restore" latest > "$SIM_WORK/restore-without-beta.txt" 2>&1 ||
         fail "the restore of the snapshot without beta: $(tail -5 "$SIM_WORK/restore-without-beta.txt")"
     grep -qx "   Tenants whose dump failed at the backup, so not in the snapshot, kept with their content: ${tenants}_beta" \
         "$SIM_WORK/restore-without-beta.txt" || fail "$(cat "$SIM_WORK/restore-without-beta.txt")"
@@ -783,7 +783,7 @@ check_tenants_backed_up_and_restored() {
     vps runuser -u postgres -- psql -q -c "DROP DATABASE ${tenants}_beta WITH (FORCE)" -c "DROP ROLE ${tenants}_beta"
     make_tenant delta --name Delta | tail -1
     check_killed_restore_leaves_role_inert
-    vps "/usr/local/sbin/$tenants-restore" > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
+    vps "/usr/local/sbin/$tenants-restore" latest > "$SIM_WORK/restore-tenants.txt" 2>&1 ||
         fail "the restore of $tenants, see $SIM_WORK/restore-tenants.txt"
     [[ -z $(restore_folders "$tenants") ]] || fail "a decrypted snapshot stayed: $(restore_folders "$tenants")"
     echo "   the folder with the decrypted snapshot that a killed restore left: gone after the next one"
@@ -1016,7 +1016,7 @@ exit 1'
 /usr/bin/cp "$@"
 exit 1'
     storage=$(vps stat -c %i /srv/myapp/shared/storage)
-    out=$(with_broken myapp-restore 2>&1) && fail "a restore whose files were not all copied went through: $out"
+    out=$(with_broken myapp-restore latest 2>&1) && fail "a restore whose files were not all copied went through: $out"
     vps rm -r /root/broken
     [[ $(vps stat -c %i /srv/myapp/shared/storage) == "$storage" ]] || fail "half the files are live: $out"
     [[ $out == *"halfway, and the app starts on a mix. From the backup: the app's database."* ]] ||
@@ -1027,7 +1027,7 @@ exit 1'
     break_program mv '#!/bin/sh
 case "$1" in */storage.new) exit 1 ;; esac
 exec /usr/bin/mv "$@"'
-    out=$(with_broken myapp-restore 2>&1) && fail "a restore whose files were not swapped in went through: $out"
+    out=$(with_broken myapp-restore latest 2>&1) && fail "a restore whose files were not swapped in went through: $out"
     vps rm -r /root/broken
     [[ $(vps stat -c %i /srv/myapp/shared/storage) == "$storage" ]] || fail "the live files are not back in place: $out"
     # The snapshot is from before the table.
@@ -1171,7 +1171,7 @@ ended_while_fetching() {
 open("/tmp/restore-probe-now", "w").close()
 time.sleep(10)
 os.execv(real, [real] + sys.argv[1:])'
-    out=$(end_restore_at_the_mark)
+    out=$(end_restore_at_the_mark latest)
     vps rm -r /opt/restore-probe
     [[ -z $(restore_folders myapp) ]] || fail "restic fetched on after the script ended: $(restore_folders myapp)"
     vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer ||
@@ -1244,6 +1244,32 @@ backup_ends() {
     [[ $(vps systemctl show -P ActiveState,Result myapp-backup.service | paste -sd ' ') == "inactive success" ]]
 }
 
+# A restore replaces what is there, so it starts only on a word of what to bring back: without one, with --help, with
+# an option it doesn't know or a name of nothing, it only says how, and the app runs on with its database and files.
+check_restore_needs_a_source() {
+    local running dumps out
+    running=$(vps systemctl show -P InvocationID myapp-web)
+    dumps=$(vps ls /var/backups/myapp)
+    out=$(vps myapp-restore 2>&1) && fail "a restore without an argument went through: $out"
+    [[ $out == *"sudo myapp-restore latest"* ]] || fail "a restore without an argument: $out"
+    out=$(vps myapp-restore --help 2>&1) || fail "myapp-restore --help: $out"
+    [[ $out == *"sudo myapp-restore latest"* ]] || fail "myapp-restore --help: $out"
+    out=$(vps myapp-restore --snapshot latest 2>&1) &&
+        fail "a restore with an option it doesn't know went through: $out"
+    [[ $out == *"No option --snapshot."* ]] || fail "a restore with an option it doesn't know: $out"
+    out=$(vps myapp-restore last 2>&1) && fail "a restore of a name of nothing went through: $out"
+    [[ $out == *"last is neither a dump on this server nor the id of a snapshot."* ]] ||
+        fail "a restore of a name of nothing: $out"
+    [[ $(vps systemctl show -P InvocationID myapp-web) == "$running" ]] ||
+        fail "a restore without a source stopped the app"
+    [[ $(vps ls /var/backups/myapp) == "$dumps" ]] ||
+        fail "a restore without a source made a dump: $(vps ls /var/backups/myapp)"
+    [[ -z $(restore_folders myapp) ]] || fail "a restore without a source fetched a snapshot: $(restore_folders myapp)"
+    vps test -e /srv/myapp/shared/storage/app/probe.txt || fail "a restore without a source took the files"
+    echo "   myapp-restore without an argument, with --help, an option it doesn't know or a name of nothing: it says"
+    echo "   how, and the app runs on with its database and files"
+}
+
 # A restore that starts while the backup dumps the database, held here by a lock on a table, is refused before it stops
 # the app, and says what to do; the backup goes on.
 check_backup_keeps_a_restore_out() {
@@ -1264,7 +1290,7 @@ check_backup_keeps_a_restore_out() {
     done
     [[ -n $waits ]] || fail "the backup never came to the database: $(backup_says)"
 
-    out=$(vps myapp-restore 2>&1) && fail "a restore went through during a backup: $out"
+    out=$(vps myapp-restore latest 2>&1) && fail "a restore went through during a backup: $out"
     [[ $out == *"or stop it: systemctl stop myapp-backup.service"* ]] || fail "a restore during a backup: $out"
     vps systemctl is-active --quiet myapp-web || fail "the refused restore stopped the app"
 
@@ -1709,6 +1735,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     vps sh -c 'echo "a file the app keeps" > /srv/myapp/shared/storage/app/probe.txt && chown myapp: /srv/myapp/shared/storage/app/probe.txt'
     show vps systemctl start myapp-backup.service
     show vps journalctl -u myapp-backup.service --no-pager -o cat -n 8
+    check_restore_needs_a_source
     echo "the disaster: the database and the file are gone"
     vps systemctl stop myapp-web myapp-queue myapp-schedule.timer
     vps runuser -u postgres -- dropdb --force myapp
@@ -1717,7 +1744,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     check_error_log_keeps_no_secrets
     vps systemctl start myapp-web myapp-queue myapp-schedule.timer
     echo "sign-in on the empty database: $(client browser send POST /login "{\"email\": \"probe@$domain\", \"password\": \"correct horse battery\"}")"
-    show vps myapp-restore
+    show vps myapp-restore latest
     show vps cat /srv/myapp/shared/storage/app/probe.txt
     for _ in $(seq 30); do [[ $(status /up) == 200 ]] && break; sleep 1; done
     login
@@ -1736,7 +1763,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     vps sh -c "echo 'a file of $second' > /srv/$second/shared/storage/app/probe.txt && chown second_app: /srv/$second/shared/storage/app/probe.txt"
     show vps systemctl start "$second-backup.service"
     vps rm "/srv/$second/shared/storage/app/probe.txt"
-    show vps "$second-restore"
+    show vps "$second-restore" latest
     show vps cat "/srv/$second/shared/storage/app/probe.txt"
     vps test -e /srv/myapp/shared/storage/app/probe.txt || fail "the restore of $second touched myapp"
     show vps sh -c "set -a; . /etc/$second/backup.env; restic snapshots --compact | tail -3"
