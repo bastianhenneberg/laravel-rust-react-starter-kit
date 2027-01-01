@@ -1372,6 +1372,10 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     [[ $(status /up) == 200 ]] || fail "/up after the first deploy"
     vps systemctl is-active --quiet myapp-schedule.timer || fail "the scheduler does not run after the first deploy"
     show current
+    # The program names the commit it was built from, the one in the release's REVISION.
+    about=$(vps sh -c "cd /srv/myapp/current && runuser -u myapp -- ./myapp about")
+    grep -qF ": $(current)" <<< "$about" || fail "about doesn't name the release's commit $(current): $about"
+    echo "$about"
 
     step "1. HTTPS from a real ACME exchange, with the app's security headers"
     show https -I "https://$domain/login"

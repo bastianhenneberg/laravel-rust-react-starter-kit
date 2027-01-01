@@ -68,9 +68,18 @@ docker run --rm --user "$(id -u):$(id -g)" \
     -v "$stage:/work" -w /work "${dependencies[@]}" \
     -v "$cache/cargo:/cache/cargo" -v "$cache/target:/cache/target" \
     -e CARGO_HOME=/cache/cargo -e CARGO_TARGET_DIR=/cache/target -e CARGO_BUILD_BUILD_DIR=/cache/target \
-    -e HOME=/tmp -e CARGO_TERM_COLOR=always \
+    -e HOME=/tmp -e CARGO_TERM_COLOR=always -e APP_REVISION="$commit" \
     "$image" cargo build --release --locked --bin "$crate" "${features[@]}"
 cp "$cache/target/release/$crate" "$stage/$binary"
+# `about` names the commit the program was built from; one without it would name none, or another. Asked, not looked
+# for in the file: the optimizer writes a string this short into the code, where no search finds it. Cache and session
+# on the database, as on the server: the build with tenants starts with nothing else, and `about` opens no connection.
+about=$(docker run --rm --user "$(id -u):$(id -g)" -v "$stage/$binary:/release/$binary:ro" -w /tmp "$image" \
+    env -i HOME=/tmp APP_ENV=testing CACHE_STORE=database SESSION_DRIVER=database "/release/$binary" about 2>&1) || true
+[[ $about == *"Revision: $commit"* ]] || {
+    printf 'The program does not name its commit %s: cargo did not get APP_REVISION.\n%s\n' "$commit" "$about" >&2
+    exit 1
+}
 
 echo "== assets (node:24-bookworm)"
 docker run --rm --user "$(id -u):$(id -g)" \

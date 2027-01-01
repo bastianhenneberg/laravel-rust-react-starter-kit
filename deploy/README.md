@@ -264,6 +264,15 @@ the highest glibc version the program asks for and refuses a package that wants 
 A working tree with changes is refused: a version is always a commit. The app is compiled anew for each version, an
 older commit's too; only its dependencies come out of the cache.
 
+The program carries its commit and names it, with the version of Laravel for Rust, on the server:
+
+```sh
+cd /srv/myapp/current && sudo -u myapp ./myapp about
+```
+
+The script asks the program and refuses one that doesn't name its commit. Only the console says it, not the web: it
+would tell every visitor which version runs.
+
 ## 4. Deploy
 
 ```sh

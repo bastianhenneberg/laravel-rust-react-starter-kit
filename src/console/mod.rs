@@ -1,3 +1,4 @@
+mod about;
 mod super_admin;
 #[cfg(feature = "tenancy")]
 mod tenant_setup;
