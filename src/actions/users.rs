@@ -600,11 +600,18 @@ pub async fn hold(user: &User) -> laravel::Result<User> {
 
 /// Holds every account until the transaction ends, in the order a deletion and a save hold theirs: the active super
 /// admins, then the others by their keys.
+///
+/// For a change of no key: a row that names an account, such as the record of a sign-in, may still be added. A request
+/// that added one and then waits for what this transaction holds, such as the sessions it ended, would otherwise wait
+/// in a circle with it.
 pub(crate) async fn hold_all() -> laravel::Result<()> {
-    super_admin::hold_active().await?;
+    super_admin::switched_on()
+        .lock_for_no_key_update()
+        .pluck(User::id)
+        .await?;
     User::query()
         .order_by(User::id)
-        .lock_for_update()
+        .lock_for_no_key_update()
         .pluck(User::id)
         .await?;
 

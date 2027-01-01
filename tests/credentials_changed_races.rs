@@ -14,7 +14,7 @@ use app::testing::{flashed, mcp, mcp_token};
 use laravel::db;
 use laravel::model::create;
 use laravel::testing::prelude::*;
-use races::{Race, database_server, hold_until, on_fresh_database};
+use races::{Race, Step, database_server, hold_until, on_fresh_database};
 use serde_json::json;
 
 const PASSWORD: &str = "mein-langes-passwort";
@@ -136,6 +136,45 @@ async fn ending_every_session_holds_the_super_admins_before_the_others(_server: 
         held?;
         ended?.assert_successful();
         assert_eq!(free?, None, "Rita is held while Bob is waited for");
+
+        Ok(())
+    })
+    .await
+}
+
+// A sign-in is being recorded for Ada and for Rita, a super admin, when every session ends: the records name their
+// accounts, which the command holds, but change none of their keys. So the command doesn't wait for them; else a
+// request that recorded one and then waits for a session the command ended would wait in a circle with it.
+#[laravel::test(app = database_server)]
+async fn ending_every_session_does_not_wait_for_a_row_that_names_an_account(
+    _server: Application,
+) -> laravel::Result<()> {
+    on_fresh_database("credentials_changed_races_key", async |own| {
+        let ada = create!(User::factory() { name: "Ada" }).await?;
+        let rita = create!(User::factory().super_admin() { name: "Rita" }).await?;
+        let (holding, ended) = (Step::default(), Step::default());
+
+        let recording = db::transaction(async |_| {
+            for id in [ada.id, rita.id] {
+                db::query!(
+                    "INSERT INTO authentication_events (user_id, kind, created_at) VALUES ({id}, 'signed_in', now())"
+                )
+                .statement()
+                .await?;
+            }
+            holding.set();
+            Ok(ended.wait().await.is_ok())
+        });
+        let ending = async {
+            holding.wait().await?;
+            let ending = own.command("authentication:end-sessions --all").await;
+            ended.set();
+            Ok::<_, laravel::Error>(ending)
+        };
+        let (ended_while_recording, ending) = laravel::task::join!(recording, ending);
+        ending?.assert_successful();
+        assert!(ended_while_recording?, "the command waited for the records");
+        own.assert_database_count("authentication_events", 2).await;
 
         Ok(())
     })

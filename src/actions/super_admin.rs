@@ -56,21 +56,18 @@ pub(crate) async fn is_last_active(user: &User) -> laravel::Result<bool> {
 /// Holds the active super admins until the transaction ends, in order of their keys, and answers with their keys.
 /// Whoever holds other accounts as well holds these first.
 pub(crate) async fn hold_active() -> laravel::Result<Vec<i64>> {
-    User::query()
-        .filter(User::is_super_admin.eq(true))
-        .filter(User::is_active.eq(true))
-        .order_by(User::id)
-        .lock_for_update()
-        .pluck(User::id)
-        .await
+    switched_on().lock_for_update().pluck(User::id).await
 }
 
 /// The super admins who are switched on, the longest-serving first.
 pub(crate) async fn active() -> laravel::Result<Vec<User>> {
+    switched_on().get().await
+}
+
+/// The super admins who are switched on, in order of their keys: the order in which every transaction holds them.
+pub(crate) fn switched_on() -> db::Builder<User> {
     User::query()
         .filter(User::is_super_admin.eq(true))
         .filter(User::is_active.eq(true))
-        .order_by(User::id.asc())
-        .get()
-        .await
+        .order_by(User::id)
 }
