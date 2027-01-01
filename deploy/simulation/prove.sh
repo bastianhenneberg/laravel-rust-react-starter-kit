@@ -623,17 +623,25 @@ check_tenant_cannot_stop_restores() {
 }
 
 # A tenant's dump that can't be read stops the restore before anything changes, as the app's own does. One that breaks
-# off only as it is loaded, or that the tenant's own code stops, leaves that tenant's database and those after it as they
-# were; the restore says which are from the backup, and the app starts.
+# off only as it is loaded, or that the tenant's own code stops, leaves that tenant's database as it was; the tenants
+# after it come back all the same, the restore names the one it couldn't load and fails, and the app starts.
 check_broken_tenant_dump() {
     local running out
-    beta_changes() { in_database "${tenants}_beta" "INSERT INTO deploy_probes (note) VALUES ('beta after the snapshot')" > /dev/null; }
-    # $1 is what stopped the restore, which said $out.
-    stopped_at_beta() {
-        [[ $out == *"on a mix. From the backup: the app's database, ${tenants}_acme."* ]] || fail "$1: $out"
-        [[ $(in_database "${tenants}_beta" "WITH kept AS (DELETE FROM deploy_probes
-            WHERE note = 'beta after the snapshot' RETURNING 1) SELECT count(*) FROM kept") == 1 ]] ||
-            fail "$1: beta's database is not as it was"
+    after_the_snapshot() {
+        for slug in beta gamma; do
+            in_database "${tenants}_$slug" "INSERT INTO deploy_probes (note) VALUES ('$slug after the snapshot')" > /dev/null
+        done
+    }
+    # Whether $1's row from after the snapshot is there, taking it away.
+    kept_since() {
+        [[ $(in_database "${tenants}_$1" "WITH kept AS (DELETE FROM deploy_probes
+            WHERE note = '$1 after the snapshot' RETURNING 1) SELECT count(*) FROM kept") == 1 ]]
+    }
+    # $1 is what failed beta's load, of which the restore said $out.
+    beta_alone_kept() {
+        [[ $out == *"kept as they were: ${tenants}_beta. Everything else is from the backup."* ]] || fail "$1: $out"
+        kept_since beta || fail "$1: beta's database is not as it was"
+        if kept_since gamma; then fail "$1: gamma, after beta, is not from the backup: $out"; fi
         [[ -z $(in_database postgres "SELECT 1 FROM pg_roles WHERE rolname = '${tenants}__restore'") ]] ||
             fail "$1: the role the restore signed in with is still there"
         [[ -z $(restore_folders "$tenants") ]] || fail "$1: a decrypted snapshot stayed: $(restore_folders "$tenants")"
@@ -656,21 +664,21 @@ exec /usr/bin/pg_restore \"\$@\""
 case \"\$*\" in *_beta.dump) mkdir /root/broken/read-once 2>/dev/null ||
     { /usr/bin/pg_restore \"\$@\" | sed '/^COPY /q'; exit 1; } ;; esac
 exec /usr/bin/pg_restore \"\$@\""
-    beta_changes
+    after_the_snapshot
     out=$(with_broken "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore whose dump of beta broke off went through: $out"
     vps rm -r /root/broken
-    stopped_at_beta "beta's dump that broke off as it was loaded"
+    beta_alone_kept "beta's dump that broke off as it was loaded"
 
     plant_restore_stopper beta "RAISE EXCEPTION 'beta stops here';"
     vps systemctl start "$tenants-backup.service"
-    beta_changes
+    after_the_snapshot
     out=$(vps "/usr/local/sbin/$tenants-restore" 2>&1) && fail "a restore that beta's code stopped went through: $out"
-    stopped_at_beta "beta's own code"
+    beta_alone_kept "beta's own code"
     in_database "${tenants}_beta" "DROP TABLE restore_stop; DROP FUNCTION restore_stop_check" > /dev/null
     vps systemctl start "$tenants-backup.service"
     echo "   a dump of beta that can't be read: nothing restored, the app never stopped; one that breaks off as it"
-    echo "   is loaded, or that beta's own code stops: beta's database as it was, the restore names what is from the"
-    echo "   backup, the app runs"
+    echo "   is loaded, or that beta's own code stops: beta's database as it was, gamma after it from the backup, the"
+    echo "   restore names beta and fails, the app runs"
 }
 
 # A database's owner, the app or a tenant, may set role for it and force row level security on a table of its own:

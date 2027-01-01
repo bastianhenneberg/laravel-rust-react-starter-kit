@@ -234,6 +234,7 @@ kept() {
 # whole, from the backup or as it was, and the app starts on them.
 complete=
 told=
+failed=()
 finish() {
     local replaced
     # To its end, whatever fails: with the SSH connection gone every message does, and a second Ctrl-C comes easily. The
@@ -249,6 +250,8 @@ finish() {
     [[ -e $root/shared/storage ]] || mv "$root/shared/storage.before-$now" "$root/shared/storage"
     if [[ -n $complete && -z $told ]]; then
         echo "The restore was ended while the app started, with the backup in place: the app starts on it." >&2
+        [[ ${#failed[@]} == 0 ]] ||
+            echo "Except the tenants whose dump failed to load, kept as they were: ${failed[*]}" >&2
         echo "What was there before: $(kept)." >&2
     elif [[ -z $complete ]]; then
         replaced=$(from_backup | paste -sd ',' | sed 's/,/, /g')
@@ -309,13 +312,19 @@ if [[ -n ${restored_tenants:-} ]]; then
         as_made "$database"
         key_before[$database]=$(schema_key "$database")
         loading+=("$database")
-        as_sql "$dump" "SET client_min_messages = warning; SET ROLE \"$database\";
-            DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-        restorer_password=$(make_restorer "$database")
-        PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
-            --set ON_ERROR_STOP=1 --single-transaction "$database" < "$work/load.sql" >/dev/null
+        # A dump that fails as it is written out or loaded, as when the tenant's code raises an error, leaves the
+        # tenant's database as it was, in one transaction; the others and the files still come back, as a backup goes
+        # on past a dump that fails.
+        if as_sql "$dump" "SET client_min_messages = warning; SET ROLE \"$database\";
+                DROP SCHEMA public CASCADE; CREATE SCHEMA public;" &&
+            restorer_password=$(make_restorer "$database") &&
+            PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
+                --set ON_ERROR_STOP=1 --single-transaction "$database" < "$work/load.sql" >/dev/null; then
+            restored=$((restored + 1))
+        else
+            failed+=("$database")
+        fi
         drop_restorer
-        restored=$((restored + 1))
     done
     echo "   $restored restored"
     # A tenant made after the snapshot, or while the backup ran, between the app's dump and the tenants' ones, has a
@@ -361,4 +370,9 @@ echo "   Once the restore is right, delete them: they are not part of the nightl
 if [[ -n $restored_shared ]]; then
     echo "   The backup's .env is $root/shared/.env.restored-$now; on a new server copy its APP_KEY into .env and restart."
 fi
+if [[ ${#failed[@]} -gt 0 ]]; then
+    echo "Tenants whose dump failed to load (the error above), kept as they were: ${failed[*]}. Everything else is" \
+        "from the backup." >&2
+fi
 told=1
+[[ ${#failed[@]} == 0 ]] || exit 1

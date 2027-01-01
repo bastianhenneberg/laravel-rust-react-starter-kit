@@ -146,9 +146,9 @@ again; a second run sets up the rest, and Caddy takes a changed site the stopped
 
 ## 2c. An app with tenants
 
-A build with the feature `tenancy` (docs/development.md, "A build with tenants") serves tenants: each at a subdomain of its domain,
-such as `acme.example.com` under `example.com`, and at a domain of its own once its DNS proves it. Point the domain and
-a wildcard record (`*.example.com`) to the server, then:
+A build with the feature `tenancy` (docs/development.md, "A build with tenants") serves tenants: each at a subdomain
+of its domain, such as `acme.example.com` under `example.com`, and at a domain of its own once its DNS proves it.
+Point the domain and a wildcard record (`*.example.com`) to the server, then:
 
 ```sh
 sudo env APP_NAME=tenants APP_DOMAIN=example.com APP_PORT=8002 DEPLOY_KEY="ssh-ed25519 AAAA… ci@example" \
@@ -192,9 +192,9 @@ Backups: the nightly backup takes the app's database and then every tenant's dat
 to its settings, in the same restic run. Each dump is consistent in itself; they are taken one after another, not at
 one moment across all databases. A tenant's data lies only in its own database, so that is enough. What a tenant set
 for its database, such as `role`, `default_transaction_read_only` or a library in `local_preload_libraries` that isn't
-there, doesn't hold for the dump. Should one tenant's
-dump fail all the same, the others still go into the repository, and the backup fails at the end with that tenant's
-name (`journalctl -u tenants-backup`); its database is then not in that night's snapshot. The tenants' roles
+there, doesn't hold for the dump. Should one tenant's dump fail all the same, the others still go into the repository,
+and the backup fails at the end with that tenant's name (`journalctl -u tenants-backup`); its database is then not in
+that night's snapshot. The tenants' roles
 go along with their password verifiers, read after the databases, so that a new server gets them back: written for
 root alone, only into the encrypted repository, and deleted right after, also when the backup fails. The backup also
 holds the app's `.env` with its `APP_KEY`, as for every app; `provision.env` it leaves out, and `add-app.sh --tenancy`
@@ -221,11 +221,14 @@ didn't make stops the restore before anything changes. The names of the tenants 
 of it, never as `postgres`.
 
 A tenant owns its database, and its code may limit it to no connections, take its own `CONNECT` away or set `role`,
-`default_transaction_read_only` or `local_preload_libraries` for it while its dump loads. None of that stops the restore: it drops its role all the
-same, and before it reads or loads a tenant's database it sets it back as it was made, without such settings, which a
-dump doesn't carry either. What the code sets for its database while it loads stays on the restored database, for
-that tenant alone, until the next restore sets it back. Code that raises an error as its dump loads does stop it: that
-tenant's database and those after it stay as they were (section 7, "If a step fails").
+`default_transaction_read_only` or `local_preload_libraries` for it while its dump loads. None of that stops the
+restore: it drops its role all the same, and before it reads or loads a tenant's database it sets it back as it was
+made, without such settings, which a dump doesn't carry either. What the code sets for its database while it loads
+stays on the restored database, for that tenant alone, until the next restore sets it back. A dump that fails as it
+loads, as when the tenant's code raises an error, leaves that tenant's database as it was, in one transaction. The
+other tenants and the files still come back, as a backup goes on past a dump that fails; at the end the restore names
+the tenants it couldn't load and fails. Where the cause is in the snapshot, restoring it again doesn't help: load the
+tenant's dump from an older one by hand, or leave the tenant as it is.
 
 Killed with `kill -9` while it loads, the script leaves the app stopped, its working folder
 `/var/tmp/tenants-restore.…` with the decrypted snapshot (the dumps, the tenants' password verifiers, the `.env` with
@@ -428,6 +431,7 @@ a load came to its end. The command says what it runs on:
   the folder of that name, to load by hand (2c). A repeated restore keeps a mix as "before", so the state from before
   the first one is in its dump, not in the newest.
 - "The restore was ended while the app started": all of the backup is in place, and the app runs on it.
+- "Tenants whose dump failed to load": everything else is from the backup; see 2c.
 
 The `.env` from the backup lands as `shared/.env.restored-<time>` **next to** the running one: a new server has its
 own `.env`. On a **new server**, take the `APP_KEY` from that file into the `.env` and restart
