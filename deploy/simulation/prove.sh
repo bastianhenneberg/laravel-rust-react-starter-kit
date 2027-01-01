@@ -1108,6 +1108,107 @@ PYTHON
     echo "   app: the database as it was, the app runs, no decrypted dump stays"
 }
 
+# Puts the program $1 in front of the real one, in a folder every user reaches, as psql is run as the app's user: a
+# Python script $2 that gets the real program's path as its first argument. It runs alone in its process, as the real
+# one does, so that ending it ends all of it.
+delay_program() {
+    vps install -d -m 755 /opt/restore-probe
+    vps sh -c "{ printf '#!/usr/bin/python3\nimport os, sys, time, subprocess\nreal = \"/usr/bin/$1\"\n'; cat; } \
+        > /opt/restore-probe/$1 && chmod 755 /opt/restore-probe/$1" <<< "$2"
+}
+# Starts a restore of myapp with the arguments $@, ends its script alone, not what it waits for, once a program of
+# delay_program has marked /tmp/restore-probe-now, and waits for the script's end: then nothing it started may hold the
+# lock of deploys any more. Waits for what it might have left to be through, and prints what the restore said.
+end_restore_at_the_mark() {
+    vps rm -f /tmp/restore-probe-now /root/restore-ended.txt
+    vps sh -c "setsid sh -c 'echo \$\$ > /root/restore-ended.pid; exec env PATH=/opt/restore-probe:\$PATH \
+        /usr/local/sbin/myapp-restore $*' > /root/restore-ended.txt 2>&1 < /dev/null &"
+    for _ in {1..300}; do vps test -e /tmp/restore-probe-now && break; sleep 0.2; done
+    vps test -e /tmp/restore-probe-now || fail "the restore never came to the mark: $(vps cat /root/restore-ended.txt)"
+    vps sh -c 'kill -TERM "$(cat /root/restore-ended.pid)"
+        while kill -0 "$(cat /root/restore-ended.pid)" 2>/dev/null; do sleep 0.1; done'
+    vps flock -n /srv/myapp/.deploy.lock true ||
+        fail "a program of the ended restore holds the lock of deploys: $(vps cat /root/restore-ended.txt)"
+    # A program the script left goes on for at most its delay of ten seconds.
+    sleep 12
+    vps cat /root/restore-ended.txt
+}
+
+# Where only the restore's script is ended, not the program it waits for, nothing goes on after it, and what it says is
+# what happened. Each of the three steps can be run on its own, as a counter-check does.
+check_ended_restore_says_what_it_did() {
+    ended_while_fetching
+    ended_as_the_load_committed
+    ended_as_the_app_starts
+    for _ in $(seq 30); do [[ $(status /up) == 200 ]] && break; sleep 1; done
+    [[ $(status /up) == 200 ]] || fail "/up after the ended restores"
+    echo "   the script alone ended as restic fetched: no decrypted snapshot came back, the locks are free; as the load"
+    echo "   had committed: it says the database is the backup's; as it started the app: it says the backup is in place"
+}
+
+# A dump of myapp whose table restore_ended has ten rows, which the database no longer has.
+ended_dump=/var/backups/myapp/ended.dump
+dump_with_ten_rows() {
+    in_database myapp "DROP TABLE IF EXISTS restore_ended" > /dev/null
+    vps runuser -u myapp -- psql -q --set ON_ERROR_STOP=1 myapp \
+        -c "CREATE TABLE restore_ended AS SELECT n FROM generate_series(1, 10) n"
+    vps sh -c "runuser -u postgres -- pg_dump --format=custom myapp > $ended_dump"
+    in_database myapp "DELETE FROM restore_ended" > /dev/null
+}
+
+# Ended while restic fetches: the decrypted snapshot doesn't come back after it was removed, and the locks are free.
+ended_while_fetching() {
+    local out
+    delay_program restic '
+open("/tmp/restore-probe-now", "w").close()
+time.sleep(10)
+os.execv(real, [real] + sys.argv[1:])'
+    out=$(end_restore_at_the_mark)
+    vps rm -r /opt/restore-probe
+    [[ -z $(restore_folders myapp) ]] || fail "restic fetched on after the script ended: $(restore_folders myapp)"
+    vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer ||
+        fail "ended as it fetched, the app is off: $out"
+}
+
+# Ended as the load of the database has just committed: it says the database is the backup's.
+ended_as_the_load_committed() {
+    local out
+    dump_with_ten_rows
+    delay_program psql '
+done = subprocess.run([real] + sys.argv[1:]).returncode
+if done == 0 and "--single-transaction" in sys.argv:
+    open("/tmp/restore-probe-now", "w").close()
+    time.sleep(10)
+sys.exit(done)'
+    out=$(end_restore_at_the_mark "$ended_dump")
+    vps rm -r /opt/restore-probe
+    [[ $(in_database myapp "SELECT count(*) FROM restore_ended") == 10 ]] || fail "the load didn't commit: $out"
+    [[ $out == *"halfway, and the app starts on a mix. From the backup: the app's database."* ]] ||
+        fail "ended as the load had committed: $out"
+    vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "ended as it loaded, the app is off"
+    in_database myapp "DROP TABLE restore_ended" > /dev/null
+    vps rm "$ended_dump"
+}
+
+# Ended as it starts the app: it says that all of the backup is in place.
+ended_as_the_app_starts() {
+    local out
+    dump_with_ten_rows
+    delay_program systemctl '
+if sys.argv[1:2] == ["start"] and not os.path.exists("/tmp/restore-probe-now"):
+    open("/tmp/restore-probe-now", "w").close()
+    time.sleep(10)
+os.execv(real, [real] + sys.argv[1:])'
+    out=$(end_restore_at_the_mark "$ended_dump")
+    vps rm -r /opt/restore-probe
+    [[ $out == *"The restore was ended while the app started, with the backup in place"* ]] ||
+        fail "ended as it started the app: $out"
+    [[ $(in_database myapp "SELECT count(*) FROM restore_ended") == 10 ]] || fail "the backup is not in place: $out"
+    vps systemctl is-active -q myapp-web myapp-queue myapp-schedule.timer || fail "ended as it started, the app is off"
+    in_database myapp "DROP TABLE restore_ended" > /dev/null
+    vps rm "$ended_dump"
+}
+
 # A deploy of $1 keeps the dumps of the newest three deploys, and every dump a restore made of what was there before:
 # that is the way back from it, until someone deletes it.
 check_deploy_keeps_dumps_of_restores() {
@@ -1620,6 +1721,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
     check_backup_keeps_a_restore_out
     check_broken_restore_leaves_no_half
     check_stopped_restore_starts_the_app
+    check_ended_restore_says_what_it_did
 
     step "5b. $second backs up and restores its own, while myapp keeps answering"
     keep_asking "$domain" during-second-restore.txt

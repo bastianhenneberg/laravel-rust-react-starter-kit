@@ -415,15 +415,19 @@ does, and the nightly backup doesn't take them along. Then it empties the databa
 transaction, then the files. At the end it starts the app and shows when the newest user was created (UTC). That tells
 how old the content really is, whatever the snapshot's date.
 
-**If a step fails**, or Ctrl-C or a lost SSH connection ends the command, no database and no files are left half
-restored, and the app starts again. The command says what it runs on:
+**If a step fails**, or Ctrl-C, `kill` or a lost SSH connection ends the command, no database and no files are left
+half restored, and the app starts again. First it ends what it had started, restic or a load, and waits for it, so
+nothing goes on after the app started, and the decrypted snapshot doesn't come back once it was removed. Which databases
+came back from the backup it asks each of them, not its own memory, so it is right also when it was ended at the moment
+a load came to its end. The command says what it runs on:
 
 - "Nothing was restored": everything is as it was before.
-- "The restore failed halfway": the app's database, and with tenants the named ones of theirs, are from the backup, the
+- "The restore failed halfway": what it names (the app's database, tenants' ones, the files) is from the backup, the
   rest is as it was. Remove the cause (`df -h`, or the error above that line) and run the restore again. Or put the
   app's database back with `sudo myapp-restore /var/backups/myapp/before-restore-<time>.dump`; the tenants' ones are in
   the folder of that name, to load by hand (2c). A repeated restore keeps a mix as "before", so the state from before
   the first one is in its dump, not in the newest.
+- "The restore was ended while the app started": all of the backup is in place, and the app runs on it.
 
 The `.env` from the backup lands as `shared/.env.restored-<time>` **next to** the running one: a new server has its
 own `.env`. On a **new server**, take the `APP_KEY` from that file into the `.env` and restart

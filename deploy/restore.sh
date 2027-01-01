@@ -13,6 +13,8 @@
 # tenant whose database or role is gone, or a new server, gets them made again. A tenant made after the snapshot keeps
 # its database, which no tenant of the restored app names any more. One tenant alone isn't restored yet.
 set -euo pipefail
+# Only root reads what it writes: the decrypted dumps as SQL, the dumps of what was there before.
+umask 077
 
 # Installed as /usr/local/sbin/<app>-restore by add-app.sh: the name says which app, so no argument can point a sudo
 # rule at another one.
@@ -47,7 +49,18 @@ work=$(mktemp -d -p /var/tmp "$app-restore.XXXXXXXXXX")
 services=("$app-web.service" "$app-queue.service" "$app-schedule.timer")
 [[ ${APP_TENANCY:-0} == 1 ]] &&
     services+=("$app-tenants-work.service" "$app-tenants-schedule.service" "$app-tenants-provision.service")
-trap 'rm -rf -- "${work:?}"' EXIT
+# Where only this script was ended, the step it waited for goes on and holds the locks: restic would write the decrypted
+# snapshot again after it was removed, psql would commit after the app started. Every step runs as a child of this
+# shell, not in a subshell, so that this ends it, and waits for it.
+end_what_still_runs() {
+    # Without a child left, pkill fails, and under set -e the trap would end before it removed anything.
+    pkill -P $$ || true
+    for _ in {1..100}; do pgrep -P $$ >/dev/null || break; sleep 0.1; done
+}
+trap 'end_what_still_runs; rm -rf -- "${work:?}"' EXIT
+# Ctrl-C ends the restore at every step. Where the step answers it with an exit code of its own, as psql and runuser
+# do, bash would go on: in a tenant's load, whose failure it takes for the tenant's, to the next one.
+trap 'exit 130' INT
 
 if [[ -f $source ]]; then
     restored_dump=$source
@@ -168,10 +181,11 @@ echo "== reading the backup through"
 # writes one dump at a time, and the database that loads it grows by about as much beside what it replaces.
 largest=0
 for dump in "${loads[@]}"; do
-    size=$(pg_restore --no-owner --file=- "$dump" | wc -c) || {
+    pg_restore --no-owner --file=- "$dump" | wc -c > "$work/size" || {
         echo "$(basename "$dump") can't be read to its end. Nothing was restored." >&2
         exit 1
     }
+    size=$(< "$work/size")
     ((size <= largest)) || largest=$size
 done
 free=$(df --output=avail -B1 "$work" | tail -1)
@@ -184,34 +198,69 @@ fi
 # Writes the dump $1 as SQL to $work/load.sql, after the statements $2. Not through a pipe into psql: where pg_restore
 # breaks off, psql would see no more than the end of its input, and commit half a database.
 as_sql() {
-    (umask 077 && { echo "$2" && pg_restore --no-owner --file=- "$1"; } > "$work/load.sql")
+    { echo "$2" && pg_restore --no-owner --file=- "$1"; } > "$work/load.sql"
+}
+
+# The key of the schema public in the database $1. Loading a dump makes it anew, in the load's transaction: a key other
+# than before says the load came to its end, whether this script got to know it or was ended just before.
+schema_key() {
+    PGOPTIONS=$over_owner_settings runuser -u postgres -- psql -tA --set ON_ERROR_STOP=1 \
+        -c "SELECT oid FROM pg_namespace WHERE nspname = 'public'" "$1"
+}
+# The databases as they are loaded, each with its key from before.
+loading=()
+declare -A key_before
+# Prints, one a line, what is from the backup: the databases whose key changed, and the files once they are swapped.
+from_backup() {
+    local database key
+    for database in "${loading[@]}"; do
+        if ! key=$(schema_key "$database" 2>/dev/null); then
+            echo "$database (PostgreSQL didn't answer, so perhaps)"
+        elif [[ $key != "${key_before[$database]}" && $database == "$user" ]]; then
+            echo "the app's database"
+        elif [[ $key != "${key_before[$database]}" ]]; then
+            echo "$database"
+        fi
+    done
+    [[ ! -e $root/shared/storage.before-$now ]] || echo "the files"
+}
+# What the restore kept of what was there before.
+kept() {
+    printf '%s' "$dumps/before-restore-$now.dump" "${restored_shared:+ and $root/shared/storage.before-$now}" \
+        "${restored_tenants:+, for the tenants $dumps/before-restore-$now/}"
 }
 
 # Each database is replaced in one transaction and the files at once, so after a step that failed each of them is
 # whole, from the backup or as it was, and the app starts on them.
-replaced=()
 complete=
+told=
 finish() {
-    local from_backup
+    local replaced
     # To its end, whatever fails: with the SSH connection gone every message does, and a second Ctrl-C comes easily. The
     # app would stay off and the decrypted snapshot here.
     set +e
     trap '' HUP INT PIPE TERM
-    # Where only this script was killed, psql still loads, and would commit after the app has started.
+    end_what_still_runs
+    # A load psql had sent before it ended may still run in the server, and would commit after the app has started.
     in_postgres "SELECT pg_terminate_backend(pid, 10000) FROM pg_stat_activity
         WHERE usename = '$user' AND application_name = '$app-restore'" >/dev/null
     drop_restorer || echo "The role $restorer is left; the next restore drops it." >&2
-    if [[ -z $complete && ${#replaced[@]} == 0 ]]; then
-        echo "The restore failed. Nothing was restored: the app starts on what was there before." >&2
-    elif [[ -z $complete ]]; then
-        from_backup=$(printf ', %s' "${replaced[@]}")
-        echo "The restore failed halfway, and the app starts on a mix. From the backup: ${from_backup:2}." >&2
-        echo "Everything else is as it was. Remove the cause and restore again, or put the app's database from before" \
-            "back: $app-restore $dumps/before-restore-$now.dump" >&2
-        [[ -z ${restored_tenants:-} ]] || echo "The tenants' from before are in $dumps/before-restore-$now/." >&2
-    fi
     # Stopped between the two moves of the files.
     [[ -e $root/shared/storage ]] || mv "$root/shared/storage.before-$now" "$root/shared/storage"
+    if [[ -n $complete && -z $told ]]; then
+        echo "The restore was ended while the app started, with the backup in place: the app starts on it." >&2
+        echo "What was there before: $(kept)." >&2
+    elif [[ -z $complete ]]; then
+        replaced=$(from_backup | paste -sd ',' | sed 's/,/, /g')
+        if [[ -z $replaced ]]; then
+            echo "The restore failed. Nothing was restored: the app starts on what was there before." >&2
+        else
+            echo "The restore failed halfway, and the app starts on a mix. From the backup: $replaced." >&2
+            echo "Everything else is as it was. Remove the cause and restore again, or put the app's database from" \
+                "before back: $app-restore $dumps/before-restore-$now.dump" >&2
+            [[ -z ${restored_tenants:-} ]] || echo "The tenants' from before are in $dumps/before-restore-$now/." >&2
+        fi
+    fi
     systemctl start "${services[@]}" || echo "The app didn't start again: systemctl start ${services[*]}" >&2
     rm -rf -- "${work:?}" "${root:?}/shared/storage.new"
 }
@@ -235,9 +284,10 @@ fi
 echo "== database"
 # Emptying the schema first also drops what migrations newer than the backup added; --clean alone would leave it.
 as_sql "$restored_dump" 'SET client_min_messages = warning; DROP SCHEMA public CASCADE; CREATE SCHEMA public;'
+key_before[$user]=$(schema_key "$user")
+loading+=("$user")
 PGAPPNAME=$app-restore runuser -u "$user" -- psql --quiet --set ON_ERROR_STOP=1 --single-transaction "$user" \
     < "$work/load.sql" >/dev/null
-replaced+=("the app's database")
 # A database made anew by hand, as after losing it, lets every role connect until this, as add-app.sh closes it.
 in_postgres "REVOKE CONNECT ON DATABASE \"$user\" FROM PUBLIC" >/dev/null
 
@@ -257,12 +307,13 @@ if [[ -n ${restored_tenants:-} ]]; then
             in_postgres "CREATE DATABASE \"$database\" OWNER \"$database\"" >/dev/null
         fi
         as_made "$database"
+        key_before[$database]=$(schema_key "$database")
+        loading+=("$database")
         as_sql "$dump" "SET client_min_messages = warning; SET ROLE \"$database\";
             DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
         restorer_password=$(make_restorer "$database")
         PGPASSWORD=$restorer_password runuser -u "$user" -- psql --no-psqlrc --username="$restorer" --quiet \
             --set ON_ERROR_STOP=1 --single-transaction "$database" < "$work/load.sql" >/dev/null
-        replaced+=("$database")
         drop_restorer
         restored=$((restored + 1))
     done
@@ -305,8 +356,9 @@ for _ in $(seq 30); do curl -fs -o /dev/null "http://127.0.0.1:$APP_PORT/up" && 
 echo "== newest content in the restored database"
 runuser -u "$user" -- psql -tA "$user" -c "SELECT 'users: ' || count(*) || ', newest ' ||
     coalesce(to_char(max(created_at), 'YYYY-MM-DD HH24:MI') || ' UTC', '-') FROM users"
-echo "   What was there before: $dumps/before-restore-$now.dump${restored_shared:+ and $root/shared/storage.before-$now}${restored_tenants:+, for the tenants $dumps/before-restore-$now/}."
+echo "   What was there before: $(kept)."
 echo "   Once the restore is right, delete them: they are not part of the nightly backup."
 if [[ -n $restored_shared ]]; then
     echo "   The backup's .env is $root/shared/.env.restored-$now; on a new server copy its APP_KEY into .env and restart."
 fi
+told=1
