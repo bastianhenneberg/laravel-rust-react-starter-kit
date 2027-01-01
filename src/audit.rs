@@ -72,7 +72,8 @@ pub const CLIENT_DELETED: Action = Action::new("oauth_clients.deleted");
 pub const SIGN_IN_SETTINGS_CHANGED: Action = Action::new("sign_in.settings_changed");
 /// A manager or the console reset the second factor of an account whose owner lost it.
 pub const SECOND_FACTOR_RESET: Action = Action::new("sign_in.second_factor_reset");
-/// The console ended the sessions of an account, or of every account.
+/// The console ended the sessions of an account, or of every account, or an account signed out everywhere else and
+/// ended its agents' access too.
 pub const SESSIONS_ENDED: Action = Action::new("sign_in.sessions_ended");
 /// A manager mailed an account the link to its first password.
 pub const FIRST_PASSWORD_LINK_SENT: Action = Action::new("sign_in.first_password_link_sent");
