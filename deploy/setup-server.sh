@@ -28,7 +28,10 @@ install_sudoers() {
 echo "== packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
-apt-get install -y -q --no-install-recommends \
+# What is installed keeps its version, Caddy below as well: run again, the setup would otherwise bring in what apt has
+# newer, and a newer Caddy drops every connection, needrestart restarts what uses a newer library. Updates come the
+# ways section 9 of the README names.
+apt-get install -y -q --no-upgrade --no-install-recommends \
     ca-certificates curl gnupg tzdata openssl postgresql restic zstd openssh-server sudo-rs ufw unattended-upgrades
 
 if [[ ! -f /usr/share/keyrings/caddy-stable-archive-keyring.gpg ]]; then
@@ -38,7 +41,7 @@ if [[ ! -f /usr/share/keyrings/caddy-stable-archive-keyring.gpg ]]; then
         -o /etc/apt/sources.list.d/caddy-stable.list
     apt-get update -q
 fi
-apt-get install -y -q caddy
+apt-get install -y -q --no-upgrade caddy
 
 # Nothing here comes as a snap; snapd would be a second source of updates with a service of its own.
 if dpkg -s snapd >/dev/null 2>&1; then

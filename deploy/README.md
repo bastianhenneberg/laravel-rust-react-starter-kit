@@ -467,7 +467,7 @@ systemctl list-timers 'myapp-*'       # when the scheduler and the backup ran la
 | Restart after a kernel update | automatic at 04:00 server time, only when an update asks for it (`/var/run/reboot-required`). Every app starts again by itself |
 | the app | build a new version and deploy it (sections 3 and 4) |
 | PostgreSQL major (18 → 19) | only with the next Ubuntu LTS, then `pg_upgradecluster` following Ubuntu's documentation, **back up first** |
-| the recipe itself | copy `deploy/` to the server again, run `setup-server.sh` first, then `add-app.sh` for each app. What changed in a service's settings, such as its memory limits, holds from its next start: deploy the app, or restart its services |
+| the recipe itself | copy `deploy/` to the server again, run `setup-server.sh` first, then `add-app.sh` for each app. `setup-server.sh` installs what is missing and upgrades nothing, Caddy neither: that is `sudo apt upgrade`. What changed in a service's settings, such as its memory limits, holds from its next start: deploy the app, or restart its services |
 
 ## 10. When something doesn't work
 

@@ -1244,6 +1244,31 @@ backup_ends() {
     [[ $(vps systemctl show -P ActiveState,Result myapp-backup.service | paste -sd ' ') == "inactive success" ]]
 }
 
+# A setup that runs again keeps the packages as they are, though apt has newer ones: a newer Caddy drops every
+# connection, and needrestart may restart what uses a newer library. Here curl and Caddy are one version behind.
+check_setup_upgrades_nothing() {
+    local package offered installed older=() behind=(curl libcurl4t64 caddy)
+    versions() { vps dpkg-query -W -f '${Package} ${Version}\n' "${behind[@]}"; }
+    for package in "${behind[@]}"; do
+        installed=$(vps dpkg-query -W -f '${Version}' "$package")
+        # awk reads to the end: stopping at the first line would break the pipe, and vps would fail with 255.
+        offered=$(vps apt-cache madison "$package" |
+            awk -v installed="$installed" '$3 != installed && !found { print $3; found = 1 }')
+        [[ -n $offered ]] || fail "apt has no other $package than $installed"
+        older+=("$package=$offered")
+    done
+    vps env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --allow-downgrades "${older[@]}" \
+        > "$SIM_WORK/older-packages.log" 2>&1 || fail "${older[*]}, see $SIM_WORK/older-packages.log"
+    installed=$(versions)
+    offered=$(vps apt-get install -s "${behind[@]}")
+    [[ $offered == *"Inst curl "* && $offered == *"Inst caddy "* ]] || fail "apt has nothing newer than $installed"
+    setup_server > "$SIM_WORK/setup-older.log" 2>&1 || fail "the setup again, see $SIM_WORK/setup-older.log"
+    [[ $(versions) == "$installed" ]] || fail "setup-server.sh upgraded: $(versions)"
+    vps env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --only-upgrade "${behind[@]}" \
+        >> "$SIM_WORK/older-packages.log" 2>&1 || fail "the newer packages, see $SIM_WORK/older-packages.log"
+    echo "   setup-server.sh again: no newer curl or Caddy, though apt has both"
+}
+
 # A restore replaces what is there, so it starts only on a word of what to bring back: without one, with --help, with
 # an option it doesn't know or a name of nothing, it only says how, and the app runs on with its database and files.
 check_restore_needs_a_source() {
@@ -1512,6 +1537,7 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     } > "$SIM_WORK/setup-again.log" 2>&1 || fail "the setup a second time, see $SIM_WORK/setup-again.log"
     [[ $(caddy_loads) == "$loads_before" ]] || fail "the setup a second time reloaded Caddy, though nothing changed"
     echo "the setup a second time: Caddy left alone"
+    check_setup_upgrades_nothing
     show vps systemctl is-enabled myapp-backup.timer "$second-backup.timer"
 
     step "The client"
