@@ -12,6 +12,11 @@
 }
 
 (@APP@-app) {
+	# A path longer than any of the app's: the file system refuses one past 4096 characters, which the app answered with
+	# an empty 500.
+	@too_long expression size({path}) > 2048
+	respond @too_long 414
+
 	# Where Caddy asks the app whether a host is a tenant's (deploy/tenancy-options.caddy): only on the app's own port.
 	# From outside, the question gets no answer, and the app would refuse it as well.
 	@ask path /tenancy/tls-ask*

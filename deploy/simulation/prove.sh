@@ -373,6 +373,24 @@ check_tls_ask_walls() {
     echo "   on the app's port: yes for acme, no for nobody, no when forwarded"
 }
 
+# A path past 2048 characters gets 414 from Caddy, without reaching the app: at 4096 the file system refuses it, which
+# the app answered with an empty 500. One of 2048 still reaches the app.
+check_long_path_refused() {
+    local host answer length
+    for host in "$@"; do
+        for length in 2048 2049 4100; do
+            answer=$(https -s -D - -o /dev/null "https://$host/$(printf "%0$((length - 1))d" 0)" | tr -d '\r')
+            if ((length == 2048)); then
+                grep -qi '^x-request-id:' <<< "$answer" || fail "a path of 2048 characters at $host: $(head -1 <<< "$answer")"
+            else
+                [[ $answer == "HTTP/2 414"* ]] || fail "a path of $length characters at $host: $(head -1 <<< "$answer")"
+                if grep -qi '^x-request-id:' <<< "$answer"; then fail "a path of $length characters reached the app"; fi
+            fi
+        done
+    done
+    echo "   a path of 2048 characters at $*: the app answers; of 2049 and 4100: 414 from Caddy"
+}
+
 # One app with tenants per server, and no other app whose user its tenants' names would take.
 check_second_tenancy_app_refused() {
     if add_tenancy_app more more.test 8003 > "$SIM_WORK/refused-tenancy.txt" 2>&1; then
@@ -1384,6 +1402,7 @@ pub async fn migrate(tx: &mut Transaction<'"'"'_>) -> laravel::Result<()> {
     grep -qi "^content-security-policy: .*nonce-" <<< "$headers" || fail "no CSP with a nonce"
     grep -qi '^x-content-type-options: nosniff' <<< "$headers" || fail "no nosniff"
     check_log_keeps_no_secrets
+    check_long_path_refused "$domain"
     show client curl -sS -o /dev/null -w 'http:// answers %{http_code}, to %{redirect_url}\n' "http://$domain/login"
     show client sh -c "openssl s_client -connect $domain:443 -servername $domain </dev/null 2>/dev/null | openssl x509 -noout -issuer -subject -dates" || true
     https -sS -o /dev/null -w '/login over HTTP/%{http_version}\n' "https://$domain/login"
@@ -1731,6 +1750,7 @@ print(str((struct.unpack(">I", mac[offset:offset + 4])[0] & 0x7FFFFFFF) % 10**di
 
     echo "4. the question for a certificate from outside:"
     check_tls_ask_walls
+    check_long_path_refused "$tenants_domain" "acme.$tenants_domain"
     check_tenancy_log_keeps_no_secrets
     echo "5. what add-app.sh refuses beside an app with tenants:"
     check_second_tenancy_app_refused

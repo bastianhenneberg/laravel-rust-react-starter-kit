@@ -11,6 +11,11 @@
 }
 
 @DOMAIN@ {
+	# A path longer than any of the app's: the file system refuses one past 4096 characters, which the app answered with
+	# an empty 500.
+	@too_long expression size({path}) > 2048
+	respond @too_long 414
+
 	encode zstd gzip
 
 	reverse_proxy 127.0.0.1:@PORT@ {
