@@ -2985,9 +2985,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-api-tokens"
-version = "0.11.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b2e4e1975ef1a8e45556d0f433962d3d60cfcbe0506894ef6f44d3bd8205fccd"
+version = "0.11.2"
 dependencies = [
  "anyhow",
  "crc32fast",
@@ -3001,9 +2999,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-audit"
-version = "0.16.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3a81bcbe3b4b6a5c7dc67df6ee7936bc2aa662c9c11f122ffdd75c6dea9ee483"
+version = "0.16.3"
 dependencies = [
  "laravel-rust",
  "laravel-rust-mcp-access",
@@ -3017,9 +3013,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-authentication"
-version = "0.23.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a7ab94da80bc183b889f5e7bab46e6d7204ca705531a8aeead6cf799d255b71b"
+version = "0.23.3"
 dependencies = [
  "base64 0.23.1",
  "email_address 0.2.10",
@@ -3413,9 +3407,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-mcp-access"
-version = "0.16.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "353bf87b9f8174d7495813f761ce53496417a2723de4a5713357745fba0df9a5"
+version = "0.16.2"
 dependencies = [
  "base64 0.23.1",
  "laravel-rust",
@@ -3449,9 +3441,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-monitor"
-version = "0.16.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d100a02bf7632579371d2dd64d5491b0a6ea5be7c05580662474c8a8ac30cfe4"
+version = "0.16.3"
 dependencies = [
  "cronexpr",
  "laravel-rust",
@@ -3522,9 +3512,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-oauth"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d005f331309ecf5af2f66d38e5f83112b08164ec085a200fa8cff6ebbc94b4ac"
+version = "0.14.2"
 dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
@@ -3544,9 +3532,7 @@ dependencies = [
 
 [[package]]
 name = "laravel-rust-permissions"
-version = "0.14.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b97e28adb1bd54de1bf2b289d1e8a12679b20a28122b1905830bcfb30f6b7ddf"
+version = "0.14.3"
 dependencies = [
  "laravel-rust",
  "laravel-rust-support",

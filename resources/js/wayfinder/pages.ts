@@ -1755,6 +1755,8 @@ export type VendorAuthenticationSecurity = {
     end_other_devices: string;
     /** Whether ending them offers to end the agents' access too. */
     offers_ending_agent_access: boolean;
+    /** Whether a new password and unlinking an account end the agents' access too. */
+    ends_agent_access: boolean;
     /** The account's log. */
     security_log: string;
 };

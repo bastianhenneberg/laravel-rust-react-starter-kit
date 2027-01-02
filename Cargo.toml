@@ -116,8 +116,8 @@ laravel-rust-localization = "0.11.0"
 laravel-rust-support = "0.3.0"
 laravel-rust-api-tokens = { version = "0.11.1", optional = true }
 # Sign-in, second factor, sudo, devices and their pages, the kit author's crate (MIT).
-laravel-rust-authentication = { version = "0.23.2", default-features = false, features = ["ui"] }
-laravel-rust-mcp-access = { version = "0.16.0", features = ["ui", "typescript"], optional = true }
+laravel-rust-authentication = { version = "0.23.3", default-features = false, features = ["ui"] }
+laravel-rust-mcp-access = { version = "0.16.2", features = ["ui", "typescript"], optional = true }
 laravel-rust-oauth = { version = "0.14.1", features = ["ui"], optional = true }
 # Production errors, slow pages and queries, failed jobs and a mail on a new error, the kit author's crate (MIT).
 laravel-rust-monitor = { version = "0.16.0", features = ["ui", "typescript"], optional = true }
@@ -178,3 +178,13 @@ tokio = { version = "1", features = ["net", "io-util", "macros", "rt", "time"] }
 # Requests sent at once, as a guesser would (MIT/Apache-2.0, the Rust project's): already in the lock file through the
 # framework, so nothing new is built.
 futures = "0.3"
+
+# Until the packages are published: each at its checked commit.
+[patch.crates-io]
+laravel-rust-api-tokens = { path = "../pakete/laravel-rust-api-tokens" }
+laravel-rust-audit = { path = "../pakete/laravel-rust-audit" }
+laravel-rust-authentication = { path = "../pakete/laravel-rust-authentication" }
+laravel-rust-mcp-access = { path = "../pakete/laravel-rust-mcp-access" }
+laravel-rust-monitor = { path = "../pakete/laravel-rust-monitor" }
+laravel-rust-oauth = { path = "../pakete/laravel-rust-oauth" }
+laravel-rust-permissions = { path = "../pakete/laravel-rust-permissions" }
