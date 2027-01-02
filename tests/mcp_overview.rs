@@ -210,6 +210,27 @@ async fn everyones_tokens_are_listed_with_their_holder_client_and_status(app: Ap
     Ok(())
 }
 
+// An app that also gives tokens to its devices, say, which the list leaves out: they don't count either.
+#[laravel::test]
+async fn tokens_of_a_kind_of_holder_the_app_does_not_know_are_not_counted(app: Application) -> laravel::Result<()> {
+    let olga = overseer("en").await?;
+    let (bob, _) = holder("Bob").await?;
+    for _ in 0..27 {
+        let mut token = ApiToken::find_or_fail(another_token(&bob).await?).await?;
+        update!(token { holder_type: "device" }).await?;
+    }
+
+    app.get(route!(tokens::index)?)
+        .acting_as(&olga)
+        .await
+        .assert_inertia()
+        .equals("pages.total", 1)
+        .has_count("tokens", 1)
+        .equals("tokens.0.holder.name", "Bob");
+
+    Ok(())
+}
+
 #[laravel::test]
 async fn the_token_list_sorts_as_asked_and_ignores_a_column_it_cannot_sort(app: Application) -> laravel::Result<()> {
     let olga = overseer("de").await?;

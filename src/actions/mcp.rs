@@ -206,6 +206,11 @@ impl McpAdministration for Oversight {
         std::future::ready(confirmed_first(admin, request))
     }
 
+    // The kinds `describe` finds.
+    fn holder_kinds(&self) -> Option<Vec<&'static str>> {
+        Some(vec![USER, SERVICE_ACCOUNT])
+    }
+
     fn visible(&self, admin: &User) -> impl Future<Output = laravel::Result<Visible>> + Send {
         std::future::ready(Ok(visible_to(admin)))
     }
