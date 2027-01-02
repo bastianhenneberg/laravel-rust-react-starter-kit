@@ -178,13 +178,3 @@ tokio = { version = "1", features = ["net", "io-util", "macros", "rt", "time"] }
 # Requests sent at once, as a guesser would (MIT/Apache-2.0, the Rust project's): already in the lock file through the
 # framework, so nothing new is built.
 futures = "0.3"
-
-# Until the packages are published: each at its checked commit.
-[patch.crates-io]
-laravel-rust-api-tokens = { path = "../pakete/laravel-rust-api-tokens" }
-laravel-rust-audit = { path = "../pakete/laravel-rust-audit" }
-laravel-rust-authentication = { path = "../pakete/laravel-rust-authentication" }
-laravel-rust-mcp-access = { path = "../pakete/laravel-rust-mcp-access" }
-laravel-rust-monitor = { path = "../pakete/laravel-rust-monitor" }
-laravel-rust-oauth = { path = "../pakete/laravel-rust-oauth" }
-laravel-rust-permissions = { path = "../pakete/laravel-rust-permissions" }
