@@ -1,14 +1,17 @@
 #![cfg(feature = "mcp")]
 
+mod common;
+
 use app::http::handlers::profile;
 use app::mcp::Area;
 use app::models::User;
 use app::permissions::{MANAGE_ROLES, MANAGE_USERS, USE_MCP};
 use app::testing::PageTexts;
 use laravel::model::create;
+use laravel::testing::TestResponse;
 use laravel::testing::prelude::*;
 use laravel_rust_api_tokens::HasApiTokens;
-use laravel_rust_mcp_access::administration::{show, update};
+use laravel_rust_mcp_access::administration::{change, show, update};
 use laravel_rust_mcp_access::{AreaState, McpSettings};
 use laravel_rust_permissions::HasPermissions;
 
@@ -118,6 +121,102 @@ async fn the_super_admin_switches_mcp_and_its_areas(app: Application) -> laravel
         serde_json::to_value(McpSettings::current().await?)?,
         json!({ "enabled": false, "areas": { "roles": "off", "users": "read_only" } })
     );
+
+    Ok(())
+}
+
+/// A super admin with a second factor and a password to confirm with.
+async fn super_admin() -> laravel::Result<User> {
+    let boss = create!(User::factory().super_admin() { password: PASSWORD }).await?;
+    app::testing::with_second_factor(&boss).await?;
+
+    Ok(boss)
+}
+
+/// The switches as the next request reads them, not as this test did before.
+async fn stored(app: &Application) -> laravel::Result<McpSettings> {
+    app.scope(async || McpSettings::current().await).await
+}
+
+// Whoever takes over an open session closes at most: opening asks for the password first, in one request with
+// something that closes, too.
+#[laravel::test(app = app::testing::working)]
+async fn opening_asks_to_confirm_first_and_closing_never_does(app: Application) -> laravel::Result<()> {
+    let boss = super_admin().await?;
+    app.patch(route!(change)?)
+        .acting_as(&boss)
+        .header("accept", "application/json")
+        .json(json!({ "enabled": false, "areas": { "users": "off" } }))
+        .await
+        .assert_ok();
+    let closed = stored(&app).await?;
+    assert!(!closed.is_enabled());
+    assert_eq!(closed.state(Area::Users), AreaState::Off);
+    let entries = laravel::db::table("audit_entries").count().await?;
+
+    for opening in [
+        json!({ "enabled": true }),
+        json!({ "areas": { "users": "read_only" } }),
+        json!({ "areas": { "users": "on", "roles": "off" } }),
+    ] {
+        app.patch(route!(change)?)
+            .acting_as(&boss)
+            .header("accept", "application/json")
+            .json(opening.clone())
+            .await
+            .assert_status(423);
+        app.patch(route!(change)?)
+            .acting_as(&boss)
+            .json(opening)
+            .header("X-Inertia", "true")
+            .header("accept", "text/html, application/xhtml+xml")
+            .header("referer", route!(show)?)
+            .follow_redirects()
+            .await
+            .assert_inertia()
+            .component("vendor/mcp-access/Settings")
+            .equals("enabled", false)
+            .equals("confirmation.confirmed", false)
+            .has("errors.password");
+        assert_eq!(stored(&app).await?, closed);
+    }
+    app.put(route!(update)?)
+        .acting_as(&boss)
+        .header("accept", "application/json")
+        .json(json!({ "enabled": true, "areas": {} }))
+        .await
+        .assert_status(423);
+    assert_eq!(stored(&app).await?, closed);
+    assert_eq!(laravel::db::table("audit_entries").count().await?, entries);
+
+    Ok(())
+}
+
+#[laravel::test(app = app::testing::working)]
+async fn a_confirmation_opens_for_fifteen_minutes_and_only_its_own_account(app: Application) -> laravel::Result<()> {
+    let (boss, other) = (super_admin().await?, super_admin().await?);
+    McpSettings::current().await?.with_enabled(false).save().await?;
+    let open = async |browser: &TestResponse| -> laravel::Result<TestResponse> {
+        Ok(app
+            .patch(route!(change)?)
+            .acting_as(&boss)
+            .with_cookies_from(browser)
+            .header("accept", "application/json")
+            .json(json!({ "enabled": true }))
+            .await)
+    };
+
+    let others = common::with_sudo(&app, &other, PASSWORD).await;
+    open(&others).await?.assert_status(423);
+
+    let confirmed = common::with_sudo(&app, &boss, PASSWORD).await;
+    app.travel(16.minutes());
+    open(&confirmed).await?.assert_status(423);
+    assert!(!stored(&app).await?.is_enabled());
+
+    let confirmed = common::with_sudo(&app, &boss, PASSWORD).await;
+    open(&confirmed).await?.assert_ok();
+    assert!(stored(&app).await?.is_enabled());
 
     Ok(())
 }

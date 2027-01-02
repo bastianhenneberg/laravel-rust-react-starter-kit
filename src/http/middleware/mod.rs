@@ -1,5 +1,7 @@
 mod built_assets;
 mod central;
+#[cfg(feature = "mcp")]
+mod confirmation;
 mod features;
 mod handle_inertia_requests;
 mod locale;
@@ -10,6 +12,8 @@ mod unknown_addresses;
 
 pub use built_assets::cache_built_assets;
 pub use central::central_only;
+#[cfg(feature = "mcp")]
+pub use confirmation::share_confirmation;
 pub use features::LoadFeaturesFirst;
 pub use handle_inertia_requests::HandleInertiaRequests;
 pub use locale::user_locale;

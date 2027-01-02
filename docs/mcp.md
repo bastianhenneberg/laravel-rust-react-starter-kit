@@ -5,7 +5,9 @@ belongs to, and never beyond them. Not every action is a tool; making someone a 
 console.
 
 1. A super admin keeps MCP switched on under Super admin → MCP (on by default) and gives the person the "Use MCP"
-   permission. If the installation requires a second factor, they must have set it up.
+   permission. If the installation requires a second factor, they must have set it up. Switching MCP on, or an area on
+   or to read-only from off, asks the super admin to confirm with their password first (`confirm_opening` in
+   `src/actions/mcp.rs`); switching off never does.
 2. Connect the agent:
    - **OAuth:** `claude mcp add --transport http my-app https://<host>/mcp`. On first use the agent opens the
      browser, the person signs in and agrees; under Profile → Connected agents they disconnect it again.

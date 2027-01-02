@@ -6,6 +6,7 @@ use laravel::db;
 use laravel::lang;
 use laravel::prelude::*;
 use laravel_rust_api_tokens::USER;
+use laravel_rust_authentication::{Sudo, sudo};
 use laravel_rust_mcp_access::{
     Asking, Described, Holder, HolderIds, McpAction, McpAdministration, Origin, Revoked, Visible,
 };
@@ -97,6 +98,15 @@ pub fn made_by(by: &Holder, name: &str, hidden: &Hidden) -> String {
     }
 }
 
+/// As the sign-in settings do: whoever takes over an open session can't open what a super admin closed.
+fn confirmed_first(admin: &User, request: &Request) -> laravel::Result<Option<Response>> {
+    if Sudo::current(request.session()?, admin).is_some() {
+        return Ok(None);
+    }
+
+    sudo::required(request).map(Some)
+}
+
 /// Whose tokens and log entries `me` may learn of: everyone's but [`hidden_from`]'s, left out within the lists' own
 /// query.
 pub fn visible_to(me: &impl HasPermissions) -> Visible {
@@ -186,6 +196,14 @@ impl McpAdministration for Oversight {
 
     fn may_switch(&self, admin: &User) -> impl Future<Output = laravel::Result<bool>> + Send {
         std::future::ready(Ok(admin.is_super_admin))
+    }
+
+    fn confirm_opening(
+        &self,
+        admin: &User,
+        request: &Request,
+    ) -> impl Future<Output = laravel::Result<Option<Response>>> + Send {
+        std::future::ready(confirmed_first(admin, request))
     }
 
     fn visible(&self, admin: &User) -> impl Future<Output = laravel::Result<Visible>> + Send {

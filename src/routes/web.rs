@@ -5,6 +5,8 @@ use laravel::routing::{Action, resource};
 #[cfg(feature = "mcp")]
 use crate::http::handlers::service_accounts;
 use crate::http::handlers::{avatars, home, profile, super_admin, users};
+#[cfg(feature = "mcp")]
+use crate::http::middleware::share_confirmation;
 use crate::http::middleware::{OnlyWith, central_only, ensure_super_admin};
 use crate::models::User;
 use crate::permissions::MANAGE_USERS;
@@ -72,7 +74,9 @@ pub fn routes(route: &mut Router) {
             route.get("/mail", super_admin::mail::show);
             route.post("/test-mail", super_admin::test_mail::store);
             #[cfg(feature = "mcp")]
-            laravel_rust_mcp_access::settings_routes(route);
+            route
+                .middleware(share_confirmation)
+                .group(laravel_rust_mcp_access::settings_routes);
             laravel_rust_authentication::settings_routes::<User>(route);
         });
 

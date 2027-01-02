@@ -4,7 +4,9 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 
+import PackageUi from '@/components/package-ui';
 import Settings from '@/pages/vendor/mcp-access/Settings';
+import { messages as signIn } from '@/vendor/authentication/i18n';
 import { messages } from '@/vendor/mcp-access/i18n';
 
 const patch = vi.spyOn(router, 'patch');
@@ -61,5 +63,25 @@ describe.each(locales)('vendor/mcp-access/Settings (%s)', (locale) => {
             { areas: { users: 'off' }, areas_seen: { users: 'read_only' } },
             expect.anything(),
         );
+    });
+
+    it('lets a super admin confirm who they are where the server asks for it', async () => {
+        setPage(locale, {
+            confirmation: {
+                action: '/profile/confirm-password',
+                confirmed: false,
+                needs_code: false,
+                providers: null,
+                code: null,
+                passkey: null,
+            },
+        });
+        render(
+            <PackageUi>
+                <Settings enabled={false} areas={[...areas]} states={['on', 'read_only', 'off']} action="/settings" />
+            </PackageUi>,
+        );
+
+        expect(await screen.findByLabelText(wording(signIn, locale, 'authentication.confirm.password'))).toBeTruthy();
     });
 });

@@ -8,7 +8,13 @@ import { MonitorUi } from '@/vendor/monitor/ui';
 import { OAuthUi } from '@/vendor/oauth/ui';
 import { PermissionsUi } from '@/vendor/permissions/ui';
 import { type TenantsTableFilter, TenantsUi } from '@/vendor/multi-tenant/ui';
-import { type ReactNode } from 'react';
+import { type AuthenticationConfirmation } from '@/wayfinder/pages';
+import { usePage } from '@inertiajs/react';
+import { lazy, type ReactNode, Suspense } from 'react';
+
+const ConfirmAccess = lazy(() =>
+    import('@/vendor/authentication/components/ConfirmAccess').then((module) => ({ default: module.ConfirmAccess })),
+);
 
 // The packages hand over their filters as data, so they look like the filters of every other list.
 type PackageTableProps<T> = Omit<McpTableProps<T>, 'filters'> & { filters?: (McpTableFilter | TenantsTableFilter)[] };
@@ -36,6 +42,13 @@ function packageFilter(filter: McpTableFilter | TenantsTableFilter) {
     }
 }
 
+// The server shares `confirmation` with the page of the MCP switches (`share_confirmation`).
+function Confirmation() {
+    const { confirmation } = usePage<{ confirmation?: AuthenticationConfirmation }>().props;
+
+    return <Suspense>{confirmation && <ConfirmAccess confirmation={confirmation} />}</Suspense>;
+}
+
 /**
  * Hands the application's table and logo to the packages' pages and components, so their lists look like all of its
  * lists and the sign-in pages carry its logo.
@@ -44,7 +57,7 @@ export default function PackageUi({ children }: { children: ReactNode }) {
     return (
         <AuthenticationUi DataTable={DataTable} Logo={AppLogoIcon}>
             <PermissionsUi DataTable={DataTable}>
-                <McpAccessUi DataTable={PackageTable}>
+                <McpAccessUi DataTable={PackageTable} Confirmation={Confirmation}>
                     <MonitorUi DataTable={PackageTable}>
                         <AuditUi DataTable={PackageTable}>
                             <OAuthUi DataTable={DataTable} Logo={AppLogoIcon}>
