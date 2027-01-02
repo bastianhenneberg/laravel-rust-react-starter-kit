@@ -263,17 +263,14 @@ async fn the_apps_wording_of_a_packages_text_wins(app: Application) -> laravel::
     Ok(())
 }
 
-// Unlinking an account at a provider and a new password, the first one too, end the person's tokens and agents, which
-// the package's own texts don't say.
+// Unlinking an account at a provider and a new password, the first one too, end the person's tokens and agents: the
+// page says so once, in the package's words, and no text of the application's own says it again.
 #[laravel::test]
 async fn the_security_page_says_beforehand_what_unlinking_and_a_new_password_end(
     app: Application,
 ) -> laravel::Result<()> {
     let ada = User::factory().create().await?;
-    for (language, ends) in [
-        ("de", "hast du Tokens oder verbundene Agenten, enden auch sie."),
-        ("en", "ends any tokens and connected agents you have."),
-    ] {
+    for language in ["de", "en"] {
         let page = app
             .get("/profile/security")
             .acting_as(&ada)
@@ -282,15 +279,15 @@ async fn the_security_page_says_beforehand_what_unlinking_and_a_new_password_end
             .await
             .assert_ok()
             .json();
+        assert_eq!(page["props"]["ends_agent_access"], cfg!(feature = "mcp"), "{language}");
         for name in [
             "authentication.identities.description",
             "authentication.password.description",
             "authentication.password.description_none",
         ] {
-            let text = &page["props"]["translations"][name];
             assert!(
-                text.as_str().is_some_and(|text| text.ends_with(ends)),
-                "{language} {name}: {text}"
+                page["props"]["translations"][name].is_null(),
+                "{language} {name}: the application words it anew"
             );
         }
     }

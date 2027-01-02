@@ -1,7 +1,4 @@
 {
-    "authentication.identities.description": "Accounts elsewhere that sign in to this one. Linking and unlinking go into your security log, and you get a mail. Unlinking signs you out of every other browser and ends any tokens and connected agents you have.",
-    "authentication.password.description": "A new password signs you out of every other browser and ends any tokens and connected agents you have.",
-    "authentication.password.description_none": "This account has no password. With one you can sign in without a provider, too. Setting it signs you out of every other browser and ends any tokens and connected agents you have.",
     "avatar": "profile picture",
     "body": "text",
     "email": "email address",

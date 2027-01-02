@@ -108,10 +108,11 @@ pub fn configure() -> ApplicationBuilder {
             // No test asks Have I Been Pwned over the network; the sign-in still takes the way through it.
             #[cfg(feature = "testing")]
             let authentication = authentication.fake_breach_service();
-            // Signing out everywhere else may end the agents' tokens and grants too: `note_ended_sessions` marks the
+            // A new password and an unlinked account end the agents' tokens and grants, as the listeners do, and the
+            // security page says so. Signing out everywhere else may end them too: `note_ended_sessions` marks the
             // account's credentials as changed.
             #[cfg(feature = "mcp")]
-            let authentication = authentication.offer_ending_agent_access();
+            let authentication = authentication.ends_agent_access().offer_ending_agent_access();
             providers.add(authentication);
             let permissions = PermissionsServiceProvider::new::<User>(permissions::declared())
                 .keep_for_self(KEPT_FOR_SELF.iter().copied())
