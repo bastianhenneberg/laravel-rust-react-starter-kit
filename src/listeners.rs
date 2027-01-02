@@ -53,8 +53,9 @@ pub async fn note_ended_sessions(event: Event<SessionsEnded>) -> laravel::Result
 /// Sets `credentials_changed_at` of the account, or of every account, which `tokens_valid_since` reads on every token.
 /// These listeners run in every build, with or without MCP: a later build with it still refuses what came before.
 async fn credentials_changed(user_id: Option<i64>) -> laravel::Result<()> {
-    // A change of one account holds it already; one of every account holds none. Read before waiting for a token being
-    // made, the moment would come before that token, which would then work on.
+    // A change of one account holds it already, and the console holds all of them before it ends every session. This
+    // holds them for whoever else tells of it: read before waiting for a token being made, the moment would come before
+    // that token, which would then work on.
     if user_id.is_none() {
         users::hold_all().await?;
     }

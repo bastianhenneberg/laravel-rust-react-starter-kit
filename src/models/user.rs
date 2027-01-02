@@ -17,7 +17,7 @@ use laravel_rust_permissions::{HasPermissions, HolderTables, RoleManager, may_ch
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
-use crate::actions::first_password;
+use crate::actions::{first_password, users};
 use crate::modules::Module;
 use crate::permissions::{MANAGE_ROLES, MANAGE_USERS};
 
@@ -260,6 +260,11 @@ impl AuthenticationUser for User {
 
     fn hidden_accounts(&self) -> Option<laravel::db::Builder> {
         hidden_from(self)
+    }
+
+    /// In the order every other change takes: accounts first, their sessions after.
+    async fn hold_everyone() -> laravel::Result<()> {
+        users::hold_all().await
     }
 
     /// Only asked for the accounts the reader may see: the package leaves out the hidden ones first.

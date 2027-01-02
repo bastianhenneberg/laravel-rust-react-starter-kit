@@ -142,6 +142,46 @@ async fn ending_every_session_holds_the_super_admins_before_the_others(_server: 
     .await
 }
 
+// A change of Ada's account holds it and ends her sessions after. Ending every session waits for her before it ends any:
+// else each would hold what the other waits for.
+#[laravel::test(app = database_server)]
+async fn ending_every_session_holds_the_accounts_before_their_sessions(_server: Application) -> laravel::Result<()> {
+    on_fresh_database("credentials_changed_races_sessions", async |own| {
+        let ada = create!(User::factory() { name: "Ada", email: "ada@example.com", password: PASSWORD }).await?;
+        own.post("/login")
+            .json(json!({ "email": "ada@example.com", "password": PASSWORD }))
+            .await
+            .assert_no_content();
+        let race = Race::with_second_side(1);
+
+        let adas = format!("SELECT id FROM users WHERE id = {} FOR UPDATE", ada.id);
+        let held = hold_until(&adas, &race);
+        let ending = async {
+            race.holding.wait().await?;
+            Ok::<_, laravel::Error>(own.command("authentication:end-sessions --all").await)
+        };
+        let asking = async {
+            race.waited_for.wait().await?;
+            let adas_if_free =
+                db::query!("SELECT user_id FROM sessions WHERE user_id = {ada.id} FOR UPDATE SKIP LOCKED");
+            race.second_side(adas_if_free.scalar::<i64>()).await
+        };
+        let (held, ended, free) = laravel::task::join!(held, ending, asking);
+        held?;
+        ended?.assert_successful();
+        assert_eq!(
+            free?,
+            Some(ada.id),
+            "Ada's session is left alone while her account is waited for"
+        );
+        own.assert_database_missing("sessions", json!({ "user_id": ada.id }))
+            .await;
+
+        Ok(())
+    })
+    .await
+}
+
 // A sign-in is being recorded for Ada and for Rita, a super admin, when every session ends: the records name their
 // accounts, which the command holds, but change none of their keys. So the command doesn't wait for them; else a
 // request that recorded one and then waits for a session the command ended would wait in a circle with it.
